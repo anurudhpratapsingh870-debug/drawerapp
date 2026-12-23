@@ -56,16 +56,16 @@ export function CanvasShareReviewModal({
     <div
       data-testid="share-review-modal-backdrop"
       onClick={onClose}
-      className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-3 sm:p-4"
+      className="fixed inset-0 z-50 oc-command-overlay flex items-center justify-center p-3 sm:p-4"
     >
       <div
         data-testid="share-review-modal"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg max-h-[90dvh] overflow-y-auto velum-thin-scroll rounded-[14px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e] shadow-2xl p-6 space-y-4 velum-animate-in text-[#000000] dark:text-[#ffffff]"
+        className="w-full max-w-lg max-h-[90dvh] overflow-y-auto velum-thin-scroll oc-floating-paper !rounded-[20px] shadow-[0_18px_48px_rgba(0,0,0,0.22)] p-6 space-y-4 velum-animate-in text-[var(--velum-ink)]"
       >
-        <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#e6e6e6] dark:border-[#2a2a2e]">
+        <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--velum-border)]">
           <div className="flex items-center gap-2">
-            <IconShare className="w-4 h-4 text-[#000000] dark:text-[#ffffff]" />
+            <IconShare className="w-4 h-4 text-[var(--velum-ink)]" />
             <h2 className="font-display text-[17px] font-semibold tracking-[-0.02em]">
               Share, Customer Review &amp; Export
             </h2>
@@ -75,13 +75,13 @@ export function CanvasShareReviewModal({
             data-testid="close-share-modal-btn"
             aria-label="Close Share Modal"
             onClick={onClose}
-            className="w-7 h-7 rounded-[6px] bg-[#f7f7f5] dark:bg-[#1f1f23] flex items-center justify-center text-[#000000] dark:text-[#ffffff] hover:bg-[#e6e6e6] dark:hover:bg-[#2a2a2e] transition-colors cursor-pointer"
+            className="w-7.5 h-7.5 rounded-full bg-[var(--velum-surface-muted)] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] transition-colors cursor-pointer"
           >
             <IconClose className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-3.5 rounded-[8px] border border-[var(--velum-accent)]/35 bg-[var(--velum-accent-soft)]/35 flex items-center justify-between gap-3">
+        <div className="p-3.5 rounded-[14px] border border-[var(--velum-accent)]/30 bg-[var(--velum-accent-soft)]/35 flex items-center justify-between gap-3">
           <div className="space-y-0.5">
             <div className="text-[13px] font-semibold text-[var(--velum-ink)]">
               Distraction-Free Customer Review Mode
@@ -94,7 +94,7 @@ export function CanvasShareReviewModal({
             type="button"
             data-testid="enter-customer-review-btn"
             onClick={onLaunchCustomerReview}
-            className="px-3 h-8 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+            className="px-3.5 h-8.5 rounded-full bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[12px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
           >
             Launch Review
           </button>
@@ -118,7 +118,7 @@ export function CanvasShareReviewModal({
                     transparent: false,
                   })
                 }
-                className="h-9 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/50 text-[11.5px] font-medium cursor-pointer transition-colors"
+                className="h-9 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/50 text-[11.5px] font-medium cursor-pointer transition-colors"
               >
                 PNG {scale}×
               </button>
@@ -135,7 +135,7 @@ export function CanvasShareReviewModal({
                     transparent: false,
                   })
                 }
-                className="h-9 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/50 text-[11.5px] font-medium cursor-pointer transition-colors"
+                className="h-9 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/50 text-[11.5px] font-medium cursor-pointer transition-colors"
               >
                 JPG 2×
               </button>
@@ -151,7 +151,7 @@ export function CanvasShareReviewModal({
                   transparent: false,
                 })
               }
-              className="h-9 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/50 text-[11.5px] font-medium cursor-pointer transition-colors"
+              className="h-9 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/50 text-[11.5px] font-medium cursor-pointer transition-colors"
             >
               SVG
             </button>
@@ -167,7 +167,7 @@ export function CanvasShareReviewModal({
               type="button"
               data-testid="share-export-md"
               onClick={onExportMarkdownSpec}
-              className="h-9 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] text-[11.5px] font-medium cursor-pointer transition-colors"
+              className="h-9 px-2 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] text-[11.5px] font-medium cursor-pointer transition-colors"
             >
               Markdown RFC
             </button>
@@ -175,7 +175,7 @@ export function CanvasShareReviewModal({
               type="button"
               data-testid="share-export-deck"
               onClick={onExportDeck}
-              className="h-9 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] text-[11.5px] font-medium cursor-pointer transition-colors"
+              className="h-9 px-2 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] text-[11.5px] font-medium cursor-pointer transition-colors"
             >
               Slide Deck
             </button>
@@ -183,7 +183,7 @@ export function CanvasShareReviewModal({
               type="button"
               data-testid="share-save-json"
               onClick={onExportJSON}
-              className="h-9 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] text-[11.5px] font-medium cursor-pointer transition-colors"
+              className="h-9 px-2 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] text-[11.5px] font-medium cursor-pointer transition-colors"
             >
               Save JSON
             </button>
@@ -191,7 +191,7 @@ export function CanvasShareReviewModal({
               type="button"
               data-testid="share-load-json"
               onClick={onLoadJSON}
-              className="h-9 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] text-[11.5px] font-medium cursor-pointer transition-colors"
+              className="h-9 px-2 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] text-[11.5px] font-medium cursor-pointer transition-colors"
             >
               Load JSON
             </button>
@@ -203,11 +203,11 @@ export function CanvasShareReviewModal({
             <span className="text-[12px] font-semibold text-[var(--velum-ink)]">
               Shareable Link
             </span>
-            <div className="inline-flex p-0.5 rounded-[8px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)] text-[11px]">
+            <div className="inline-flex p-0.5 rounded-full bg-[var(--velum-segment-track)] border border-[var(--velum-border)] text-[11px]">
               <button
                 type="button"
                 onClick={() => onChangeShareAccess('view')}
-                className={`px-2 py-0.5 rounded-[6px] cursor-pointer ${
+                className={`px-2.5 py-0.5 rounded-full cursor-pointer transition-colors ${
                   shareAccess === 'view'
                     ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] font-semibold'
                     : 'text-[var(--velum-ink-secondary)]'
@@ -218,7 +218,7 @@ export function CanvasShareReviewModal({
               <button
                 type="button"
                 onClick={() => onChangeShareAccess('edit')}
-                className={`px-2 py-0.5 rounded-[6px] cursor-pointer ${
+                className={`px-2.5 py-0.5 rounded-full cursor-pointer transition-colors ${
                   shareAccess === 'edit'
                     ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] font-semibold'
                     : 'text-[var(--velum-ink-secondary)]'
@@ -233,7 +233,7 @@ export function CanvasShareReviewModal({
               type="button"
               disabled={shareBusy}
               onClick={onPublishShare}
-              className="h-9 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[12px] font-medium cursor-pointer disabled:opacity-50"
+              className="h-9 rounded-full bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[12px] font-semibold cursor-pointer disabled:opacity-50 transition-colors"
             >
               {shareBusy ? 'Publishing...' : 'Copy Live Link'}
             </button>
@@ -242,20 +242,20 @@ export function CanvasShareReviewModal({
               data-testid="copy-offline-link-btn"
               disabled={offlineShareBusy}
               onClick={onGenerateOfflineShareLink}
-              className="h-9 rounded-[8px] border border-[var(--velum-border-strong)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] text-[12px] font-medium cursor-pointer disabled:opacity-50"
+              className="h-9 rounded-full border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] text-[12px] font-medium cursor-pointer disabled:opacity-50 transition-colors"
             >
               {offlineShareBusy ? 'Compressing...' : 'Copy Offline URL'}
             </button>
           </div>
           {shareUrl && (
-            <div className="p-2 rounded-[8px] bg-[var(--velum-surface-muted)] font-mono text-[11px] break-all">
+            <div className="p-2.5 rounded-[12px] bg-[var(--velum-surface-muted)] font-mono text-[11px] break-all">
               {shareUrl}
             </div>
           )}
           {offlineShareUrl && (
             <div
               data-testid="offline-share-url-preview"
-              className="p-2 rounded-[8px] bg-[var(--velum-surface-muted)] font-mono text-[11px] text-[var(--velum-ink-secondary)] break-all max-h-16 overflow-y-auto velum-thin-scroll"
+              className="p-2.5 rounded-[12px] bg-[var(--velum-surface-muted)] font-mono text-[11px] text-[var(--velum-ink-secondary)] break-all max-h-16 overflow-y-auto velum-thin-scroll"
             >
               {offlineShareUrl}
             </div>

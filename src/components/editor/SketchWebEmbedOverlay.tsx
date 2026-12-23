@@ -103,9 +103,9 @@ export function SketchWebEmbedOverlay({
                     onSelectElement(el.id);
                     onToggleInteractive(el.id);
                   }}
-                  className={`h-5.5 px-2.5 rounded-[4px] text-[11px] font-medium cursor-pointer transition-colors ${
+                  className={`h-6 px-2.5 rounded-full text-[11px] font-medium cursor-pointer transition-colors ${
                     interactive
-                      ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
+                      ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)]'
                       : 'bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
                   }`}
                 >
@@ -115,7 +115,7 @@ export function SketchWebEmbedOverlay({
                   type="button"
                   data-testid={`embed-edit-url-${el.id}`}
                   onClick={() => onEditEmbed(el)}
-                  className="h-5.5 px-2.5 rounded-[4px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+                  className="h-6 px-2.5 rounded-full bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
                 >
                   URL
                 </button>
@@ -123,7 +123,7 @@ export function SketchWebEmbedOverlay({
                   type="button"
                   aria-label="Delete web embed"
                   onClick={() => onDeleteElement(el.id)}
-                  className="w-5.5 h-5.5 rounded-[6px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-red-500 hover:bg-red-500/10 cursor-pointer"
+                  className="w-6 h-6 rounded-full flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-red-500 hover:bg-red-500/10 cursor-pointer"
                 >
                   <IconTrash className="w-3 h-3" />
                 </button>
@@ -144,7 +144,7 @@ export function SketchWebEmbedOverlay({
               />
               {!interactive && (
                 <div className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center">
-                  <span className="px-2.5 py-1 rounded-[6px] bg-slate-900/75 text-white text-[11px] font-medium shadow-sm">
+                  <span className="px-3 py-1 rounded-full bg-[#17191d]/80 text-white text-[11px] font-medium shadow-sm">
                     Drag to move · Click Interact to use embed
                   </span>
                 </div>

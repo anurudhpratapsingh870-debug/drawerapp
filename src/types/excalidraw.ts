@@ -90,7 +90,8 @@ export type ShapeVariant =
   | 'washi-tape'
   | 'wire-modal'
   | 'kanban-column'
-  | 'timeline-roadmap';
+  | 'timeline-roadmap'
+  | 'figure-container';
 
 export type SketchBrushStyle = 'fineliner' | 'calligraphy' | 'highlighter' | 'marker' | 'washi';
 export type SketchPaletteId = 'ink-paper' | 'earth-terracotta' | 'chalk-dark' | 'cobalt-architectural';

@@ -101,43 +101,45 @@ export function SchemaPresetsDrawer({ open, onClose }: SchemaPresetsDrawerProps)
     <aside
       data-testid="schema-presets-drawer"
       onPointerDown={(e) => e.stopPropagation()}
-      className="er-drawer-enter fixed top-[44px] right-0 bottom-0 w-[360px] max-w-full bg-[var(--bg-surface)] border-l border-[var(--border-hairline)] shadow-[var(--shadow-float)] z-50 flex flex-col text-[var(--text-primary)]"
+      className="oc-floating-paper fixed top-14 right-3 bottom-3 w-[360px] max-w-[calc(100vw-24px)] !rounded-[20px] z-50 flex flex-col overflow-hidden text-[var(--velum-ink)]"
     >
-      <div className="px-4 py-3 border-b border-[var(--border-hairline)] flex items-center justify-between shrink-0">
+      <div className="px-4 py-3 border-b border-[var(--velum-border)] flex items-center justify-between shrink-0">
         <div>
           <h2 className="text-[14px] font-semibold">AI Presets</h2>
-          <p className="text-[11px] text-[var(--text-muted)]">
+          <p className="text-[11px] text-[var(--velum-ink-muted)]">
             {activePreset ? activePreset.name : 'Create a preset to enforce rules'}
           </p>
         </div>
         <button
           type="button"
           onClick={onClose}
-          className="px-2 h-7 rounded-[5px] text-[12px] text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+          className="px-2.5 h-7 rounded-full border border-[var(--velum-border)] text-[11.5px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
         >
           Close
         </button>
       </div>
 
-      {/* 3 Underline Tabs */}
-      <div className="px-4 border-b border-[var(--border-hairline)] flex items-center gap-5 shrink-0">
-        {(['rules', 'templates', 'references'] as const).map((t) => (
-          <button
-            key={t}
-            type="button"
-            onClick={() => setTab(t)}
-            className={`py-2.5 text-[12.5px] font-medium capitalize border-b-2 transition-colors cursor-pointer ${
-              tab === t
-                ? 'border-[var(--accent-blue)] text-[var(--text-primary)]'
-                : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            {t}
-          </button>
-        ))}
+      {/* 3 Segmented Pill Tabs */}
+      <div className="px-4 py-2 border-b border-[var(--velum-border)] shrink-0">
+        <div className="inline-flex items-center p-0.5 rounded-full bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
+          {(['rules', 'templates', 'references'] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => setTab(t)}
+              className={`h-6.5 px-3 rounded-full text-[11.5px] font-medium capitalize transition-all cursor-pointer ${
+                tab === t
+                  ? 'bg-[var(--velum-segment-active)] text-[var(--velum-ink)] font-semibold shadow-xs'
+                  : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
+              }`}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-4 space-y-3">
+      <div className="flex-1 overflow-y-auto p-4 space-y-3 velum-thin-scroll">
         {tab === 'rules' && (
           <>
             <div className="flex gap-1.5">
@@ -147,20 +149,20 @@ export function SchemaPresetsDrawer({ open, onClose }: SchemaPresetsDrawerProps)
                 onChange={(e) => setNewRule(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && void handleAddRule()}
                 placeholder="Add single-statement rule..."
-                className="flex-1 h-8 px-2.5 rounded-[5px] bg-[var(--bg-subtle)] border border-[var(--border-default)] text-[12px] focus:outline-none focus:border-[var(--accent-blue)]"
+                className="flex-1 h-8 px-3 rounded-[10px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[12px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)]"
               />
               <button
                 type="button"
                 disabled={busy}
                 onClick={handleAddRule}
-                className="h-8 px-3 rounded-[5px] bg-[var(--bg-inverse)] text-[var(--text-on-inverse)] text-[11.5px] font-medium cursor-pointer"
+                className="h-8 px-3.5 rounded-full bg-[var(--bg-inverse)] text-[var(--text-on-inverse)] text-[11.5px] font-medium cursor-pointer hover:opacity-90 transition-opacity"
               >
                 Add
               </button>
             </div>
 
             {(!activePreset || activePreset.rules.length === 0) ? (
-              <div className="text-[12px] text-[var(--text-muted)] py-6 text-center">
+              <div className="text-[12px] text-[var(--velum-ink-muted)] py-6 text-center">
                 No preset rules yet. Example: &ldquo;All edges must specify TLS or gRPC.&rdquo;
               </div>
             ) : (
@@ -168,13 +170,13 @@ export function SchemaPresetsDrawer({ open, onClose }: SchemaPresetsDrawerProps)
                 {activePreset.rules.map((r) => (
                   <div
                     key={r.id}
-                    className="p-2.5 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface-low)] flex items-start justify-between gap-2 text-[12px]"
+                    className="p-3 rounded-[14px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 flex items-start justify-between gap-2 text-[12px]"
                   >
-                    <span className="text-[var(--text-variant)] leading-snug">{r.statement}</span>
+                    <span className="text-[var(--velum-ink-secondary)] leading-snug">{r.statement}</span>
                     <button
                       type="button"
                       onClick={() => handleRemoveRule(r.id)}
-                      className="text-[11px] text-[var(--text-muted)] hover:text-[#EC2C40] cursor-pointer shrink-0"
+                      className="text-[11px] text-[var(--velum-ink-muted)] hover:text-rose-500 cursor-pointer shrink-0 transition-colors"
                     >
                       Remove
                     </button>
@@ -183,21 +185,21 @@ export function SchemaPresetsDrawer({ open, onClose }: SchemaPresetsDrawerProps)
               </div>
             )}
 
-            <div className="pt-3 border-t border-[var(--border-hairline)] space-y-1.5">
-              <div className="text-[11px] font-medium text-[var(--text-muted)]">New Preset</div>
+            <div className="pt-3 border-t border-[var(--velum-border)] space-y-1.5">
+              <div className="text-[11px] font-medium text-[var(--velum-ink-muted)]">New Preset</div>
               <div className="flex gap-1.5">
                 <input
                   type="text"
                   value={newPresetName}
                   onChange={(e) => setNewPresetName(e.target.value)}
                   placeholder="Preset name..."
-                  className="flex-1 h-8 px-2.5 rounded-[5px] bg-[var(--bg-subtle)] border border-[var(--border-default)] text-[12px]"
+                  className="flex-1 h-8 px-3 rounded-[10px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[12px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)]"
                 />
                 <button
                   type="button"
                   disabled={busy}
                   onClick={handleCreatePreset}
-                  className="h-8 px-3 rounded-[5px] border border-[var(--border-default)] text-[11.5px] font-medium hover:bg-[var(--bg-subtle)] cursor-pointer"
+                  className="h-8 px-3.5 rounded-full border border-[var(--velum-border)] text-[11.5px] font-medium hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
                 >
                   Create
                 </button>
@@ -207,11 +209,11 @@ export function SchemaPresetsDrawer({ open, onClose }: SchemaPresetsDrawerProps)
         )}
 
         {tab === 'templates' && (
-          <div className="space-y-2 text-[12px] text-[var(--text-muted)]">
+          <div className="space-y-2 text-[12px] text-[var(--velum-ink-muted)]">
             {activePreset?.templates.length ? (
               activePreset.templates.map((tpl) => (
-                <div key={tpl.fileId} className="p-2.5 rounded-[8px] border border-[var(--border-hairline)]">
-                  <div className="font-medium text-[var(--text-primary)]">{tpl.title}</div>
+                <div key={tpl.fileId} className="p-3 rounded-[14px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/50">
+                  <div className="font-medium text-[var(--velum-ink)]">{tpl.title}</div>
                   <div className="text-[11px]">Template · {tpl.fileId}</div>
                 </div>
               ))
@@ -222,11 +224,11 @@ export function SchemaPresetsDrawer({ open, onClose }: SchemaPresetsDrawerProps)
         )}
 
         {tab === 'references' && (
-          <div className="space-y-2 text-[12px] text-[var(--text-muted)]">
+          <div className="space-y-2 text-[12px] text-[var(--velum-ink-muted)]">
             {activePreset?.references.length ? (
               activePreset.references.map((ref) => (
-                <div key={ref.fileId} className="p-2.5 rounded-[8px] border border-[var(--border-hairline)]">
-                  <div className="font-medium text-[var(--text-primary)]">{ref.title}</div>
+                <div key={ref.fileId} className="p-3 rounded-[14px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/50">
+                  <div className="font-medium text-[var(--velum-ink)]">{ref.title}</div>
                   <div className="text-[11px]">Reference · {ref.fileId}</div>
                 </div>
               ))

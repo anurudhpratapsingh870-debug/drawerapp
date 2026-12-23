@@ -996,7 +996,7 @@ export function FlowStudioApp({
   return (
     <div
       data-testid="flow-studio-app"
-      className="h-screen w-screen overflow-hidden flex flex-col bg-[var(--velum-bg)] text-[var(--velum-ink)]"
+      className="flow-studio-precision h-screen w-screen overflow-hidden flex flex-col bg-[var(--velum-bg)] text-[var(--velum-ink)]"
     >
       {/* DEDICATED CALQUE FLOW STUDIO TOP NAVBAR (44px Unified Chrome) */}
       <StudioTopBar
@@ -1033,7 +1033,7 @@ export function FlowStudioApp({
                     size={18}
                     tileMode={appTheme === 'dark' ? 'dark' : 'light'}
                   />
-                  <span className="font-mono text-[11px] uppercase tracking-[0.06em] font-semibold hidden sm:inline">
+                  <span className="text-[12.5px] font-semibold tracking-[-0.01em] hidden sm:inline">
                     Flow
                   </span>
                   <IconChevronDown size={12} className="opacity-60" />
@@ -1041,8 +1041,8 @@ export function FlowStudioApp({
               }
             >
               <div role="menu" className="space-y-0.5">
-                <div className="px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-                  Flow Processes ({flowBoards.length})
+                <div className="px-2.5 py-1.5 text-[11px] font-medium text-[var(--velum-ink-muted)]">
+                  Flow processes ({flowBoards.length})
                 </div>
                 <div className="max-h-56 overflow-y-auto velum-thin-scroll space-y-0.5">
                   {flowBoards.map((board) => (
@@ -1079,8 +1079,8 @@ export function FlowStudioApp({
                 {onPromoteBoard && (
                   <>
                     <div className="my-1 border-t border-[var(--velum-border)]" />
-                    <div className="px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-                      Promote To…
+                    <div className="px-2.5 py-1 text-[11px] font-medium text-[var(--velum-ink-muted)]">
+                      Promote to…
                     </div>
                     <button
                       type="button"
@@ -1143,7 +1143,7 @@ export function FlowStudioApp({
               onKeyDown={(e) => {
                 if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur();
               }}
-              className="hidden sm:block w-28 xl:w-36 2xl:w-56 min-w-0 bg-transparent px-2 h-7 rounded-[6px] text-[13px] font-semibold truncate border border-transparent hover:border-[var(--velum-border)] focus:border-[var(--velum-accent-brand)] focus:bg-[var(--velum-surface-muted)] focus:outline-none"
+              className="hidden sm:block w-36 xl:w-48 2xl:w-64 min-w-0 bg-transparent px-2 h-7 rounded-[6px] text-[13px] font-semibold truncate border border-transparent hover:border-[var(--velum-border)] focus:border-[var(--velum-accent-brand)] focus:bg-[var(--velum-surface-muted)] focus:outline-none"
             />
           </>
         }
@@ -1218,10 +1218,11 @@ export function FlowStudioApp({
               type="button"
               onClick={handleRunSimulation}
               data-testid="flow-run-sim-btn"
-              className="calque-btn-primary"
+              title="Run token simulation"
+              className="calque-btn-primary !px-3"
             >
-              <IconPlay size={13} />
-              <span className="hidden sm:inline">Simulate</span>
+              <IconPlay size={12} />
+              <span className="hidden sm:inline">Run</span>
             </button>
 
             <StudioPopover
@@ -1286,8 +1287,8 @@ export function FlowStudioApp({
                   }}
                   className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between cursor-pointer"
                 >
-                  <span>Cycle Heatmap Overlay</span>
-                  <span className="font-mono text-[11px] opacity-65 uppercase">{activeHeatmap}</span>
+                  <span>Cycle heatmap overlay</span>
+                  <span className="font-mono text-[11px] opacity-65">{activeHeatmap === 'off' ? 'Off' : activeHeatmap}</span>
                 </button>
                 <button
                   type="button"
@@ -1380,8 +1381,8 @@ export function FlowStudioApp({
             <aside className="hidden md:flex w-[200px] 2xl:w-[228px] shrink-0 border-r border-[var(--velum-border)] bg-[var(--velum-surface)] flex-col overflow-hidden">
               <div className="p-3 border-b border-[var(--velum-border)] space-y-2">
                 <div className="flex items-center justify-between gap-1">
-                  <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-                    Actor Lanes ({flowState.lanes.length})
+                  <span className="text-[11.5px] font-semibold text-[var(--velum-ink-secondary)]">
+                    Actor lanes ({flowState.lanes.length})
                   </span>
                   <div className="flex items-center gap-2">
                     <button
@@ -1426,8 +1427,8 @@ export function FlowStudioApp({
               </div>
 
               <div className="flex-1 overflow-y-auto velum-thin-scroll p-3 space-y-2">
-                <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-                  BPMN 2.0 Palette ({BPMN_NODE_PALETTE.length})
+                <div className="text-[11.5px] font-semibold text-[var(--velum-ink-secondary)]">
+                  BPMN 2.0 palette ({BPMN_NODE_PALETTE.length})
                 </div>
                 <div className="grid grid-cols-1 gap-1.5">
                   {BPMN_NODE_PALETTE.map((item) => (
@@ -1522,7 +1523,7 @@ export function FlowStudioApp({
               {flowState.mode === 'model' && (
                 <div
                   data-testid="flow-floating-dock"
-                  className="absolute bottom-4 left-1/2 -translate-x-1/2 z-30 max-w-[calc(100%-24px)] overflow-x-auto no-scrollbar flex items-center gap-1 p-1 rounded-[10px] bg-[var(--velum-surface)]/95 backdrop-blur-md border border-[var(--velum-border)] shadow-[var(--shadow-l3)] pointer-events-auto select-none"
+                  className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 max-w-[calc(100%-24px)] overflow-x-auto no-scrollbar flex items-center gap-0.5 p-1 rounded-[8px] bg-[var(--velum-surface)]/95 backdrop-blur-md border border-[var(--velum-border)] shadow-sm pointer-events-auto select-none"
                 >
                   <button
                     type="button"
@@ -1728,7 +1729,7 @@ export function FlowStudioApp({
             <strong className="text-[var(--velum-ink)]">{complexity.laneCount}</strong>
           </span>
           <span className="hidden sm:inline">
-            Automated: <strong className="text-[var(--velum-ink)]">{complexity.automatedPct}%</strong>
+            All-step auto: <strong className="text-[var(--velum-ink)]">{complexity.automatedPct}%</strong>
           </span>
         </div>
         <div className="flex items-center gap-4 whitespace-nowrap">
@@ -1805,8 +1806,8 @@ export function FlowStudioApp({
               {aiTab === 'optimize' ? (
                 <>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
-                      Bottleneck &amp; Automation Analysis
+                    <span className="text-[12px] font-medium text-[var(--velum-ink-secondary)]">
+                      Bottleneck &amp; automation analysis
                     </span>
                     <div className="flex items-center gap-1.5">
                       {activeOptimizations.length > 0 && (
@@ -1836,7 +1837,7 @@ export function FlowStudioApp({
                       className="rounded-[8px] border border-[var(--velum-pine)]/30 bg-[var(--velum-pine)]/5 px-3.5 py-2.5 grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-[11px] tabular-nums"
                     >
                       <div>
-                        <div className="text-[11px] uppercase text-[var(--velum-ink-muted)]">P90 Latency</div>
+                        <div className="text-[11px] font-medium text-[var(--velum-ink-muted)] font-sans">P90 latency</div>
                         <div className="font-semibold">
                           {optimizationRoiPreview.beforeP90Minutes}m →{' '}
                           <span className="text-[var(--velum-pine)]">
@@ -1845,7 +1846,7 @@ export function FlowStudioApp({
                         </div>
                       </div>
                       <div>
-                        <div className="text-[11px] uppercase text-[var(--velum-ink-muted)]">Avg Cost</div>
+                        <div className="text-[11px] font-medium text-[var(--velum-ink-muted)] font-sans">Avg cost</div>
                         <div className="font-semibold">
                           ${optimizationRoiPreview.beforeAvgCost} →{' '}
                           <span className="text-[var(--velum-pine)]">
@@ -1854,7 +1855,7 @@ export function FlowStudioApp({
                         </div>
                       </div>
                       <div>
-                        <div className="text-[11px] uppercase text-[var(--velum-ink-muted)]">SLA Pass</div>
+                        <div className="text-[11px] font-medium text-[var(--velum-ink-muted)] font-sans">SLA pass</div>
                         <div className="font-semibold">
                           {optimizationRoiPreview.beforeSlaPassPct}% →{' '}
                           <span className="text-[var(--velum-pine)]">
@@ -1863,7 +1864,7 @@ export function FlowStudioApp({
                         </div>
                       </div>
                       <div>
-                        <div className="text-[11px] uppercase text-[var(--velum-ink-muted)]">Automated</div>
+                        <div className="text-[11px] font-medium text-[var(--velum-ink-muted)] font-sans">Automated</div>
                         <div className="font-semibold">
                           {optimizationRoiPreview.beforeAutomatedPct}% →{' '}
                           <span className="text-[var(--velum-pine)]">
@@ -1905,8 +1906,8 @@ export function FlowStudioApp({
               ) : (
                 <form onSubmit={handleGeminiGenerateBpmn} className="space-y-3">
                   <label className="block space-y-1">
-                    <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
-                      Process Prompt, SOP Text, or Step List
+                    <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
+                      Process prompt, SOP text, or step list
                     </span>
                     <textarea
                       rows={3}

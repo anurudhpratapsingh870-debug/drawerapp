@@ -141,7 +141,7 @@ export const WorkshopRandomizerPopover: React.FC<WorkshopRandomizerPopoverProps>
     <div
       data-testid="workshop-randomizer-popover"
       data-side="bottom"
-      className="absolute right-0 top-full mt-2 w-[336px] oc-floating-paper oc-popover-panel velum-menu-surface p-3.5 z-[110] text-left"
+      className="absolute right-0 top-full mt-2 w-[336px] oc-floating-paper oc-popover-panel !rounded-[18px] velum-menu-surface p-3.5 z-[110] text-left"
       onMouseDown={(e) => e.stopPropagation()}
     >
       <div className="flex items-center justify-between mb-2.5">
@@ -153,7 +153,7 @@ export const WorkshopRandomizerPopover: React.FC<WorkshopRandomizerPopoverProps>
           type="button"
           onClick={onClose}
           aria-label="Close Randomizer"
-          className="w-6 h-6 rounded-[6px] inline-flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+          className="w-6 h-6 rounded-full inline-flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
         >
           <X className="w-3.5 h-3.5" />
         </button>
@@ -204,7 +204,7 @@ export const WorkshopRandomizerPopover: React.FC<WorkshopRandomizerPopoverProps>
               id="randomizer-color-filter"
               value={colorFilter}
               onChange={(e) => setColorFilter(e.target.value)}
-              className="h-7 px-2 rounded-[8px] text-[11px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[var(--velum-ink)] outline-none"
+              className="h-7 px-2.5 rounded-full text-[11px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[var(--velum-ink)] outline-none"
             >
               <option value="all">All Colors ({stickyPoolCount})</option>
               {WORKSHOP_STICKY_PALETTE.map((swatch) => {
@@ -235,14 +235,14 @@ export const WorkshopRandomizerPopover: React.FC<WorkshopRandomizerPopoverProps>
               playTactileSound('pop');
               handlePickRandomIdea();
             }}
-            className="w-full h-9 rounded-[8px] bg-[var(--velum-accent)] text-white dark:text-[#0b0b0c] text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 oc-btn-push hover:opacity-95 transition-opacity cursor-pointer"
+            className="w-full h-9 rounded-full bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 oc-btn-push hover:opacity-95 transition-opacity cursor-pointer"
           >
             <Shuffle className="w-3.5 h-3.5" />
             <span>Pick Random Idea</span>
           </button>
 
           {emptyPickNotice && (
-            <div className="text-[11px] text-[var(--velum-ink-muted)] px-2.5 py-2 rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)]">
+            <div className="text-[11px] text-[var(--velum-ink-muted)] px-2.5 py-2 rounded-[10px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)]">
               {emptyPickNotice}
             </div>
           )}
@@ -250,7 +250,7 @@ export const WorkshopRandomizerPopover: React.FC<WorkshopRandomizerPopoverProps>
           {lastPick && (
             <div
               data-testid="randomizer-picked-card"
-              className="p-2.5 rounded-[8px] border border-[var(--velum-accent)]/40 bg-[var(--velum-surface-muted)] space-y-1.5"
+              className="p-2.5 rounded-[12px] border border-[var(--velum-accent)]/40 bg-[var(--velum-surface-muted)] space-y-1.5"
             >
               <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 <span>Selected Spotlight · Pool {lastPick.poolSize}</span>
@@ -295,7 +295,7 @@ export const WorkshopRandomizerPopover: React.FC<WorkshopRandomizerPopoverProps>
                     key={item.element.id}
                     type="button"
                     onClick={() => onFocusElement(item.element)}
-                    className="w-full text-left px-2 py-1 rounded-[6px] text-[11px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] truncate"
+                    className="w-full text-left px-2.5 py-1 rounded-[10px] text-[11px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] truncate"
                   >
                     {(item.element.text || 'Untitled').split('\n')[0]}
                   </button>
@@ -321,7 +321,7 @@ export const WorkshopRandomizerPopover: React.FC<WorkshopRandomizerPopoverProps>
               rows={3}
               value={participantText}
               onChange={(e) => setParticipantText(e.target.value)}
-              className="w-full rounded-[8px] px-2.5 py-1.5 text-[11px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[var(--velum-ink)] outline-none focus:border-[var(--velum-accent)] resize-none"
+              className="w-full rounded-[12px] px-2.5 py-1.5 text-[11px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[var(--velum-ink)] outline-none focus:border-[var(--velum-accent)] resize-none"
               placeholder="Maya, Alex, Priya, Liam..."
             />
           </div>
@@ -340,7 +340,7 @@ export const WorkshopRandomizerPopover: React.FC<WorkshopRandomizerPopoverProps>
                   setGroupCount(next);
                   handleShuffleGroups(next);
                 }}
-                className="w-full h-8 px-2 rounded-[8px] text-[11px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[var(--velum-ink)] outline-none tabular-nums"
+                className="w-full h-8 px-2.5 rounded-[10px] text-[11px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[var(--velum-ink)] outline-none tabular-nums"
               >
                 {[2, 3, 4, 5, 6, 7, 8].map((n) => (
                   <option key={n} value={n}>
@@ -358,13 +358,13 @@ export const WorkshopRandomizerPopover: React.FC<WorkshopRandomizerPopoverProps>
                 type="text"
                 value={promptTitle}
                 onChange={(e) => setPromptTitle(e.target.value)}
-                className="w-full h-8 px-2 rounded-[8px] text-[11px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[var(--velum-ink)] outline-none focus:border-[var(--velum-accent)]"
+                className="w-full h-8 px-2.5 rounded-[10px] text-[11px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[var(--velum-ink)] outline-none focus:border-[var(--velum-accent)]"
               />
             </div>
           </div>
 
           {/* Round-Robin Speaker Queue */}
-          <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/45 p-2 space-y-1.5">
+          <div className="rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/45 p-2.5 space-y-1.5">
             <div className="flex items-center justify-between gap-2 text-[11px]">
               <span className="font-semibold text-[var(--velum-ink-secondary)] inline-flex items-center gap-1">
                 <Mic className="w-3 h-3 text-[var(--velum-accent)]" />
@@ -376,7 +376,7 @@ export const WorkshopRandomizerPopover: React.FC<WorkshopRandomizerPopoverProps>
                     type="button"
                     data-testid="randomizer-reset-speakers-btn"
                     onClick={handleResetSpeakerRound}
-                    className="h-5.5 px-1.5 rounded text-[11px] font-medium text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
+                    className="h-5.5 px-2 rounded-full text-[11px] font-medium text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
                   >
                     Reset
                   </button>
@@ -386,14 +386,14 @@ export const WorkshopRandomizerPopover: React.FC<WorkshopRandomizerPopoverProps>
                   data-testid="randomizer-next-speaker-btn"
                   disabled={remainingSpeakers.length === 0}
                   onClick={handlePickNextSpeaker}
-                  className="h-5.5 px-2 rounded-[5px] bg-[var(--velum-accent)] disabled:opacity-40 text-white dark:text-[#0b0b0c] text-[11px] font-semibold cursor-pointer"
+                  className="h-5.5 px-2.5 rounded-full bg-[var(--velum-accent)] disabled:opacity-40 text-[var(--velum-on-accent)] text-[11px] font-semibold cursor-pointer"
                 >
                   {remainingSpeakers.length === 0 ? 'Done' : 'Next Speaker'}
                 </button>
               </div>
             </div>
             {currentSpeaker && (
-              <div className="text-[11px] font-semibold text-[var(--velum-ink)] px-2 py-1 rounded bg-[var(--velum-surface)] border border-[var(--velum-accent)]/40">
+              <div className="text-[11px] font-semibold text-[var(--velum-ink)] px-2.5 py-1 rounded-[10px] bg-[var(--velum-surface)] border border-[var(--velum-accent)]/40">
                 Up now: {currentSpeaker}
               </div>
             )}
@@ -410,7 +410,7 @@ export const WorkshopRandomizerPopover: React.FC<WorkshopRandomizerPopoverProps>
                           prev.includes(name) ? prev.filter((n) => n !== name) : [...prev, name]
                         )
                       }
-                      className={`h-5 px-1.5 rounded-[5px] text-[11px] inline-flex items-center gap-1 border cursor-pointer ${
+                      className={`h-5 px-2 rounded-full text-[11px] inline-flex items-center gap-1 border cursor-pointer ${
                         done
                           ? 'border-[var(--velum-accent)]/35 bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] line-through opacity-80'
                           : 'border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink-secondary)]'
@@ -429,7 +429,7 @@ export const WorkshopRandomizerPopover: React.FC<WorkshopRandomizerPopoverProps>
             {generatedGroups.map((grp) => (
               <div
                 key={grp.id}
-                className="px-2.5 py-1.5 rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)]"
+                className="px-2.5 py-1.5 rounded-[12px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)]"
               >
                 <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--velum-ink)]">
                   <span>{grp.name}</span>
@@ -452,7 +452,7 @@ export const WorkshopRandomizerPopover: React.FC<WorkshopRandomizerPopoverProps>
                   key={min}
                   type="button"
                   onClick={() => setBreakoutDurationMin(min)}
-                  className={`h-6 px-2 rounded-[6px] text-[11px] font-mono-tabular font-semibold border cursor-pointer ${
+                  className={`h-6 px-2.5 rounded-full text-[11px] font-mono-tabular font-semibold border cursor-pointer ${
                     breakoutDurationMin === min
                       ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                       : 'border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink-secondary)]'
@@ -469,7 +469,7 @@ export const WorkshopRandomizerPopover: React.FC<WorkshopRandomizerPopoverProps>
               type="button"
               data-testid="breakout-shuffle-btn"
               onClick={() => handleShuffleGroups(groupCount)}
-              className="h-8 px-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11px] font-semibold text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+              className="h-8 px-3 rounded-full border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11px] font-semibold text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
             >
               <RefreshCw className="w-3 h-3" />
               <span>Shuffle</span>
@@ -485,7 +485,7 @@ export const WorkshopRandomizerPopover: React.FC<WorkshopRandomizerPopoverProps>
                 onSpawnBreakoutGroups(groupsToSpawn, promptTitle.trim() || 'Breakout Ideation');
                 onClose();
               }}
-              className="h-8 px-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] text-[11px] font-semibold inline-flex items-center justify-center gap-1 hover:border-[var(--velum-accent)] transition-colors whitespace-nowrap cursor-pointer"
+              className="h-8 px-3 rounded-full border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] text-[11px] font-semibold inline-flex items-center justify-center gap-1 hover:border-[var(--velum-accent)] transition-colors whitespace-nowrap cursor-pointer"
             >
               <LayoutGrid className="w-3 h-3" />
               <span>Sections</span>
@@ -506,7 +506,7 @@ export const WorkshopRandomizerPopover: React.FC<WorkshopRandomizerPopoverProps>
                   );
                   onClose();
                 }}
-                className="flex-1 h-8 px-2.5 rounded-[8px] bg-[var(--velum-accent)] text-white dark:text-[#0b0b0c] text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 hover:opacity-95 transition-opacity whitespace-nowrap cursor-pointer"
+                className="flex-1 h-8 px-3 rounded-full bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 hover:opacity-95 transition-opacity whitespace-nowrap cursor-pointer"
               >
                 <Users className="w-3.5 h-3.5" />
                 <span>Launch Rooms</span>

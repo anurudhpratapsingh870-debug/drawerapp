@@ -16,9 +16,23 @@ export type SuiteAppView =
   | 'editor'
   | 'deck-live'
   | 'review-room'
-  | 'embed';
+  | 'embed'
+  | 'app-home'
+  | 'app-files'
+  | 'app-projects'
+  | 'app-project-detail'
+  | 'app-folder-detail'
+  | 'app-file-editor'
+  | 'app-ai'
+  | 'app-templates'
+  | 'app-library'
+  | 'app-styles'
+  | 'app-integrations'
+  | 'app-settings';
 
 export type WorkspaceProductLens = 'all' | SubAppId;
+export type FileEditorRouteMode = 'split' | 'document' | 'canvas';
+export type SettingsRouteTab = 'workspace' | 'ai' | 'account';
 
 export interface ResolvedSuiteRoute {
   view: SuiteAppView;
@@ -26,6 +40,8 @@ export interface ResolvedSuiteRoute {
   subApp?: SubAppId;
   sceneId?: string;
   resourceId?: string;
+  editorMode?: FileEditorRouteMode;
+  settingsTab?: SettingsRouteTab;
   hash?: string;
   isFallback?: boolean;
 }
@@ -107,13 +123,31 @@ export function isProductLandingView(view: SuiteAppView): boolean {
   return productViewToSubApp(view) !== null;
 }
 
+export function isAppWorkspaceView(view: SuiteAppView): boolean {
+  return (
+    view === 'app-home' ||
+    view === 'app-files' ||
+    view === 'app-projects' ||
+    view === 'app-project-detail' ||
+    view === 'app-folder-detail' ||
+    view === 'app-file-editor' ||
+    view === 'app-ai' ||
+    view === 'app-templates' ||
+    view === 'app-library' ||
+    view === 'app-styles' ||
+    view === 'app-integrations' ||
+    view === 'app-settings'
+  );
+}
+
 export function resolveRouteFromLocation(
   pathname: string,
   search: string,
   hash: string,
   offlineHashPrefix = '#calque-board='
 ): ResolvedSuiteRoute {
-  const cleanPath = ((pathname || '/').replace(/\/+$/, '') || '/').toLowerCase();
+  const rawTrimmed = (pathname || '/').replace(/\/+$/, '') || '/';
+  const cleanPath = rawTrimmed.toLowerCase();
   const params = new URLSearchParams(search || '');
   const viewParam = params.get('view');
   const appParam = params.get('app');
@@ -145,6 +179,80 @@ export function resolveRouteFromLocation(
       view: 'editor',
       workspaceLens: validAppParam || 'all',
       subApp: validAppParam,
+    });
+  }
+
+  // Dedicated multi-page /app/* workspace routes
+  if (cleanPath === '/app/home') {
+    return withHashMeta({ view: 'app-home', workspaceLens: validAppParam || 'all', subApp: validAppParam });
+  }
+  if (cleanPath === '/app/files') {
+    return withHashMeta({ view: 'app-files', workspaceLens: validAppParam || 'all', subApp: validAppParam });
+  }
+  if (cleanPath.startsWith('/app/files/')) {
+    const rest = rawTrimmed.slice('/app/files/'.length);
+    const parts = rest.split('/').filter(Boolean);
+    if (parts.length >= 1) {
+      const fileId = decodeURIComponent(parts[0]);
+      const subSeg = parts[1]?.toLowerCase();
+      const editorMode: FileEditorRouteMode =
+        subSeg === 'document' ? 'document' : subSeg === 'canvas' ? 'canvas' : 'split';
+      return withHashMeta({
+        view: 'app-file-editor',
+        workspaceLens: validAppParam || 'architect',
+        subApp: validAppParam,
+        sceneId: fileId,
+        resourceId: fileId,
+        editorMode,
+      });
+    }
+  }
+  if (cleanPath === '/app/projects') {
+    return withHashMeta({ view: 'app-projects', workspaceLens: 'all' });
+  }
+  if (cleanPath.startsWith('/app/projects/')) {
+    const projectId = decodeURIComponent(rawTrimmed.slice('/app/projects/'.length).split('/')[0] || '');
+    if (projectId) {
+      return withHashMeta({
+        view: 'app-project-detail',
+        workspaceLens: 'all',
+        resourceId: projectId,
+      });
+    }
+  }
+  if (cleanPath.startsWith('/app/folders/')) {
+    const folderId = decodeURIComponent(rawTrimmed.slice('/app/folders/'.length).split('/')[0] || '');
+    if (folderId) {
+      return withHashMeta({
+        view: 'app-folder-detail',
+        workspaceLens: 'all',
+        resourceId: folderId,
+      });
+    }
+  }
+  if (cleanPath === '/app/ai') {
+    return withHashMeta({ view: 'app-ai', workspaceLens: 'all' });
+  }
+  if (cleanPath === '/app/templates') {
+    return withHashMeta({ view: 'app-templates', workspaceLens: 'all' });
+  }
+  if (cleanPath === '/app/library') {
+    return withHashMeta({ view: 'app-library', workspaceLens: 'all' });
+  }
+  if (cleanPath === '/app/styles') {
+    return withHashMeta({ view: 'app-styles', workspaceLens: 'all' });
+  }
+  if (cleanPath === '/app/integrations') {
+    return withHashMeta({ view: 'app-integrations', workspaceLens: 'all' });
+  }
+  if (cleanPath === '/app/settings' || cleanPath.startsWith('/app/settings/')) {
+    const sub = cleanPath.slice('/app/settings'.length).replace(/^\/+/, '').split('/')[0];
+    const settingsTab: SettingsRouteTab =
+      sub === 'ai' ? 'ai' : sub === 'account' ? 'account' : 'workspace';
+    return withHashMeta({
+      view: 'app-settings',
+      workspaceLens: 'all',
+      settingsTab,
     });
   }
 
@@ -188,7 +296,6 @@ export function resolveRouteFromLocation(
     });
   }
   if (cleanPath.startsWith('/deck-live/')) {
-    const rawTrimmed = (pathname || '/').replace(/\/+$/, '');
     const id = rawTrimmed.slice('/deck-live/'.length).split('/')[0];
     if (id) {
       return withHashMeta({
@@ -200,7 +307,6 @@ export function resolveRouteFromLocation(
     }
   }
   if (cleanPath.startsWith('/room/')) {
-    const rawTrimmed = (pathname || '/').replace(/\/+$/, '');
     const id = rawTrimmed.slice('/room/'.length).split('/')[0];
     if (id) {
       return withHashMeta({
@@ -212,7 +318,6 @@ export function resolveRouteFromLocation(
     }
   }
   if (cleanPath.startsWith('/embed/')) {
-    const rawTrimmed = (pathname || '/').replace(/\/+$/, '');
     const id = rawTrimmed.slice('/embed/'.length).split('/')[0];
     if (id) {
       return withHashMeta({
@@ -277,6 +382,8 @@ export function buildUrlForRoute(
     subApp?: SubAppId;
     sceneId?: string;
     resourceId?: string;
+    editorMode?: FileEditorRouteMode;
+    settingsTab?: SettingsRouteTab;
     hash?: string;
   }
 ): string {
@@ -331,6 +438,47 @@ export function buildUrlForRoute(
     case 'embed': {
       const id = options?.sceneId || options?.resourceId || 'scene';
       return `/embed/${encodeURIComponent(id)}${hashSuffix}`;
+    }
+    case 'app-home':
+      return `/app/home${hashSuffix}`;
+    case 'app-files':
+      return `/app/files${hashSuffix}`;
+    case 'app-projects':
+      return `/app/projects${hashSuffix}`;
+    case 'app-project-detail': {
+      const pid = options?.resourceId || 'default';
+      return `/app/projects/${encodeURIComponent(pid)}${hashSuffix}`;
+    }
+    case 'app-folder-detail': {
+      const fid = options?.resourceId || 'root';
+      return `/app/folders/${encodeURIComponent(fid)}${hashSuffix}`;
+    }
+    case 'app-file-editor': {
+      const fid = options?.sceneId || options?.resourceId || 'scene_cloud_arch';
+      const suffix =
+        options?.editorMode === 'document'
+          ? '/document'
+          : options?.editorMode === 'canvas'
+          ? '/canvas'
+          : '';
+      return `/app/files/${encodeURIComponent(fid)}${suffix}${hashSuffix}`;
+    }
+    case 'app-ai':
+      return `/app/ai${hashSuffix}`;
+    case 'app-templates':
+      return `/app/templates${hashSuffix}`;
+    case 'app-library':
+      return `/app/library${hashSuffix}`;
+    case 'app-styles':
+      return `/app/styles${hashSuffix}`;
+    case 'app-integrations':
+      return `/app/integrations${hashSuffix}`;
+    case 'app-settings': {
+      const tab = options?.settingsTab;
+      if (tab === 'ai') return `/app/settings/ai${hashSuffix}`;
+      if (tab === 'account') return `/app/settings/account${hashSuffix}`;
+      if (tab === 'workspace') return `/app/settings/workspace${hashSuffix}`;
+      return `/app/settings${hashSuffix}`;
     }
     default:
       return '/';

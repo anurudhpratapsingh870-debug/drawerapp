@@ -86,12 +86,29 @@ import {
   createCatalogStarterElements,
 } from './data/catalogAppSpecs';
 import {
+  FileEditorRouteMode,
+  SettingsRouteTab,
   WorkspaceProductLens,
   buildUrlForRoute,
+  isAppWorkspaceView,
   productViewToSubApp,
   resolveRouteFromLocation,
   subAppToProductView,
 } from './utils/suiteRouting';
+import {
+  type AiSessionRecord,
+  loadAiSessions,
+  saveAiSessions,
+} from './utils/aiWorkspaceEngine';
+import type {
+  AiPresetRecord,
+  CustomStyleRecord,
+} from './utils/eraserAiPlatformEngine';
+import type {
+  WorkspaceRouterContext,
+  WorkspaceSharedActions,
+  WorkspaceSharedData,
+} from './components/pages/workspacePageTypes';
 import type { CrossAppBridgeId } from './utils/crossAppBridgeEngine';
 import { OfflineIndicator } from './components/PWAInstallControl';
 import {
@@ -125,6 +142,7 @@ import {
   validateAndQuarantineScenes,
   exportAllCheckpointsFromVault,
   importCheckpointsToVault,
+  sanitizeSceneElements,
 } from './utils/offlineVault';
 import {
   decodeBoardFromUrlHash,
@@ -263,6 +281,112 @@ const SuitePipelineModal = lazyWithRetry(() =>
 const StudioAiCopilotModal = lazyWithRetry(() =>
   import('./components/StudioAiCopilotModal').then((m) => ({ default: m.StudioAiCopilotModal }))
 );
+const WorkspaceHomePage = lazyWithRetry(() =>
+  import('./components/pages/WorkspaceHomePage').then((m) => ({ default: m.WorkspaceHomePage }))
+);
+const WorkspaceFilesPage = lazyWithRetry(() =>
+  import('./components/pages/WorkspaceFilesPage').then((m) => ({ default: m.WorkspaceFilesPage }))
+);
+const WorkspaceProjectsPage = lazyWithRetry(() =>
+  import('./components/pages/WorkspaceProjectsPage').then((m) => ({ default: m.WorkspaceProjectsPage }))
+);
+const WorkspaceAiPage = lazyWithRetry(() =>
+  import('./components/pages/WorkspaceAiPage').then((m) => ({ default: m.WorkspaceAiPage }))
+);
+const WorkspaceTemplatesPage = lazyWithRetry(() =>
+  import('./components/pages/WorkspaceTemplatesPage').then((m) => ({ default: m.WorkspaceTemplatesPage }))
+);
+const WorkspaceLibraryPage = lazyWithRetry(() =>
+  import('./components/pages/WorkspaceLibraryPage').then((m) => ({ default: m.WorkspaceLibraryPage }))
+);
+const WorkspaceStylesPage = lazyWithRetry(() =>
+  import('./components/pages/WorkspaceStylesPage').then((m) => ({ default: m.WorkspaceStylesPage }))
+);
+const WorkspaceIntegrationsPage = lazyWithRetry(() =>
+  import('./components/pages/WorkspaceIntegrationsPage').then((m) => ({ default: m.WorkspaceIntegrationsPage }))
+);
+const WorkspaceSettingsPage = lazyWithRetry(() =>
+  import('./components/pages/WorkspaceSettingsPage').then((m) => ({ default: m.WorkspaceSettingsPage }))
+);
+
+const DEFAULT_WORKSPACE_STYLES: CustomStyleRecord[] = [
+  {
+    id: 'style_technical_editorial',
+    name: 'Technical Editorial',
+    description: 'Clean hairline strokes, calm alabaster containers, and crisp elbow routing.',
+    isDefault: true,
+    brief:
+      'Use crisp 1.5px hairline borders, restrained semantic fills, clean sans-serif typography, dashed group containers, and orthogonal elbow connectors.',
+    palette: [
+      { name: 'Service', borderOrIcon: '#2563eb', shapeFill: '#eff6ff', groupFill: '#f8fafc' },
+      { name: 'Data Store', borderOrIcon: '#059669', shapeFill: '#ecfdf5', groupFill: '#f0fdf4' },
+      { name: 'Async / Queue', borderOrIcon: '#d97706', shapeFill: '#fffbeb', groupFill: '#fefce8' },
+    ],
+    defaults: {
+      shape: {
+        corners: 'rounded',
+        borderStyle: 'solid',
+        borderWidth: 1.5,
+        align: 'center',
+        iconSize: 'md',
+        typeface: 'clean',
+        fontSize: 'md',
+      },
+      group: {
+        borderStyle: 'dashed',
+        align: 'left',
+        typeface: 'clean',
+        fontSize: 'sm',
+      },
+      relationship: {
+        connectorStyle: 'elbow',
+        lineStyle: 'solid',
+        lineWidth: 1.5,
+        endArrowhead: 'arrow',
+        typeface: 'clean',
+      },
+    },
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: 'style_blueprint_mono',
+    name: 'Blueprint Mono',
+    description: 'High-contrast engineering schematics suited for RFCs and dark presentations.',
+    isDefault: false,
+    brief:
+      'Prefer monospace technical labels, sharp corner geometry, subtle slate borders, and explicit protocol annotations on every relationship arrow.',
+    palette: [
+      { name: 'Compute', borderOrIcon: '#4f46e5', shapeFill: '#eef2ff', groupFill: '#f8fafc' },
+      { name: 'Edge / Security', borderOrIcon: '#dc2626', shapeFill: '#fef2f2', groupFill: '#fff5f5' },
+      { name: 'Observability', borderOrIcon: '#0f766e', shapeFill: '#f0fdfa', groupFill: '#f4fbfa' },
+    ],
+    defaults: {
+      shape: {
+        corners: 'sharp',
+        borderStyle: 'solid',
+        borderWidth: 1.5,
+        align: 'left',
+        iconSize: 'sm',
+        typeface: 'mono',
+        fontSize: 'sm',
+      },
+      group: {
+        borderStyle: 'solid',
+        align: 'left',
+        typeface: 'mono',
+        fontSize: 'sm',
+      },
+      relationship: {
+        connectorStyle: 'elbow',
+        lineStyle: 'solid',
+        lineWidth: 1.5,
+        endArrowhead: 'triangle',
+        typeface: 'mono',
+      },
+    },
+    updatedAt: new Date().toISOString(),
+  },
+];
 
 function StudioSuspenseFallback({ label }: { label: string }) {
   return (
@@ -354,10 +478,65 @@ function AppShell() {
   const [activeResourceId, setActiveResourceId] = useState<string>(
     initialResolvedRoute.resourceId || ''
   );
+  const [editorRouteMode, setEditorRouteMode] = useState<FileEditorRouteMode>(
+    initialResolvedRoute.editorMode || 'split'
+  );
+  const [settingsRouteTab, setSettingsRouteTab] = useState<SettingsRouteTab>(
+    initialResolvedRoute.settingsTab || 'workspace'
+  );
+  const [aiSessions, setAiSessions] = useState<AiSessionRecord[]>(() => loadAiSessions());
+  const [customStyles, setCustomStyles] = useState<CustomStyleRecord[]>(() => {
+    try {
+      const raw = localStorage.getItem('calque_workspace_styles_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed as CustomStyleRecord[];
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return DEFAULT_WORKSPACE_STYLES;
+  });
+  const [activeStyleId, setActiveStyleId] = useState<string>(() => {
+    try {
+      return localStorage.getItem('calque_active_style_id_v1') || DEFAULT_WORKSPACE_STYLES[0].id;
+    } catch {
+      return DEFAULT_WORKSPACE_STYLES[0].id;
+    }
+  });
+  const [aiPresets] = useState<AiPresetRecord[]>([]);
   const [workspaceLens, setWorkspaceLens] = useState<WorkspaceProductLens>(
     initialResolvedRoute.workspaceLens
   );
   const activeSceneIdRef = useRef<string>('');
+
+  const handleUpdateAiSessions = useCallback((next: AiSessionRecord[]) => {
+    setAiSessions(next);
+    saveAiSessions(next);
+  }, []);
+
+  const handleSaveStyle = useCallback((style: CustomStyleRecord) => {
+    setCustomStyles((prev) => {
+      const exists = prev.some((s) => s.id === style.id);
+      const next = exists ? prev.map((s) => (s.id === style.id ? style : s)) : [style, ...prev];
+      try {
+        localStorage.setItem('calque_workspace_styles_v1', JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }, []);
+
+  const handleApplyStyleToWorkspace = useCallback((style: CustomStyleRecord) => {
+    setActiveStyleId(style.id);
+    try {
+      localStorage.setItem('calque_active_style_id_v1', style.id);
+    } catch {
+      // ignore storage errors
+    }
+    emitCalqueToast({ message: `Active workspace style set to ${style.name}`, tone: 'success' });
+  }, []);
 
   const scrollToHashTarget = useCallback((hash?: string) => {
     if (!hash) return;
@@ -378,6 +557,9 @@ function AppShell() {
         workspaceLens?: WorkspaceProductLens;
         subApp?: SubAppId;
         sceneId?: string;
+        resourceId?: string;
+        editorMode?: FileEditorRouteMode;
+        settingsTab?: SettingsRouteTab;
         hash?: string;
         replace?: boolean;
       }
@@ -405,6 +587,17 @@ function AppShell() {
       if (view === 'workspace' || view === 'editor' || options?.workspaceLens !== undefined) {
         setWorkspaceLens(nextLens);
       }
+      if (options?.resourceId !== undefined) {
+        setActiveResourceId(options.resourceId);
+      } else if (view !== 'app-project-detail' && view !== 'app-folder-detail' && view !== 'app-file-editor') {
+        setActiveResourceId('');
+      }
+      if (options?.editorMode) {
+        setEditorRouteMode(options.editorMode);
+      }
+      if (options?.settingsTab) {
+        setSettingsRouteTab(options.settingsTab);
+      }
       setActiveView(view);
 
       try {
@@ -412,9 +605,12 @@ function AppShell() {
           workspaceLens: nextLens,
           subApp: view === 'editor' ? inferredSubApp : options?.subApp,
           sceneId:
-            view === 'editor'
-              ? options?.sceneId ?? (activeSceneIdRef.current || undefined)
+            view === 'editor' || view === 'app-file-editor'
+              ? options?.sceneId ?? options?.resourceId ?? (activeSceneIdRef.current || undefined)
               : undefined,
+          resourceId: options?.resourceId,
+          editorMode: options?.editorMode,
+          settingsTab: options?.settingsTab,
           hash: options?.hash,
         });
         const currentUrl =
@@ -470,8 +666,10 @@ function AppShell() {
       );
       setActiveView(resolved.view);
       setActiveResourceId(resolved.resourceId || '');
+      if (resolved.editorMode) setEditorRouteMode(resolved.editorMode);
+      if (resolved.settingsTab) setSettingsRouteTab(resolved.settingsTab);
       setWorkspaceLens(resolved.workspaceLens);
-      if (resolved.view === 'editor') {
+      if (resolved.view === 'editor' || resolved.view === 'app-file-editor') {
         if (resolved.sceneId && scenesRef.current.some((s) => s.id === resolved.sceneId)) {
           setActiveSceneId(resolved.sceneId);
         } else if (resolved.subApp) {
@@ -575,20 +773,25 @@ function AppShell() {
         // ignore storage errors
       }
       if (firebaseUserRef.current && workspaceIdRef.current) {
-        setCloudSyncStatus('saving');
-        void saveUserPreferences(firebaseUserRef.current.uid, {
-          theme: next,
-          aiSpeedProfile: aiSpeedProfileRef.current,
-        })
-          .then(() => setCloudSyncStatus('synced'))
-          .catch(() => {});
+        const uid = firebaseUserRef.current.uid;
+        queueMicrotask(() => {
+          setCloudSyncStatus('saving');
+          void saveUserPreferences(uid, {
+            theme: next,
+            aiSpeedProfile: aiSpeedProfileRef.current,
+          })
+            .then(() => setCloudSyncStatus('synced'))
+            .catch(() => {});
+        });
       }
-      emitCalqueToast({
-        id: 'theme-switch',
-        title: next === 'dark' ? 'Obsidian Dark surface active' : 'Paper Light surface active',
-        tone: 'info',
-        durationMs: 1800,
-        silent: true,
+      queueMicrotask(() => {
+        emitCalqueToast({
+          id: 'theme-switch',
+          title: next === 'dark' ? 'Obsidian Dark surface active' : 'Paper Light surface active',
+          tone: 'info',
+          durationMs: 1800,
+          silent: true,
+        });
       });
       return next;
     });
@@ -757,7 +960,12 @@ function AppShell() {
   }, []);
 
   useEffect(() => {
-    if (activeView === 'workspace' || activeView === 'editor' || quickStartModal.open) {
+    if (
+      activeView === 'workspace' ||
+      activeView === 'editor' ||
+      isAppWorkspaceView(activeView) ||
+      quickStartModal.open
+    ) {
       void ensureCanvasTemplatesMod().then((mod) => {
         setCustomTemplates(mod.loadCustomTemplates());
       });
@@ -1330,6 +1538,7 @@ function AppShell() {
   const shouldInitFirebaseAuth =
     activeView === 'workspace' ||
     activeView === 'editor' ||
+    isAppWorkspaceView(activeView) ||
     Boolean(firebaseUser) ||
     (typeof window !== 'undefined' &&
       ((() => {
@@ -1543,7 +1752,7 @@ function AppShell() {
 
   // Load decorative canvas Google Fonts dynamically only when entering Workspace or any studio editor
   useEffect(() => {
-    if (activeView !== 'editor' && activeView !== 'workspace') return;
+    if (activeView !== 'editor' && activeView !== 'workspace' && !isAppWorkspaceView(activeView)) return;
     if (document.getElementById('calque-editor-fonts')) return;
     const link = document.createElement('link');
     link.id = 'calque-editor-fonts';
@@ -1556,6 +1765,7 @@ function AppShell() {
   const shouldHydrateWorkspace =
     activeView === 'workspace' ||
     activeView === 'editor' ||
+    isAppWorkspaceView(activeView) ||
     Boolean(firebaseUser) ||
     (typeof window !== 'undefined' &&
       (window.location.search.includes('scene=') ||
@@ -1919,6 +2129,18 @@ function AppShell() {
       'deck-live': 'Calque Deck — Live Audience Participation',
       'review-room': 'Calque Deck — Branded Review Room',
       embed: 'Calque — Interactive Embed',
+      'app-home': 'Home — Calque Workspace',
+      'app-files': 'Files — Calque Workspace',
+      'app-projects': 'Projects — Calque Workspace',
+      'app-project-detail': 'Project — Calque Workspace',
+      'app-folder-detail': 'Folder — Calque Workspace',
+      'app-file-editor': 'Editor — Calque Workspace',
+      'app-ai': 'AI Workspace — Calque Workspace',
+      'app-templates': 'Templates — Calque Workspace',
+      'app-library': 'Reference Library — Calque Workspace',
+      'app-styles': 'Visual Styles — Calque Workspace',
+      'app-integrations': 'Integrations — Calque Workspace',
+      'app-settings': 'Settings — Calque Workspace',
     };
     document.title = titleByView[activeView] || 'Calque — Spatial Canvas & AI Diagramming Studio';
   }, [activeView, workspaceLens]);
@@ -3689,8 +3911,317 @@ function AppShell() {
     </>
   );
 
-  if (activeView === 'editor') {
+  const activeWorkspaceStyle =
+    customStyles.find((s) => s.id === activeStyleId) || customStyles[0] || null;
+
+  const workspaceRouter: WorkspaceRouterContext = {
+    activeView,
+    activeResourceId,
+    activeSceneId,
+    editorMode: editorRouteMode,
+    settingsTab: settingsRouteTab,
+    navigate: (view, opts) => {
+      navigateToView(view, opts);
+      if (!opts?.hash) {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+    },
+  };
+
+  const workspaceData: WorkspaceSharedData = {
+    scenes,
+    folders,
+    libraries,
+    projectSpaces,
+    members,
+    folderContexts,
+    customTemplates,
+    aiSessions,
+    presets: aiPresets,
+    styles: customStyles,
+    activeStyleId,
+    theme: appTheme,
+    user: userInfo
+      ? {
+          uid: firebaseUser?.uid,
+          displayName: userInfo.displayName || 'Workspace Member',
+          email: userInfo.email || '',
+          photoURL: userInfo.photoURL,
+        }
+      : null,
+    workspacePlan,
+    policies,
+    aiSpeedProfile,
+    memoryEntries,
+    localSaveStatus,
+    cloudSyncStatus,
+    vaultSizeLabel,
+    activeMemberId,
+    activeMemberRole,
+  };
+
+  const workspaceActions: WorkspaceSharedActions = {
+    onToggleTheme: handleToggleTheme,
+    onOpenCommandPalette: () => setGlobalPaletteOpen(true),
+    onSignInGoogle: handleSignInGoogle,
+    onSignOut: handleSignOut,
+    onOpenFile: (fileId, mode = 'split') => {
+      setSharedScene(null);
+      setUrlViewMode(false);
+      setFocusElementId(null);
+      setActiveSceneId(fileId);
+      setEditorInitialMode('default');
+      setEditorRouteMode(mode);
+      navigateToView('app-file-editor', {
+        sceneId: fileId,
+        resourceId: fileId,
+        editorMode: mode,
+      });
+    },
+    onCreateDocumentFile: (options) => {
+      const targetFolder = options?.folderId || folders[0]?.id || 'folder_arch';
+      const createdTitle = options?.title || 'Untitled Technical RFC';
+      const complexityMode = subAppToComplexityMode('architect');
+      const preset = MODE_AESTHETIC_PRESETS[complexityMode];
+      const modeSpec = appTheme === 'dark' ? preset.dark : preset.light;
+      const newScene: SceneDocument = {
+        id: `scene_doc_${Date.now()}`,
+        appType: 'architect',
+        title: createdTitle,
+        folderId: targetFolder,
+        tags: ['Technical Doc', 'Architect'],
+        updatedAt: new Date().toISOString(),
+        isFavorite: false,
+        author: firebaseUser?.displayName || 'Guest Creator',
+        collaboratorsCount: 1,
+        elements: [],
+        proposalMarkdown: `# ${createdTitle}\n\n## Overview\nDescribe the system goals, constraints, and key architectural decisions here.\n\n## Architecture\nType \`/\` to insert diagrams, tables, callouts, or Figure embeds.\n`,
+        comments: [],
+        appState: {
+          viewBackgroundColor: modeSpec.canvasBg,
+          zoom: 1,
+          scrollX: 0,
+          scrollY: 0,
+          gridSize: 20,
+          gridStyle: modeSpec.gridStyle,
+          theme: appTheme,
+          zenModeEnabled: false,
+          viewModeEnabled: false,
+          complexityMode,
+          snapToPort: true,
+          roughBowing: 0,
+          hachureGap: 5,
+        },
+      };
+      setSharedScene(null);
+      setUrlViewMode(false);
+      setFocusElementId(null);
+      setScenes((prev) => [newScene, ...prev]);
+      if (options?.projectId) {
+        setProjectSpaces((prev) =>
+          prev.map((p) =>
+            p.id === options.projectId
+              ? { ...p, boardIds: Array.from(new Set([newScene.id, ...p.boardIds])) }
+              : p
+          )
+        );
+      }
+      setActiveSceneId(newScene.id);
+      setEditorInitialMode('default');
+      setEditorRouteMode('split');
+      navigateToView('app-file-editor', {
+        sceneId: newScene.id,
+        resourceId: newScene.id,
+        editorMode: 'split',
+      });
+    },
+    onCreateDiagramFile: (options) => {
+      const targetFolder = options?.folderId || folders[0]?.id || 'folder_arch';
+      const appType = options?.appType || 'architect';
+      const title = options?.title || 'Untitled Architecture Diagram';
+      const complexityMode = subAppToComplexityMode(appType);
+      const preset = MODE_AESTHETIC_PRESETS[complexityMode];
+      const modeSpec = appTheme === 'dark' ? preset.dark : preset.light;
+      const newScene: SceneDocument = {
+        id: `scene_diag_${Date.now()}`,
+        appType,
+        title,
+        folderId: targetFolder,
+        tags: ['Diagram', SUB_APP_DEFINITIONS[appType].name],
+        updatedAt: new Date().toISOString(),
+        isFavorite: false,
+        author: firebaseUser?.displayName || 'Guest Creator',
+        collaboratorsCount: 1,
+        elements: createTemplateSceneElements(options?.template || 'architecture'),
+        comments: [],
+        appState: {
+          viewBackgroundColor: modeSpec.canvasBg,
+          zoom: 1,
+          scrollX: 0,
+          scrollY: 0,
+          gridSize: 20,
+          gridStyle: modeSpec.gridStyle,
+          theme: appTheme,
+          zenModeEnabled: false,
+          viewModeEnabled: false,
+          complexityMode,
+          snapToPort: appType === 'architect',
+          roughBowing: appType === 'sketch' ? 1 : 0,
+          hachureGap: 5,
+        },
+      };
+      setSharedScene(null);
+      setUrlViewMode(false);
+      setFocusElementId(null);
+      setScenes((prev) => [newScene, ...prev]);
+      if (options?.projectId) {
+        setProjectSpaces((prev) =>
+          prev.map((p) =>
+            p.id === options.projectId
+              ? { ...p, boardIds: Array.from(new Set([newScene.id, ...p.boardIds])) }
+              : p
+          )
+        );
+      }
+      setActiveSceneId(newScene.id);
+      setEditorInitialMode('default');
+      setEditorRouteMode('canvas');
+      navigateToView('app-file-editor', {
+        sceneId: newScene.id,
+        resourceId: newScene.id,
+        editorMode: 'canvas',
+      });
+    },
+    onCreateSubAppFile: (app, initialMode) => {
+      handleCreateSubAppScene(app, initialMode);
+    },
+    onOpenNewCanvasModal: handleOpenNewCanvasModal,
+    onUpdateScene: handleUpdateScene,
+    onRenameScene: handleRenameScene,
+    onDuplicateScene: handleDuplicateScene,
+    onMoveSceneToFolder: handleMoveSceneToFolder,
+    onToggleFavorite: handleToggleFavorite,
+    onArchiveScene: handleArchiveScene,
+    onTrashScene: handleTrashScene,
+    onDeletePermanent: handleDeletePermanent,
+    onEmptyTrash: handleEmptyTrash,
+    onUpdateSceneShare: handleUpdateSceneShare,
+    onUpdateSceneTags: handleUpdateSceneTags,
+    onCreateFolder: handleCreateFolder,
+    onRenameFolder: handleRenameFolder,
+    onDeleteFolder: handleDeleteFolder,
+    onUpdateFolderContext: handleUpdateFolderContext,
+    onUpdateProjectSpaces: setProjectSpaces,
+    onCreateCanvasFromTemplate: handleCreateCanvasFromTemplate,
+    onSaveCustomTemplate: (input) =>
+      handleSaveCustomTemplate({
+        ...input,
+        gridStyle: input.gridStyle ?? 'dots',
+      }),
+    onDeleteCustomTemplate: handleDeleteCustomTemplate,
+    onInsertLibraryToScene: (lib, target = 'new') => {
+      if (target === 'active' && activeScene) {
+        handleUpdateScene({
+          ...activeScene,
+          elements: sanitizeSceneElements([...(activeScene.elements || []), ...(lib.elements || [])]),
+          updatedAt: new Date().toISOString(),
+        });
+        workspaceActions.onOpenFile(activeScene.id, 'canvas');
+        return;
+      }
+      handleInsertLibraryToNewScene(lib);
+    },
+    onImportLibraries: handleImportLibraries,
+    onInstallCommunityPack: handleInstallCommunityPack,
+    onRemoveCommunityPack: handleRemoveCommunityPack,
+    onUpdateAiSessions: handleUpdateAiSessions,
+    onSaveStyle: handleSaveStyle,
+    onApplyStyleToWorkspace: handleApplyStyleToWorkspace,
+    onChangeAiSpeedProfile: handleChangeAiSpeedProfile,
+    onChangeMemoryEntries: handleChangeMemoryEntries,
+    onChangeWorkspacePlan: handleChangeWorkspacePlan,
+    onInviteMember: handleInviteMember,
+    onUpdateMemberRole: handleUpdateMemberRole,
+    onRemoveMember: handleRemoveMember,
+    onUpdatePolicies: handleUpdatePolicies,
+    onDownloadFullVaultBackup: handleDownloadFullVaultBackup,
+    onImportFullVaultBackup: handleImportFullVaultBackup,
+    onImportBoardScene: handleImportBoardScene,
+  };
+
+  if (isAppWorkspaceView(activeView) && activeView !== 'app-file-editor') {
+    return (
+      <>
+        <Suspense fallback={<StudioSuspenseFallback label="Calque Workspace" />}>
+          {activeView === 'app-home' && (
+            <WorkspaceHomePage router={workspaceRouter} data={workspaceData} actions={workspaceActions} />
+          )}
+          {(activeView === 'app-files' || activeView === 'app-folder-detail') && (
+            <WorkspaceFilesPage router={workspaceRouter} data={workspaceData} actions={workspaceActions} />
+          )}
+          {(activeView === 'app-projects' || activeView === 'app-project-detail') && (
+            <WorkspaceProjectsPage router={workspaceRouter} data={workspaceData} actions={workspaceActions} />
+          )}
+          {activeView === 'app-ai' && (
+            <WorkspaceAiPage router={workspaceRouter} data={workspaceData} actions={workspaceActions} />
+          )}
+          {activeView === 'app-templates' && (
+            <WorkspaceTemplatesPage router={workspaceRouter} data={workspaceData} actions={workspaceActions} />
+          )}
+          {activeView === 'app-library' && (
+            <WorkspaceLibraryPage router={workspaceRouter} data={workspaceData} actions={workspaceActions} />
+          )}
+          {activeView === 'app-styles' && (
+            <WorkspaceStylesPage router={workspaceRouter} data={workspaceData} actions={workspaceActions} />
+          )}
+          {activeView === 'app-integrations' && (
+            <WorkspaceIntegrationsPage router={workspaceRouter} data={workspaceData} actions={workspaceActions} />
+          )}
+          {activeView === 'app-settings' && (
+            <WorkspaceSettingsPage router={workspaceRouter} data={workspaceData} actions={workspaceActions} />
+          )}
+        </Suspense>
+        {quickStartModal.open && (
+          <Suspense fallback={null}>
+            <NewCanvasTemplateModal
+              open={quickStartModal.open}
+              theme={appTheme}
+              folders={folders}
+              defaultFolderId={quickStartModal.folderId || folders[0]?.id || 'folder_arch'}
+              initialCategory={quickStartModal.initialCategory}
+              initialMode="create"
+              canInsertIntoActive={false}
+              activeSceneTitle={activeScene.title}
+              activeSceneElements={activeScene.elements}
+              activeSceneGridStyle={activeScene.appState.gridStyle}
+              customTemplates={customTemplates}
+              onSaveCustomTemplate={handleSaveCustomTemplate}
+              onDeleteCustomTemplate={handleDeleteCustomTemplate}
+              onClose={() => setQuickStartModal((prev) => ({ ...prev, open: false }))}
+              onCreateCanvas={handleCreateCanvasFromTemplate}
+              onInsertTemplate={handleInsertTemplateIntoActive}
+              onCreatePageFromTemplate={handleCreatePageFromTemplate}
+              onCreateFromMermaid={handleCreateFromMermaid}
+              onInsertFromMermaid={handleInsertFromMermaid}
+            />
+          </Suspense>
+        )}
+        <OfflineIndicator />
+        {globalPaletteAndSuiteOverlays}
+      </>
+    );
+  }
+
+  if (activeView === 'editor' || activeView === 'app-file-editor') {
     const activeSubApp = resolveSceneSubApp(activeScene);
+    const mappedArchLayoutMode =
+      activeView === 'app-file-editor'
+        ? editorRouteMode === 'document'
+          ? 'doc'
+          : editorRouteMode === 'canvas'
+          ? 'canvas'
+          : 'split'
+        : undefined;
     if (activeSubApp === 'plan') {
       return (
         <>
@@ -3937,7 +4468,11 @@ function AppShell() {
             setSharedScene(null);
             setUrlViewMode(false);
             setFocusElementId(null);
-            navigateToView('workspace', { workspaceLens: activeSub });
+            if (activeView === 'app-file-editor') {
+              navigateToView('app-home');
+            } else {
+              navigateToView('workspace', { workspaceLens: activeSub });
+            }
           }}
           onBackToMarketing={() => {
             const activeSub = resolveSceneSubApp(activeScene);
@@ -3986,6 +4521,11 @@ function AppShell() {
               void saveCloudScene(workspaceId, firebaseUser.uid, nextScene, true);
             }
           }}
+          initialArchLayoutMode={mappedArchLayoutMode}
+          workspaceFolders={folders}
+          workspaceProjects={projectSpaces}
+          activeStyle={activeWorkspaceStyle}
+          onOpenAiSettings={() => navigateToView('app-settings', { settingsTab: 'ai' })}
         />
         <Suspense fallback={null}>
           <StudioStyleDrawer

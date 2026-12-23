@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { SceneDocument } from '../../types/excalidraw';
 import {
   ATLAS_BRANCH_COLORS,
@@ -19,9 +19,17 @@ import {
   formatStructuredSlaMetric,
   sanitizeSafeHttpUrl,
 } from '../../utils/atlasEngine';
-import { IconCheck, IconClose, IconPlus, IconSpark, IconTrash } from '../icons/VelumIcons';
+import {
+  IconCheck,
+  IconChevronDown,
+  IconClose,
+  IconPlus,
+  IconSpark,
+  IconTrash,
+} from '../icons/VelumIcons';
 import { CalqueCheckbox } from '../ui/VelumPrimitives';
 import { playTactileSound } from '../../utils/tactileSound';
+import { nodeHasSreMetadata, shouldAutoExpandSreSection } from './atlasUiUtils';
 
 interface AtlasNodeSidecarProps {
   state: AtlasState;
@@ -75,6 +83,13 @@ export function AtlasNodeSidecar({
   const [relTargetId, setRelTargetId] = useState('');
   const [relLabel, setRelLabel] = useState('Supports');
   const [notePreviewMode, setNotePreviewMode] = useState(false);
+  const [sreOpen, setSreOpen] = useState(() => shouldAutoExpandSreSection(state.viewMode, node));
+
+  useEffect(() => {
+    setSreOpen(shouldAutoExpandSreSection(state.viewMode, node));
+    // Re-evaluate default disclosure only when switching selected node or view mode
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [node?.id, state.viewMode]);
 
   const outgoingWikiLinks = useMemo(
     () => (node ? extractWikiLinksFromMarkdown(node.notesMarkdown) : []),
@@ -84,6 +99,9 @@ export function AtlasNodeSidecar({
   if (!node) {
     return null;
   }
+
+  const hasSreData = nodeHasSreMetadata(node);
+  const readinessSummary = computeServiceReadinessScore(node);
 
   const isRoot = node.id === state.rootId;
   const isFocused = state.focusBranchId === node.id;
@@ -174,7 +192,7 @@ export function AtlasNodeSidecar({
     >
       {/* Sidecar Header */}
       <div className="px-4 py-2.5 border-b border-[var(--velum-border)] flex items-center justify-between gap-2">
-        <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+        <span className="text-[12px] font-semibold text-[var(--velum-ink)]">
           {isRoot ? 'Root Map Node' : node.floating ? 'Floating Topic' : 'Branch Sidecar'}
         </span>
         <div className="flex items-center gap-1">
@@ -245,8 +263,8 @@ export function AtlasNodeSidecar({
       <div className="flex-1 overflow-y-auto velum-thin-scroll p-4 space-y-4 text-[12.5px]">
         {/* Node Title */}
         <label className="block space-y-1">
-          <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
-            Topic / Service Title
+          <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
+            {state.viewMode === 'topology' ? 'Service title' : 'Topic title'}
           </span>
           <input
             type="text"
@@ -262,18 +280,18 @@ export function AtlasNodeSidecar({
           <button
             type="button"
             onClick={() => onAddChild(node.id)}
-            className="calque-btn-secondary !h-8"
+            className="calque-btn-secondary !h-8 gap-1.5"
           >
             <IconPlus size={12} />
-            <span>Add Child</span>
+            <span>Add child</span>
           </button>
           <button
             type="button"
             data-testid="atlas-sidecar-ai-expand-btn"
             onClick={() => onExpandWithAi(node.id)}
-            className="calque-btn-secondary !h-8 !bg-[var(--velum-surface-muted)]"
+            className="calque-btn-secondary !h-8 gap-1.5 !bg-[var(--velum-surface-muted)]"
           >
-            <IconSpark size={12} className="text-[var(--velum-accent-brand)]" />
+            <IconSpark size={12} className="text-[var(--velum-accent-brand)] shrink-0" />
             <span>AI Expand</span>
           </button>
         </div>
@@ -281,7 +299,7 @@ export function AtlasNodeSidecar({
         {/* Owner, Priority, Status & Timeframe */}
         <div className="grid grid-cols-2 gap-2.5">
           <label className="block space-y-1">
-            <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+            <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
               Owner / Team
             </span>
             <input
@@ -292,7 +310,7 @@ export function AtlasNodeSidecar({
             />
           </label>
           <label className="block space-y-1">
-            <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+            <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
               Status
             </span>
             <select
@@ -310,7 +328,7 @@ export function AtlasNodeSidecar({
             </select>
           </label>
           <label className="block space-y-1">
-            <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+            <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
               Priority
             </span>
             <select
@@ -331,7 +349,7 @@ export function AtlasNodeSidecar({
             </select>
           </label>
           <label className="block space-y-1">
-            <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+            <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
               Timeframe
             </span>
             <input
@@ -344,44 +362,70 @@ export function AtlasNodeSidecar({
           </label>
         </div>
 
-        {/* Service Catalog & SRE Runbook Drawer */}
+        {/* Service Catalog & SRE Runbook Drawer (auto-expanded in Topology view or when SRE metadata exists) */}
         <div
           data-testid="atlas-service-runbook-drawer"
-          className="space-y-2.5 pt-3 border-t border-[var(--velum-border)]"
+          className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/35 overflow-hidden"
         >
-          <div className="flex items-center justify-between">
-            <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-secondary)] font-semibold">
-              Service Catalog &amp; SRE Runbook
-            </span>
-            {node.slaMetric ? (
-              <button
-                type="button"
-                onClick={() => onUpdateNode(node.id, { slaMetric: undefined })}
-                className="font-mono text-[11px] underline text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
-              >
-                Detach SLA
-              </button>
-            ) : (
-              <button
-                type="button"
-                data-testid="atlas-sidecar-attach-sla-btn"
-                onClick={() =>
-                  onUpdateNode(node.id, {
-                    slaMetric: 'p99: 42ms · 99.99%',
-                    serviceTier: node.serviceTier || 'Tier-1',
-                    healthStatus: node.healthStatus || 'healthy',
-                  })
-                }
-                className="font-mono text-[11px] underline text-[var(--velum-pine)] cursor-pointer"
-              >
-                + Attach SLA Pill
-              </button>
+          <div className="flex items-center justify-between gap-2 px-2.5 py-2">
+            <button
+              type="button"
+              data-testid="atlas-sre-section-toggle"
+              aria-expanded={sreOpen}
+              onClick={() => setSreOpen((v) => !v)}
+              className="flex items-center gap-1.5 min-w-0 flex-1 text-left cursor-pointer"
+            >
+              <IconChevronDown
+                size={12}
+                className={`shrink-0 text-[var(--velum-ink-muted)] transition-transform ${
+                  sreOpen ? 'rotate-0' : '-rotate-90'
+                }`}
+              />
+              <span className="text-[11.5px] font-semibold text-[var(--velum-ink-secondary)] truncate">
+                Service catalog &amp; SRE
+              </span>
+              {!sreOpen && (
+                <span className="ml-auto font-mono text-[10.5px] text-[var(--velum-ink-muted)] shrink-0 tabular-nums">
+                  {hasSreData
+                    ? `${node.serviceTier || `${readinessSummary.scorePct}%`}`
+                    : 'Optional'}
+                </span>
+              )}
+            </button>
+            {sreOpen && (
+              node.slaMetric ? (
+                <button
+                  type="button"
+                  onClick={() => onUpdateNode(node.id, { slaMetric: undefined })}
+                  className="font-mono text-[10.5px] underline text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer shrink-0"
+                >
+                  Detach SLA
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  data-testid="atlas-sidecar-attach-sla-btn"
+                  onClick={() =>
+                    onUpdateNode(node.id, {
+                      slaMetric: 'p99: 42ms · 99.99%',
+                      serviceTier: node.serviceTier || 'Tier-1',
+                      healthStatus: node.healthStatus || 'healthy',
+                    })
+                  }
+                  className="font-mono text-[10.5px] underline text-[var(--velum-accent-ink)] cursor-pointer shrink-0"
+                >
+                  + Attach SLA
+                </button>
+              )
             )}
           </div>
 
+          {sreOpen && (
+          <div className="px-2.5 pb-2.5 pt-1 space-y-2.5 border-t border-[var(--velum-border)]/70">
+
           <div className="grid grid-cols-2 gap-2">
             <label className="block space-y-1">
-              <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+              <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                 Service Tier
               </span>
               <select
@@ -402,7 +446,7 @@ export function AtlasNodeSidecar({
             </label>
 
             <label className="block space-y-1">
-              <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+              <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                 Language / Tech
               </span>
               <select
@@ -425,7 +469,7 @@ export function AtlasNodeSidecar({
             </label>
 
             <label className="block space-y-1">
-              <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+              <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                 Cloud Provider
               </span>
               <select
@@ -446,7 +490,7 @@ export function AtlasNodeSidecar({
             </label>
 
             <label className="block space-y-1">
-              <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+              <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                 Health Aura
               </span>
               <select
@@ -508,7 +552,7 @@ export function AtlasNodeSidecar({
                   className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-2.5 space-y-1.5"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                    <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                       Production Readiness
                     </span>
                     <span
@@ -554,7 +598,7 @@ export function AtlasNodeSidecar({
 
                 <div className="grid grid-cols-2 gap-2">
                   <label className="block space-y-1">
-                    <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                    <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                       Observed p99 (ms)
                     </span>
                     <input
@@ -574,7 +618,7 @@ export function AtlasNodeSidecar({
                   </label>
 
                   <label className="block space-y-1">
-                    <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                    <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                       Target SLO p99 (ms)
                     </span>
                     <input
@@ -594,7 +638,7 @@ export function AtlasNodeSidecar({
                   </label>
 
                   <label className="block space-y-1">
-                    <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                    <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                       Availability (%)
                     </span>
                     <input
@@ -616,7 +660,7 @@ export function AtlasNodeSidecar({
                   </label>
 
                   <label className="block space-y-1">
-                    <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                    <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                       Target Uptime (%)
                     </span>
                     <input
@@ -640,7 +684,7 @@ export function AtlasNodeSidecar({
 
                 <div className="grid grid-cols-2 gap-2">
                   <label className="block space-y-1">
-                    <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                    <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                       SLA Metric Pill
                     </span>
                     <input
@@ -656,7 +700,7 @@ export function AtlasNodeSidecar({
                   </label>
 
                   <label className="block space-y-1">
-                    <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                    <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                       VPC Boundary
                     </span>
                     <input
@@ -672,7 +716,7 @@ export function AtlasNodeSidecar({
                   </label>
 
                   <label className="block space-y-1">
-                    <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                    <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                       Environment
                     </span>
                     <select
@@ -690,7 +734,7 @@ export function AtlasNodeSidecar({
                   </label>
 
                   <label className="block space-y-1">
-                    <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                    <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                       Est. Cost ($/mo)
                     </span>
                     <input
@@ -711,7 +755,7 @@ export function AtlasNodeSidecar({
 
                 <div className="space-y-1.5">
                   <label className="block space-y-1">
-                    <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                    <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                       Runbook URL
                     </span>
                     <div className="flex items-center gap-1.5">
@@ -749,7 +793,7 @@ export function AtlasNodeSidecar({
 
                   <div className="grid grid-cols-2 gap-2">
                     <label className="block space-y-1">
-                      <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                      <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                         On-Call Rotation
                       </span>
                       <input
@@ -764,7 +808,7 @@ export function AtlasNodeSidecar({
                       />
                     </label>
                     <label className="block space-y-1">
-                      <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                      <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                         Git Repo URL
                       </span>
                       <div className="flex items-center gap-1">
@@ -829,6 +873,8 @@ export function AtlasNodeSidecar({
                 </button>
               )}
             </div>
+          )}
+          </div>
           )}
         </div>
 
@@ -897,7 +943,7 @@ export function AtlasNodeSidecar({
         {/* Rich Markdown Note + WikiLinks */}
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
-            <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+            <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
               Markdown Note (Supports [[WikiLinks]])
             </span>
             <button
@@ -961,7 +1007,7 @@ export function AtlasNodeSidecar({
             data-testid="atlas-incoming-backlinks"
             className="space-y-1.5 pt-3 border-t border-[var(--velum-border)]"
           >
-            <div className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+            <div className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
               Incoming Backlinks ({incomingBacklinks.length})
             </div>
             <div className="space-y-1">
@@ -992,7 +1038,7 @@ export function AtlasNodeSidecar({
 
         {/* Source Quote Excerpts */}
         <div className="space-y-2 pt-3 border-t border-[var(--velum-border)]">
-          <div className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+          <div className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
             Source Excerpts ({(node.excerpts || []).length})
           </div>
           {(node.excerpts || []).map((ex) => (
@@ -1048,7 +1094,7 @@ export function AtlasNodeSidecar({
         {/* Cross-Branch Relation Arc Creator */}
         {otherNodes.length > 0 && (
           <div className="space-y-1.5 pt-3 border-t border-[var(--velum-border)]">
-            <div className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+            <div className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
               Cross-Branch Relationship Arc
             </div>
             <div className="flex items-center gap-1.5">
@@ -1087,7 +1133,7 @@ export function AtlasNodeSidecar({
 
         {/* Tags */}
         <div className="space-y-2 pt-3 border-t border-[var(--velum-border)]">
-          <div className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+          <div className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
             Tags ({node.tags.length})
           </div>
           {node.tags.length > 0 && (
@@ -1128,7 +1174,7 @@ export function AtlasNodeSidecar({
 
         {/* Checklist */}
         <div className="space-y-2 pt-3 border-t border-[var(--velum-border)]">
-          <div className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+          <div className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
             Action Checklist ({node.checklist.filter((c) => c.done).length}/{node.checklist.length})
           </div>
           <div className="space-y-1.5">
@@ -1172,7 +1218,7 @@ export function AtlasNodeSidecar({
 
         {/* Pros & Cons */}
         <div className="space-y-2.5 pt-3 border-t border-[var(--velum-border)]">
-          <div className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+          <div className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
             Decision Pros &amp; Cons
           </div>
           <div className="space-y-1">
@@ -1247,7 +1293,7 @@ export function AtlasNodeSidecar({
         {/* Cross-Board Backlinks */}
         {linkableScenes.length > 0 && (
           <div className="space-y-2 pt-3 border-t border-[var(--velum-border)]">
-            <div className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+            <div className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
               Calque Board Backlinks ({node.backlinkSceneIds.length})
             </div>
             <div className="space-y-1 max-h-32 overflow-y-auto velum-thin-scroll">

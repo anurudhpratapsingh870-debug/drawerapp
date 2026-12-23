@@ -20,18 +20,18 @@ export function TableCsvModal({
     <div
       data-testid="table-csv-modal"
       onClick={onClose}
-      className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-3 sm:p-4"
+      className="fixed inset-0 z-50 oc-command-overlay flex items-center justify-center p-3 sm:p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg max-h-[90dvh] overflow-y-auto velum-thin-scroll rounded-[14px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-2xl text-[#000000] dark:text-[#ffffff] p-6 space-y-4 velum-animate-in"
+        className="w-full max-w-lg max-h-[90dvh] overflow-y-auto velum-thin-scroll oc-floating-paper !rounded-[20px] shadow-[0_18px_48px_rgba(0,0,0,0.22)] text-[var(--velum-ink)] p-6 space-y-4 velum-animate-in"
       >
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="font-display text-[17px] font-semibold tracking-[-0.02em]">
               {mode === 'csv-table' ? 'Import Rich CSV Table' : 'Table & list to spatial canvas'}
             </h2>
-            <p className="text-xs text-[#000000]/65 dark:text-white/65 mt-0.5">
+            <p className="text-xs text-[var(--velum-ink-muted)] mt-0.5">
               {mode === 'csv-table'
                 ? 'Paste comma-separated or tab-separated rows to create or update an interactive table widget.'
                 : 'Paste pipe-separated rows, CSV data, or bullet items to generate aligned canvas cards.'}
@@ -41,7 +41,7 @@ export function TableCsvModal({
             type="button"
             aria-label="Close Table Modal"
             onClick={onClose}
-            className="w-7 h-7 rounded-[6px] bg-[#f7f7f5] dark:bg-[#1f1f23] flex items-center justify-center text-[#000000] dark:text-[#ffffff] hover:bg-[#e6e6e6] dark:hover:bg-[#2a2a2e] transition-colors cursor-pointer shrink-0"
+            className="w-7.5 h-7.5 rounded-full bg-[var(--velum-surface-muted)] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] transition-colors cursor-pointer shrink-0"
           >
             <IconClose className="w-4 h-4" />
           </button>
@@ -51,14 +51,14 @@ export function TableCsvModal({
           rows={5}
           value={value}
           onChange={(e) => onChangeValue(e.target.value)}
-          className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#0a0a0b] p-3 font-mono text-xs text-[#000000] dark:text-[#ffffff] focus:outline-none focus:border-[#000000] dark:focus:border-[#ffffff] focus:ring-2 focus:ring-black/8 transition-colors"
+          className="w-full rounded-[14px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 dark:bg-[#17191d] p-3.5 font-mono text-xs text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)] focus:bg-[var(--velum-surface)] transition-colors"
           placeholder="Header 1,Header 2,Header 3..."
         />
         <div className="flex justify-end gap-2">
           <button
             type="button"
             onClick={onClose}
-            className="h-8 px-3.5 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-xs font-medium text-[#000000] dark:text-[#ffffff] transition-colors cursor-pointer"
+            className="h-8.5 px-4 rounded-full border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-xs font-medium text-[var(--velum-ink-secondary)] transition-colors cursor-pointer"
           >
             Cancel
           </button>
@@ -66,7 +66,7 @@ export function TableCsvModal({
             type="button"
             data-testid="table-csv-insert-btn"
             onClick={onInsert}
-            className="h-8 px-4 rounded-[6px] bg-[#000000] hover:bg-[#1a1a1a] dark:bg-[#ffffff] dark:hover:bg-[#e6e6e6] text-[#ffffff] dark:text-[#000000] text-xs font-medium transition-all active:scale-[0.97] cursor-pointer"
+            className="h-8.5 px-4.5 rounded-full bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-xs font-semibold transition-all active:scale-[0.97] cursor-pointer"
           >
             {mode === 'csv-table' ? 'Insert Rich Table' : 'Insert on canvas'}
           </button>

@@ -115,12 +115,11 @@ export function SchemaExportModal({
         onClick={(e) => e.stopPropagation()}
         style={{
           width: 'min(560px, 100%)',
-          borderRadius: 12,
           boxShadow: 'var(--shadow-popover)',
         }}
-        className="oc-command-dialog oc-floating-paper overflow-hidden text-[var(--text-primary)]"
+        className="oc-command-dialog oc-floating-paper !rounded-[20px] overflow-hidden text-[var(--text-primary)]"
       >
-        <div className="px-5 py-3.5 border-b border-[var(--border-hairline)] flex items-center justify-between">
+        <div className="px-5 py-4 border-b border-[var(--border-hairline)] flex items-center justify-between">
           <div>
             <h2 className="text-[15px] font-semibold leading-tight">Export Diagram</h2>
             <p className="text-[11.5px] text-[var(--text-muted)] mt-0.5">{boardTitle || 'Schema Diagram'}</p>
@@ -128,7 +127,7 @@ export function SchemaExportModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-2 h-7 rounded-[5px] text-[12px] text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+            className="px-3 h-7 rounded-full text-[12px] text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer transition-colors"
           >
             Close
           </button>
@@ -137,7 +136,7 @@ export function SchemaExportModal({
         <div className="p-5 space-y-4">
           {/* Live Preview with Transparency Checkerboard */}
           <div
-            className={`h-36 rounded-[8px] border border-[var(--border-hairline)] flex items-center justify-center relative overflow-hidden ${
+            className={`h-36 rounded-[14px] border border-[var(--border-hairline)] flex items-center justify-center relative overflow-hidden ${
               bgMode === 'transparent' ? 'er-checkerboard' : ''
             }`}
             style={{
@@ -145,8 +144,8 @@ export function SchemaExportModal({
                 bgMode === 'transparent'
                   ? undefined
                   : exportTheme === 'dark'
-                  ? '#0F1013'
-                  : '#FCFBF9',
+                  ? '#17191d'
+                  : '#f8f7f4',
               backgroundImage:
                 bgMode === 'grid'
                   ? `radial-gradient(${exportTheme === 'dark' ? '#2A2F38' : '#E0DED9'} 1px, transparent 1px)`
@@ -155,13 +154,13 @@ export function SchemaExportModal({
             }}
           >
             <div className="flex items-center gap-4">
-              <div className={`px-3.5 py-2 rounded-[6px] border text-[11.5px] font-medium ${exportTheme === 'dark' ? 'bg-[#1A1D24] border-[#3898EC] text-[#ECEEF2]' : 'bg-white border-[#2866DF] text-[#242424]'}`}>
+              <div className={`px-3.5 py-2 rounded-[10px] border text-[11.5px] font-medium ${exportTheme === 'dark' ? 'bg-[#20232b] border-[#3898EC] text-[#ECEEF2]' : 'bg-white border-[#2866DF] text-[#242424]'}`}>
                 API Gateway
               </div>
               <span className={`text-[11px] font-mono ${exportTheme === 'dark' ? 'text-[#989DA8]' : 'text-[#666666]'}`}>
                 ──▶
               </span>
-              <div className={`px-3.5 py-2 rounded-[6px] border text-[11.5px] font-medium ${exportTheme === 'dark' ? 'bg-[#1A1D24] border-[#4A505E] text-[#ECEEF2]' : 'bg-white border-[#D0D0D0] text-[#242424]'}`}>
+              <div className={`px-3.5 py-2 rounded-[10px] border text-[11.5px] font-medium ${exportTheme === 'dark' ? 'bg-[#20232b] border-[#4A505E] text-[#ECEEF2]' : 'bg-white border-[#D0D0D0] text-[#242424]'}`}>
                 Database
               </div>
             </div>
@@ -179,7 +178,7 @@ export function SchemaExportModal({
                   key={opt.id}
                   type="button"
                   onClick={() => setFormat(opt.id)}
-                  className={`h-8.5 px-2.5 rounded-[5px] border text-[11.5px] font-medium flex items-center justify-between cursor-pointer transition-colors ${
+                  className={`h-8.5 px-3 rounded-[10px] border text-[11.5px] font-medium flex items-center justify-between cursor-pointer transition-colors ${
                     opt.id === 'markdown' ? 'col-span-2' : ''
                   } ${
                     format === opt.id
@@ -202,13 +201,13 @@ export function SchemaExportModal({
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <div className="text-[11.5px] font-medium text-[var(--text-variant)]">Background</div>
-              <div className="flex p-0.5 rounded-[5px] bg-[var(--bg-subtle)]">
+              <div className="flex p-0.5 rounded-full bg-[var(--bg-subtle)]">
                 {(['solid', 'transparent', 'grid'] as const).map((m) => (
                   <button
                     key={m}
                     type="button"
                     onClick={() => setBgMode(m)}
-                    className={`flex-1 h-7 rounded-[3px] text-[11px] font-medium capitalize cursor-pointer ${
+                    className={`flex-1 h-7 rounded-full text-[11px] font-medium capitalize cursor-pointer transition-colors ${
                       bgMode === m ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs' : 'text-[var(--text-muted)]'
                     }`}
                   >
@@ -219,13 +218,13 @@ export function SchemaExportModal({
             </div>
             <div className="space-y-1.5">
               <div className="text-[11.5px] font-medium text-[var(--text-variant)]">Diagram Theme</div>
-              <div className="flex p-0.5 rounded-[5px] bg-[var(--bg-subtle)]">
+              <div className="flex p-0.5 rounded-full bg-[var(--bg-subtle)]">
                 {(['light', 'dark'] as const).map((t) => (
                   <button
                     key={t}
                     type="button"
                     onClick={() => setExportTheme(t)}
-                    className={`flex-1 h-7 rounded-[3px] text-[11px] font-medium capitalize cursor-pointer ${
+                    className={`flex-1 h-7 rounded-full text-[11px] font-medium capitalize cursor-pointer transition-colors ${
                       exportTheme === t ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs' : 'text-[var(--text-muted)]'
                     }`}
                   >
@@ -236,15 +235,15 @@ export function SchemaExportModal({
             </div>
           </div>
 
-          {error && <div className="text-[12px] text-[#EC2C40] bg-[#EC2C4012] px-3 py-2 rounded-[5px]">{error}</div>}
-          {doneMsg && <div className="text-[12px] text-[var(--accent-green)] bg-[var(--accent-green-soft)] px-3 py-2 rounded-[5px]">{doneMsg}</div>}
+          {error && <div className="text-[12px] text-[#EC2C40] bg-[#EC2C4012] px-3 py-2 rounded-[10px]">{error}</div>}
+          {doneMsg && <div className="text-[12px] text-[var(--accent-green)] bg-[var(--accent-green-soft)] px-3 py-2 rounded-[10px]">{doneMsg}</div>}
         </div>
 
-        <div className="px-5 py-3 border-t border-[var(--border-hairline)] bg-[var(--bg-surface-low)] flex items-center justify-end gap-2">
+        <div className="px-5 py-3.5 border-t border-[var(--border-hairline)] bg-[var(--bg-surface-low)] flex items-center justify-end gap-2">
           <button
             type="button"
             onClick={onClose}
-            className="h-8 px-3 rounded-[8px] border border-[var(--border-default)] text-[12.5px] font-medium hover:bg-[var(--bg-subtle)] cursor-pointer"
+            className="h-8 px-3.5 rounded-full border border-[var(--border-default)] text-[12.5px] font-medium hover:bg-[var(--bg-subtle)] cursor-pointer transition-colors"
           >
             Cancel
           </button>
@@ -252,7 +251,7 @@ export function SchemaExportModal({
             type="button"
             disabled={loading}
             onClick={handleDownload}
-            className="t-raise oc-btn-push h-8 px-4 rounded-[8px] bg-[var(--bg-inverse)] text-[var(--text-on-inverse)] text-[12.5px] font-medium cursor-pointer disabled:opacity-50"
+            className="t-raise oc-btn-push h-8 px-4 rounded-full bg-[var(--bg-inverse)] text-[var(--text-on-inverse)] text-[12.5px] font-medium cursor-pointer disabled:opacity-50"
           >
             {loading ? 'Exporting...' : `Download .${FORMAT_OPTIONS.find((f) => f.id === format)?.ext}`}
           </button>

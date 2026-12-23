@@ -244,6 +244,10 @@ export function registerStudioAiRoutes(app: Express, deps: StudioAiRoutesDeps): 
         typeof req.body?.workspaceContext === 'string'
           ? req.body.workspaceContext.slice(0, 1800)
           : '';
+      const designSystemContext =
+        typeof req.body?.designSystemContext === 'string'
+          ? req.body.designSystemContext.slice(0, 2400)
+          : '';
       const imageDataUrl =
         typeof req.body?.imageDataUrl === 'string' && req.body.imageDataUrl.startsWith('data:image/')
           ? req.body.imageDataUrl.slice(0, 6_000_000)
@@ -263,10 +267,13 @@ export function registerStudioAiRoutes(app: Express, deps: StudioAiRoutesDeps): 
         const ctxHint = workspaceContext
           ? `\nUse these real entities/labels from the user's workspace (do NOT use lorem ipsum):\n${workspaceContext}\n`
           : '';
+        const dsHint = designSystemContext
+          ? `\nFollow this active DESIGN.md contract strictly (palette, radius, typography, components, and principles):\n${designSystemContext}\n`
+          : '';
         const textInstruction = `Design realistic, cohesive ${preset} product screens for: "${prompt || 'Uploaded UI wireframe sketch'}".
-${screenCountHint}${ctxHint}
-Each screen should include 6 to 12 UI components chosen from: navbar, hero, button, input, card, metric, list, tabs, avatar, modal, sidebar, table, toast, tabbar, icon, custom_html.
-When a bespoke widget (e.g., pricing tier matrix, analytics sparkline, stepper, checkout breakdown, skeleton loader, or interactive card) exceeds standard presets, use type="custom_html" with crisp semantic HTML + inline Tailwind/style using var(--frame-surface), var(--frame-surface-alt), var(--frame-ink), var(--frame-muted), var(--frame-border), var(--frame-accent), var(--frame-accent-text). Never emit <script> tags or inline event handlers.
+${screenCountHint}${ctxHint}${dsHint}
+Each screen should include 6 to 12 UI components chosen from: navbar, hero, button, input, card, metric, list, tabs, avatar, modal, sidebar, table, toast, tabbar, icon, container, custom_html.
+When a bespoke widget (e.g., pricing tier matrix, analytics sparkline, stepper, checkout breakdown, skeleton loader, or interactive card) exceeds standard presets, use type="custom_html" with crisp semantic HTML + inline style using var(--frame-surface), var(--frame-surface-alt), var(--frame-ink), var(--frame-muted), var(--frame-border), var(--frame-accent), var(--frame-accent-text). Never emit <script> tags or inline event handlers.
 Ensure Screen 1 has a clear primary CTA button leading to Screen 2.`;
 
         const inputPayload: unknown = imageDataUrl
@@ -321,6 +328,7 @@ Ensure Screen 1 has a clear primary CTA button leading to Screen 2.`;
                                 'toast',
                                 'tabbar',
                                 'icon',
+                                'container',
                                 'custom_html',
                               ],
                             },
@@ -425,6 +433,10 @@ Ensure Screen 1 has a clear primary CTA button leading to Screen 2.`;
         typeof req.body?.workspaceContext === 'string'
           ? req.body.workspaceContext.slice(0, 1500)
           : '';
+      const designSystemContext =
+        typeof req.body?.designSystemContext === 'string'
+          ? req.body.designSystemContext.slice(0, 2400)
+          : '';
       if (!prompt) {
         res.status(400).json({ ok: false, error: 'Enter a design edit instruction.' });
         return;
@@ -432,11 +444,19 @@ Ensure Screen 1 has a clear primary CTA button leading to Screen 2.`;
 
       try {
         const ctxNote = workspaceContext ? `\nWorkspace context:\n${workspaceContext}\n` : '';
+        const dsNote = designSystemContext
+          ? `\nActive DESIGN.md contract (match palette, typography, radius, and component style):\n${designSystemContext}\n`
+          : '';
+        const nodeTypeEnum = [
+          'navbar', 'hero', 'button', 'input', 'card', 'metric',
+          'list', 'tabs', 'avatar', 'modal', 'sidebar', 'table',
+          'toast', 'tabbar', 'icon', 'container', 'custom_html',
+        ];
         const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
           complexity: 'standard',
           system_instruction:
             'You are an AI-Native Product Design Copilot emitting a minimal, non-destructive JSON patch for Calque Frame. Never delete unrelated nodes. Use type="custom_html" with clean semantic HTML/SVG and CSS variables (var(--frame-surface), var(--frame-surface-alt), var(--frame-ink), var(--frame-muted), var(--frame-border), var(--frame-accent), var(--frame-accent-text)) whenever the user asks for bespoke widgets (pricing cards, charts, steppers, skeletons, date pickers, KPI grids). Never include <script> tags or inline on*= event handlers.',
-          input: `Instruction: "${prompt}"\nTarget artboard: "${targetArtboardId}"\nSelected node: "${selectedNodeId || 'none'}"${ctxNote}\nCurrent artboards:\n${JSON.stringify(artboardsSummary).slice(0, 9000)}`,
+          input: `Instruction: "${prompt}"\nTarget artboard: "${targetArtboardId}"\nSelected node: "${selectedNodeId || 'none'}"${ctxNote}${dsNote}\nCurrent artboards:\n${JSON.stringify(artboardsSummary).slice(0, 9000)}`,
           response_format: {
             type: 'text',
             mime_type: 'application/json',
@@ -450,14 +470,7 @@ Ensure Screen 1 has a clear primary CTA button leading to Screen 2.`;
                   items: {
                     type: 'object',
                     properties: {
-                      type: {
-                        type: 'string',
-                        enum: [
-                          'navbar', 'hero', 'button', 'input', 'card', 'metric',
-                          'list', 'tabs', 'avatar', 'modal', 'sidebar', 'table',
-                          'toast', 'tabbar', 'icon', 'custom_html',
-                        ],
-                      },
+                      type: { type: 'string', enum: nodeTypeEnum },
                       label: { type: 'string' },
                       sublabel: { type: 'string' },
                       variant: { type: 'string', enum: ['primary', 'secondary', 'surface', 'pastel'] },
@@ -475,14 +488,7 @@ Ensure Screen 1 has a clear primary CTA button leading to Screen 2.`;
                     type: 'object',
                     properties: {
                       id: { type: 'string' },
-                      type: {
-                        type: 'string',
-                        enum: [
-                          'navbar', 'hero', 'button', 'input', 'card', 'metric',
-                          'list', 'tabs', 'avatar', 'modal', 'sidebar', 'table',
-                          'toast', 'tabbar', 'icon', 'custom_html',
-                        ],
-                      },
+                      type: { type: 'string', enum: nodeTypeEnum },
                       label: { type: 'string' },
                       sublabel: { type: 'string' },
                       variant: { type: 'string', enum: ['primary', 'secondary', 'surface', 'pastel'] },
@@ -506,14 +512,7 @@ Ensure Screen 1 has a clear primary CTA button leading to Screen 2.`;
                         items: {
                           type: 'object',
                           properties: {
-                            type: {
-                              type: 'string',
-                              enum: [
-                                'navbar', 'hero', 'button', 'input', 'card', 'metric',
-                                'list', 'tabs', 'avatar', 'modal', 'sidebar', 'table',
-                                'toast', 'tabbar', 'icon', 'custom_html',
-                              ],
-                            },
+                            type: { type: 'string', enum: nodeTypeEnum },
                             label: { type: 'string' },
                             sublabel: { type: 'string' },
                             variant: { type: 'string', enum: ['primary', 'secondary', 'surface', 'pastel'] },
@@ -598,6 +597,263 @@ Ensure Screen 1 has a clear primary CTA button leading to Screen 2.`;
         res.status(502).json({
           ok: false,
           error: extractCleanErrorMessage(err, 'Gemini token synthesizer failed.'),
+        });
+      }
+      return;
+    }
+
+    if (action === 'frame-extract-reference') {
+      const imageDataUrl =
+        typeof req.body?.imageDataUrl === 'string' && req.body.imageDataUrl.startsWith('data:image/')
+          ? req.body.imageDataUrl.slice(0, 6_000_000)
+          : '';
+      if (!imageDataUrl && !prompt) {
+        res.status(400).json({
+          ok: false,
+          error: 'Attach a reference UI screenshot or describe the visual direction to extract.',
+        });
+        return;
+      }
+
+      try {
+        const paletteSchema = {
+          type: 'object',
+          properties: {
+            surface: { type: 'string' },
+            surfaceAlt: { type: 'string' },
+            textPrimary: { type: 'string' },
+            textMuted: { type: 'string' },
+            border: { type: 'string' },
+            accent: { type: 'string' },
+            accentText: { type: 'string' },
+          },
+          required: ['surface', 'surfaceAlt', 'textPrimary', 'textMuted', 'border', 'accent', 'accentText'],
+        };
+        const instructionText = `Analyze this visual UI reference${prompt ? ` (notes: "${prompt}")` : ''} and extract a Google Stitch-style DESIGN.md system:
+1. Summary of the visual tone and layout rhythm.
+2. Corner radius scale (4 = sharp precision, 10 = balanced SaaS, 16 = soft rounded).
+3. Density (compact, balanced, spacious).
+4. Font display & body family recommendations (real web-safe / Google font names).
+5. 3 to 5 concise design principles.
+6. Accessible WCAG AA 6-digit hex palettes for light, dark, high-contrast, and warm-editorial modes derived from the reference colors.
+7. An optional starter screen blueprint inspired by the reference structure (6 to 8 nodes, no script tags).`;
+
+        const inputPayload: unknown = imageDataUrl
+          ? (() => {
+              const match = imageDataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+              if (!match) return instructionText;
+              return [
+                { type: 'text', text: instructionText },
+                { type: 'image', mime_type: match[1], data: match[2] },
+              ];
+            })()
+          : instructionText;
+
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: 'standard',
+          system_instruction:
+            'You are a Staff Design Systems Architect extracting structured DESIGN.md tokens, typography, density, and starter layouts from UI reference screenshots. Use strict 6-digit hex codes and ensure WCAG AA readability.',
+          input: inputPayload,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                summary: { type: 'string' },
+                radiusScale: { type: 'number', enum: [4, 10, 16] },
+                density: { type: 'string', enum: ['compact', 'balanced', 'spacious'] },
+                fontDisplay: { type: 'string' },
+                fontBody: { type: 'string' },
+                principles: { type: 'array', items: { type: 'string' } },
+                modes: {
+                  type: 'object',
+                  properties: {
+                    light: paletteSchema,
+                    dark: paletteSchema,
+                    'high-contrast': paletteSchema,
+                    'warm-editorial': paletteSchema,
+                  },
+                  required: ['light', 'dark', 'high-contrast', 'warm-editorial'],
+                },
+                screen: {
+                  type: 'object',
+                  properties: {
+                    name: { type: 'string' },
+                    nodes: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        properties: {
+                          type: {
+                            type: 'string',
+                            enum: [
+                              'navbar', 'hero', 'button', 'input', 'card', 'metric',
+                              'list', 'tabs', 'avatar', 'modal', 'sidebar', 'table',
+                              'toast', 'tabbar', 'icon', 'container', 'custom_html',
+                            ],
+                          },
+                          label: { type: 'string' },
+                          sublabel: { type: 'string' },
+                          variant: { type: 'string', enum: ['primary', 'secondary', 'surface', 'pastel'] },
+                          height: { type: 'number' },
+                          items: { type: 'array', items: { type: 'string' } },
+                        },
+                        required: ['type', 'label', 'variant'],
+                      },
+                    },
+                  },
+                  required: ['name', 'nodes'],
+                },
+              },
+              required: ['summary', 'radiusScale', 'density', 'fontDisplay', 'fontBody', 'principles', 'modes'],
+            },
+          },
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: extractCleanErrorMessage(err, 'Gemini reference extraction failed.'),
+        });
+      }
+      return;
+    }
+
+    if (action === 'frame-explore-variants') {
+      const artboardSummary = req.body?.artboard || null;
+      const designSystemContext =
+        typeof req.body?.designSystemContext === 'string'
+          ? req.body.designSystemContext.slice(0, 2400)
+          : '';
+      if (!artboardSummary && !prompt) {
+        res.status(400).json({ ok: false, error: 'Select an artboard or describe the screen to explore.' });
+        return;
+      }
+
+      try {
+        const dsNote = designSystemContext
+          ? `\nActive DESIGN.md contract:\n${designSystemContext}\n`
+          : '';
+        const nodeTypeEnum = [
+          'navbar', 'hero', 'button', 'input', 'card', 'metric',
+          'list', 'tabs', 'avatar', 'modal', 'sidebar', 'table',
+          'toast', 'tabbar', 'icon', 'container', 'custom_html',
+        ];
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: 'standard',
+          system_instruction:
+            'You are a Principal Product Designer exploring 3 genuinely distinct layout directions side by side (e.g., "Minimal Precision", "Compact Enterprise", "Editorial Split"). Return crisp, token-bound UI nodes with zero script tags.',
+          input: `Explore 3 distinct visual/structural variants for this screen.${prompt ? `\nDirection notes: "${prompt}"` : ''}${dsNote}\nSource artboard:\n${JSON.stringify(artboardSummary || {}).slice(0, 6000)}`,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                summary: { type: 'string' },
+                variants: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      name: { type: 'string' },
+                      rationale: { type: 'string' },
+                      nodes: {
+                        type: 'array',
+                        items: {
+                          type: 'object',
+                          properties: {
+                            type: { type: 'string', enum: nodeTypeEnum },
+                            label: { type: 'string' },
+                            sublabel: { type: 'string' },
+                            variant: { type: 'string', enum: ['primary', 'secondary', 'surface', 'pastel'] },
+                            height: { type: 'number' },
+                            customHtml: { type: 'string' },
+                            items: { type: 'array', items: { type: 'string' } },
+                          },
+                          required: ['type', 'label', 'variant'],
+                        },
+                      },
+                    },
+                    required: ['name', 'rationale', 'nodes'],
+                  },
+                },
+              },
+              required: ['summary', 'variants'],
+            },
+          },
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: extractCleanErrorMessage(err, 'Gemini variant exploration failed.'),
+        });
+      }
+      return;
+    }
+
+    if (action === 'frame-regen-node') {
+      const node = req.body?.node || null;
+      const designSystemContext =
+        typeof req.body?.designSystemContext === 'string'
+          ? req.body.designSystemContext.slice(0, 2400)
+          : '';
+      if (!node) {
+        res.status(400).json({ ok: false, error: 'Select a component node to regenerate.' });
+        return;
+      }
+
+      try {
+        const dsNote = designSystemContext
+          ? `\nActive DESIGN.md contract:\n${designSystemContext}\n`
+          : '';
+        const nodeTypeEnum = [
+          'navbar', 'hero', 'button', 'input', 'card', 'metric',
+          'list', 'tabs', 'avatar', 'modal', 'sidebar', 'table',
+          'toast', 'tabbar', 'icon', 'container', 'custom_html',
+        ];
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: 'simple',
+          system_instruction:
+            'You are a Senior UI Designer proposing 3 focused replacement alternatives for a single UI component node. Keep sizing realistic and use semantic CSS variables (var(--frame-surface), var(--frame-ink), var(--frame-muted), var(--frame-border), var(--frame-accent), var(--frame-accent-text)) if outputting custom_html. Never emit scripts.',
+          input: `Selected node:\n${JSON.stringify(node).slice(0, 3000)}\nInstruction: "${prompt || 'Propose 3 sharper, higher-craft alternatives keeping the same purpose.'}"${dsNote}`,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                summary: { type: 'string' },
+                alternatives: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      title: { type: 'string' },
+                      rationale: { type: 'string' },
+                      type: { type: 'string', enum: nodeTypeEnum },
+                      label: { type: 'string' },
+                      sublabel: { type: 'string' },
+                      variant: { type: 'string', enum: ['primary', 'secondary', 'surface', 'pastel'] },
+                      height: { type: 'number' },
+                      customHtml: { type: 'string' },
+                      items: { type: 'array', items: { type: 'string' } },
+                    },
+                    required: ['title', 'type', 'label', 'variant'],
+                  },
+                },
+              },
+              required: ['summary', 'alternatives'],
+            },
+          },
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: extractCleanErrorMessage(err, 'Gemini component redo failed.'),
         });
       }
       return;

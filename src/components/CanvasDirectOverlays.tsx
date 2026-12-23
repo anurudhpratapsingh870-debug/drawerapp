@@ -697,7 +697,7 @@ export function CanvasDirectOverlays({
                     />
                   </button>
                   <div
-                    className={`pointer-events-none absolute left-1/2 -translate-x-1/2 -top-6 px-1.5 py-0.5 rounded-[6px] velum-menu-surface text-[11px] font-mono-tabular font-semibold text-[var(--velum-accent)] whitespace-nowrap transition-opacity ${
+                    className={`pointer-events-none absolute left-1/2 -translate-x-1/2 -top-6 px-2 py-0.5 rounded-full oc-floating-paper text-[11px] font-mono-tabular font-semibold text-[var(--velum-accent)] whitespace-nowrap transition-opacity ${
                       activeSpacingDrag ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
                     }`}
                   >
@@ -726,7 +726,7 @@ export function CanvasDirectOverlays({
             top: `${singleScreen.bottom + 8}px`,
             width: `${singleScreen.w}px`,
           }}
-          className="pointer-events-auto absolute h-6 rounded-[8px] border border-dashed border-[var(--velum-accent)]/40 bg-[var(--velum-surface)]/80 hover:bg-[var(--velum-accent-soft)] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-accent)] backdrop-blur-sm flex items-center justify-center gap-1 transition-all cursor-pointer"
+          className="pointer-events-auto absolute h-6 rounded-full border border-dashed border-[var(--velum-accent)]/40 bg-[var(--velum-surface)]/85 hover:bg-[var(--velum-accent-soft)] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-accent)] backdrop-blur-sm flex items-center justify-center gap-1 transition-all cursor-pointer"
         >
           <span>+ Row</span>
         </button>
@@ -746,7 +746,7 @@ export function CanvasDirectOverlays({
             top: `${singleScreen.top}px`,
             height: `${singleScreen.h}px`,
           }}
-          className="pointer-events-auto absolute w-7 rounded-[8px] border border-dashed border-[var(--velum-accent)]/40 bg-[var(--velum-surface)]/80 hover:bg-[var(--velum-accent-soft)] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-accent)] backdrop-blur-sm flex items-center justify-center transition-all cursor-pointer"
+          className="pointer-events-auto absolute w-7 rounded-full border border-dashed border-[var(--velum-accent)]/40 bg-[var(--velum-surface)]/85 hover:bg-[var(--velum-accent-soft)] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-accent)] backdrop-blur-sm flex items-center justify-center transition-all cursor-pointer"
         >
           <span className="leading-none">+</span>
         </button>
@@ -764,7 +764,7 @@ export function CanvasDirectOverlays({
             onCompassReturn(compass.targetScrollX, compass.targetScrollY);
           }}
           style={{ left: `${compass.screenX}px`, top: `${compass.screenY}px` }}
-          className="pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 h-9 px-3.5 rounded-full velum-menu-surface border border-[var(--velum-accent)]/35 text-[12px] font-semibold text-[var(--velum-ink)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] flex items-center gap-2 transition-all hover:scale-[1.03] cursor-pointer whitespace-nowrap"
+          className="pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 h-9 px-3.5 !rounded-full oc-floating-paper border border-[var(--velum-accent)]/35 text-[12px] font-semibold text-[var(--velum-ink)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] flex items-center gap-2 transition-all hover:scale-[1.03] cursor-pointer whitespace-nowrap"
         >
           <svg
             className="w-3.5 h-3.5 text-[var(--velum-accent)] shrink-0"
@@ -790,7 +790,7 @@ export function CanvasDirectOverlays({
         <div
           data-testid="format-painter-banner"
           onPointerDown={(e) => e.stopPropagation()}
-          className={`pointer-events-auto fixed left-1/2 -translate-x-1/2 ${topBannerOffset} z-30 h-9 px-3 rounded-full velum-menu-surface border border-[var(--velum-accent)]/45 flex items-center gap-2 text-[12px] text-[var(--velum-ink)] max-w-[calc(100vw-1.5rem)]`}
+          className={`pointer-events-auto fixed left-1/2 -translate-x-1/2 ${topBannerOffset} z-30 h-9 px-3 !rounded-full oc-floating-paper border border-[var(--velum-accent)]/40 flex items-center gap-2 text-[12px] text-[var(--velum-ink)] max-w-[calc(100vw-1.5rem)]`}
         >
           <span className="w-2 h-2 rounded-full bg-[var(--velum-accent)] animate-pulse shrink-0" />
           <span className="font-medium truncate">Click any shape to stamp style</span>
@@ -800,7 +800,7 @@ export function CanvasDirectOverlays({
               data-testid="format-painter-mode-toggle"
               onClick={onToggleFormatPainterContinuous}
               title="Toggle Single vs Continuous format painting"
-              className={`h-6 px-2 rounded-full text-[11px] font-semibold transition-colors cursor-pointer shrink-0 ${
+              className={`h-6 px-2.5 rounded-full text-[11px] font-semibold transition-colors cursor-pointer shrink-0 ${
                 formatPainterContinuous
                   ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)]'
                   : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
@@ -812,7 +812,7 @@ export function CanvasDirectOverlays({
           <button
             type="button"
             onClick={onCancelFormatPainter}
-            className="h-6 px-2 rounded-full bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] text-[11px] font-semibold text-[var(--velum-ink-secondary)] hover:text-[var(--velum-accent)] cursor-pointer shrink-0"
+            className="h-6 px-2.5 rounded-full bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] text-[11px] font-semibold text-[var(--velum-ink-secondary)] hover:text-[var(--velum-accent)] cursor-pointer shrink-0"
           >
             Done
           </button>
@@ -824,7 +824,7 @@ export function CanvasDirectOverlays({
         <div
           data-testid="smart-paste-banner"
           onPointerDown={(e) => e.stopPropagation()}
-          className={`pointer-events-auto fixed left-1/2 -translate-x-1/2 ${topBannerOffset} z-30 max-w-[calc(100vw-1.5rem)] px-3 py-2 rounded-[16px] velum-menu-surface flex flex-wrap items-center gap-1.5 text-[12px] text-[var(--velum-ink)]`}
+          className={`pointer-events-auto fixed left-1/2 -translate-x-1/2 ${topBannerOffset} z-30 max-w-[calc(100vw-1.5rem)] px-3.5 py-2 !rounded-full oc-floating-paper flex flex-wrap items-center gap-1.5 text-[12px] text-[var(--velum-ink)]`}
         >
           <span className="font-semibold text-[var(--velum-ink)] mr-1">
             Paste {smartPaste.summary} as:
@@ -833,7 +833,7 @@ export function CanvasDirectOverlays({
             <button
               type="button"
               onClick={() => onApplySmartPaste('linkcard')}
-              className="h-7 px-2.5 rounded-[8px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] font-semibold hover:opacity-95 transition-opacity cursor-pointer"
+              className="h-7 px-3 rounded-full bg-[var(--velum-accent)] text-[var(--velum-on-accent)] font-semibold hover:opacity-95 transition-opacity cursor-pointer"
             >
               Link Card
             </button>
@@ -844,7 +844,7 @@ export function CanvasDirectOverlays({
                 type="button"
                 data-testid="smart-paste-sticky-matrix-btn"
                 onClick={() => onApplySmartPaste('stickyMatrix')}
-                className="h-7 px-2.5 rounded-[8px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] font-semibold hover:opacity-95 transition-opacity cursor-pointer"
+                className="h-7 px-3 rounded-full bg-[var(--velum-accent)] text-[var(--velum-on-accent)] font-semibold hover:opacity-95 transition-opacity cursor-pointer"
               >
                 Sticky Matrix
               </button>
@@ -852,7 +852,7 @@ export function CanvasDirectOverlays({
                 type="button"
                 data-testid="smart-paste-table-btn"
                 onClick={() => onApplySmartPaste('table')}
-                className="h-7 px-2.5 rounded-[8px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:bg-[var(--velum-accent)] hover:text-[var(--velum-on-accent)] font-semibold transition-colors cursor-pointer"
+                className="h-7 px-3 rounded-full bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:bg-[var(--velum-accent)] hover:text-[var(--velum-on-accent)] font-semibold transition-colors cursor-pointer"
               >
                 Editable Table
               </button>
@@ -864,28 +864,28 @@ export function CanvasDirectOverlays({
                 type="button"
                 data-testid="smart-paste-sticky-matrix-btn"
                 onClick={() => onApplySmartPaste('stickyMatrix')}
-                className="h-7 px-2.5 rounded-[8px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] font-semibold hover:opacity-95 transition-opacity cursor-pointer"
+                className="h-7 px-3 rounded-full bg-[var(--velum-accent)] text-[var(--velum-on-accent)] font-semibold hover:opacity-95 transition-opacity cursor-pointer"
               >
                 Sticky Matrix
               </button>
               <button
                 type="button"
                 onClick={() => onApplySmartPaste('flowchart')}
-                className="h-7 px-2.5 rounded-[8px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:bg-[var(--velum-accent)] hover:text-[var(--velum-on-accent)] font-semibold transition-colors cursor-pointer"
+                className="h-7 px-3 rounded-full bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:bg-[var(--velum-accent)] hover:text-[var(--velum-on-accent)] font-semibold transition-colors cursor-pointer"
               >
                 Flowchart
               </button>
               <button
                 type="button"
                 onClick={() => onApplySmartPaste('mindmap')}
-                className="h-7 px-2.5 rounded-[8px] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] font-medium transition-colors cursor-pointer"
+                className="h-7 px-3 rounded-full hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] font-medium transition-colors cursor-pointer"
               >
                 Mindmap
               </button>
               <button
                 type="button"
                 onClick={() => onApplySmartPaste('checklist')}
-                className="h-7 px-2.5 rounded-[8px] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] font-medium transition-colors cursor-pointer"
+                className="h-7 px-3 rounded-full hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] font-medium transition-colors cursor-pointer"
               >
                 Checklist
               </button>
@@ -894,7 +894,7 @@ export function CanvasDirectOverlays({
           <button
             type="button"
             onClick={() => onApplySmartPaste('text')}
-            className="h-7 px-2.5 rounded-[8px] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] font-medium transition-colors cursor-pointer"
+            className="h-7 px-3 rounded-full hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] font-medium transition-colors cursor-pointer"
           >
             Plain Text
           </button>
@@ -902,7 +902,7 @@ export function CanvasDirectOverlays({
             type="button"
             aria-label="Dismiss smart paste"
             onClick={onDismissSmartPaste}
-            className="w-6 h-6 ml-0.5 rounded-[8px] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] flex items-center justify-center cursor-pointer"
+            className="w-6.5 h-6.5 ml-0.5 rounded-full hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] flex items-center justify-center cursor-pointer"
           >
             <IconClose size={14} />
           </button>
@@ -914,7 +914,7 @@ export function CanvasDirectOverlays({
         <div
           data-testid="ghost-starter-cards"
           onPointerDown={(e) => e.stopPropagation()}
-          className="pointer-events-auto fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(560px,calc(100vw-2rem))] rounded-[14px] velum-glass-surface p-5 sm:p-6"
+          className="pointer-events-auto fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(560px,calc(100vw-2rem))] !rounded-[20px] oc-floating-paper p-5 sm:p-6"
         >
           <div className="mb-4 flex items-center justify-between gap-2">
             <div>
@@ -929,7 +929,7 @@ export function CanvasDirectOverlays({
               type="button"
               onClick={() => onPickGhostStarter('blank')}
               aria-label="Dismiss starter cards"
-              className="h-7 px-2.5 rounded-[8px] text-[12px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer shrink-0"
+              className="h-7.5 px-3 rounded-full text-[12px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer shrink-0"
             >
               Blank canvas
             </button>
@@ -981,7 +981,7 @@ export function CanvasDirectOverlays({
                 key={card.id}
                 type="button"
                 onClick={() => onPickGhostStarter(card.id)}
-                className="text-left p-3 rounded-[13px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] bg-[var(--velum-surface)]/75 hover:bg-[var(--velum-accent-soft)]/45 transition-all cursor-pointer group"
+                className="text-left p-3.5 rounded-[14px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] bg-[var(--velum-surface)]/75 hover:bg-[var(--velum-accent-soft)]/45 transition-all cursor-pointer group"
               >
                 <div className="mb-2 opacity-85 group-hover:opacity-100 transition-opacity">
                   {card.svg}
@@ -1001,14 +1001,14 @@ export function CanvasDirectOverlays({
         <div
           data-testid="contextual-micro-nudge"
           onPointerDown={(e) => e.stopPropagation()}
-          className="pointer-events-auto fixed bottom-16 left-1/2 -translate-x-1/2 z-30 max-w-[calc(100vw-2rem)] px-3.5 py-2 rounded-full velum-menu-surface flex items-center gap-2.5 text-[12px] text-[var(--velum-ink)]"
+          className="pointer-events-auto fixed bottom-16 left-1/2 -translate-x-1/2 z-30 max-w-[calc(100vw-2rem)] px-3.5 py-2 !rounded-full oc-floating-paper flex items-center gap-2.5 text-[12px] text-[var(--velum-ink)]"
         >
           <span className="w-1.5 h-1.5 rounded-full bg-[var(--velum-accent)] shrink-0" />
           <span className="font-medium">{activeNudge.message}</span>
           {activeNudge.shortcut && (
-            <kbd className="px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[11px] font-mono-tabular text-[var(--velum-ink-secondary)]">
+            <span className="px-2 py-0.5 rounded-full bg-[var(--velum-surface-muted)] text-[11px] font-mono-tabular text-[var(--velum-ink-secondary)]">
               {activeNudge.shortcut}
-            </kbd>
+            </span>
           )}
           <button
             type="button"
@@ -1039,7 +1039,7 @@ export function CanvasDirectOverlays({
               type="button"
               aria-label="Close radial quick menu"
               onClick={onCloseRadialMenu}
-              className="w-10 h-10 rounded-full velum-menu-surface border border-[var(--velum-border-strong)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] flex items-center justify-center cursor-pointer"
+              className="w-10 h-10 !rounded-full oc-floating-paper border border-[var(--velum-border-strong)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] flex items-center justify-center cursor-pointer"
             >
               <IconClose size={14} />
             </button>
@@ -1062,7 +1062,7 @@ export function CanvasDirectOverlays({
                     left: `calc(50% + ${ox}px)`,
                     top: `calc(50% + ${oy}px)`,
                   }}
-                  className={`absolute -translate-x-1/2 -translate-y-1/2 h-8 px-3 rounded-full velum-menu-surface text-[11.5px] font-semibold whitespace-nowrap transition-transform hover:scale-105 cursor-pointer ${
+                  className={`absolute -translate-x-1/2 -translate-y-1/2 h-8 px-3 !rounded-full oc-floating-paper text-[11.5px] font-semibold whitespace-nowrap transition-transform hover:scale-105 cursor-pointer ${
                     item.danger
                       ? 'text-[var(--velum-danger)] hover:bg-[var(--velum-danger)] hover:text-white'
                       : 'text-[var(--velum-ink)] hover:text-[var(--velum-accent)] hover:border-[var(--velum-accent)]'

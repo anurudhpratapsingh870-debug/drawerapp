@@ -13,10 +13,15 @@ import {
   resolveActiveTokenPalette,
   snapHexColorsToTokens,
 } from '../../utils/frameEngine';
+import {
+  generateDesignMdFromState,
+  importDesignMdIntoTokens,
+} from '../../utils/frameStudioPro';
 import { IconCheck, IconClose, IconCopy, IconDownload, IconSpark } from '../icons/VelumIcons';
 import { authorizedFetch } from '../../services/clientAuth';
 
 interface FrameTokensDrawerProps {
+  title?: string;
   state: FrameState;
   onUpdateState: (next: FrameState) => void;
   onClose: () => void;
@@ -41,15 +46,18 @@ const PALETTE_FIELDS: { key: keyof FrameTokenPalette; label: string }[] = [
 ];
 
 export function FrameTokensDrawer({
+  title = 'Calque Frame Project',
   state,
   onUpdateState,
   onClose,
   onShowToast,
 }: FrameTokensDrawerProps) {
-  const [activeTab, setActiveTab] = useState<'tokens' | 'css' | 'w3c'>('tokens');
+  const [activeTab, setActiveTab] = useState<'tokens' | 'css' | 'w3c' | 'designmd'>('tokens');
   const [copiedCode, setCopiedCode] = useState(false);
   const [importDraft, setImportDraft] = useState('');
   const [importError, setImportError] = useState<string | null>(null);
+  const [designMdDraft, setDesignMdDraft] = useState<string | null>(null);
+  const [designMdError, setDesignMdError] = useState<string | null>(null);
   const [aiBrandPrompt, setAiBrandPrompt] = useState('');
   const [aiTokensLoading, setAiTokensLoading] = useState(false);
   const [aiTokensError, setAiTokensError] = useState<string | null>(null);
@@ -61,6 +69,16 @@ export function FrameTokensDrawer({
   const cssCode = useMemo(() => exportTokensToCssVariables(state.tokens), [state.tokens]);
   const twThemeCode = useMemo(() => exportTokensToTailwindV4Theme(state.tokens), [state.tokens]);
   const w3cJson = useMemo(() => exportTokensToW3cJson(state.tokens), [state.tokens]);
+  const liveDesignMd = useMemo(
+    () => generateDesignMdFromState(title, state),
+    [title, state]
+  );
+  const designMdValue =
+    designMdDraft !== null
+      ? designMdDraft
+      : state.designMd?.autoSync === false && state.designMd?.markdown
+      ? state.designMd.markdown
+      : liveDesignMd;
 
   const updateTokens = (patch: Partial<FrameDesignTokens>) => {
     onUpdateState({
@@ -205,12 +223,12 @@ export function FrameTokensDrawer({
       role="dialog"
       aria-label="Design Tokens and Variables"
       data-side="right"
-      className="fixed top-[44px] bottom-0 right-0 z-40 w-full max-w-[380px] border-l border-[var(--velum-border)] oc-floating-paper oc-popover-panel shadow-[var(--shadow-l3)] flex flex-col overflow-hidden"
+      className="fixed top-[44px] bottom-0 right-0 z-50 w-full max-w-[380px] border-l border-[var(--velum-border)] bg-[var(--velum-surface)] shadow-[var(--shadow-l3)] flex flex-col overflow-hidden"
     >
       <div className="px-4 py-3 border-b border-[var(--velum-border)] flex items-center justify-between gap-2">
         <div>
-          <h2 className="text-[13.5px] font-semibold">Design Tokens &amp; Modes</h2>
-          <p className="font-mono text-[11px] text-[var(--velum-ink-muted)]">W3C DTCG Variables · Live Theme Engine</p>
+          <h2 className="text-[13.5px] font-semibold">Tokens &amp; DESIGN.md</h2>
+          <p className="text-[11px] text-[var(--velum-ink-muted)]">W3C DTCG variables &amp; AI system contract</p>
         </div>
         <button
           type="button"
@@ -224,12 +242,13 @@ export function FrameTokensDrawer({
 
       {/* Sub-navigation */}
       <div className="px-4 py-2 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60">
-        <div className="calque-segment-track w-full grid grid-cols-3">
+        <div className="calque-segment-track w-full grid grid-cols-4">
           {(
             [
               { id: 'tokens', label: 'Variables' },
-              { id: 'css', label: 'CSS Vars' },
-              { id: 'w3c', label: 'W3C JSON' },
+              { id: 'css', label: 'CSS' },
+              { id: 'w3c', label: 'W3C' },
+              { id: 'designmd', label: 'DESIGN.md' },
             ] as const
           ).map((tab) => (
             <button
@@ -238,7 +257,7 @@ export function FrameTokensDrawer({
               data-testid={`frame-tokens-tab-${tab.id}`}
               data-active={activeTab === tab.id ? 'true' : 'false'}
               onClick={() => setActiveTab(tab.id)}
-              className="calque-segment-btn !text-[11.5px]"
+              className="calque-segment-btn !px-1 !text-[11px] whitespace-nowrap"
             >
               {tab.label}
             </button>
@@ -255,9 +274,9 @@ export function FrameTokensDrawer({
               onSubmit={handleAiGenerateTokens}
               className="rounded-[8px] border border-[var(--velum-accent-brand)]/35 bg-[var(--velum-accent-soft)]/35 p-2.5 space-y-2"
             >
-              <div className="flex items-center gap-1.5 font-mono text-[11px] uppercase text-[var(--velum-accent-ink)]">
+              <div className="flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--velum-accent-ink)]">
                 <IconSpark size={12} className="text-[var(--velum-accent-brand)] shrink-0" />
-                <span>AI Brand Token Synthesizer</span>
+                <span>AI brand token synthesizer</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <input
@@ -283,8 +302,8 @@ export function FrameTokensDrawer({
 
             {/* Mode Switcher */}
             <div className="space-y-1.5">
-              <div className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
-                Active Token Mode
+              <div className="text-[11px] font-medium text-[var(--velum-ink-muted)]">
+                Active token mode
               </div>
               <div className="grid grid-cols-2 gap-1.5">
                 {TOKEN_MODES.map((m) => (
@@ -309,7 +328,7 @@ export function FrameTokensDrawer({
             {/* Scale, Density & Grid */}
             <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[var(--velum-border)]">
               <div className="space-y-1.5">
-                <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Corner Radius</span>
+                <span className="text-[11px] font-medium text-[var(--velum-ink-muted)]">Corner radius</span>
                 <div className="calque-segment-track w-full grid grid-cols-3">
                   {([4, 10, 16] as const).map((r) => (
                     <button
@@ -326,7 +345,7 @@ export function FrameTokensDrawer({
               </div>
 
               <div className="space-y-1.5">
-                <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Density Mode</span>
+                <span className="text-[11px] font-medium text-[var(--velum-ink-muted)]">Density mode</span>
                 <div className="calque-segment-track w-full grid grid-cols-2">
                   {(['compact', 'cozy'] as const).map((d) => (
                     <button
@@ -347,7 +366,7 @@ export function FrameTokensDrawer({
             {/* Artboard Layout Grid Overlay */}
             <div className="space-y-1.5 pt-2 border-t border-[var(--velum-border)]">
               <div className="flex items-center justify-between">
-                <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Artboard Layout Grid</span>
+                <span className="text-[11px] font-medium text-[var(--velum-ink-muted)]">Artboard layout grid</span>
                 <button
                   type="button"
                   onClick={() =>
@@ -391,8 +410,8 @@ export function FrameTokensDrawer({
 
             {/* Editable Semantic Color Tokens */}
             <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
-              <div className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
-                Semantic Palette ({activeMode})
+              <div className="text-[11px] font-medium text-[var(--velum-ink-muted)]">
+                Semantic palette ({activeMode})
               </div>
               <div className="space-y-1.5">
                 {PALETTE_FIELDS.map((field) => (
@@ -421,8 +440,8 @@ export function FrameTokensDrawer({
             {/* Design System Adoption Audit + 1-click Snap Auto-Fix */}
             <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-3 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <div className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
-                  Design System Coverage
+                <div className="text-[11px] font-medium text-[var(--velum-ink-muted)]">
+                  Design system coverage
                 </div>
                 <button
                   type="button"
@@ -454,8 +473,8 @@ export function FrameTokensDrawer({
         {activeTab === 'css' && (
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
-                CSS Custom Properties
+              <span className="text-[11px] font-medium text-[var(--velum-ink-muted)]">
+                CSS custom properties
               </span>
               <button
                 type="button"
@@ -477,7 +496,7 @@ export function FrameTokensDrawer({
 
             <div className="pt-2 border-t border-[var(--velum-border)] space-y-2">
               <div className="flex items-center justify-between">
-                <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
+                <span className="text-[11px] font-medium text-[var(--velum-ink-muted)]">
                   Tailwind v4 @theme
                 </span>
                 <button
@@ -504,7 +523,7 @@ export function FrameTokensDrawer({
         {activeTab === 'w3c' && (
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
+              <span className="text-[11px] font-medium text-[var(--velum-ink-muted)]">
                 W3C Design Tokens (.tokens.json)
               </span>
               <div className="flex items-center gap-1.5">
@@ -555,6 +574,112 @@ export function FrameTokensDrawer({
                 className="calque-btn-secondary w-full !h-8"
               >
                 Apply Imported Tokens
+              </button>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'designmd' && (
+          <div className="flex flex-col h-full min-h-[420px] gap-3" data-testid="frame-designmd-panel">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-medium text-[var(--velum-ink-muted)]">
+                Portable DESIGN.md spec
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => handleCopyText(designMdValue, 'DESIGN.md')}
+                  className="calque-btn-secondary !h-7 !px-2 !text-[11px]"
+                >
+                  <IconCopy size={12} />
+                  <span>Copy</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const blob = new Blob([designMdValue], { type: 'text/markdown;charset=utf-8' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'DESIGN.md';
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+                    onShowToast('Downloaded DESIGN.md');
+                  }}
+                  className="calque-btn-primary !h-7 !px-2 !text-[11px]"
+                >
+                  <IconDownload size={12} />
+                  <span>Download</span>
+                </button>
+              </div>
+            </div>
+
+            <p className="text-[11px] leading-snug text-[var(--velum-ink-muted)]">
+              Automatically grounded into every AI prompt, variant run, and MCP handoff packet.
+              Edit below and apply to push tokens back onto the canvas.
+            </p>
+
+            <textarea
+              data-testid="frame-designmd-editor"
+              rows={20}
+              value={designMdValue}
+              onChange={(e) => {
+                setDesignMdDraft(e.target.value);
+                setDesignMdError(null);
+              }}
+              spellCheck={false}
+              aria-label="DESIGN.md specification editor"
+              className="w-full flex-1 min-h-[300px] resize-none rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 p-2.5 font-mono text-[10.5px] leading-relaxed text-[var(--velum-ink)] focus:border-[var(--velum-accent-brand)] focus:outline-none"
+            />
+
+            {designMdError && (
+              <div className="text-[11px] font-medium text-[var(--velum-danger)]">{designMdError}</div>
+            )}
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setDesignMdDraft(null);
+                  setDesignMdError(null);
+                  onUpdateState({
+                    ...state,
+                    designMd: {
+                      ...state.designMd,
+                      markdown: liveDesignMd,
+                      autoSync: true,
+                      lastSyncedAt: new Date().toISOString(),
+                    },
+                  });
+                  onShowToast('Resynced DESIGN.md from live canvas tokens');
+                }}
+                className="calque-btn-secondary !h-8 !text-[11.5px]"
+              >
+                Reset from canvas
+              </button>
+              <button
+                type="button"
+                data-testid="frame-designmd-apply-btn"
+                onClick={() => {
+                  const res = importDesignMdIntoTokens(designMdValue, state.tokens);
+                  if (!res.ok) {
+                    setDesignMdError(res.error);
+                    return;
+                  }
+                  setDesignMdError(null);
+                  setDesignMdDraft(null);
+                  onUpdateState({
+                    ...state,
+                    tokens: res.tokens,
+                    designMd: res.designMd,
+                  });
+                  onShowToast('Applied DESIGN.md tokens to canvas');
+                }}
+                className="calque-btn-primary !h-8 !text-[11.5px]"
+              >
+                Apply to tokens
               </button>
             </div>
           </div>

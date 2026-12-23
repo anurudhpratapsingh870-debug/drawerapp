@@ -101,12 +101,11 @@ export function SchemaCommandPalette({
         }}
         style={{
           width: 'min(560px, 100%)',
-          borderRadius: 12,
           boxShadow: 'var(--shadow-popover)',
         }}
-        className="oc-command-dialog oc-floating-paper overflow-hidden text-[var(--text-primary)]"
+        className="oc-command-dialog oc-floating-paper !rounded-[20px] overflow-hidden text-[var(--text-primary)]"
       >
-        <div className="p-3 border-b border-[var(--border-hairline)] flex items-center gap-2">
+        <div className="p-3.5 border-b border-[var(--border-hairline)] flex items-center gap-2.5">
           <svg width="15" height="15" viewBox="0 0 24 24" className="text-[var(--text-subtle)] shrink-0">
             <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" strokeWidth="2" />
             <path d="M20 20l-4-4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
@@ -122,10 +121,16 @@ export function SchemaCommandPalette({
             placeholder="Search Schema Studio commands..."
             className="flex-1 bg-transparent text-[13.5px] text-[var(--text-primary)] placeholder:text-[var(--text-subtle)] focus:outline-none focus-visible:!outline-none focus-visible:!shadow-none"
           />
-          <span className="er-kbd">ESC</span>
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-2.5 h-6.5 rounded-full bg-[var(--bg-subtle)] text-[10.5px] font-mono text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+          >
+            ESC
+          </button>
         </div>
 
-        <div className="max-h-[360px] overflow-y-auto p-1.5 space-y-0.5">
+        <div className="max-h-[360px] overflow-y-auto p-2 space-y-0.5">
           {rows.length === 0 ? (
             <div className="py-10 text-center text-[12.5px] text-[var(--text-muted)]">
               No commands match &ldquo;{query}&rdquo;.
@@ -148,7 +153,7 @@ export function SchemaCommandPalette({
                   disabled={action.isDisabled?.()}
                   onMouseEnter={() => setActiveIdx(idx)}
                   onClick={() => runAction(action)}
-                  className={`w-full h-9 px-3 rounded-[5px] flex items-center justify-between text-left cursor-pointer transition-colors disabled:opacity-45 ${
+                  className={`w-full h-9 px-3 rounded-[12px] flex items-center justify-between text-left cursor-pointer transition-colors disabled:opacity-45 ${
                     idx === activeIdx
                       ? 'bg-[var(--accent-blue-soft)] text-[var(--accent-blue)]'
                       : 'text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]'
@@ -160,24 +165,22 @@ export function SchemaCommandPalette({
                       {SCHEMA_ACTION_GROUP_LABELS[action.group]}
                     </span>
                     {action.planGate && (
-                      <span className="px-1.5 py-0.2 rounded-[3px] bg-[var(--accent-amber-soft)] text-[var(--accent-amber)] font-mono text-[10px] font-semibold uppercase">
+                      <span className="px-2 py-0.5 rounded-full bg-[var(--accent-amber-soft)] text-[var(--accent-amber)] font-mono text-[10px] font-semibold uppercase">
                         {action.planGate}
                       </span>
                     )}
                   </div>
                   {action.shortcut && (
-                    <div className="flex items-center gap-0.5 shrink-0">
-                      {action.shortcut.map((k) => (
-                        <span key={k} className="er-kbd">{k}</span>
-                      ))}
-                    </div>
+                    <span className="font-mono text-[10.5px] text-[var(--text-muted)] shrink-0 tracking-tight">
+                      {action.shortcut.join(' ')}
+                    </span>
                   )}
                 </button>
               </React.Fragment>
             ))
           )}
         </div>
-        <div className="px-3.5 py-2 border-t border-[var(--border-hairline)] bg-[var(--bg-surface-low)] flex items-center justify-between text-[10.5px] text-[var(--text-muted)]">
+        <div className="px-4 py-2.5 border-t border-[var(--border-hairline)] bg-[var(--bg-surface-low)] flex items-center justify-between text-[10.5px] text-[var(--text-muted)]">
           <span>↑↓ Navigate · Enter Run · Esc Close</span>
           <span className="font-mono tabular-nums">{rows.length} {rows.length === 1 ? 'action' : 'actions'}</span>
         </div>

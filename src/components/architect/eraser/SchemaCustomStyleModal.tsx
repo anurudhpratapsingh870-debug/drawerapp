@@ -96,12 +96,11 @@ export function SchemaCustomStyleModal({ open, onClose }: SchemaCustomStyleModal
         onClick={(e) => e.stopPropagation()}
         style={{
           width: 'min(780px, 100%)',
-          borderRadius: 12,
           boxShadow: 'var(--shadow-popover)',
         }}
-        className="oc-command-dialog oc-floating-paper overflow-hidden text-[var(--text-primary)]"
+        className="oc-command-dialog oc-floating-paper !rounded-[20px] overflow-hidden text-[var(--text-primary)]"
       >
-        <div className="px-5 py-3.5 border-b border-[var(--border-hairline)] flex items-center justify-between">
+        <div className="px-5 py-4 border-b border-[var(--border-hairline)] flex items-center justify-between">
           <div>
             <h2 className="text-[15px] font-semibold">Custom Diagram Styles</h2>
             <p className="text-[11.5px] text-[var(--text-muted)]">
@@ -111,7 +110,7 @@ export function SchemaCustomStyleModal({ open, onClose }: SchemaCustomStyleModal
           <button
             type="button"
             onClick={onClose}
-            className="px-2 h-7 rounded-[5px] text-[12px] text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+            className="px-3 h-7 rounded-full text-[12px] text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer transition-colors"
           >
             Close
           </button>
@@ -126,7 +125,7 @@ export function SchemaCustomStyleModal({ open, onClose }: SchemaCustomStyleModal
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full h-8 px-2.5 rounded-[5px] bg-[var(--bg-subtle)] border border-[var(--border-default)] text-[12.5px] focus:outline-none focus:border-[var(--accent-blue)]"
+                className="w-full h-8.5 px-3 rounded-[10px] bg-[var(--bg-subtle)] border border-[var(--border-default)] text-[12.5px] focus:outline-none focus:border-[var(--accent-blue)]"
               />
             </label>
 
@@ -141,7 +140,7 @@ export function SchemaCustomStyleModal({ open, onClose }: SchemaCustomStyleModal
                 rows={4}
                 value={brief}
                 onChange={(e) => setBrief(e.target.value)}
-                className="w-full p-2.5 rounded-[5px] bg-[var(--bg-subtle)] border border-[var(--border-default)] text-[12px] focus:outline-none focus:border-[var(--accent-blue)]"
+                className="w-full p-3 rounded-[12px] bg-[var(--bg-subtle)] border border-[var(--border-default)] text-[12px] focus:outline-none focus:border-[var(--accent-blue)]"
               />
             </label>
 
@@ -176,10 +175,10 @@ export function SchemaCustomStyleModal({ open, onClose }: SchemaCustomStyleModal
                             )
                           );
                         }}
-                        className="w-7 h-7 rounded-[3px] border border-[var(--border-default)] cursor-pointer bg-transparent p-0"
+                        className="w-7 h-7 rounded-full border border-[var(--border-default)] cursor-pointer bg-transparent p-0"
                       />
-                      <span className="w-7 h-7 rounded-[3px] border border-[var(--border-hairline)]" style={{ backgroundColor: role.shapeFill }} />
-                      <span className="w-7 h-7 rounded-[3px] border border-[var(--border-hairline)]" style={{ backgroundColor: role.groupFill }} />
+                      <span className="w-7 h-7 rounded-full border border-[var(--border-hairline)]" style={{ backgroundColor: role.shapeFill }} />
+                      <span className="w-7 h-7 rounded-full border border-[var(--border-hairline)]" style={{ backgroundColor: role.groupFill }} />
                       <span className="font-mono text-[11px] text-[var(--text-muted)] w-16">{role.borderOrIcon}</span>
                     </div>
                   </div>
@@ -197,7 +196,7 @@ export function SchemaCustomStyleModal({ open, onClose }: SchemaCustomStyleModal
                 type="button"
                 disabled={saving}
                 onClick={handleSave}
-                className="t-raise oc-btn-push h-8 px-4 rounded-[8px] bg-[var(--bg-inverse)] text-[var(--text-on-inverse)] text-[12.5px] font-medium cursor-pointer disabled:opacity-50"
+                className="t-raise oc-btn-push h-8 px-4 rounded-full bg-[var(--bg-inverse)] text-[var(--text-on-inverse)] text-[12.5px] font-medium cursor-pointer disabled:opacity-50"
               >
                 {saving ? 'Saving...' : 'Save Style'}
               </button>
@@ -208,13 +207,13 @@ export function SchemaCustomStyleModal({ open, onClose }: SchemaCustomStyleModal
           <div className="p-5 flex flex-col gap-3 bg-[var(--bg-surface-low)]">
             <div className="flex items-center justify-between">
               <span className="text-[11.5px] font-medium text-[var(--text-variant)]">Live Diagram Preview</span>
-              <div className="flex p-0.5 rounded-[5px] bg-[var(--bg-subtle)]">
+              <div className="flex p-0.5 rounded-full bg-[var(--bg-subtle)]">
                 {(['light', 'dark'] as const).map((t) => (
                   <button
                     key={t}
                     type="button"
                     onClick={() => setPreviewTheme(t)}
-                    className={`px-2.5 h-6 rounded-[3px] text-[11px] font-medium capitalize cursor-pointer ${
+                    className={`px-3 h-6.5 rounded-full text-[11px] font-medium capitalize cursor-pointer transition-colors ${
                       previewTheme === t ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs' : 'text-[var(--text-muted)]'
                     }`}
                   >
@@ -225,13 +224,13 @@ export function SchemaCustomStyleModal({ open, onClose }: SchemaCustomStyleModal
             </div>
 
             <div
-              className="flex-1 min-h-[240px] rounded-[8px] border border-[var(--border-hairline)] p-5 flex items-center justify-center"
+              className="flex-1 min-h-[240px] rounded-[14px] border border-[var(--border-hairline)] p-5 flex items-center justify-center"
               style={{
-                backgroundColor: previewTheme === 'dark' ? '#0F1013' : '#FCFBF9',
+                backgroundColor: previewTheme === 'dark' ? '#17191d' : '#f8f7f4',
               }}
             >
               <div
-                className="w-full rounded-[8px] p-4 space-y-4 border border-dashed"
+                className="w-full rounded-[12px] p-4 space-y-4 border border-dashed"
                 style={{
                   backgroundColor: palette[2]?.groupFill,
                   borderColor: palette[2]?.borderOrIcon,
@@ -245,7 +244,7 @@ export function SchemaCustomStyleModal({ open, onClose }: SchemaCustomStyleModal
                 </div>
                 <div className="flex items-center justify-between gap-3">
                   <div
-                    className="flex-1 p-3 rounded-[6px] border text-center text-[12px] font-medium"
+                    className="flex-1 p-3 rounded-[10px] border text-center text-[12px] font-medium"
                     style={{
                       backgroundColor: palette[0]?.shapeFill,
                       borderColor: palette[0]?.borderOrIcon,
@@ -261,7 +260,7 @@ export function SchemaCustomStyleModal({ open, onClose }: SchemaCustomStyleModal
                     →
                   </span>
                   <div
-                    className="flex-1 p-3 rounded-[6px] border text-center text-[12px] font-medium"
+                    className="flex-1 p-3 rounded-[10px] border text-center text-[12px] font-medium"
                     style={{
                       backgroundColor: palette[1]?.shapeFill,
                       borderColor: palette[1]?.borderOrIcon,

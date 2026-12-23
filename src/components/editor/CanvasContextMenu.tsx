@@ -71,7 +71,7 @@ export function CanvasContextMenu({
         viewportWidth,
         viewportHeight
       )}
-      className="fixed z-50 w-52 max-h-[calc(100dvh-24px)] overflow-y-auto velum-thin-scroll rounded-[13px] velum-menu-surface p-1.5 text-[12px]"
+      className="fixed z-50 w-52 max-h-[calc(100dvh-24px)] overflow-y-auto velum-thin-scroll oc-floating-paper oc-popover-panel !rounded-[18px] p-1.5 text-[12px]"
     >
       {selectedIds.length > 0 ? (
         <>

@@ -145,9 +145,9 @@ export function AtlasAiCommandBar({
           className="rounded-[10px] border border-[var(--velum-accent-brand)]/40 bg-[var(--velum-surface)]/98 backdrop-blur-md px-3.5 py-3 shadow-[var(--shadow-l3)] space-y-2 velum-animate-in max-h-56 overflow-y-auto velum-thin-scroll"
         >
           <div className="flex items-start justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.06em] text-[var(--velum-accent-brand)]">
+            <div className="flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--velum-accent-ink)]">
               <IconSpark size={12} />
-              <span>Cited Knowledge Answer</span>
+              <span>Cited knowledge answer</span>
             </div>
             <button
               type="button"
@@ -164,7 +164,7 @@ export function AtlasAiCommandBar({
           </p>
           {qaResult.citations && qaResult.citations.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[var(--velum-border)]">
-              <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)] mr-1">
+              <span className="text-[11px] font-medium text-[var(--velum-ink-muted)] mr-1">
                 Sources:
               </span>
               {qaResult.citations.map((c, idx) => (

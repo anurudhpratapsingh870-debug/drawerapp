@@ -145,11 +145,11 @@ export const PlanInsightsView: React.FC<PlanInsightsViewProps> = ({
         )}
 
         {/* Top Cycle Control & KPI Strip */}
-        <div className="bg-[var(--velum-surface)] border border-[var(--velum-border)] rounded-[10px] p-4 flex flex-wrap items-center justify-between gap-4">
+        <div className="bg-[var(--velum-surface)] border border-[var(--velum-border)] rounded-[8px] p-4 flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-3">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--velum-ink-muted)]">
-                Active Cycle
+              <p className="text-[11px] font-medium text-[var(--velum-ink-muted)]">
+                Active cycle
               </p>
               <div className="flex items-center gap-2 mt-0.5">
                 <select
@@ -173,16 +173,16 @@ export const PlanInsightsView: React.FC<PlanInsightsViewProps> = ({
 
           <div className="flex flex-wrap items-center gap-5 tabular-nums">
             <div>
-              <p className="text-[11px] uppercase tracking-wider text-[var(--velum-ink-muted)]">
-                Burn Progress
+              <p className="text-[11px] font-medium text-[var(--velum-ink-muted)]">
+                Burn progress
               </p>
               <p className="text-base font-bold text-[var(--velum-ink)]">
                 {insights.completedPoints} / {insights.committedPoints} pts
               </p>
             </div>
             <div data-testid="insights-capacity-gauge" className="min-w-[130px]">
-              <p className="text-[11px] uppercase tracking-wider text-[var(--velum-ink-muted)]">
-                Capacity Load
+              <p className="text-[11px] font-medium text-[var(--velum-ink-muted)]">
+                Capacity load
               </p>
               <p
                 className={`text-base font-bold ${
@@ -209,20 +209,29 @@ export const PlanInsightsView: React.FC<PlanInsightsViewProps> = ({
               </div>
             </div>
             <div>
-              <p className="text-[11px] uppercase tracking-wider text-[var(--velum-ink-muted)]">
-                Avg Velocity
+              <p className="text-[11px] font-medium text-[var(--velum-ink-muted)]">
+                Avg velocity
               </p>
               <p className="text-base font-bold text-[var(--velum-ink)]">
                 {insights.avgVelocity} pts/sprint
               </p>
             </div>
             <div>
-              <p className="text-[11px] uppercase tracking-wider text-[var(--velum-ink-muted)]">
-                Estimate Accuracy
+              <p className="text-[11px] font-medium text-[var(--velum-ink-muted)]">
+                Estimate accuracy
               </p>
-              <p className="text-base font-bold text-[var(--velum-pine)]">
-                {insights.estimateAccuracyPct}%
-              </p>
+              {planState.items.some((i) => typeof i.actualPoints === 'number' && i.actualPoints > 0 && i.points > 0) ? (
+                <p className="text-base font-bold text-[var(--velum-pine)]">
+                  {insights.estimateAccuracyPct}%
+                </p>
+              ) : (
+                <p
+                  className="text-base font-semibold text-[var(--velum-ink-muted)]"
+                  title="Log actual points on completed items to measure accuracy"
+                >
+                  —
+                </p>
+              )}
             </div>
 
             <div className="flex items-center gap-2">
@@ -253,7 +262,7 @@ export const PlanInsightsView: React.FC<PlanInsightsViewProps> = ({
         {/* Charts Row 1: Burndown & Scope Burnup */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {/* Sprint Burndown */}
-          <div className="bg-[var(--velum-surface)] border border-[var(--velum-border)] rounded-[10px] p-4">
+          <div className="bg-[var(--velum-surface)] border border-[var(--velum-border)] rounded-[8px] p-4">
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
                 <Activity className="w-4 h-4 text-[var(--velum-ink)]" />
@@ -343,7 +352,7 @@ export const PlanInsightsView: React.FC<PlanInsightsViewProps> = ({
           </div>
 
           {/* Scope Burnup */}
-          <div className="bg-[var(--velum-surface)] border border-[var(--velum-border)] rounded-[10px] p-4">
+          <div className="bg-[var(--velum-surface)] border border-[var(--velum-border)] rounded-[8px] p-4">
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
                 <Target className="w-4 h-4 text-[var(--velum-pine)]" />
@@ -433,7 +442,7 @@ export const PlanInsightsView: React.FC<PlanInsightsViewProps> = ({
         {/* Charts Row 2: Squad Velocity + Owner Workload & Cycle Time */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
           {/* Velocity & Capacity Bar Chart */}
-          <div className="lg:col-span-6 bg-[var(--velum-surface)] border border-[var(--velum-border)] rounded-[10px] p-4">
+          <div className="lg:col-span-6 bg-[var(--velum-surface)] border border-[var(--velum-border)] rounded-[8px] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <div className="flex items-center gap-2">
                 <BarChart3 className="w-4 h-4 text-[var(--velum-ink)]" />
@@ -459,62 +468,67 @@ export const PlanInsightsView: React.FC<PlanInsightsViewProps> = ({
               </div>
             </div>
 
-            <div className="relative h-44 pt-5 px-2">
-              {/* Bar columns + capacity threshold overlay */}
-              <div className="relative h-full grid grid-cols-6 gap-3 items-end">
-                {/* Horizontal Team Capacity Threshold Line across bar plot area */}
+            <div className="pt-4 px-2 space-y-2">
+              {/* Dedicated bar-plot box so capacity threshold line aligns to the exact pixel */}
+              <div className="relative h-[116px] grid grid-cols-6 gap-3 items-end border-b border-[var(--velum-border)]">
                 <div
                   data-testid="insights-capacity-threshold-line"
-                  style={{ bottom: `calc(${capacityLineBottomPct}% * 0.72 + 34px)` }}
+                  style={{ bottom: `${Math.min(100, Math.max(0, capacityLineBottomPct))}%` }}
                   className="absolute inset-x-0 border-t-2 border-dashed border-[var(--velum-brass)] pointer-events-none z-10 flex justify-end"
                 >
-                  <span className="-mt-4 px-1 rounded-[4px] bg-[var(--velum-brass-soft)] text-[var(--velum-brass)] font-mono text-[11px] font-semibold tabular-nums">
+                  <span className="-mt-4 px-1 rounded-[4px] bg-[var(--velum-brass-soft)] text-[var(--velum-brass)] font-mono text-[10.5px] font-semibold tabular-nums">
                     Cap {teamCapacity}p
                   </span>
                 </div>
 
                 {insights.velocity.map((v) => {
-                  const commH = Math.max(4, Math.round((v.committed / maxVelocity) * 100));
-                  const compH = Math.max(4, Math.round((v.completed / maxVelocity) * 100));
-                  const isActive = v.sprintId === insights.activeSprint.id;
+                  const commH = Math.max(v.committed > 0 ? 4 : 2, Math.round((v.committed / maxVelocity) * 100));
+                  const compH = Math.max(v.completed > 0 ? 4 : 2, Math.round((v.completed / maxVelocity) * 100));
                   const isOverCap = v.committed > v.capacity;
 
                   return (
-                    <div key={v.sprintId} className="flex flex-col items-center h-full justify-end gap-1.5 relative">
-                      <div className="w-full flex items-end justify-center gap-1.5 flex-1">
-                        <div
-                          title={`Committed: ${v.committed} pts (Capacity ${v.capacity} pts)`}
-                          style={{ height: `${commH}%` }}
-                          className={`w-4 rounded-t-[3px] transition-all ${
-                            isOverCap
-                              ? 'bg-[var(--velum-brass)]'
-                              : 'bg-[var(--velum-border-strong)]'
-                          }`}
-                        />
-                        <div
-                          title={`Completed: ${v.completed} pts`}
-                          style={{ height: `${compH}%` }}
-                          className="w-4 rounded-t-[3px] bg-[var(--velum-ink)] transition-all"
-                        />
+                    <div key={v.sprintId} className="h-full flex items-end justify-center gap-1.5">
+                      <div
+                        title={`Committed: ${v.committed} pts (Capacity ${v.capacity} pts)`}
+                        style={{ height: `${commH}%` }}
+                        className={`w-4 rounded-t-[3px] transition-all ${
+                          isOverCap
+                            ? 'bg-[var(--velum-brass)]'
+                            : 'bg-[var(--velum-border-strong)]'
+                        }`}
+                      />
+                      <div
+                        title={`Completed: ${v.completed} pts`}
+                        style={{ height: `${compH}%` }}
+                        className="w-4 rounded-t-[3px] bg-[var(--velum-ink)] transition-all"
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="grid grid-cols-6 gap-3">
+                {insights.velocity.map((v) => {
+                  const isActive = v.sprintId === insights.activeSprint.id;
+                  const isOverCap = v.committed > v.capacity;
+                  return (
+                    <div key={v.sprintId} className="text-center tabular-nums">
+                      <div
+                        className={`text-[11px] font-semibold flex items-center justify-center gap-1 ${
+                          isActive
+                            ? 'text-[var(--velum-ink)] underline underline-offset-4'
+                            : 'text-[var(--velum-ink-muted)]'
+                        }`}
+                      >
+                        <span>{v.sprintLabel}</span>
+                        {isOverCap && (
+                          <span className="font-mono text-[10px] px-1 rounded-[3px] bg-[var(--velum-brass-soft)] text-[var(--velum-brass)] font-semibold">
+                            Over
+                          </span>
+                        )}
                       </div>
-                      <div className="text-center tabular-nums">
-                        <div
-                          className={`text-[11px] font-semibold flex items-center justify-center gap-1 ${
-                            isActive
-                              ? 'text-[var(--velum-ink)] underline underline-offset-4'
-                              : 'text-[var(--velum-ink-muted)]'
-                          }`}
-                        >
-                          <span>{v.sprintLabel}</span>
-                          {isOverCap && (
-                            <span className="font-mono text-[11px] px-1 rounded-[3px] bg-[var(--velum-brass-soft)] text-[var(--velum-brass)] font-bold">
-                              OVER
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-[11px] text-[var(--velum-ink-muted)]">
-                          {v.completed}/{v.committed}
-                        </div>
+                      <div className="text-[11px] text-[var(--velum-ink-muted)]">
+                        {v.completed}/{v.committed}
                       </div>
                     </div>
                   );
@@ -524,7 +538,7 @@ export const PlanInsightsView: React.FC<PlanInsightsViewProps> = ({
           </div>
 
           {/* Owner Workload Balance */}
-          <div className="lg:col-span-3 bg-[var(--velum-surface)] border border-[var(--velum-border)] rounded-[10px] p-4">
+          <div className="lg:col-span-3 bg-[var(--velum-surface)] border border-[var(--velum-border)] rounded-[8px] p-4">
             <div className="flex items-center gap-2 mb-3">
               <Users className="w-4 h-4 text-[var(--velum-ink)]" />
               <h3 className="text-[13.5px] font-semibold text-[var(--velum-ink)]">
@@ -568,7 +582,7 @@ export const PlanInsightsView: React.FC<PlanInsightsViewProps> = ({
           </div>
 
           {/* Status Cycle Time Breakdown */}
-          <div className="lg:col-span-3 bg-[var(--velum-surface)] border border-[var(--velum-border)] rounded-[10px] p-4">
+          <div className="lg:col-span-3 bg-[var(--velum-surface)] border border-[var(--velum-border)] rounded-[8px] p-4">
             <div className="flex items-center gap-2 mb-3">
               <Clock className="w-4 h-4 text-[var(--velum-ink)]" />
               <h3 className="text-[13.5px] font-semibold text-[var(--velum-ink)]">
@@ -602,7 +616,7 @@ export const PlanInsightsView: React.FC<PlanInsightsViewProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
           <div
             data-testid="insights-capacity-allocation"
-            className="lg:col-span-5 bg-[var(--velum-surface)] border border-[var(--velum-border)] rounded-[10px] p-4 space-y-3"
+            className="lg:col-span-5 bg-[var(--velum-surface)] border border-[var(--velum-border)] rounded-[8px] p-4 space-y-3"
           >
             <div>
               <h3 className="text-[13.5px] font-semibold text-[var(--velum-ink)]">
@@ -666,7 +680,7 @@ export const PlanInsightsView: React.FC<PlanInsightsViewProps> = ({
 
           <div
             data-testid="insights-what-if-simulator"
-            className="lg:col-span-7 bg-[var(--velum-surface)] border border-[var(--velum-border)] rounded-[10px] p-4 space-y-3"
+            className="lg:col-span-7 bg-[var(--velum-surface)] border border-[var(--velum-border)] rounded-[8px] p-4 space-y-3"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>

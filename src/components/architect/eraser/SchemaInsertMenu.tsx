@@ -115,14 +115,10 @@ export function SchemaInsertMenu({
       style={{
         width: 340,
         height: 420,
-        borderRadius: 12,
-        backgroundColor: 'var(--bg-surface)',
-        border: '1px solid var(--border-hairline)',
-        boxShadow: 'var(--shadow-popover)',
       }}
-      className="er-pop-in flex flex-col overflow-hidden text-[var(--text-primary)] z-50"
+      className="oc-floating-paper oc-popover-panel !rounded-[12px] flex flex-col overflow-hidden text-[var(--velum-ink)] z-50"
     >
-      <div className="p-2.5 border-b border-[var(--border-hairline)] shrink-0">
+      <div className="p-2 border-b border-[var(--velum-border)] shrink-0">
         <input
           ref={inputRef}
           type="text"
@@ -132,13 +128,13 @@ export function SchemaInsertMenu({
             setActiveIdx(0);
           }}
           placeholder="Insert diagram, frame, icon, or image..."
-          className="w-full h-8 px-2.5 rounded-[5px] bg-[var(--bg-subtle)] border border-[var(--border-default)] text-[12px] text-[var(--text-primary)] placeholder:text-[var(--text-subtle)] focus:outline-none focus:border-[var(--accent-blue)]"
+          className="w-full h-8 px-2.5 rounded-[8px] bg-[var(--velum-surface-muted)]/70 border border-transparent text-[12px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-border-strong)] focus:bg-[var(--velum-surface)]"
         />
       </div>
 
-      <div className="flex-1 overflow-y-auto p-1.5 space-y-0.5">
+      <div className="flex-1 overflow-y-auto p-1.5 space-y-0.5 velum-thin-scroll">
         {filtered.length === 0 ? (
-          <div className="p-6 text-center text-[12px] text-[var(--text-muted)]">
+          <div className="p-6 text-center text-[12px] text-[var(--velum-ink-muted)]">
             No insert actions match &ldquo;{query}&rdquo;.
           </div>
         ) : (
@@ -151,18 +147,18 @@ export function SchemaInsertMenu({
                 item.onSelect();
                 onClose();
               }}
-              className={`w-full h-8.5 px-2.5 rounded-[5px] flex items-center justify-between text-left cursor-pointer transition-colors ${
+              className={`w-full h-8 px-2.5 rounded-[8px] flex items-center justify-between text-left cursor-pointer transition-colors ${
                 idx === activeIdx
-                  ? 'bg-[var(--accent-blue-soft)] text-[var(--accent-blue)]'
-                  : 'text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]'
+                  ? 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
+                  : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]/70 hover:text-[var(--velum-ink)]'
               }`}
             >
               <div className="min-w-0">
                 <span className="text-[12.5px] font-medium truncate block">{item.label}</span>
               </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <span className="text-[10.5px] text-[var(--text-muted)]">{item.category}</span>
-                <span className="er-kbd">{item.hint}</span>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="text-[10.5px] text-[var(--velum-ink-muted)]">{item.category}</span>
+                <span className="font-mono text-[10px] text-[var(--velum-ink-muted)] opacity-80">{item.hint}</span>
               </div>
             </button>
           ))

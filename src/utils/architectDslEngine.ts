@@ -2372,13 +2372,18 @@ export function compileArchitectDslToElements(
   }
 
   const isFlowchart = parsed.diagramType === 'flowchart';
-  const NODE_W = isFlowchart ? 206 : 204;
+  const NODE_W = isFlowchart ? 206 : 210;
   const NODE_H = isFlowchart ? 68 : 74;
-  const H_GAP = isFlowchart ? 104 : 96;
-  const V_GAP = isFlowchart ? 72 : 64;
-  const GROUP_PAD_X = 32;
-  const GROUP_PAD_TOP = 56;
-  const GROUP_PAD_BOTTOM = 28;
+  const H_GAP = isFlowchart ? 108 : 96;
+  const V_GAP = isFlowchart ? 72 : 52;
+  const GROUP_PAD_X = 36;
+  const GROUP_PAD_TOP = 54;
+  const GROUP_PAD_BOTTOM = 32;
+  const GROUP_STAGE_GAP = isHorizontalDir(parsed.direction) ? 92 : 76;
+
+  function isHorizontalDir(dir: ArchitectDslDirection): boolean {
+    return dir === 'right' || dir === 'left';
+  }
 
   // Compute topological rank for each node
   const inDegree = new Map<string, number>();
@@ -2452,6 +2457,172 @@ export function compileArchitectDslToElements(
         : originY + effectiveRank * (NODE_H + V_GAP + (isFlowchart ? 16 : 0));
       nodeBoxes.set(node.id, { x, y, width: w, height: h });
     });
+  }
+
+  // Helper: map any group to its outermost top-level ancestor id
+  const getTopGroupId = (gid: string | null): string | null => {
+    if (!gid) return null;
+    let cur = gid;
+    for (let i = 0; i < 12; i++) {
+      const found = parsed.groups.find((g) => g.id === cur);
+      if (!found || !found.parentId) return cur;
+      cur = found.parentId;
+    }
+    return cur;
+  };
+
+  // If this is a multi-group cloud/flow diagram without manual group/node overrides,
+  // arrange each top-level group in its own dedicated non-overlapping stage with generous gutters
+  // so group boundaries NEVER collide and connector labels sit in clean open air.
+  const topLevelGroups = parsed.groups.filter((g) => !g.parentId);
+  const hasAnyManualOverride =
+    Object.keys(manualOverrides).length > 0;
+
+  if (!isFlowchart && topLevelGroups.length >= 2 && !hasAnyManualOverride) {
+    // Collect descendant node ids for each top-level group
+    const groupNodesMap = new Map<string, ParsedDslNode[]>();
+    for (const tg of topLevelGroups) groupNodesMap.set(tg.id, []);
+    const ungroupedNodes: ParsedDslNode[] = [];
+    for (const n of parsed.nodes) {
+      const topId = getTopGroupId(n.groupId);
+      if (topId && groupNodesMap.has(topId)) {
+        groupNodesMap.get(topId)!.push(n);
+      } else {
+        ungroupedNodes.push(n);
+      }
+    }
+
+    // Sort top-level groups by average topological rank (tie-break by declaration order)
+    const declOrder = new Map<string, number>();
+    topLevelGroups.forEach((g, idx) => declOrder.set(g.id, idx));
+    const orderedTopGroups = [...topLevelGroups].sort((a, b) => {
+      const nodesA = groupNodesMap.get(a.id) || [];
+      const nodesB = groupNodesMap.get(b.id) || [];
+      const avgA =
+        nodesA.length > 0
+          ? nodesA.reduce((s, n) => s + (rank.get(n.id) || 0), 0) / nodesA.length
+          : 0;
+      const avgB =
+        nodesB.length > 0
+          ? nodesB.reduce((s, n) => s + (rank.get(n.id) || 0), 0) / nodesB.length
+          : 0;
+      if (Math.abs(avgA - avgB) > 0.15) return avgA - avgB;
+      return (declOrder.get(a.id) || 0) - (declOrder.get(b.id) || 0);
+    });
+    if (parsed.direction === 'left' || parsed.direction === 'up') {
+      orderedTopGroups.reverse();
+    }
+
+    // Build local layout metrics for each top-level group
+    interface StageLayout {
+      id: string;
+      nodes: ParsedDslNode[];
+      localPos: Map<string, { x: number; y: number; width: number; height: number }>;
+      width: number;
+      height: number;
+    }
+
+    const stages: StageLayout[] = [];
+    // Include ungrouped nodes as a quiet first stage if present
+    if (ungroupedNodes.length > 0) {
+      const localPos = new Map<string, { x: number; y: number; width: number; height: number }>();
+      ungroupedNodes.forEach((n, idx) => {
+        const w = NODE_W;
+        const h = NODE_H;
+        localPos.set(n.id, {
+          x: isHorizontal ? 0 : idx * (NODE_W + 40),
+          y: isHorizontal ? idx * (NODE_H + V_GAP) : 0,
+          width: w,
+          height: h,
+        });
+      });
+      const width = isHorizontal
+        ? NODE_W
+        : ungroupedNodes.length * NODE_W + Math.max(0, ungroupedNodes.length - 1) * 40;
+      const height = isHorizontal
+        ? ungroupedNodes.length * NODE_H + Math.max(0, ungroupedNodes.length - 1) * V_GAP
+        : NODE_H;
+      stages.push({ id: '__ungrouped__', nodes: ungroupedNodes, localPos, width, height });
+    }
+
+    for (const tg of orderedTopGroups) {
+      const nodes = groupNodesMap.get(tg.id) || [];
+      const localPos = new Map<string, { x: number; y: number; width: number; height: number }>();
+      if (nodes.length === 0) {
+        stages.push({ id: tg.id, nodes, localPos, width: 260, height: 140 });
+        continue;
+      }
+      // Inside a group, keep sibling services stacked cleanly in 1 balanced column (for horizontal flow)
+      // or 1 balanced row (for vertical flow) when <= 3 nodes, or 2 columns when >= 4 nodes!
+      const perCol = isHorizontal ? (nodes.length >= 4 ? 2 : nodes.length) : nodes.length;
+      if (isHorizontal) {
+        const cols: ParsedDslNode[][] = [];
+        for (let i = 0; i < nodes.length; i += Math.max(1, perCol)) {
+          cols.push(nodes.slice(i, i + Math.max(1, perCol)));
+        }
+        const maxRows = Math.max(...cols.map((c) => c.length));
+        const innerH = maxRows * NODE_H + Math.max(0, maxRows - 1) * V_GAP;
+        cols.forEach((col, cIdx) => {
+          const colH = col.length * NODE_H + Math.max(0, col.length - 1) * V_GAP;
+          const yOffset = Math.round((innerH - colH) / 2);
+          col.forEach((n, rIdx) => {
+            localPos.set(n.id, {
+              x: GROUP_PAD_X + cIdx * (NODE_W + 52),
+              y: GROUP_PAD_TOP + yOffset + rIdx * (NODE_H + V_GAP),
+              width: NODE_W,
+              height: NODE_H,
+            });
+          });
+        });
+        const innerW = cols.length * NODE_W + Math.max(0, cols.length - 1) * 52;
+        stages.push({
+          id: tg.id,
+          nodes,
+          localPos,
+          width: innerW + GROUP_PAD_X * 2,
+          height: innerH + GROUP_PAD_TOP + GROUP_PAD_BOTTOM,
+        });
+      } else {
+        const innerW = nodes.length * NODE_W + Math.max(0, nodes.length - 1) * 44;
+        nodes.forEach((n, idx) => {
+          localPos.set(n.id, {
+            x: GROUP_PAD_X + idx * (NODE_W + 44),
+            y: GROUP_PAD_TOP,
+            width: NODE_W,
+            height: NODE_H,
+          });
+        });
+        stages.push({
+          id: tg.id,
+          nodes,
+          localPos,
+          width: innerW + GROUP_PAD_X * 2,
+          height: NODE_H + GROUP_PAD_TOP + GROUP_PAD_BOTTOM,
+        });
+      }
+    }
+
+    // Equalize cross-axis alignment so all stage boxes align symmetrically around center line
+    const maxCross = Math.max(...stages.map((s) => (isHorizontal ? s.height : s.width)));
+    let cursor = isHorizontal ? originX : originY;
+    for (const st of stages) {
+      const stageX = isHorizontal
+        ? cursor
+        : originX + Math.round((maxCross - st.width) / 2);
+      const stageY = isHorizontal
+        ? originY + Math.round((maxCross - st.height) / 2)
+        : cursor;
+
+      for (const [nid, lp] of st.localPos.entries()) {
+        nodeBoxes.set(nid, {
+          x: Math.round(stageX + lp.x),
+          y: Math.round(stageY + lp.y),
+          width: lp.width,
+          height: lp.height,
+        });
+      }
+      cursor += (isHorizontal ? st.width : st.height) + GROUP_STAGE_GAP;
+    }
   }
 
   // Apply manual overrides to nodes before computing group bounding boxes
@@ -2540,11 +2711,11 @@ export function compileArchitectDslToElements(
       strokeColor: colors.strokeColor,
       backgroundColor: colors.backgroundColor,
       fillStyle: 'solid',
-      strokeWidth: 1.5,
+      strokeWidth: 1.25,
       strokeStyle: 'dashed',
       roughness: styleRoughness,
       opacity: 100,
-      fillOpacity: 42,
+      fillOpacity: 24,
       roundness: true,
       borderRadius: 12,
       seed: hashSeed(id),
@@ -2632,7 +2803,7 @@ export function compileArchitectDslToElements(
         strokeColor: colors.strokeColor,
         backgroundColor: colors.backgroundColor,
         fillStyle: 'solid',
-        strokeWidth: 1.75,
+        strokeWidth: 1.25,
         strokeStyle: 'solid',
         roughness: styleRoughness,
         opacity: 100,
@@ -2703,7 +2874,7 @@ export function compileArchitectDslToElements(
       strokeColor: edgeColors.strokeColor,
       backgroundColor: 'transparent',
       fillStyle: 'solid',
-      strokeWidth: 1.75,
+      strokeWidth: 1.4,
       strokeStyle: isDashed ? 'dashed' : 'solid',
       roughness: 0,
       opacity: 100,
@@ -2721,8 +2892,8 @@ export function compileArchitectDslToElements(
       endArrowhead: hasEndArrow ? 'arrow' : null,
       arrowRouting: routing,
       text: conn.label,
-      fontSize: 11.5,
-      fontFamily: 3,
+      fontSize: 11,
+      fontFamily: 2,
       textColor: edgeColors.strokeColor,
     });
   }

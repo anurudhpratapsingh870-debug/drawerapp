@@ -110,8 +110,8 @@ export function FlowRaciComplianceView({
         {/* Header */}
         <div className="pb-5 border-b border-[var(--velum-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
-            <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-              Governance &amp; Controls · Click Any RACI Cell to Cycle (R → A → C → I)
+            <div className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
+              Governance &amp; controls · Click any RACI cell to cycle (R → A → C → I)
             </div>
             <h1 className="text-[22px] font-bold tracking-tight">RACI Matrix &amp; Risk Compliance</h1>
           </div>
@@ -203,8 +203,8 @@ export function FlowRaciComplianceView({
           <div className="rounded-[10px] border border-[var(--velum-border)] overflow-x-auto velum-thin-scroll bg-[var(--velum-surface)]">
             <table className="w-full min-w-[680px] text-left text-[12.5px] border-collapse">
               <thead>
-                <tr className="bg-[var(--velum-surface-muted)] border-b border-[var(--velum-border)] font-mono text-[11px] uppercase text-[var(--velum-ink-secondary)]">
-                  <th className="px-4 py-3">Process Step</th>
+                <tr className="bg-[var(--velum-surface-muted)] border-b border-[var(--velum-border)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
+                  <th className="px-4 py-3">Process step</th>
                   {state.lanes.map((lane) => (
                     <th key={lane.id} className="px-3 py-3 text-center border-l border-[var(--velum-border)]">
                       <div className="font-semibold text-[var(--velum-ink)]">{lane.name}</div>
@@ -221,7 +221,7 @@ export function FlowRaciComplianceView({
                   <tr key={row.nodeId} className="hover:bg-[var(--velum-surface-muted)]/40 transition-colors">
                     <td className="px-4 py-2.5">
                       <div className="font-semibold">{row.stepLabel}</div>
-                      <div className="font-mono text-[11px] text-[var(--velum-ink-muted)] uppercase">
+                      <div className="text-[11px] text-[var(--velum-ink-muted)] capitalize">
                         {row.nodeType.replace(/_/g, ' ')}
                       </div>
                     </td>
@@ -263,8 +263,8 @@ export function FlowRaciComplianceView({
         ) : (
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
-                Filter Framework:
+              <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
+                Filter framework:
               </span>
               <div className="calque-segment-track">
                 {['all', 'SOX', 'SOC2', 'GDPR', 'HIPAA', 'ISO9001'].map((tag) => (
@@ -284,13 +284,13 @@ export function FlowRaciComplianceView({
             <div className="rounded-[10px] border border-[var(--velum-border)] overflow-x-auto velum-thin-scroll bg-[var(--velum-surface)]">
               <table className="w-full min-w-[780px] text-left text-[12px] border-collapse">
                 <thead>
-                  <tr className="bg-[var(--velum-surface-muted)] border-b border-[var(--velum-border)] font-mono text-[11px] uppercase text-[var(--velum-ink-secondary)]">
+                  <tr className="bg-[var(--velum-surface-muted)] border-b border-[var(--velum-border)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                     <th className="px-3.5 py-2.5">Step</th>
-                    <th className="px-3 py-2.5">IT System</th>
+                    <th className="px-3 py-2.5">IT system</th>
                     <th className="px-3 py-2.5">Risk</th>
                     <th className="px-3 py-2.5">Regulation</th>
                     <th className="px-3 py-2.5">Control ID</th>
-                    <th className="px-3 py-2.5">Audit Evidence Requirement</th>
+                    <th className="px-3 py-2.5">Audit evidence requirement</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--velum-border)]">

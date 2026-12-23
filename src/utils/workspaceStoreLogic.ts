@@ -64,7 +64,39 @@ export function sanitizeWorkspacePayload(input: unknown): {
       dedupedById.set(id, sc);
     }
   }
-  const scenes = Array.from(dedupedById.values()).slice(0, MAX_SCENES);
+  const filterValidElements = (rawEls: unknown): unknown[] =>
+    Array.isArray(rawEls)
+      ? rawEls.filter((el) => {
+          if (!el || typeof el !== 'object' || Array.isArray(el)) return false;
+          const obj = el as Record<string, unknown>;
+          return (
+            typeof obj.id === 'string' &&
+            obj.id.trim().length > 0 &&
+            typeof obj.type === 'string' &&
+            obj.type.trim().length > 0
+          );
+        })
+      : [];
+
+  const scenes = Array.from(dedupedById.values())
+    .slice(0, MAX_SCENES)
+    .map((sc) => ({
+      ...sc,
+      elements: filterValidElements(sc.elements),
+      ...(Array.isArray(sc.pages)
+        ? {
+            pages: sc.pages
+              .filter((p) => Boolean(p && typeof p === 'object' && !Array.isArray(p) && typeof (p as Record<string, unknown>).id === 'string'))
+              .map((p) => {
+                const pageObj = p as Record<string, unknown>;
+                return {
+                  ...pageObj,
+                  elements: filterValidElements(pageObj.elements),
+                };
+              }),
+          }
+        : {}),
+    }));
   const folders = raw.folders.filter(isValidFolderRecord).slice(0, MAX_FOLDERS);
   const libraries = Array.isArray(raw.libraries)
     ? raw.libraries.filter((item) => item && typeof item === 'object' && !Array.isArray(item)).slice(0, MAX_LIBRARIES)

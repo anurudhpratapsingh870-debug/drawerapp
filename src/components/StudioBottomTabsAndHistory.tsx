@@ -24,7 +24,10 @@ interface StudioBottomTabsAndHistoryProps {
 
 function HistoryMiniPreview({ checkpoint }: { checkpoint: HistoryCheckpoint | undefined }) {
   const previewData = useMemo(() => {
-    const els = (checkpoint?.elements || []).filter((e) => !e.isDeleted);
+    const els = (Array.isArray(checkpoint?.elements) ? checkpoint.elements : []).filter(
+      (e): e is ExcalidrawElement =>
+        Boolean(e && typeof e === 'object' && typeof e.type === 'string' && !e.isDeleted)
+    );
     if (els.length === 0) return null;
     let minX = Infinity;
     let minY = Infinity;

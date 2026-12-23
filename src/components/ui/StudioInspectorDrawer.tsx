@@ -72,10 +72,10 @@ export function StudioInspectorDrawer({
       aria-label={ariaLabel}
       data-testid={testId}
       onPointerDown={(e) => e.stopPropagation()}
-      className={`fixed right-0 top-[44px] bottom-0 z-40 ${widthClass} bg-[var(--velum-surface)] border-l border-[var(--velum-border)] shadow-[var(--shadow-l3)] flex flex-col overflow-hidden velum-animate-in ${className}`}
+      className={`fixed right-0 top-[48px] bottom-0 md:right-3.5 md:top-[58px] md:bottom-3.5 z-40 ${widthClass} oc-floating-paper md:rounded-[20px] border-l md:border border-[var(--velum-border)] shadow-[var(--velum-shadow-lg)] flex flex-col overflow-hidden velum-animate-in ${className}`}
     >
       {/* Compact Header: Breadcrumb + Extra + Overflow Menu + Close */}
-      <div className="h-[40px] shrink-0 px-3.5 border-b border-[var(--velum-border)] flex items-center justify-between gap-2">
+      <div className="h-[46px] shrink-0 px-4 border-b border-[var(--velum-border)] flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 min-w-0 font-mono text-[11px] text-[var(--velum-ink-muted)] truncate">
           {breadcrumb}
         </div>
@@ -94,7 +94,7 @@ export function StudioInspectorDrawer({
                   aria-label="More actions"
                   aria-expanded={menuOpen}
                   onClick={() => setMenuOpen((v) => !v)}
-                  className="w-7 h-7 rounded-[6px] inline-flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
+                  className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
                 >
                   <IconMoreHorizontal size={15} />
                 </button>
@@ -110,7 +110,7 @@ export function StudioInspectorDrawer({
                       setMenuOpen(false);
                       act.onClick();
                     }}
-                    className={`w-full text-left px-2.5 py-1.5 rounded-[6px] flex items-center gap-2 cursor-pointer transition-colors ${
+                    className={`w-full text-left px-3 py-2 rounded-[10px] flex items-center gap-2 cursor-pointer transition-colors ${
                       act.tone === 'danger'
                         ? 'text-[var(--velum-danger)] hover:bg-[var(--velum-danger-soft)] font-medium'
                         : 'text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
@@ -127,7 +127,7 @@ export function StudioInspectorDrawer({
             type="button"
             onClick={onClose}
             aria-label="Close inspector"
-            className="w-7 h-7 rounded-[6px] inline-flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
+            className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
           >
             <IconClose size={14} />
           </button>

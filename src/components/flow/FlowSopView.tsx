@@ -170,8 +170,8 @@ export function FlowSopView({
         {/* SOP Header */}
         <div className="pb-5 border-b border-[var(--velum-border)] flex flex-col sm:flex-row sm:items-start justify-between gap-4">
           <div className="space-y-1.5">
-            <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-              Live Standard Operating Procedure · {state.approvalState?.stage || 'draft'} (
+            <div className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
+              Live standard operating procedure · <span className="capitalize">{state.approvalState?.stage || 'draft'}</span> (
               {state.approvalState?.versionLabel || 'v1.0'})
             </div>
             <h1 className="text-[24px] font-bold tracking-tight">{title}</h1>
@@ -182,7 +182,7 @@ export function FlowSopView({
               <span aria-hidden="true">·</span>
               <span>${simulation.totalCost} / run</span>
               <span aria-hidden="true">·</span>
-              <span>{simulation.automationPct}% automated</span>
+              <span>{simulation.automationPct}% path auto</span>
             </div>
           </div>
 
@@ -260,19 +260,19 @@ export function FlowSopView({
 
             {subMode === 'handbook' && (
               <section className="space-y-3">
-                <h2 className="font-mono text-[11.5px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-                  01 · Role Responsibility Matrix
+                <h2 className="text-[12.5px] font-semibold text-[var(--velum-ink)]">
+                  01 · Role responsibility matrix
                 </h2>
                 <div className="rounded-[10px] border border-[var(--velum-border)] overflow-x-auto velum-thin-scroll bg-[var(--velum-surface)]">
                   <table className="w-full min-w-[560px] text-left text-[13px] border-collapse">
                     <thead>
-                      <tr className="bg-[var(--velum-surface-muted)] border-b border-[var(--velum-border)] font-mono text-[11px] uppercase text-[var(--velum-ink-secondary)]">
-                        <th className="px-4 py-2.5">Actor Swimlane</th>
-                        <th className="px-4 py-2.5">Responsible Role</th>
+                      <tr className="bg-[var(--velum-surface-muted)] border-b border-[var(--velum-border)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
+                        <th className="px-4 py-2.5">Actor swimlane</th>
+                        <th className="px-4 py-2.5">Responsible role</th>
                         <th className="px-4 py-2.5">Staff</th>
-                        <th className="px-4 py-2.5">Steps Owned</th>
-                        <th className="px-4 py-2.5">Total Duration</th>
-                        <th className="px-4 py-2.5">Direct Cost</th>
+                        <th className="px-4 py-2.5">Steps owned</th>
+                        <th className="px-4 py-2.5">Total duration</th>
+                        <th className="px-4 py-2.5">Direct cost</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--velum-border)]">
@@ -304,8 +304,8 @@ export function FlowSopView({
             )}
 
             <section className="space-y-3">
-              <h2 className="font-mono text-[11.5px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-                {subMode === 'portal' ? 'Step-by-Step Team Playbook' : `02 · Ordered Operating Procedures (${orderedNodes.length} Steps)`}
+              <h2 className="text-[12.5px] font-semibold text-[var(--velum-ink)]">
+                {subMode === 'portal' ? 'Step-by-step team playbook' : `02 · Ordered operating procedures (${orderedNodes.length} steps)`}
               </h2>
               <div className="space-y-3">
                 {orderedNodes.map((node, idx) => {
@@ -391,19 +391,19 @@ export function FlowSopView({
             {/* Launch New Run Bar */}
             <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-4 flex flex-col sm:flex-row gap-3 items-end">
               <label className="flex-1 w-full space-y-1">
-                <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
-                  New Checklist Run Name
+                <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
+                  New checklist run name
                 </span>
                 <input
                   type="text"
                   data-testid="flow-sop-run-name-input"
                   value={runTitleDraft}
                   onChange={(e) => setRunTitleDraft(e.target.value)}
-                  className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] px-3 py-1.5 text-[12.5px] focus:outline-none focus:border-[var(--velum-accent)]"
+                  className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] px-3 py-1.5 text-[12.5px] focus:outline-none focus:border-[var(--velum-accent-brand)]"
                 />
               </label>
               <label className="w-full sm:w-44 space-y-1">
-                <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
+                <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                   Operator
                 </span>
                 <input
@@ -516,8 +516,8 @@ export function FlowSopView({
 
                         {outs.length > 1 && (
                           <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                            <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
-                              Branch Decision:
+                            <span className="text-[11px] font-medium text-[var(--velum-ink-secondary)]">
+                              Branch decision:
                             </span>
                             {outs.map((edge) => (
                               <button
@@ -576,7 +576,7 @@ export function FlowSopView({
                         <div className="font-mono text-[11px] text-[var(--velum-ink-muted)]">{item.detail}</div>
                       </div>
                       <span
-                        className={`font-mono text-[11px] uppercase font-bold ${
+                        className={`text-[11px] capitalize font-semibold ${
                           item.change === 'added'
                             ? 'text-[var(--velum-pine)]'
                             : item.change === 'removed'

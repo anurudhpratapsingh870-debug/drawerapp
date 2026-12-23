@@ -108,11 +108,11 @@ export function MagicSortPopover({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[356px] rounded-[16px] oc-command-dialog oc-floating-paper shadow-[0_12px_32px_rgba(0,0,0,0.18)] p-4 space-y-3"
+        className="w-full max-w-[356px] rounded-[20px] oc-command-dialog oc-floating-paper shadow-[0_12px_32px_rgba(0,0,0,0.18)] p-4 space-y-3"
       >
         <div className="flex items-center justify-between border-b border-[var(--velum-border)] pb-2.5">
           <div className="flex items-center gap-2">
-            <div className="w-6 h-6 rounded-[6px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] flex items-center justify-center">
+            <div className="w-6 h-6 rounded-[8px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] flex items-center justify-center">
               <IconSpark className="w-3.5 h-3.5" />
             </div>
             <div>
@@ -130,7 +130,7 @@ export function MagicSortPopover({
             aria-label="Close Magic Sort"
             title="Close"
             onClick={onClose}
-            className="w-6 h-6 rounded flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+            className="w-6 h-6 rounded-full flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
           >
             <IconClose className="w-3.5 h-3.5" />
           </button>
@@ -141,7 +141,7 @@ export function MagicSortPopover({
             type="button"
             data-testid="magic-sort-tag-btn"
             onClick={() => handleSort('tag')}
-            className="w-full p-2.5 rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/40 flex items-center justify-between text-left cursor-pointer transition-colors"
+            className="w-full p-2.5 rounded-[12px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/40 flex items-center justify-between text-left cursor-pointer transition-colors"
           >
             <div>
               <div className="text-[12px] font-semibold text-[var(--velum-ink)]">Sort by Tag (#tag)</div>
@@ -154,7 +154,7 @@ export function MagicSortPopover({
             type="button"
             data-testid="magic-sort-color-btn"
             onClick={() => handleSort('color')}
-            className="w-full p-2.5 rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/40 flex items-center justify-between text-left cursor-pointer transition-colors"
+            className="w-full p-2.5 rounded-[12px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/40 flex items-center justify-between text-left cursor-pointer transition-colors"
           >
             <div>
               <div className="text-[12px] font-semibold text-[var(--velum-ink)]">Sort by Color</div>
@@ -167,7 +167,7 @@ export function MagicSortPopover({
             type="button"
             data-testid="magic-sort-author-btn"
             onClick={() => handleSort('author')}
-            className="w-full p-2.5 rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/40 flex items-center justify-between text-left cursor-pointer transition-colors"
+            className="w-full p-2.5 rounded-[12px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/40 flex items-center justify-between text-left cursor-pointer transition-colors"
           >
             <div>
               <div className="text-[12px] font-semibold text-[var(--velum-ink)]">Sort by Author</div>
@@ -180,7 +180,7 @@ export function MagicSortPopover({
             type="button"
             data-testid="magic-sort-votes-btn"
             onClick={() => handleSort('votes')}
-            className="w-full p-2.5 rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/40 flex items-center justify-between text-left cursor-pointer transition-colors"
+            className="w-full p-2.5 rounded-[12px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/40 flex items-center justify-between text-left cursor-pointer transition-colors"
           >
             <div>
               <div className="text-[12px] font-semibold text-[var(--velum-ink)]">Sort by Votes</div>
@@ -198,7 +198,7 @@ export function MagicSortPopover({
                 canvasAudio.play('snap');
                 onClose();
               }}
-              className="w-full p-2.5 rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/40 flex items-center justify-between text-left cursor-pointer transition-colors"
+              className="w-full p-2.5 rounded-[12px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/40 flex items-center justify-between text-left cursor-pointer transition-colors"
             >
               <div>
                 <div className="text-[12px] font-semibold text-[var(--velum-ink)]">Cluster by Theme</div>

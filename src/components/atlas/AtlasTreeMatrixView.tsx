@@ -44,8 +44,8 @@ export function AtlasTreeMatrixView({
       <div className="max-w-full mx-auto space-y-4">
         <div className="pb-3 border-b border-[var(--velum-border)] flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-              2D Tree-Matrix &amp; Catalog Readiness Table
+            <div className="text-[11.5px] font-medium text-[var(--velum-ink-muted)]">
+              2D tree-matrix &amp; catalog readiness table
             </div>
             <p className="text-[12.5px] text-[var(--velum-ink-secondary)] mt-1">
               Compare every strategic pillar, service readiness tier, priority, owner, timeframe, and checklist roll-up side-by-side.
@@ -100,29 +100,29 @@ export function AtlasTreeMatrixView({
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]">
-                  <th className="py-2.5 px-2.5 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                  <th className="py-2.5 px-2.5 text-[11.5px] font-medium text-[var(--velum-ink-muted)]">
                     Pillar
                   </th>
-                  <th className="py-2.5 px-2.5 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] min-w-[165px]">
-                    Branch &amp; Sub-Topics
+                  <th className="py-2.5 px-2.5 text-[11.5px] font-medium text-[var(--velum-ink-muted)] min-w-[165px]">
+                    Branch &amp; sub-topics
                   </th>
-                  <th className="py-2.5 px-2 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                  <th className="py-2.5 px-2 text-[11.5px] font-medium text-[var(--velum-ink-muted)]">
                     Priority
                   </th>
-                  <th className="py-2.5 px-2 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                  <th className="py-2.5 px-2 text-[11.5px] font-medium text-[var(--velum-ink-muted)]">
                     Status
                   </th>
-                  <th className="py-2.5 px-2 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                  <th className="py-2.5 px-2 text-[11.5px] font-medium text-[var(--velum-ink-muted)]">
                     Owner
                   </th>
-                  <th className="py-2.5 px-2 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                  <th className="py-2.5 px-2 text-[11.5px] font-medium text-[var(--velum-ink-muted)]">
                     Readiness
                   </th>
-                  <th className="py-2.5 px-2 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                  <th className="py-2.5 px-2 text-[11.5px] font-medium text-[var(--velum-ink-muted)]">
                     Timeframe
                   </th>
-                  <th className="py-2.5 px-2.5 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] text-right whitespace-nowrap">
-                    Roll-Up
+                  <th className="py-2.5 px-2.5 text-[11.5px] font-medium text-[var(--velum-ink-muted)] text-right whitespace-nowrap">
+                    Roll-up
                   </th>
                 </tr>
               </thead>

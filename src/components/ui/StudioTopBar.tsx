@@ -19,7 +19,7 @@ export function StudioTopBar({
     <header
       data-testid={testId}
       onPointerDown={(e) => e.stopPropagation()}
-      className={`h-[44px] shrink-0 px-3 sm:px-3.5 bg-[var(--velum-surface)] border-b border-[var(--velum-border)] flex items-center justify-between gap-3 relative z-40 select-none ${className}`}
+      className={`h-[48px] shrink-0 px-3.5 sm:px-4 bg-[var(--velum-surface-elevated)] backdrop-blur-md border-b border-[var(--velum-border)] flex items-center justify-between gap-3 relative z-40 select-none ${className}`}
     >
       <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">{left}</div>
       {center && (

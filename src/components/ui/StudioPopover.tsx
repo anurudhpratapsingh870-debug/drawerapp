@@ -122,7 +122,7 @@ export function StudioPopover({
               top: `${coords?.top ?? 8}px`,
               left: `${coords?.left ?? 8}px`,
             }}
-            className={`oc-floating-paper oc-popover-panel z-[95] max-h-[min(76vh,520px)] overflow-y-auto velum-thin-scroll rounded-[10px] text-[var(--velum-ink)] p-1.5 ${widthClass}`}
+            className={`oc-floating-paper oc-popover-panel z-[95] max-h-[min(76vh,540px)] overflow-y-auto velum-thin-scroll rounded-[18px] text-[var(--velum-ink)] p-2.5 ${widthClass}`}
           >
             {children}
           </div>,

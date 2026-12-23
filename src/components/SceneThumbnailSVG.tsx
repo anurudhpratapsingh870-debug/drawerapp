@@ -27,7 +27,10 @@ export function SceneThumbnailSVG({
   staticPreview = false,
 }: SceneThumbnailSVGProps) {
   const uid = React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
-  const visible = elements.filter((e) => !e.isDeleted);
+  const visible = (Array.isArray(elements) ? elements : []).filter(
+    (e): e is ExcalidrawElement =>
+      Boolean(e && typeof e === 'object' && typeof e.type === 'string' && !e.isDeleted)
+  );
   const isDark = theme === 'dark';
   const bg = isDark ? '#10141e' : backgroundColor || '#fafbfe';
 

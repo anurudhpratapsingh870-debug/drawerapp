@@ -190,32 +190,32 @@
     --text-label: 11px;
     --text-inspector-title: 18px;
 
-    /* Unified Calque Light Tokens — Serene Cool-Neutral 60-30-10 Canvas */
-    --velum-bg: #f6f7f9;
-    --velum-canvas-bg: #ffffff;
-    --velum-canvas: #ffffff;
-    --velum-surface: #ffffff;
-    --velum-surface-muted: #f2f4f7;
-    --velum-surface-hover: #eaecf0;
-    --velum-surface-elevated: rgba(255, 255, 255, 0.96);
-    --velum-surface-rail: rgba(255, 255, 255, 0.96);
-    --velum-surface-glass: rgba(255, 255, 255, 0.94);
-    --velum-border: rgba(15, 23, 42, 0.08);
-    --velum-border-strong: rgba(15, 23, 42, 0.14);
-    --velum-ink-frame: #475467;
-    --velum-ink: #101828;
-    --velum-ink-secondary: #344054;
-    --velum-ink-muted: #525d6d;
+    /* Unified Calque Light Tokens — Calm Warm Studio Canvas (zero harsh glare) */
+    --velum-bg: #f3f3ef;
+    --velum-canvas-bg: #f9f9f6;
+    --velum-canvas: #f9f9f6;
+    --velum-surface: #fdfdfc;
+    --velum-surface-muted: #ecebe5;
+    --velum-surface-hover: #e4e3dc;
+    --velum-surface-elevated: rgba(253, 253, 252, 0.90);
+    --velum-surface-rail: rgba(253, 253, 252, 0.90);
+    --velum-surface-glass: rgba(253, 253, 252, 0.86);
+    --velum-border: rgba(20, 24, 31, 0.068);
+    --velum-border-strong: rgba(20, 24, 31, 0.115);
+    --velum-ink-frame: #525967;
+    --velum-ink: #181a1f;
+    --velum-ink-secondary: #434853;
+    --velum-ink-muted: #6e7482;
 
     /* Unified Brand Accent (High-Contrast Precision Cobalt-Indigo) */
     --velum-accent-brand: #3b4be0;
     --velum-accent-brand-hover: #2f3ec7;
-    --velum-accent-brand-soft: rgba(59, 75, 224, 0.08);
+    --velum-accent-brand-soft: rgba(59, 75, 224, 0.09);
     --velum-on-accent-brand: #ffffff;
-    --velum-accent: #101828;
-    --velum-accent-hover: #1d2939;
-    --velum-accent-soft: #f2f4f7;
-    --velum-accent-ink: #101828;
+    --velum-accent: #181a1f;
+    --velum-accent-hover: #2a2e38;
+    --velum-accent-soft: #ecebe5;
+    --velum-accent-ink: #181a1f;
     --velum-on-accent: #ffffff;
     --velum-accent-ring: rgba(59, 75, 224, 0.24);
     --velum-selection-halo: #3b4be0;
@@ -229,64 +229,64 @@
 
     /* Restraint Elevation Shadows */
     --velum-shadow-xs: none;
-    --velum-shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.04);
-    --velum-shadow-md: 0 4px 16px -2px rgba(16, 24, 40, 0.07);
-    --velum-shadow-lg: 0 18px 40px -8px rgba(16, 24, 40, 0.14);
-    --velum-plate-shadow: 0 1px 2px rgba(16, 24, 40, 0.03);
-    --velum-plate-shadow-hover: 0 6px 20px -4px rgba(16, 24, 40, 0.08);
+    --velum-shadow-sm: 0 1px 2px rgba(20, 24, 31, 0.035);
+    --velum-shadow-md: 0 8px 24px -4px rgba(20, 24, 31, 0.08), 0 2px 6px rgba(20, 24, 31, 0.035);
+    --velum-shadow-lg: 0 20px 44px -8px rgba(20, 24, 31, 0.13);
+    --velum-plate-shadow: 0 1px 2px rgba(20, 24, 31, 0.03);
+    --velum-plate-shadow-hover: 0 8px 24px -4px rgba(20, 24, 31, 0.08);
 
     /* Custom Scrollbar Tokens */
-    --velum-scroll-thumb: rgba(15, 23, 42, 0.14);
-    --velum-scroll-thumb-hover: rgba(15, 23, 42, 0.28);
+    --velum-scroll-thumb: rgba(20, 24, 31, 0.13);
+    --velum-scroll-thumb-hover: rgba(20, 24, 31, 0.25);
 
     /* Segmented Control Tokens */
-    --velum-segment-track: #f2f4f7;
+    --velum-segment-track: #ecebe6;
     --velum-segment-active: #ffffff;
-    --velum-segment-active-ink: #101828;
+    --velum-segment-active-ink: #181a1f;
 
     /* Motion Tokens */
     --velum-ease: cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   .dark {
-    /* High-Contrast Monochrome Dark Mode Tokens */
-    --primary: #ffffff;
-    --on-primary: #000000;
-    --canvas: #0a0a0b;
-    --inverse-canvas: #ffffff;
-    --surface-soft: #161618;
-    --hairline: #27272a;
-    --hairline-soft: #1f1f23;
-    --ink: #ffffff;
-    --inverse-ink: #000000;
-    --on-inverse-soft: rgba(255, 255, 255, 0.16);
+    /* Calm Velvet Slate Dark Mode Tokens (low glare, soft separation) */
+    --primary: #eceef2;
+    --on-primary: #111215;
+    --canvas: #111215;
+    --inverse-canvas: #eceef2;
+    --surface-soft: #1b1c21;
+    --hairline: rgba(255, 255, 255, 0.08);
+    --hairline-soft: rgba(255, 255, 255, 0.05);
+    --ink: #eceef2;
+    --inverse-ink: #111215;
+    --on-inverse-soft: rgba(255, 255, 255, 0.14);
 
-    /* High-Contrast Monochrome Dark Mode Layering */
-    --velum-bg: #0b0b0d;
-    --velum-canvas-bg: #0f0f12;
-    --velum-canvas: #0f0f12;
-    --velum-surface: #141417;
-    --velum-surface-muted: #1b1b20;
-    --velum-surface-hover: #242429;
-    --velum-surface-elevated: rgba(20, 20, 23, 0.96);
-    --velum-surface-rail: rgba(20, 20, 23, 0.96);
-    --velum-surface-glass: rgba(20, 20, 23, 0.94);
-    --velum-border: rgba(255, 255, 255, 0.10);
-    --velum-border-strong: rgba(255, 255, 255, 0.18);
-    --velum-ink-frame: #a1a1aa;
-    --velum-ink: #f4f4f5;
-    --velum-ink-secondary: #d4d4d8;
-    --velum-ink-muted: #9ca3af;
+    /* Calm Velvet Slate Layering */
+    --velum-bg: #111215;
+    --velum-canvas-bg: #16171b;
+    --velum-canvas: #16171b;
+    --velum-surface: #1b1c21;
+    --velum-surface-muted: #24262d;
+    --velum-surface-hover: #2d3038;
+    --velum-surface-elevated: rgba(27, 28, 33, 0.90);
+    --velum-surface-rail: rgba(27, 28, 33, 0.90);
+    --velum-surface-glass: rgba(27, 28, 33, 0.88);
+    --velum-border: rgba(255, 255, 255, 0.075);
+    --velum-border-strong: rgba(255, 255, 255, 0.14);
+    --velum-ink-frame: #a0a6b4;
+    --velum-ink: #eceef2;
+    --velum-ink-secondary: #c5c9d3;
+    --velum-ink-muted: #8e94a4;
 
     --velum-accent-brand: #8090ff;
     --velum-accent-brand-hover: #99a6ff;
     --velum-accent-brand-soft: rgba(128, 144, 255, 0.14);
-    --velum-on-accent-brand: #0b0b0d;
-    --velum-accent: #f4f4f5;
+    --velum-on-accent-brand: #111215;
+    --velum-accent: #eceef2;
     --velum-accent-hover: #ffffff;
-    --velum-accent-soft: #1f1f24;
-    --velum-accent-ink: #f4f4f5;
-    --velum-on-accent: #0b0b0d;
+    --velum-accent-soft: #24262d;
+    --velum-accent-ink: #eceef2;
+    --velum-on-accent: #111215;
     --velum-accent-ring: rgba(128, 144, 255, 0.30);
     --velum-selection-halo: #8090ff;
     --velum-snap-guide: #ff3d8b;
@@ -297,53 +297,33 @@
     --velum-danger: #f87171;
     --velum-danger-soft: rgba(248, 113, 113, 0.14);
 
-    --shadow-l1: 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 0 1px var(--velum-border);
-    --shadow-l2: 0 6px 20px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--velum-border);
-    --shadow-l3: 0 16px 36px rgba(0, 0, 0, 0.65), 0 0 0 1px var(--velum-border);
+    --shadow-l1: 0 1px 2px rgba(0, 0, 0, 0.30), 0 0 0 1px var(--velum-border);
+    --shadow-l2: 0 8px 24px rgba(0, 0, 0, 0.40), 0 0 0 1px var(--velum-border);
+    --shadow-l3: 0 18px 42px rgba(0, 0, 0, 0.58), 0 0 0 1px var(--velum-border);
 
     --velum-shadow-xs: none;
-    --velum-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.35);
-    --velum-shadow-md: 0 6px 20px rgba(0, 0, 0, 0.45);
-    --velum-shadow-lg: 0 16px 36px rgba(0, 0, 0, 0.65);
+    --velum-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.30);
+    --velum-shadow-md: 0 8px 24px rgba(0, 0, 0, 0.42);
+    --velum-shadow-lg: 0 18px 42px rgba(0, 0, 0, 0.60);
     --velum-plate-shadow: none;
-    --velum-plate-shadow-hover: 0 6px 20px rgba(0, 0, 0, 0.5);
+    --velum-plate-shadow-hover: 0 8px 24px rgba(0, 0, 0, 0.48);
 
-    --velum-scroll-thumb: rgba(255, 255, 255, 0.16);
-    --velum-scroll-thumb-hover: rgba(255, 255, 255, 0.30);
+    --velum-scroll-thumb: rgba(255, 255, 255, 0.14);
+    --velum-scroll-thumb-hover: rgba(255, 255, 255, 0.28);
 
-    --velum-segment-track: #141416;
-    --velum-segment-active: #27272a;
-    --velum-segment-active-ink: #f4f4f5;
+    --velum-segment-track: #15161a;
+    --velum-segment-active: #272932;
+    --velum-segment-active-ink: #eceef2;
   }
 
   /* ============================================================================
-   * UNIFIED FIGMA MONOCHROME WORKSPACE MODES (Sketch, Workshop, Architect)
+   * UNIFIED CALM STUDIO WORKSPACE MODES (Sketch, Workshop, Architect)
+   * Preserve soft warm matte surfaces instead of stark #ffffff/#000000 glare
    * ============================================================================ */
-  [data-workspace-mode="sketch"] {
-    --velum-bg: #ffffff;
-    --velum-canvas-bg: #ffffff;
-    --velum-surface: #ffffff;
-    --velum-border: #e6e6e6;
-    --velum-accent: #000000;
-    --velum-accent-hover: #1a1a1a;
-    --velum-accent-soft: #f7f7f5;
-    --velum-accent-ink: #000000;
-    --velum-on-accent: #ffffff;
-    --velum-selection-halo: #000000;
-  }
-
-  .dark [data-workspace-mode="sketch"],
-  [data-workspace-mode="sketch"].dark {
-    --velum-bg: #0b0b0d;
-    --velum-canvas-bg: #0f0f12;
-    --velum-surface: #141417;
-    --velum-border: rgba(255, 255, 255, 0.10);
-    --velum-accent: #f4f4f5;
-    --velum-accent-hover: #ffffff;
-    --velum-accent-soft: #202026;
-    --velum-accent-ink: #f4f4f5;
-    --velum-on-accent: #0b0b0d;
-    --velum-selection-halo: #8090ff;
+  [data-workspace-mode="sketch"],
+  [data-workspace-mode="workshop"],
+  [data-workspace-mode="pro"] {
+    --velum-selection-halo: var(--velum-accent-brand);
   }
 
   [data-workspace-mode="sketch"][data-sketch-heading="editorial"] .sketch-heading-font {
@@ -357,69 +337,13 @@
     letter-spacing: 0.01em;
   }
 
-  [data-workspace-mode="workshop"] {
-    --velum-bg: #ffffff;
-    --velum-canvas-bg: #ffffff;
-    --velum-surface: #ffffff;
-    --velum-border: #e6e6e6;
-    --velum-accent: #000000;
-    --velum-accent-hover: #1a1a1a;
-    --velum-accent-soft: #f7f7f5;
-    --velum-accent-ink: #000000;
-    --velum-on-accent: #ffffff;
-    --velum-selection-halo: #000000;
-  }
-
-  .dark [data-workspace-mode="workshop"],
-  [data-workspace-mode="workshop"].dark {
-    --velum-bg: #0b0b0d;
-    --velum-canvas-bg: #0f0f12;
-    --velum-surface: #141417;
-    --velum-surface-muted: #1b1b20;
-    --velum-border: rgba(255, 255, 255, 0.10);
-    --velum-accent: #f4f4f5;
-    --velum-accent-hover: #ffffff;
-    --velum-accent-soft: #202026;
-    --velum-accent-ink: #f4f4f5;
-    --velum-on-accent: #0b0b0d;
-    --velum-selection-halo: #8090ff;
-  }
-
   [data-workspace-mode="workshop"] .velum-instrument-rail {
-    border-radius: 16px;
+    border-radius: 20px;
     box-shadow: var(--velum-shadow-md);
   }
 
-  [data-workspace-mode="pro"] {
-    --velum-bg: #ffffff;
-    --velum-canvas-bg: #ffffff;
-    --velum-surface: #ffffff;
-    --velum-border: #e6e6e6;
-    --velum-accent: #000000;
-    --velum-accent-hover: #1a1a1a;
-    --velum-accent-soft: #f7f7f5;
-    --velum-accent-ink: #000000;
-    --velum-on-accent: #ffffff;
-    --velum-selection-halo: #000000;
-  }
-
-  .dark [data-workspace-mode="pro"],
-  [data-workspace-mode="pro"].dark {
-    --velum-bg: #0b0b0d;
-    --velum-canvas-bg: #0f0f12;
-    --velum-surface: #141417;
-    --velum-surface-muted: #1b1b20;
-    --velum-border: rgba(255, 255, 255, 0.10);
-    --velum-accent: #f4f4f5;
-    --velum-accent-hover: #ffffff;
-    --velum-accent-soft: #202026;
-    --velum-accent-ink: #f4f4f5;
-    --velum-on-accent: #0b0b0d;
-    --velum-selection-halo: #8090ff;
-  }
-
   [data-workspace-mode="pro"] .velum-instrument-rail {
-    border-radius: 12px;
+    border-radius: 18px;
     border-width: 1px;
     box-shadow: var(--shadow-l2);
   }
@@ -1120,25 +1044,27 @@
     box-shadow: var(--velum-shadow-md);
   }
 
-  /* Unified Calque Chrome Primitives Across Studios (44px / 8px Grid / Quiet Neutral Surfaces) */
+  /* Unified Calque Chrome Primitives Across Studios (Figma UI3 Capsules & Gentle Surfaces) */
   .calque-header {
-    height: 44px;
+    height: 48px;
     flex-shrink: 0;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    padding: 0 12px;
-    background-color: var(--velum-surface);
+    gap: 10px;
+    padding: 0 14px;
+    background-color: var(--velum-surface-elevated);
+    backdrop-filter: blur(14px) saturate(1.25);
+    -webkit-backdrop-filter: blur(14px) saturate(1.25);
     border-bottom: 1px solid var(--velum-border);
     position: relative;
     z-index: 40;
   }
 
   .calque-segment-track {
-    height: 28px;
-    padding: 2px;
-    border-radius: 7px;
+    height: 32px;
+    padding: 3px;
+    border-radius: 9999px;
     background-color: var(--velum-segment-track);
     border: 1px solid var(--velum-border);
     display: inline-flex;
@@ -1148,9 +1074,9 @@
   }
 
   .calque-segment-btn {
-    height: 22px;
-    padding: 0 9px;
-    border-radius: 5px;
+    height: 24px;
+    padding: 0 11px;
+    border-radius: 9999px;
     font-size: 12px;
     font-weight: 500;
     letter-spacing: -0.01em;
@@ -1173,31 +1099,31 @@
     background-color: var(--velum-segment-active);
     color: var(--velum-segment-active-ink);
     font-weight: 600;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 0 0 1px var(--velum-border);
+    box-shadow: 0 1px 3px rgba(20, 24, 31, 0.08), 0 0 0 1px var(--velum-border);
   }
 
   .calque-dock {
-    border-radius: 10px;
+    border-radius: 20px;
     background-color: var(--velum-surface-elevated);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(16px) saturate(1.35);
+    -webkit-backdrop-filter: blur(16px) saturate(1.35);
     border: 1px solid var(--velum-border);
-    box-shadow: var(--shadow-l2);
-    padding: 3px;
+    box-shadow: var(--velum-shadow-md);
+    padding: 5px 6px;
   }
 
   .calque-tool-btn {
     position: relative;
-    width: 30px;
-    height: 30px;
-    border-radius: 6px;
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
     cursor: pointer;
     color: var(--velum-ink-secondary);
-    transition: background-color 130ms var(--velum-ease), color 130ms var(--velum-ease), transform 110ms var(--velum-ease);
+    transition: background-color 140ms var(--velum-ease), color 140ms var(--velum-ease), transform 120ms var(--oc-push-spring);
   }
 
   .calque-tool-btn:hover {
@@ -1205,23 +1131,29 @@
     color: var(--velum-ink);
   }
 
+  .calque-tool-btn:active {
+    transform: scale(0.94);
+  }
+
   .calque-tool-btn[data-active="true"] {
-    background-color: var(--velum-accent-soft);
-    color: var(--velum-ink);
-    box-shadow: inset 0 0 0 1px var(--velum-border-strong);
+    background-color: var(--velum-accent-brand-soft);
+    color: var(--velum-accent-brand);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--velum-accent-brand) 22%, transparent);
   }
 
   .calque-inspector {
-    border-radius: 10px;
-    background-color: var(--velum-surface);
+    border-radius: 18px;
+    background-color: var(--velum-surface-elevated);
+    backdrop-filter: blur(16px) saturate(1.3);
+    -webkit-backdrop-filter: blur(16px) saturate(1.3);
     border: 1px solid var(--velum-border);
-    box-shadow: var(--shadow-l2);
+    box-shadow: var(--velum-shadow-md);
   }
 
   .calque-btn-primary {
-    height: 28px;
-    padding: 0 11px;
-    border-radius: 6px;
+    height: 32px;
+    padding: 0 14px;
+    border-radius: 9999px;
     font-size: 12px;
     font-weight: 500;
     letter-spacing: -0.01em;
@@ -1229,13 +1161,13 @@
     color: var(--velum-on-accent-brand);
     border: 1px solid transparent;
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.24),
-      inset 0 -1px 0 rgba(0, 0, 0, 0.16),
-      0 1px 2px rgba(15, 23, 42, 0.14);
+      inset 0 1px 0 rgba(255, 255, 255, 0.22),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.14),
+      0 1px 3px rgba(20, 24, 31, 0.12);
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 5px;
+    gap: 6px;
     white-space: nowrap;
     cursor: pointer;
     transition:
@@ -1249,23 +1181,23 @@
     background-color: var(--velum-accent-brand-hover);
     filter: brightness(1.03);
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.28),
-      inset 0 -1px 0 rgba(0, 0, 0, 0.18),
-      0 2px 6px rgba(15, 23, 42, 0.18);
+      inset 0 1px 0 rgba(255, 255, 255, 0.26),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.16),
+      0 3px 8px rgba(20, 24, 31, 0.16);
   }
 
   .calque-btn-primary:active {
     transform: scale(0.985);
     filter: brightness(0.97);
     box-shadow:
-      inset 0 1px 2px rgba(0, 0, 0, 0.22),
-      0 1px 1px rgba(15, 23, 42, 0.1);
+      inset 0 1px 2px rgba(0, 0, 0, 0.20),
+      0 1px 1px rgba(20, 24, 31, 0.08);
   }
 
   .calque-btn-secondary {
-    height: 30px;
-    padding: 0 11px;
-    border-radius: 6px;
+    height: 32px;
+    padding: 0 13px;
+    border-radius: 9999px;
     font-size: 12px;
     font-weight: 500;
     letter-spacing: -0.01em;
@@ -1274,8 +1206,7 @@
     border: 1px solid var(--velum-border);
     box-shadow:
       inset 0 1px 0 var(--oc-raise-lip),
-      inset 0 -1px 0 var(--oc-raise-shade),
-      0 1px 2px rgba(15, 23, 42, 0.05);
+      0 1px 2px rgba(20, 24, 31, 0.04);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1294,23 +1225,22 @@
     border-color: var(--velum-border-strong);
     box-shadow:
       inset 0 1px 0 var(--oc-raise-lip),
-      inset 0 -1px 0 var(--oc-raise-shade),
-      0 2px 5px rgba(15, 23, 42, 0.07);
+      0 2px 6px rgba(20, 24, 31, 0.06);
   }
 
   .calque-btn-secondary:active {
     transform: scale(0.985);
-    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.09);
+    box-shadow: inset 0 1px 2px rgba(20, 24, 31, 0.08);
   }
 
   .calque-icon-btn {
-    width: 30px;
-    height: 30px;
-    border-radius: 6px;
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
     background-color: var(--velum-surface);
     color: var(--velum-ink-secondary);
     border: 1px solid var(--velum-border);
-    box-shadow: inset 0 1px 0 var(--oc-raise-lip), 0 1px 2px rgba(15, 23, 42, 0.04);
+    box-shadow: inset 0 1px 0 var(--oc-raise-lip), 0 1px 2px rgba(20, 24, 31, 0.035);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1331,7 +1261,7 @@
   }
 
   .calque-icon-btn:active {
-    transform: scale(0.96);
+    transform: scale(0.95);
   }
 }
 
@@ -1863,22 +1793,24 @@
   --velum-segment-active: #25304a;
 }
 
-button:focus-visible,
-a:focus-visible,
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible,
-[tabindex]:focus-visible {
-  outline: 2px solid var(--velum-accent);
-  outline-offset: 2px;
-}
+@layer base {
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid var(--velum-accent);
+    outline-offset: 2px;
+  }
 
-:root[data-high-contrast="on"] button:focus-visible,
-:root[data-high-contrast="on"] a:focus-visible,
-:root[data-high-contrast="on"] input:focus-visible,
-:root[data-high-contrast="on"] [tabindex]:focus-visible {
-  outline: 3px solid var(--velum-accent);
-  outline-offset: 2px;
+  :root[data-high-contrast="on"] button:focus-visible,
+  :root[data-high-contrast="on"] a:focus-visible,
+  :root[data-high-contrast="on"] input:focus-visible,
+  :root[data-high-contrast="on"] [tabindex]:focus-visible {
+    outline: 3px solid var(--velum-accent);
+    outline-offset: 2px;
+  }
 }
 
 /* ============================================================================
@@ -2883,11 +2815,11 @@ textarea:focus-visible,
   position: absolute;
   top: 0;
   left: 0;
-  border-radius: 6px;
+  border-radius: 9999px;
   background-color: var(--velum-segment-active);
   box-shadow:
-    0 0 0 0.5px rgba(0, 0, 0, 0.06),
-    0 1px 2px rgba(0, 0, 0, 0.08),
+    0 0 0 0.5px rgba(20, 24, 31, 0.055),
+    0 1px 3px rgba(20, 24, 31, 0.07),
     inset 0 1px 0 rgba(255, 255, 255, 0.65);
   pointer-events: none;
   z-index: 0;
@@ -2899,7 +2831,7 @@ textarea:focus-visible,
 }
 .dark [data-slot="tabs-indicator"] {
   box-shadow:
-    0 0 0 0.5px rgba(255, 255, 255, 0.12),
+    0 0 0 0.5px rgba(255, 255, 255, 0.10),
     0 1px 3px rgba(0, 0, 0, 0.42),
     inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
@@ -3101,7 +3033,7 @@ textarea:focus-visible,
   position: absolute;
   left: 0;
   top: 0;
-  border-radius: 7px;
+  border-radius: 12px;
   background-color: var(--velum-surface-muted);
   border: 1px solid var(--velum-border);
   pointer-events: none;
@@ -3154,15 +3086,15 @@ textarea:focus-visible,
   align-items: center;
   gap: 10px;
   min-width: 240px;
-  padding: 9px 12px;
-  border-radius: 10px;
+  padding: 10px 14px;
+  border-radius: 16px;
   background-color: color-mix(in srgb, var(--velum-surface) 94%, transparent);
   backdrop-filter: blur(18px) saturate(1.4);
   -webkit-backdrop-filter: blur(18px) saturate(1.4);
-  border: 1px solid var(--velum-border-strong);
+  border: 1px solid var(--velum-border);
   box-shadow:
-    0 14px 30px rgba(15, 23, 42, 0.14),
-    0 2px 6px rgba(15, 23, 42, 0.06),
+    0 14px 30px rgba(20, 24, 31, 0.12),
+    0 2px 6px rgba(20, 24, 31, 0.05),
     inset 0 1px 0 var(--oc-raise-lip);
   animation: oc-toast-enter 220ms var(--oc-toast-morph-ease) both;
 }
@@ -3375,3 +3307,269 @@ textarea:focus-visible,
   animation: none !important;
   transition-duration: 0.01ms !important;
 }
+
+/* ── Eraser.io-inspired precision design system scoped to Schema (Architect) ── */
+.schema-eraser-studio {
+  --bg-page: #fafafa;
+  --bg-canvas-dot: rgba(15, 23, 42, 0.19);
+  --velum-surface: #ffffff;
+  --velum-surface-muted: #f4f4f5;
+  --velum-border: rgba(15, 23, 42, 0.085);
+  --velum-border-strong: rgba(15, 23, 42, 0.15);
+  --velum-ink: #111827;
+  --velum-ink-secondary: #4b5563;
+  --velum-ink-muted: #71717a;
+}
+.dark .schema-eraser-studio {
+  --bg-page: #0f1012;
+  --bg-canvas-dot: rgba(255, 255, 255, 0.14);
+  --velum-surface: #16171a;
+  --velum-surface-muted: #202226;
+  --velum-border: rgba(255, 255, 255, 0.08);
+  --velum-border-strong: rgba(255, 255, 255, 0.14);
+  --velum-ink: #f4f4f5;
+  --velum-ink-secondary: #a1a1aa;
+  --velum-ink-muted: #71717a;
+}
+
+/* Crisp architectural elevation inside Schema — zero bloated shadows */
+.schema-eraser-studio .oc-floating-paper {
+  background-color: color-mix(in srgb, var(--velum-surface) 96%, transparent);
+  backdrop-filter: blur(12px) saturate(1.2);
+  -webkit-backdrop-filter: blur(12px) saturate(1.2);
+  border: 1px solid var(--velum-border);
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.045),
+    0 6px 18px -6px rgba(15, 23, 42, 0.085);
+}
+.dark .schema-eraser-studio .oc-floating-paper {
+  background-color: color-mix(in srgb, var(--velum-surface) 94%, transparent);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.4),
+    0 10px 26px -6px rgba(0, 0, 0, 0.55);
+}
+
+/* ── Precision design system scoped to Calque Flow (matching upgraded Schema) ── */
+.flow-studio-precision {
+  --velum-accent-brand: #3957a6;
+  --velum-accent-brand-hover: #2f498f;
+  --velum-accent-soft: rgba(57, 87, 166, 0.1);
+  --velum-accent-ink: #3957a6;
+  --velum-on-accent-brand: #ffffff;
+}
+.dark .flow-studio-precision {
+  --velum-accent-brand: #4b6fd1;
+  --velum-accent-brand-hover: #5b7ee0;
+  --velum-accent-soft: rgba(91, 126, 224, 0.18);
+  --velum-accent-ink: #9cb4f5;
+  --velum-on-accent-brand: #ffffff;
+}
+.flow-studio-precision .calque-btn-primary,
+.flow-studio-precision .calque-btn-secondary,
+.flow-studio-precision .calque-icon-btn {
+  border-radius: 7px;
+  box-shadow: none;
+}
+.flow-studio-precision .calque-btn-primary:hover {
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.14);
+}
+.flow-studio-precision .calque-btn-secondary:hover {
+  box-shadow: none;
+}
+.flow-studio-precision .calque-segment-track,
+.flow-studio-precision .oc-sliding-tabs {
+  border-radius: 7px;
+  padding: 2px;
+}
+.flow-studio-precision .calque-segment-btn,
+.flow-studio-precision .oc-sliding-tabs [data-slot="tabs-indicator"],
+.flow-studio-precision .oc-sliding-tabs button {
+  border-radius: 5px !important;
+}
+.flow-studio-precision .oc-command-dialog {
+  border-radius: 10px;
+}
+
+/* ── Precision design system scoped to Calque Plan (matching upgraded Schema & Flow) ── */
+.plan-studio-precision {
+  --velum-accent-brand: #3957a6;
+  --velum-accent-brand-hover: #2f498f;
+  --velum-accent-brand-soft: rgba(57, 87, 166, 0.1);
+  --velum-accent-soft: rgba(57, 87, 166, 0.1);
+  --velum-accent-ink: #3957a6;
+  --velum-selection-halo: #3957a6;
+  --velum-on-accent-brand: #ffffff;
+}
+.dark .plan-studio-precision {
+  --velum-accent-brand: #4b6fd1;
+  --velum-accent-brand-hover: #5b7ee0;
+  --velum-accent-brand-soft: rgba(91, 126, 224, 0.18);
+  --velum-accent-soft: rgba(91, 126, 224, 0.18);
+  --velum-accent-ink: #9cb4f5;
+  --velum-selection-halo: #4b6fd1;
+  --velum-on-accent-brand: #ffffff;
+}
+.plan-studio-precision .calque-btn-primary,
+.plan-studio-precision .calque-btn-secondary,
+.plan-studio-precision .calque-icon-btn {
+  border-radius: 7px;
+  box-shadow: none;
+}
+.plan-studio-precision .calque-btn-primary:hover {
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.14);
+}
+.plan-studio-precision .calque-btn-secondary:hover {
+  box-shadow: none;
+}
+.plan-studio-precision .calque-segment-track,
+.plan-studio-precision .oc-sliding-tabs {
+  border-radius: 7px;
+  padding: 2px;
+}
+.plan-studio-precision .calque-segment-btn,
+.plan-studio-precision .oc-sliding-tabs [data-slot="tabs-indicator"],
+.plan-studio-precision .oc-sliding-tabs button {
+  border-radius: 5px !important;
+}
+.plan-studio-precision .oc-command-dialog {
+  border-radius: 10px;
+}
+.plan-studio-precision .calque-header {
+  gap: 8px;
+}
+.plan-studio-precision .calque-header .calque-btn-secondary,
+.plan-studio-precision .calque-header .calque-btn-primary {
+  padding-left: 10px;
+  padding-right: 10px;
+}
+
+/* ── Precision design system scoped to Calque Frame (UI3 Figma-caliber + AI-native) ── */
+.frame-studio-precision {
+  --velum-accent-brand: #3957a6;
+  --velum-accent-brand-hover: #2f498f;
+  --velum-accent-brand-soft: rgba(57, 87, 166, 0.1);
+  --velum-accent-soft: rgba(57, 87, 166, 0.1);
+  --velum-accent-ink: #3957a6;
+  --velum-selection-halo: #3957a6;
+  --velum-on-accent-brand: #ffffff;
+}
+.dark .frame-studio-precision {
+  --velum-accent-brand: #4b6fd1;
+  --velum-accent-brand-hover: #5b7ee0;
+  --velum-accent-brand-soft: rgba(91, 126, 224, 0.18);
+  --velum-accent-soft: rgba(91, 126, 224, 0.18);
+  --velum-accent-ink: #9cb4f5;
+  --velum-selection-halo: #4b6fd1;
+  --velum-on-accent-brand: #ffffff;
+}
+.frame-studio-precision .calque-btn-primary,
+.frame-studio-precision .calque-btn-secondary,
+.frame-studio-precision .calque-icon-btn {
+  border-radius: 7px;
+  box-shadow: none;
+}
+.frame-studio-precision .calque-btn-primary:hover {
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.14);
+}
+.frame-studio-precision .calque-btn-secondary:hover {
+  box-shadow: none;
+}
+.frame-studio-precision .calque-segment-track,
+.frame-studio-precision .oc-sliding-tabs {
+  border-radius: 7px;
+  padding: 2px;
+}
+.frame-studio-precision .calque-segment-btn,
+.frame-studio-precision .oc-sliding-tabs [data-slot="tabs-indicator"],
+.frame-studio-precision .oc-sliding-tabs button {
+  border-radius: 5px !important;
+}
+.frame-studio-precision .oc-command-dialog {
+  border-radius: 10px;
+}
+.frame-studio-precision .calque-header {
+  gap: 8px;
+}
+.frame-studio-precision .calque-header .calque-btn-secondary,
+.frame-studio-precision .calque-header .calque-btn-primary {
+  padding-left: 10px;
+  padding-right: 10px;
+}
+.frame-studio-precision .frame-ui3-card {
+  border-radius: 8px;
+  border: 1px solid var(--velum-border);
+  background: var(--velum-surface);
+  box-shadow: none;
+}
+.frame-studio-precision .frame-ui3-section-btn {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--velum-ink);
+  letter-spacing: -0.01em;
+}
+
+/* ── Precision design system scoped to Calque Atlas (UI3 Figma-caliber) ── */
+.atlas-studio-precision {
+  --velum-accent-brand: #3957a6;
+  --velum-accent-brand-hover: #2f498f;
+  --velum-accent-brand-soft: rgba(57, 87, 166, 0.1);
+  --velum-accent-soft: rgba(57, 87, 166, 0.1);
+  --velum-accent-ink: #3957a6;
+  --velum-selection-halo: #3957a6;
+  --velum-on-accent-brand: #ffffff;
+}
+.dark .atlas-studio-precision {
+  --velum-accent-brand: #4b6fd1;
+  --velum-accent-brand-hover: #5b7ee0;
+  --velum-accent-brand-soft: rgba(91, 126, 224, 0.18);
+  --velum-accent-soft: rgba(91, 126, 224, 0.18);
+  --velum-accent-ink: #9cb4f5;
+  --velum-selection-halo: #4b6fd1;
+  --velum-on-accent-brand: #ffffff;
+}
+.atlas-studio-precision .calque-btn-primary,
+.atlas-studio-precision .calque-btn-secondary,
+.atlas-studio-precision .calque-icon-btn {
+  border-radius: 7px;
+  box-shadow: none;
+  gap: 6px;
+}
+.atlas-studio-precision .calque-btn-primary:hover {
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.14);
+}
+.atlas-studio-precision .calque-btn-secondary:hover {
+  box-shadow: none;
+}
+.atlas-studio-precision .calque-segment-track,
+.atlas-studio-precision .oc-sliding-tabs {
+  border-radius: 7px;
+  padding: 2px;
+}
+.atlas-studio-precision .calque-segment-btn,
+.atlas-studio-precision .oc-sliding-tabs [data-slot="tabs-indicator"],
+.atlas-studio-precision .oc-sliding-tabs button {
+  border-radius: 5px !important;
+}
+.atlas-studio-precision .oc-command-dialog {
+  border-radius: 10px;
+}
+.atlas-studio-precision .calque-header {
+  gap: 8px;
+}
+.atlas-studio-precision .calque-header .calque-btn-secondary,
+.atlas-studio-precision .calque-header .calque-btn-primary {
+  padding-left: 10px;
+  padding-right: 10px;
+}
+.atlas-studio-precision .atlas-opaque-dialog {
+  background-color: var(--velum-surface);
+  opacity: 1;
+}
+
+

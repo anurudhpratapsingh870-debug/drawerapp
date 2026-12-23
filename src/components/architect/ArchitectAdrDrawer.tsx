@@ -87,7 +87,7 @@ export function ArchitectAdrDrawer({
       data-testid="architect-adr-drawer"
       onPointerDown={(e) => e.stopPropagation()}
       style={{ right: `${16 + rightOffsetPx}px` }}
-      className="fixed top-[92px] z-40 w-[370px] max-w-[calc(100vw-32px)] max-h-[calc(100vh-112px)] rounded-[16px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] shadow-[0_12px_32px_rgba(0,0,0,0.18)] flex flex-col overflow-hidden"
+      className="oc-floating-paper fixed top-[92px] z-40 w-[370px] max-w-[calc(100vw-32px)] max-h-[calc(100vh-112px)] !rounded-[20px] flex flex-col overflow-hidden"
     >
       <div className="px-4 py-3 border-b border-[var(--velum-border)] flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
@@ -106,7 +106,7 @@ export function ArchitectAdrDrawer({
             type="button"
             data-testid="adr-new-toggle-btn"
             onClick={() => setShowNewForm((v) => !v)}
-            className="h-7 px-2.5 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+            className="h-7 px-3 rounded-full bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
           >
             <IconPlus className="w-3 h-3" />
             <span>New ADR</span>
@@ -115,7 +115,7 @@ export function ArchitectAdrDrawer({
             type="button"
             aria-label="Close ADR Drawer"
             onClick={onClose}
-            className="w-7 h-7 rounded-[6px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+            className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
           >
             <IconClose className="w-4 h-4" />
           </button>
@@ -136,7 +136,7 @@ export function ArchitectAdrDrawer({
               aria-label="ADR Status"
               value={status}
               onChange={(e) => setStatus(e.target.value as ArchitectAdrItem['status'])}
-              className="h-6 px-2 rounded-[6px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[11px] font-semibold"
+              className="h-6.5 px-2.5 rounded-full bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[11px] font-semibold"
             >
               <option value="Proposed">Proposed</option>
               <option value="Accepted">Accepted</option>
@@ -149,7 +149,7 @@ export function ArchitectAdrDrawer({
             placeholder="Decision title (e.g. Use Envoy Edge + Multi-AZ Postgres)"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="w-full h-8 px-2.5 rounded-[6px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+            className="w-full h-8 px-2.5 rounded-[10px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
           />
           <textarea
             rows={2}
@@ -157,7 +157,7 @@ export function ArchitectAdrDrawer({
             placeholder="Context & problem statement..."
             value={context}
             onChange={(e) => setContext(e.target.value)}
-            className="w-full p-2 rounded-[6px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[var(--velum-ink)] resize-none focus:outline-none focus:border-[var(--velum-accent)]"
+            className="w-full p-2.5 rounded-[10px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[var(--velum-ink)] resize-none focus:outline-none focus:border-[var(--velum-accent)]"
           />
           <textarea
             rows={2}
@@ -165,7 +165,7 @@ export function ArchitectAdrDrawer({
             placeholder="Architectural decision & rationale..."
             value={decision}
             onChange={(e) => setDecision(e.target.value)}
-            className="w-full p-2 rounded-[6px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[var(--velum-ink)] resize-none focus:outline-none focus:border-[var(--velum-accent)]"
+            className="w-full p-2.5 rounded-[10px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[var(--velum-ink)] resize-none focus:outline-none focus:border-[var(--velum-accent)]"
           />
           {linkableSelected.length > 0 && (
             <div className="text-[11px] text-[var(--velum-accent)] font-medium">
@@ -177,14 +177,14 @@ export function ArchitectAdrDrawer({
             <button
               type="button"
               onClick={() => setShowNewForm(false)}
-              className="h-7 px-2.5 rounded-[6px] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+              className="h-7 px-3 rounded-full text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               data-testid="adr-save-btn"
-              className="h-7 px-3 rounded-[6px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] font-semibold cursor-pointer"
+              className="h-7 px-3.5 rounded-full bg-[var(--velum-accent)] text-[var(--velum-on-accent)] font-semibold cursor-pointer"
             >
               Save ADR
             </button>
@@ -207,7 +207,7 @@ export function ArchitectAdrDrawer({
               <div
                 key={adr.id}
                 data-testid={`adr-card-${adr.code}`}
-                className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/35 p-3 space-y-2"
+                className="rounded-[14px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/35 p-3 space-y-2"
               >
                 <div className="flex items-start justify-between gap-2">
                   <button
@@ -216,11 +216,11 @@ export function ArchitectAdrDrawer({
                     className="min-w-0 text-left cursor-pointer"
                   >
                     <div className="flex items-center gap-1.5">
-                      <span className="px-1.5 py-0.5 rounded bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-mono text-[11px] font-bold">
+                      <span className="px-2 py-0.5 rounded-full bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-mono text-[11px] font-bold">
                         {adr.code}
                       </span>
                       <span
-                        className={`px-1.5 py-0.5 rounded border text-[11px] font-semibold ${STATUS_BADGE_CLASS[adr.status]}`}
+                        className={`px-2 py-0.5 rounded-full border text-[11px] font-semibold ${STATUS_BADGE_CLASS[adr.status]}`}
                       >
                         {adr.status}
                       </span>
@@ -236,7 +236,7 @@ export function ArchitectAdrDrawer({
                       onChange={(e) =>
                         onUpdateAdr(adr.id, { status: e.target.value as ArchitectAdrItem['status'] })
                       }
-                      className="h-6 px-1.5 rounded bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[11px] font-medium"
+                      className="h-6.5 px-2 rounded-full bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[11px] font-medium"
                     >
                       <option value="Proposed">Proposed</option>
                       <option value="Accepted">Accepted</option>
@@ -246,7 +246,7 @@ export function ArchitectAdrDrawer({
                       type="button"
                       aria-label={`Delete ${adr.code}`}
                       onClick={() => onDeleteAdr(adr.id)}
-                      className="w-6 h-6 rounded flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                      className="w-6.5 h-6.5 rounded-full flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer"
                     >
                       <IconTrash className="w-3.5 h-3.5" />
                     </button>
@@ -254,7 +254,7 @@ export function ArchitectAdrDrawer({
                 </div>
 
                 {isExpanded && (
-                  <div className="space-y-2 pt-1 border-t border-[var(--velum-border)]/70 text-[11.5px]">
+                  <div className="space-y-2 pt-1.5 border-t border-[var(--velum-border)]/70 text-[11.5px]">
                     <div>
                       <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--velum-ink-muted)]">
                         Context
@@ -281,7 +281,7 @@ export function ArchitectAdrDrawer({
                     return (
                       <span
                         key={elId}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[6px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[11px]"
+                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[11px]"
                       >
                         <button
                           type="button"
@@ -311,7 +311,7 @@ export function ArchitectAdrDrawer({
                         type="button"
                         data-testid={`adr-link-selected-${adr.code}`}
                         onClick={() => onToggleLinkElement(adr.id, sel.id)}
-                        className="h-5.5 px-2 rounded-[6px] border border-dashed border-[var(--velum-accent)]/50 text-[11px] font-semibold text-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)] cursor-pointer"
+                        className="h-6 px-2.5 rounded-full border border-dashed border-[var(--velum-accent)]/50 text-[11px] font-semibold text-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)] cursor-pointer"
                       >
                         + Pin to {(sel.text || sel.name || 'Selection').split('\n')[0].slice(0, 18)}
                       </button>

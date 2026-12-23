@@ -194,7 +194,7 @@ export function PlanItemInspector({
         <>
           <span className="font-semibold text-[var(--velum-ink)]">{item.key}</span>
           <span className="opacity-50">/</span>
-          <span className="uppercase">{item.kind}</span>
+          <span className="capitalize">{item.kind}</span>
         </>
       }
       headerExtra={
@@ -538,8 +538,8 @@ export function PlanItemInspector({
         {/* Sub-Tasks Checklist */}
         <div className="pt-3 border-t border-[var(--velum-border)] space-y-2.5">
           <div className="flex items-center justify-between">
-            <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
-              Sub-Tasks ({subtaskProg.done}/{subtaskProg.total})
+            <span className="text-[11.5px] font-medium text-[var(--velum-ink-muted)]">
+              Sub-tasks ({subtaskProg.done}/{subtaskProg.total})
             </span>
             {subtaskProg.total > 0 && (
               <span className="font-mono text-[11px] font-semibold tabular-nums text-[var(--velum-ink)]">
@@ -625,8 +625,8 @@ export function PlanItemInspector({
         {/* Customer Requests & ARR */}
         <div className="pt-3 border-t border-[var(--velum-border)] space-y-2.5">
           <div className="flex items-center justify-between">
-            <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)] inline-flex items-center gap-1">
-              <DollarSign className="w-3 h-3 text-[var(--velum-pine)]" /> Customer Demand
+            <span className="text-[11.5px] font-medium text-[var(--velum-ink-muted)] inline-flex items-center gap-1">
+              <DollarSign className="w-3 h-3 text-[var(--velum-pine)]" /> Customer demand
             </span>
             <span className="font-mono text-[11px] font-semibold text-[var(--velum-pine)] tabular-nums">
               {formatUsdCompact(totalArr)} ARR · RICE {riceScore}
@@ -693,8 +693,8 @@ export function PlanItemInspector({
         {/* Developer Links, Git Branch & Recurrence */}
         <div className="space-y-2 pt-3 border-t border-[var(--velum-border)]">
           <div className="flex items-center justify-between">
-            <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)] inline-flex items-center gap-1">
-              <GitBranch className="w-3 h-3" /> Developer &amp; Release Links
+            <span className="text-[11.5px] font-medium text-[var(--velum-ink-muted)] inline-flex items-center gap-1">
+              <GitBranch className="w-3 h-3" /> Developer &amp; release links
             </span>
             <button
               type="button"
@@ -791,11 +791,11 @@ export function PlanItemInspector({
         {/* Finish-to-Start Dependencies */}
         <div className="space-y-2.5 pt-3 border-t border-[var(--velum-border)]">
           <div className="flex items-center justify-between">
-            <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
-              Blocked By ({item.dependencies.length})
+            <span className="text-[11.5px] font-medium text-[var(--velum-ink-muted)]">
+              Blocked by ({item.dependencies.length})
             </span>
             {itemConflicts.length > 0 && (
-              <span className="font-mono text-[11px] uppercase text-[var(--velum-danger)] font-semibold">
+              <span className="text-[11px] text-[var(--velum-danger)] font-medium">
                 {itemConflicts.length} overlap conflict
               </span>
             )}
@@ -895,8 +895,8 @@ export function PlanItemInspector({
 
           {/* Downstream "Blocks" Management */}
           <div className="pt-2.5 mt-2 border-t border-[var(--velum-border)] space-y-2">
-            <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)] block">
-              Blocks (Downstream · {downstreamBlockedItems.length})
+            <span className="text-[11.5px] font-medium text-[var(--velum-ink-muted)] block">
+              Blocks (downstream · {downstreamBlockedItems.length})
             </span>
             {downstreamBlockedItems.length > 0 ? (
               <div className="space-y-1.5">
@@ -984,8 +984,8 @@ export function PlanItemInspector({
 
         {/* Cross-App Linked Calque Board */}
         <div className="space-y-2 pt-3 border-t border-[var(--velum-border)]">
-          <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)] block">
-            Linked Calque Studio Board
+          <span className="text-[11.5px] font-medium text-[var(--velum-ink-muted)] block">
+            Linked Calque Studio board
           </span>
           <VelumSelect
             variant="inline"

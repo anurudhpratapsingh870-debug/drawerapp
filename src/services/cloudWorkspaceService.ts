@@ -37,6 +37,7 @@ import {
   sanitizeMemoryEntryForCloud,
   sanitizeWorkflowForCloud,
 } from '../utils/workspaceSyncMerge';
+import { sanitizeSceneElements } from '../utils/offlineVault';
 
 function sanitizeId(raw: string, fallbackPrefix = 'id'): string {
   const cleaned = raw.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120);
@@ -89,7 +90,7 @@ function sanitizeMapForFirestore(
 }
 
 function sanitizeElementsForFirestore(elements: ExcalidrawElement[]): Record<string, unknown>[] {
-  return elements.slice(0, 400).map((el) => {
+  return sanitizeSceneElements(elements).slice(0, 400).map((el) => {
     const clean: Record<string, unknown> = {
       id: sanitizeId(el.id || `el_${Date.now()}`),
       type: el.type,
@@ -813,11 +814,18 @@ export async function loadWorkspaceSnapshot(workspaceId: string): Promise<{
       proposalMarkdown: typeof data.proposalMarkdown === 'string' ? data.proposalMarkdown : undefined,
       architectureReview: data.architectureReview && typeof data.architectureReview === 'object' ? data.architectureReview : undefined,
       studioData: data.studioData && typeof data.studioData === 'object' ? data.studioData : undefined,
-      pages: Array.isArray(data.pages) ? (data.pages as ScenePage[]) : undefined,
+      pages: Array.isArray(data.pages)
+        ? (data.pages as ScenePage[])
+            .filter((p) => Boolean(p && typeof p === 'object' && typeof p.id === 'string'))
+            .map((p) => ({
+              ...p,
+              elements: sanitizeSceneElements(p.elements),
+            }))
+        : undefined,
       activePageId: typeof data.activePageId === 'string' ? data.activePageId : undefined,
       guides: Array.isArray(data.guides) ? (data.guides as CanvasGuide[]) : undefined,
       bookmarks: Array.isArray(data.bookmarks) ? (data.bookmarks as CameraBookmark[]) : undefined,
-      elements: (data.elements || []) as ExcalidrawElement[],
+      elements: sanitizeSceneElements(data.elements),
       comments: [],
       appState: data.appState || {
         viewBackgroundColor: '#ffffff',

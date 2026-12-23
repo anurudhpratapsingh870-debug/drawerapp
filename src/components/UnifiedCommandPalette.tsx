@@ -250,9 +250,9 @@ export function UnifiedCommandPalette({
         role="dialog"
         aria-label="Calque Command Palette"
         onKeyDown={handleKeyDown}
-        className="oc-command-dialog oc-floating-paper w-full max-w-[560px] rounded-[12px] overflow-hidden text-[var(--velum-ink)] select-none"
+        className="oc-command-dialog oc-floating-paper w-full max-w-[560px] !rounded-[20px] overflow-hidden text-[var(--velum-ink)] select-none"
       >
-        <div className="flex items-center gap-2.5 px-4 py-3 border-b border-[var(--velum-border)]">
+        <div className="flex items-center gap-2.5 px-4 py-3 border-b border-[var(--velum-border)] bg-[var(--velum-surface)]/40">
           <IconSearch size={15} className="text-[var(--velum-ink-muted)] shrink-0" />
           <input
             ref={inputRef}
@@ -261,13 +261,13 @@ export function UnifiedCommandPalette({
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Jump to board, canvas text, page, or run command..."
             aria-label="Command palette search"
-            className="flex-1 bg-transparent text-[13px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus-visible:outline-none"
+            className="flex-1 bg-transparent border-0 text-[13px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus-visible:outline-none"
           />
           <button
             type="button"
             onClick={onClose}
             aria-label="Close command palette"
-            className="calque-icon-btn !w-7 !h-7 shrink-0"
+            className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] shrink-0 cursor-pointer transition-colors"
           >
             <IconClose size={13} />
           </button>
@@ -275,7 +275,7 @@ export function UnifiedCommandPalette({
 
         <div
           ref={listRef}
-          className="relative max-h-[380px] overflow-y-auto velum-thin-scroll py-1.5 px-1.5"
+          className="relative max-h-[380px] overflow-y-auto velum-thin-scroll py-2 px-2"
         >
           {rows.length > 0 && indicator.visible && (
             <span
@@ -311,13 +311,13 @@ export function UnifiedCommandPalette({
                     data-active={active ? 'true' : 'false'}
                     onMouseEnter={() => setSelectedIdx(idx)}
                     onClick={row.onSelect}
-                    className={`relative z-[1] w-full px-2.5 py-1.5 rounded-[7px] flex items-center justify-between gap-3 text-left transition-colors cursor-pointer text-[12.5px] ${
+                    className={`relative z-[1] w-full px-3 py-2 rounded-[12px] flex items-center justify-between gap-3 text-left transition-colors cursor-pointer text-[12.5px] ${
                       active
                         ? 'text-[var(--velum-ink)] font-semibold'
                         : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
                     }`}
                   >
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <div className="text-[12.5px] font-medium truncate">{row.title}</div>
                       {row.subtitle && (
                         <div className="text-[11px] truncate mt-0.5 text-[var(--velum-ink-muted)]">
@@ -325,10 +325,10 @@ export function UnifiedCommandPalette({
                         </div>
                       )}
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-2 shrink-0 pr-0.5">
                       {row.shortcut && (
                         <kbd
-                          className={`px-1.5 py-0.5 rounded-[6px] border font-mono-tabular text-[11px] font-medium ${
+                          className={`px-2 py-0.5 rounded-full border font-mono-tabular text-[11px] font-medium ${
                             active
                               ? 'border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-[var(--velum-ink)]'
                               : 'border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
@@ -339,8 +339,8 @@ export function UnifiedCommandPalette({
                       )}
                       <IconArrowRight
                         size={12}
-                        className={`transition-transform duration-150 ${
-                          active ? 'opacity-100 translate-x-0.5 text-[var(--velum-accent-brand)]' : 'opacity-45'
+                        className={`shrink-0 transition-transform duration-150 ${
+                          active ? 'opacity-100 text-[var(--velum-accent-brand)]' : 'opacity-45'
                         }`}
                       />
                     </div>

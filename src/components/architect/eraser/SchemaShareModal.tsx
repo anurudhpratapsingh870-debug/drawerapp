@@ -91,12 +91,11 @@ export function SchemaShareModal({
         onClick={(e) => e.stopPropagation()}
         style={{
           width: 'min(460px, 100%)',
-          borderRadius: 12,
           boxShadow: 'var(--shadow-popover)',
         }}
-        className="oc-command-dialog oc-floating-paper overflow-hidden text-[var(--text-primary)]"
+        className="oc-command-dialog oc-floating-paper !rounded-[20px] overflow-hidden text-[var(--text-primary)]"
       >
-        <div className="px-5 py-3.5 border-b border-[var(--border-hairline)] flex items-center justify-between">
+        <div className="px-5 py-4 border-b border-[var(--border-hairline)] flex items-center justify-between">
           <div>
             <h2 className="text-[15px] font-semibold">Share &amp; Embed</h2>
             <p className="text-[11.5px] text-[var(--text-muted)] truncate max-w-[320px]">{boardTitle}</p>
@@ -104,7 +103,7 @@ export function SchemaShareModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-2 h-7 rounded-[5px] text-[12px] text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+            className="px-3 h-7 rounded-full text-[12px] text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer transition-colors"
           >
             Close
           </button>
@@ -118,7 +117,7 @@ export function SchemaShareModal({
             <select
               value={linkAccess}
               onChange={(e) => setLinkAccess(e.target.value as LinkAccessMode)}
-              className="w-full h-9 px-2.5 rounded-[5px] bg-[var(--bg-subtle)] border border-[var(--border-default)] text-[12.5px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-blue)]"
+              className="w-full h-9 px-3 rounded-[10px] bg-[var(--bg-subtle)] border border-[var(--border-default)] text-[12.5px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-blue)]"
             >
               {LINK_ACCESS_MODES.map((m) => (
                 <option key={m.id} value={m.id}>
@@ -137,7 +136,7 @@ export function SchemaShareModal({
               <select
                 value={embedTheme}
                 onChange={(e) => setEmbedTheme(e.target.value as 'light' | 'dark')}
-                className="h-8 px-2 rounded-[5px] bg-[var(--bg-subtle)] border border-[var(--border-default)] text-[12px]"
+                className="h-8.5 px-2.5 rounded-[10px] bg-[var(--bg-subtle)] border border-[var(--border-default)] text-[12px]"
               >
                 <option value="light">Light embed</option>
                 <option value="dark">Dark embed</option>
@@ -145,7 +144,7 @@ export function SchemaShareModal({
               <select
                 value={expiresIn}
                 onChange={(e) => setExpiresIn(e.target.value)}
-                className="h-8 px-2 rounded-[5px] bg-[var(--bg-subtle)] border border-[var(--border-default)] text-[12px]"
+                className="h-8.5 px-2.5 rounded-[10px] bg-[var(--bg-subtle)] border border-[var(--border-default)] text-[12px]"
               >
                 <option value="1h">Expires in 1 hour</option>
                 <option value="1d">Expires in 1 day</option>
@@ -157,14 +156,14 @@ export function SchemaShareModal({
               type="button"
               disabled={busy}
               onClick={handleMintEmbed}
-              className="t-raise oc-btn-push w-full h-8.5 rounded-[8px] bg-[var(--bg-inverse)] text-[var(--text-on-inverse)] text-[12.5px] font-medium cursor-pointer disabled:opacity-50"
+              className="t-raise oc-btn-push w-full h-8.5 rounded-full bg-[var(--bg-inverse)] text-[var(--text-on-inverse)] text-[12.5px] font-medium cursor-pointer disabled:opacity-50"
             >
               {busy ? 'Generating...' : 'Generate Signed Embed URL'}
             </button>
           </div>
 
           {embedUrl && (
-            <div className="p-2.5 rounded-[5px] bg-[var(--bg-subtle)] border border-[var(--border-default)] flex items-center gap-2">
+            <div className="p-2.5 rounded-[12px] bg-[var(--bg-subtle)] border border-[var(--border-default)] flex items-center gap-2">
               <input
                 readOnly
                 value={embedUrl}
@@ -178,7 +177,7 @@ export function SchemaShareModal({
                   emitCalqueToast({ title: 'Embed URL copied', kind: 'success' });
                   setStatusMsg('Copied embed URL.');
                 }}
-                className="px-2 h-6 rounded-[3px] border border-[var(--border-default)] bg-[var(--bg-surface)] text-[11px] font-medium cursor-pointer"
+                className="px-3 h-6.5 rounded-full border border-[var(--border-default)] bg-[var(--bg-surface)] text-[11px] font-medium cursor-pointer"
               >
                 Copy
               </button>

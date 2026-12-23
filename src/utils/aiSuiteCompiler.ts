@@ -824,7 +824,7 @@ export function compilePromptToLinkedSuite(input: {
     appType: 'architect',
     elements: compiledDsl.elements,
     architectDslCode: dslCode,
-    proposalMarkdown: `# ${initiativeTitle}\n\n${executiveSummary}\n\n## Linked Suite\n- Flow Process ID: \`${flowId}\`\n- Delivery Plan ID: \`${planId}\`\n- Executive Deck ID: \`${deckId}\`\n`,
+    proposalMarkdown: `# ${initiativeTitle}\n\n${executiveSummary}\n\n## Architecture Overview\nCore edge, service, and data boundaries are modeled in the paired diagram canvas. Switch to **Both** mode to inspect and edit the visual topology alongside this specification.\n\n## Companion Artifacts\n- **Process Flow** — Operational workflow & swimlanes\n- **Delivery Plan** — Phased milestones & engineering owners\n- **Executive Deck** — Stakeholder architecture walkthrough\n`,
     appState: {
       ...makeBaseAppState(),
       complexityMode: 'pro',

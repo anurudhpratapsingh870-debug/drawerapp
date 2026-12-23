@@ -49,18 +49,18 @@ export function WorkshopAiAssistModal({
     <div
       data-testid="workshop-ai-assist-modal"
       onClick={onClose}
-      className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-3 sm:p-4"
+      className="fixed inset-0 z-50 oc-command-overlay flex items-center justify-center p-3 sm:p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xl max-h-[90dvh] overflow-y-auto velum-thin-scroll rounded-[14px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-2xl text-[#000000] dark:text-[#ffffff] p-6 space-y-4 velum-animate-in"
+        className="w-full max-w-xl max-h-[90dvh] overflow-y-auto velum-thin-scroll oc-command-dialog oc-floating-paper !rounded-[20px] shadow-2xl text-[var(--velum-ink)] p-6 space-y-4 velum-animate-in"
       >
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="font-display text-[17px] font-semibold tracking-[-0.02em]">
               Workshop AI Assist (Preview Before Apply)
             </h2>
-            <p className="text-xs text-[#000000]/65 dark:text-white/65 mt-0.5">
+            <p className="text-xs text-[var(--velum-ink-secondary)] mt-0.5">
               Review proposed board additions or text edits before mutating your canvas.
             </p>
           </div>
@@ -68,7 +68,7 @@ export function WorkshopAiAssistModal({
             type="button"
             aria-label="Close AI Assist Modal"
             onClick={onClose}
-            className="w-7 h-7 rounded-[6px] bg-[#f7f7f5] dark:bg-[#1f1f23] flex items-center justify-center text-[#000000] dark:text-[#ffffff] hover:bg-[#e6e6e6] dark:hover:bg-[#2a2a2e] cursor-pointer shrink-0"
+            className="w-7 h-7 rounded-full bg-[var(--velum-surface-muted)] flex items-center justify-center text-[var(--velum-ink)] hover:bg-[var(--velum-border)] cursor-pointer shrink-0"
           >
             <IconClose className="w-4 h-4" />
           </button>
@@ -81,7 +81,7 @@ export function WorkshopAiAssistModal({
               type="button"
               data-testid={`workshop-ai-action-${act.id}`}
               onClick={() => onRequestPreview(act.id)}
-              className={`h-8 px-2 rounded-[8px] text-[11.5px] font-medium border cursor-pointer transition-colors whitespace-nowrap ${
+              className={`h-8 px-2.5 rounded-[10px] text-[11.5px] font-medium border cursor-pointer transition-colors whitespace-nowrap ${
                 action === act.id
                   ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
                   : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
@@ -99,7 +99,7 @@ export function WorkshopAiAssistModal({
             value={prompt}
             onChange={(e) => onChangePrompt(e.target.value)}
             placeholder="Optional topic or context (e.g. Q3 Billing Launch)..."
-            className="flex-1 h-9 px-3 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/75 text-xs text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+            className="flex-1 h-9 px-3.5 rounded-full border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/75 text-xs text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
           />
           {action === 'translate-text' && (
             <select
@@ -109,7 +109,7 @@ export function WorkshopAiAssistModal({
                 const nextLang = e.target.value as WorkshopAiTargetLang;
                 onRequestPreview('translate-text', nextLang);
               }}
-              className="h-9 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-xs text-[var(--velum-ink)]"
+              className="h-9 px-3 rounded-full border border-[var(--velum-border)] bg-[var(--velum-surface)] text-xs text-[var(--velum-ink)]"
             >
               <option value="ES">Spanish (ES)</option>
               <option value="FR">French (FR)</option>
@@ -124,7 +124,7 @@ export function WorkshopAiAssistModal({
             data-testid="workshop-ai-preview-btn"
             onClick={() => onRequestPreview()}
             disabled={busy}
-            className="h-9 px-3 rounded-[8px] border border-[var(--velum-border-strong)] text-xs font-semibold hover:bg-[var(--velum-surface-muted)] cursor-pointer whitespace-nowrap"
+            className="h-9 px-4 rounded-full border border-[var(--velum-border-strong)] text-xs font-semibold hover:bg-[var(--velum-surface-muted)] cursor-pointer whitespace-nowrap"
           >
             {busy ? 'Generating…' : 'Preview'}
           </button>
@@ -133,7 +133,7 @@ export function WorkshopAiAssistModal({
         {warning && (
           <div
             data-testid="workshop-ai-warning"
-            className="px-3 py-2 rounded-[8px] border border-amber-500/35 bg-amber-500/10 text-[11px] text-amber-800 dark:text-amber-300"
+            className="px-3 py-2 rounded-[12px] border border-amber-500/35 bg-amber-500/10 text-[11px] text-amber-800 dark:text-amber-300"
           >
             {warning}
           </div>
@@ -142,7 +142,7 @@ export function WorkshopAiAssistModal({
         {proposal && (
           <div
             data-testid="workshop-ai-proposal-preview"
-            className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 p-3.5 space-y-2"
+            className="rounded-[14px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 p-3.5 space-y-2"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-[13px] font-semibold text-[var(--velum-ink)]">
@@ -161,7 +161,7 @@ export function WorkshopAiAssistModal({
                 {proposal.proposedElements.map((el) => (
                   <div
                     key={el.id}
-                    className="px-2.5 py-1.5 rounded-[8px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[11.5px] text-[var(--velum-ink)]"
+                    className="px-2.5 py-1.5 rounded-[10px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[11.5px] text-[var(--velum-ink)]"
                   >
                     <span className="font-semibold uppercase text-[11px] text-[var(--velum-ink-muted)] mr-1.5">
                       {el.shapeVariant || el.type}
@@ -176,7 +176,7 @@ export function WorkshopAiAssistModal({
                 {proposal.patchedTexts.map((p) => (
                   <div
                     key={p.id}
-                    className="px-2.5 py-1.5 rounded-[8px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[11.5px]"
+                    className="px-2.5 py-1.5 rounded-[10px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[11.5px]"
                   >
                     <div className="line-through text-[var(--velum-ink-muted)]">{p.before}</div>
                     <div className="font-medium text-[var(--velum-ink)]">{p.after}</div>
@@ -185,7 +185,7 @@ export function WorkshopAiAssistModal({
               </div>
             )}
             {proposal.insightText && (
-              <pre className="whitespace-pre-wrap text-[11.5px] font-sans text-[var(--velum-ink)] bg-[var(--velum-surface)] p-2.5 rounded-[8px] border border-[var(--velum-border)]">
+              <pre className="whitespace-pre-wrap text-[11.5px] font-sans text-[var(--velum-ink)] bg-[var(--velum-surface)] p-2.5 rounded-[10px] border border-[var(--velum-border)]">
                 {proposal.insightText}
               </pre>
             )}
@@ -197,7 +197,7 @@ export function WorkshopAiAssistModal({
             type="button"
             data-testid="workshop-ai-discard-btn"
             onClick={onClose}
-            className="px-4 py-2 rounded-[8px] hover:bg-[var(--velum-surface-muted)] text-xs font-medium text-[var(--velum-ink-secondary)] cursor-pointer"
+            className="px-4 py-2 rounded-full hover:bg-[var(--velum-surface-muted)] text-xs font-medium text-[var(--velum-ink-secondary)] cursor-pointer"
           >
             Discard
           </button>
@@ -206,7 +206,7 @@ export function WorkshopAiAssistModal({
               type="button"
               data-testid="workshop-ai-apply-btn"
               onClick={onApply}
-              className="px-4 py-2 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-xs font-semibold cursor-pointer"
+              className="px-4 py-2 rounded-full bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-xs font-semibold cursor-pointer"
             >
               Apply to Board
             </button>

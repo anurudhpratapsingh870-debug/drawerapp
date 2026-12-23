@@ -2451,7 +2451,7 @@ export function WorkspaceDashboard({
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="Search boards..."
-                      className="w-full h-9 pl-8.5 pr-3 text-[13px] rounded-[8px] bg-[var(--velum-surface)] border border-[var(--velum-border)] focus:border-[var(--velum-accent-brand)] focus:ring-2 focus:ring-[var(--velum-accent-ring)] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none transition-colors"
+                      className="w-full h-9 pl-9 pr-3.5 text-[13px] rounded-full bg-[var(--velum-surface)] border border-[var(--velum-border)] focus:border-[var(--velum-accent-brand)] focus:ring-2 focus:ring-[var(--velum-accent-ring)] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none transition-colors"
                     />
                   </div>
 
@@ -2461,7 +2461,7 @@ export function WorkspaceDashboard({
                     size="sm"
                     value={appFilter}
                     onChange={(next) => handleSelectAppFilter(next as 'all' | SubAppId)}
-                    className="max-w-full overflow-x-auto no-scrollbar !p-1"
+                    className="overflow-x-auto no-scrollbar max-w-full flex-nowrap !p-1"
                     buttonClassName="px-2.5 h-7 text-[12px]"
                     items={[
                       { id: 'all', label: 'All', testId: 'overview-filter-all' },

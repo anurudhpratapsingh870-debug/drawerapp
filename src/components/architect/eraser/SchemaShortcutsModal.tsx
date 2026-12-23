@@ -45,30 +45,27 @@ export function SchemaShortcutsModal({ open, onClose }: SchemaShortcutsModalProp
         onClick={(e) => e.stopPropagation()}
         style={{
           width: 'min(420px, 100%)',
-          borderRadius: 12,
           boxShadow: 'var(--shadow-popover)',
         }}
-        className="oc-command-dialog oc-floating-paper overflow-hidden text-[var(--text-primary)]"
+        className="oc-command-dialog oc-floating-paper !rounded-[20px] overflow-hidden text-[var(--text-primary)]"
       >
-        <div className="px-5 py-3.5 border-b border-[var(--border-hairline)] flex items-center justify-between">
+        <div className="px-5 py-4 border-b border-[var(--border-hairline)] flex items-center justify-between">
           <h2 className="text-[14.5px] font-semibold">Keyboard Shortcuts</h2>
           <button
             type="button"
             onClick={onClose}
-            className="px-2 h-7 rounded-[5px] text-[12px] text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+            className="px-3 h-7 rounded-full text-[12px] text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer transition-colors"
           >
             Close
           </button>
         </div>
-        <div className="p-4 space-y-1.5">
+        <div className="p-4 space-y-1">
           {SHORTCUTS.map((s) => (
-            <div key={s.label} className="flex items-center justify-between py-1.5 px-2 rounded-[5px] hover:bg-[var(--bg-subtle)] text-[12.5px]">
+            <div key={s.label} className="flex items-center justify-between py-2 px-3 rounded-[10px] hover:bg-[var(--bg-subtle)] text-[12.5px]">
               <span className="text-[var(--text-variant)]">{s.label}</span>
-              <div className="flex items-center gap-1">
-                {s.keys.map((k) => (
-                  <span key={k} className="er-kbd">{k}</span>
-                ))}
-              </div>
+              <span className="px-2 py-0.5 rounded-full bg-[var(--bg-subtle)] font-mono text-[11px] text-[var(--text-muted)] tracking-tight">
+                {s.keys.join(' ')}
+              </span>
             </div>
           ))}
         </div>

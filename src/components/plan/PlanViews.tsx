@@ -325,7 +325,7 @@ export function PlanRoadmapView({
             style={{ width: squadRailPx }}
             className="shrink-0 sticky left-0 z-40 bg-[var(--velum-surface-muted)] border-r border-[var(--velum-border)] px-2 sm:px-3 py-2 flex flex-col justify-between gap-1 overflow-hidden"
           >
-            <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] truncate">
+            <span className="text-[11px] font-medium text-[var(--velum-ink-muted)] truncate">
               Squads · {state.quarterLabel}
             </span>
             <div className="flex items-center justify-between gap-1 min-w-0">
@@ -384,7 +384,7 @@ export function PlanRoadmapView({
                     className="px-3 py-1.5 border-r border-[var(--velum-border)] flex items-center justify-between text-[11.5px] font-medium whitespace-nowrap overflow-hidden"
                   >
                     <span className="truncate text-[var(--velum-ink)]">{sp.name}</span>
-                    <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)] shrink-0">
+                    <span className="font-mono text-[11px] text-[var(--velum-ink-muted)] shrink-0">
                       {dynamicMonth}
                     </span>
                   </div>
@@ -606,7 +606,8 @@ export function PlanRoadmapView({
                 const isDragging = dragPreview?.itemId === item.id;
                 const isDimmed = Boolean(dimNonMatching && matchedItemIds && !matchedItemIds.has(item.id));
                 const isWireTarget = wireDrag?.hoverTargetId === item.id;
-                const isCompactBar = item.kind !== 'milestone' && rect.w < 175;
+                const isCompactBar =
+                  item.kind === 'milestone' ? rect.w < 300 : rect.w < 175;
                 const milestoneEval =
                   item.kind === 'milestone'
                     ? evaluateMilestoneCountdown(item, state.items, state.quarterStartIso)
@@ -732,7 +733,7 @@ export function PlanRoadmapView({
                         )}
                         {!isCompactBar && (
                           <>
-                            <span className="font-mono text-[11px] font-bold uppercase px-1 rounded-[3px] bg-[#111827]/8 shrink-0">
+                            <span className="font-mono text-[10.5px] font-semibold uppercase px-1 rounded-[3px] bg-[#111827]/8 shrink-0">
                               {item.priority.toUpperCase()}
                             </span>
                             <span className="text-[12px] font-semibold truncate">{item.title}</span>
@@ -816,27 +817,41 @@ export function PlanRoadmapView({
                       />
                     </div>
 
-                    {/* External Compact Bar Label for narrow bars */}
-                    {isCompactBar && (
-                      <div
-                        style={{
-                          left: rect.x + rect.w + 8,
-                          top: rect.y,
-                          height: rect.h,
-                        }}
-                        className={`absolute z-10 flex items-center gap-1.5 pointer-events-none select-none whitespace-nowrap ${
-                          isDimmed ? 'opacity-25' : 'opacity-95'
-                        }`}
-                      >
-                        <span className="font-mono text-[11px] text-[var(--velum-ink-muted)]">{item.key}</span>
-                        <span className="font-mono text-[11px] font-semibold uppercase px-1 rounded-[3px] bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]">
-                          {item.priority.toUpperCase()}
-                        </span>
-                        <span className="text-[11.5px] font-medium text-[var(--velum-ink)] max-w-[180px] truncate">
-                          {item.title}
-                        </span>
-                      </div>
-                    )}
+                    {/* External Compact Bar Label for narrow bars & milestones */}
+                    {isCompactBar && (() => {
+                      const placeLeft =
+                        rect.x + rect.w + 240 > timelineWidth && rect.x > 250;
+                      return (
+                        <div
+                          style={
+                            placeLeft
+                              ? {
+                                  right: timelineWidth - rect.x + 12,
+                                  top: rect.y + 4,
+                                  height: rect.h - 8,
+                                }
+                              : {
+                                  left: rect.x + rect.w + 8,
+                                  top: rect.y + 4,
+                                  height: rect.h - 8,
+                                }
+                          }
+                          className={`absolute z-10 flex items-center gap-1.5 px-1.5 rounded-[4px] bg-[var(--velum-canvas-bg)]/92 pointer-events-none select-none whitespace-nowrap ${
+                            isDimmed ? 'opacity-25' : 'opacity-95'
+                          }`}
+                        >
+                          {item.kind !== 'milestone' && (
+                            <span className="font-mono text-[11px] text-[var(--velum-ink-muted)]">{item.key}</span>
+                          )}
+                          <span className="font-mono text-[10.5px] font-semibold uppercase px-1 rounded-[3px] bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]">
+                            {item.priority.toUpperCase()}
+                          </span>
+                          <span className="text-[11.5px] font-medium text-[var(--velum-ink)] max-w-[220px] truncate">
+                            {item.title}
+                          </span>
+                        </div>
+                      );
+                    })()}
                   </React.Fragment>
                 );
               })
@@ -985,7 +1000,7 @@ export function PlanKanbanView({
       {/* Kanban Swimlane Grouping Bar + Sprint Capacity Meter */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="inline-flex flex-wrap items-center gap-0.5 p-0.5 rounded-[7px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
-          <span className="px-2 font-mono text-[11px] uppercase text-[var(--velum-ink-muted)] whitespace-nowrap">Swimlanes</span>
+          <span className="px-2 text-[11px] font-medium text-[var(--velum-ink-muted)] whitespace-nowrap">Swimlanes</span>
           {(
             [
               ['none', 'Flat Board'],
@@ -1013,7 +1028,7 @@ export function PlanKanbanView({
             data-testid="kanban-capacity-meter"
             className="inline-flex items-center gap-2 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface)] px-2.5 py-1 text-[11px] font-mono tabular-nums whitespace-nowrap"
           >
-            <span className="text-[var(--velum-ink-muted)] uppercase">{insights.activeSprint.name} Load:</span>
+            <span className="text-[var(--velum-ink-muted)]">{insights.activeSprint.name} load:</span>
             <span
               className={
                 capacityPct > 100
@@ -1077,7 +1092,7 @@ export function PlanKanbanView({
                       data-testid={`kanban-wip-${status}`}
                       title="Cycle WIP limit"
                       onClick={() => onUpdateWipLimit(status, getNextWipLimit(wipLimit))}
-                      className="font-mono text-[11px] uppercase px-1.5 py-0.5 rounded-[6px] border border-[var(--velum-border)] text-[var(--velum-ink-muted)] hover:border-[var(--velum-border-strong)] hover:text-[var(--velum-ink)] cursor-pointer whitespace-nowrap transition-colors"
+                      className="font-mono text-[11px] px-1.5 py-0.5 rounded-[5px] border border-[var(--velum-border)] text-[var(--velum-ink-muted)] hover:border-[var(--velum-border-strong)] hover:text-[var(--velum-ink)] cursor-pointer whitespace-nowrap transition-colors"
                     >
                       {wipLimit === null ? 'No WIP' : `WIP ${wipLimit}`}
                     </button>
@@ -1190,7 +1205,7 @@ export function PlanKanbanView({
                             data-testid={`kanban-wip-${status}`}
                             title="Cycle WIP limit"
                             onClick={() => onUpdateWipLimit(status, getNextWipLimit(wipLimit))}
-                            className="font-mono text-[11px] uppercase px-1.5 py-0.5 rounded-[6px] border border-[var(--velum-border)] text-[var(--velum-ink-muted)] hover:border-[var(--velum-border-strong)] hover:text-[var(--velum-ink)] cursor-pointer whitespace-nowrap transition-colors"
+                            className="font-mono text-[11px] px-1.5 py-0.5 rounded-[5px] border border-[var(--velum-border)] text-[var(--velum-ink-muted)] hover:border-[var(--velum-border-strong)] hover:text-[var(--velum-ink)] cursor-pointer whitespace-nowrap transition-colors"
                           >
                             {wipLimit === null ? 'No WIP' : `WIP ${wipLimit}`}
                           </button>
@@ -1463,20 +1478,20 @@ export function PlanDependencyGridView({
       className="flex-1 overflow-auto bg-[var(--velum-bg)] text-[var(--velum-ink)] p-5 space-y-5"
     >
       {/* Squad × Sprint PI Matrix */}
-      <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] overflow-x-auto">
-        <table className="w-full min-w-[960px] border-collapse text-left">
+      <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] overflow-x-auto">
+        <table className="w-full table-fixed min-w-[1060px] border-collapse text-left">
           <thead>
             <tr className="bg-[var(--velum-surface-muted)] border-b border-[var(--velum-border)]">
-              <th className="p-3.5 w-[190px] font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-                Squad / Capacity
+              <th className="p-3.5 w-[184px] text-[11.5px] font-medium text-[var(--velum-ink-muted)]">
+                Squad / capacity
               </th>
               {state.sprints.map((sp) => (
                 <th
                   key={sp.id}
                   className="p-3.5 border-l border-[var(--velum-border)]"
                 >
-                  <div className="text-[13px] font-semibold text-[var(--velum-ink)]">{sp.name}</div>
-                  <div className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
+                  <div className="text-[13px] font-semibold text-[var(--velum-ink)] truncate">{sp.name}</div>
+                  <div className="font-mono text-[11px] text-[var(--velum-ink-muted)] whitespace-nowrap">
                     {formatSprintMonthLabel(sp.startWeek, sp.endWeek, state.quarterStartIso, sp.monthLabel)} · W{sp.startWeek + 1}–W{sp.endWeek}
                   </div>
                 </th>
@@ -1627,14 +1642,14 @@ export function PlanDependencyGridView({
                       {to.key} {to.title}
                     </button>
                   </div>
-                  <div className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
+                  <div className="text-[11px] text-[var(--velum-ink-muted)]">
                     {squadMap.get(from.squadId)?.name} → {squadMap.get(to.squadId)?.name}
-                    {edge.isCrossSquad ? ' · Cross-Squad' : ' · Same Squad'}
+                    {edge.isCrossSquad ? ' · Cross-squad' : ' · Same squad'}
                   </div>
                 </div>
                 <span
-                  className={`font-mono text-[11px] uppercase shrink-0 ${
-                    edge.isConflict ? 'text-[var(--velum-danger)] font-bold' : 'text-[var(--velum-ink-muted)]'
+                  className={`font-mono text-[11px] shrink-0 ${
+                    edge.isConflict ? 'text-[var(--velum-danger)] font-semibold' : 'text-[var(--velum-ink-muted)]'
                   }`}
                 >
                   {edge.isConflict ? `Overlap ${edge.overlapWeeks}w` : 'Healthy'}
@@ -1856,10 +1871,10 @@ export function PlanTableView({
         </div>
       )}
 
-      <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] overflow-x-auto">
+      <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] overflow-x-auto">
         <table className="w-full min-w-[960px] border-collapse text-left text-[12.5px]">
           <thead>
-            <tr className="bg-[var(--velum-surface-muted)] border-b border-[var(--velum-border)] font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+            <tr className="bg-[var(--velum-surface-muted)] border-b border-[var(--velum-border)] text-[11px] font-medium text-[var(--velum-ink-muted)]">
               <th className="px-2.5 py-2.5 w-9">
                 <CalqueCheckbox
                   ariaLabel="Select all rows"
@@ -1873,7 +1888,7 @@ export function PlanTableView({
               {(
                 [
                   ['key', 'Key'],
-                  ['title', 'Work Item'],
+                  ['title', 'Work item'],
                   ['squadId', 'Squad'],
                   ['status', 'Status'],
                   ['priority', 'Priority'],
@@ -1886,7 +1901,7 @@ export function PlanTableView({
                   <button
                     type="button"
                     onClick={() => toggleSort(field)}
-                    className="inline-flex items-center gap-1 hover:text-[var(--velum-ink)] cursor-pointer uppercase"
+                    className="inline-flex items-center gap-1 hover:text-[var(--velum-ink)] cursor-pointer font-medium"
                   >
                     <span>{label}</span>
                     {sortField === field && <span>{sortAsc ? '↑' : '↓'}</span>}
@@ -2137,7 +2152,7 @@ export function PlanTableView({
                     <td />
                     <td />
                     <td colSpan={9} className="px-3 py-2 space-y-1.5">
-                      <div className="text-[11px] font-mono uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                      <div className="text-[11px] font-medium text-[var(--velum-ink-muted)]">
                         Sub-tasks ({subProg.done}/{subProg.total} completed)
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">

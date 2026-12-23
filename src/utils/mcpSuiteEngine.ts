@@ -118,17 +118,61 @@ export function summarizeBoardForMcp(rawScene: Record<string, unknown>): McpBoar
       })),
     };
   } else if (appType === 'frame' && studioData.frame) {
-    const artboards = Array.isArray(studioData.frame.artboards) ? studioData.frame.artboards : [];
-    const edges = Array.isArray(studioData.frame.edges) ? studioData.frame.edges : [];
+    const f = studioData.frame;
+    const artboards = Array.isArray(f.artboards) ? f.artboards : [];
+    const edges = Array.isArray(f.edges) ? f.edges : [];
+    const components = Array.isArray(f.components) ? f.components : [];
+    const pages = Array.isArray(f.pages) ? f.pages : [];
+    const activeMode = f.tokens?.activeMode || f.tokens?.previewMode || 'light';
     summary = {
-      mode: studioData.frame.mode || 'design',
+      mode: f.mode || 'design',
+      activeTokenMode: activeMode,
+      tokens: {
+        radiusScale: f.tokens?.radiusScale ?? 10,
+        spacingUnit: f.tokens?.spacingUnit ?? 8,
+        density: f.tokens?.density || 'cozy',
+        palette: f.tokens?.modes?.[activeMode] || null,
+      },
+      designMd: typeof f.designMd?.markdown === 'string' ? f.designMd.markdown.slice(0, 2400) : null,
+      pageCount: pages.length || 1,
+      pages: pages.map((p: any) => ({ id: p.id, name: p.name, artboardCount: Array.isArray(p.artboardIds) ? p.artboardIds.length : 0 })),
+      componentCount: components.length,
+      components: components.slice(0, 20).map((c: any) => ({
+        id: c.id,
+        name: c.name,
+        type: c.type,
+        variant: c.variant,
+        codeConnect: c.codeConnect || null,
+      })),
       artboardCount: artboards.length,
       prototypeEdgeCount: edges.length,
-      artboards: artboards.map((ab: any) => ({
-        id: ab.id,
-        name: ab.name,
-        preset: ab.preset,
-        nodeCount: Array.isArray(ab.nodes) ? ab.nodes.length : 0,
+      artboards: artboards.map((ab: any) => {
+        const nodes = Array.isArray(ab.nodes) ? ab.nodes : [];
+        return {
+          id: ab.id,
+          name: ab.name,
+          preset: ab.preset,
+          width: ab.width,
+          height: ab.height,
+          layoutMode: ab.layoutMode,
+          devStatus: ab.devStatus || 'draft',
+          nodeCount: nodes.length,
+          nestedContainerCount: nodes.filter((n: any) => n?.isContainer || n?.type === 'container').length,
+          nodes: nodes.slice(0, 24).map((n: any) => ({
+            id: n.id,
+            type: n.type,
+            label: n.label,
+            parentId: n.parentId || null,
+            sizingH: n.sizingH || null,
+            tokenBindings: n.tokenBindings || null,
+          })),
+        };
+      }),
+      edges: edges.slice(0, 30).map((e: any) => ({
+        from: `${e.sourceArtboardId}:${e.sourceNodeId}`,
+        to: e.targetArtboardId,
+        trigger: e.trigger,
+        transition: e.transition,
       })),
     };
   } else if (appType === 'flow' && studioData.flow) {

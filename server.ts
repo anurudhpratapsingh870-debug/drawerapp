@@ -19,6 +19,7 @@ import { ServerBlobStore } from './src/utils/serverBlobStore.ts';
 import { safeAtomicWriteFile } from './src/utils/serverAtomicWrite.ts';
 import { registerStudioAiRoutes } from './server/routes/studioAiRoutes.ts';
 import { registerCreativeAiRoutes } from './server/routes/creativeAiRoutes.ts';
+import { registerWorkspaceAiRoutes } from './server/routes/workspaceAiRoutes.ts';
 import {
   getCooledDownGeminiModels,
   isGeminiTransientError,
@@ -2734,6 +2735,15 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
     requireAuth,
     aiAssistLimiter,
     resolveAuthorizedAiClient,
+    extractCleanErrorMessage,
+  });
+
+  registerWorkspaceAiRoutes(app, {
+    dataDir,
+    requireAuth,
+    aiAssistLimiter,
+    resolveAuthorizedAiClient,
+    withGeminiRetry,
     extractCleanErrorMessage,
   });
 

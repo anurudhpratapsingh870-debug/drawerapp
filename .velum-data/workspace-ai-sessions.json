@@ -1,0 +1,22 @@
+[
+  {
+    "id": "ai_sess_scene_doc_1797961269002",
+    "title": "Untitled Technical RFC",
+    "workflow": "edit-diagram",
+    "linkedFileId": "scene_doc_1797961269002",
+    "contextRefs": [],
+    "preferredProvider": "auto",
+    "messages": [
+      {
+        "id": "a_audit_1797963800484",
+        "role": "assistant",
+        "content": "Offline audit for \"Untitled Technical RFC\": 8 nodes and 7 edges scanned.\nNo dependency cycles, disconnected nodes, or high fan-in hubs detected.",
+        "createdAt": "2026-12-22T18:23:20.484Z",
+        "providerLabel": "Local Topology Engine",
+        "status": "done"
+      }
+    ],
+    "createdAt": "2026-12-22T18:23:20.484Z",
+    "updatedAt": "2026-12-22T18:23:20.484Z"
+  }
+]

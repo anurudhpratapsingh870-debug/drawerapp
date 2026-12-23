@@ -69,7 +69,7 @@ export function SchemaCanvasBackground({
     );
   }
 
-  const basePitch = config.mode === 'line' ? 24 : 20;
+  const basePitch = config.mode === 'line' ? 24 : 24;
   const pitch = computeAdaptivePitch(basePitch, zoomPct) * scale;
   const majorPitch = pitch * 5;
   const patX = ((offsetX % majorPitch) + majorPitch) % majorPitch;
@@ -95,7 +95,7 @@ export function SchemaCanvasBackground({
                 y={patY}
                 patternUnits="userSpaceOnUse"
               >
-                <circle cx={pitch / 2} cy={pitch / 2} r={1.25} fill="var(--bg-canvas-dot)" />
+                <circle cx={pitch / 2} cy={pitch / 2} r={0.95} fill="var(--bg-canvas-dot)" fillOpacity={0.72} />
               </pattern>
             )}
             {config.mode === 'line' && (
@@ -245,21 +245,15 @@ export function SchemaBackgroundSwitcher({
     <div
       data-testid="schema-bg-switcher"
       onPointerDown={(e) => e.stopPropagation()}
-      style={{
-        width: 280,
-        borderRadius: 12,
-        backgroundColor: 'var(--bg-surface)',
-        border: '1px solid var(--border-hairline)',
-        boxShadow: 'var(--shadow-popover)',
-      }}
-      className="p-3 space-y-3 text-[12px] text-[var(--text-primary)] select-none z-50"
+      style={{ width: 284 }}
+      className="oc-floating-paper oc-popover-panel !rounded-[18px] p-3.5 space-y-3 text-[12px] text-[var(--velum-ink)] select-none z-50"
     >
       <div className="flex items-center justify-between">
         <span className="font-semibold text-[12.5px]">Canvas Background</span>
         <button
           type="button"
           onClick={onClose}
-          className="text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+          className="px-2.5 h-6 rounded-full text-[11px] font-medium text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
         >
           Done
         </button>
@@ -274,13 +268,13 @@ export function SchemaBackgroundSwitcher({
               key={m.id}
               type="button"
               onClick={() => onChange({ ...config, mode: m.id })}
-              className={`p-1 rounded-[8px] border flex flex-col items-center gap-1 cursor-pointer transition-colors ${
+              className={`p-1 rounded-[12px] border flex flex-col items-center gap-1 cursor-pointer transition-colors ${
                 active
-                  ? 'border-[var(--accent-blue)] bg-[var(--accent-blue-soft)]'
-                  : 'border-[var(--border-hairline)] hover:border-[var(--border-default)]'
+                  ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)]'
+                  : 'border-[var(--velum-border)] hover:border-[var(--velum-border-strong)]'
               }`}
             >
-              <div className="w-full h-9 rounded-[5px] relative overflow-hidden border border-[var(--border-hairline)]">
+              <div className="w-full h-9 rounded-[8px] relative overflow-hidden border border-[var(--velum-border)]">
                 <SchemaCanvasBackground
                   config={
                     m.id === 'image'
@@ -291,7 +285,7 @@ export function SchemaBackgroundSwitcher({
                   theme={theme}
                 />
                 {m.id === 'image' && !config.imageUrl && (
-                  <div className="absolute inset-0 flex items-center justify-center text-[10px] text-[var(--text-muted)]">
+                  <div className="absolute inset-0 flex items-center justify-center text-[10px] text-[var(--velum-ink-muted)]">
                     IMG
                   </div>
                 )}
@@ -304,15 +298,15 @@ export function SchemaBackgroundSwitcher({
 
       {/* Solid Tint Swatches */}
       {config.mode === 'solid' && (
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           {tints.map((swatch) => (
             <button
               key={swatch}
               type="button"
               aria-label={`Background tint ${swatch}`}
               onClick={() => onChange({ ...config, solidTint: swatch })}
-              className={`w-6 h-6 rounded-[3px] border cursor-pointer ${
-                config.solidTint === swatch ? 'border-[var(--accent-blue)] ring-1 ring-[var(--accent-blue)]' : 'border-[var(--border-default)]'
+              className={`w-6 h-6 rounded-full border cursor-pointer transition-transform hover:scale-105 ${
+                config.solidTint === swatch ? 'border-[var(--velum-accent)] ring-2 ring-[var(--velum-accent)]/35' : 'border-[var(--velum-border-strong)]'
               }`}
               style={{ backgroundColor: swatch }}
             />
@@ -322,13 +316,13 @@ export function SchemaBackgroundSwitcher({
 
       {/* Custom Backdrop Image Controls */}
       {config.mode === 'image' && (
-        <div className="space-y-2 pt-1 border-t border-[var(--border-hairline)]">
+        <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
           <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={handleUpload} />
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="flex-1 h-7 rounded-[5px] bg-[var(--bg-inverse)] text-[var(--text-on-inverse)] text-[11px] font-medium cursor-pointer"
+              className="flex-1 h-7 rounded-full bg-[var(--bg-inverse)] text-[var(--text-on-inverse)] text-[11px] font-medium cursor-pointer hover:opacity-90 transition-opacity"
             >
               {config.imageUrl ? 'Replace Image' : 'Upload Backdrop'}
             </button>
@@ -336,36 +330,36 @@ export function SchemaBackgroundSwitcher({
               <button
                 type="button"
                 onClick={() => onChange({ ...DEFAULT_SCHEMA_BACKGROUND })}
-                className="h-7 px-2.5 rounded-[5px] border border-[var(--border-default)] text-[11px] cursor-pointer hover:bg-[var(--bg-subtle)]"
+                className="h-7 px-3 rounded-full border border-[var(--velum-border)] text-[11px] cursor-pointer hover:bg-[var(--velum-surface-muted)] transition-colors"
               >
                 Reset
               </button>
             )}
           </div>
           <label className="flex items-center justify-between gap-2 text-[11px]">
-            <span className="text-[var(--text-muted)]">Opacity</span>
+            <span className="text-[var(--velum-ink-muted)]">Opacity</span>
             <input
               type="range"
               min={10}
               max={100}
               value={Math.round((config.imageOpacity ?? 0.35) * 100)}
               onChange={(e) => onChange({ ...config, imageOpacity: Number(e.target.value) / 100 })}
-              className="w-28 accent-[var(--accent-blue)]"
+              className="w-28 accent-[var(--velum-accent)]"
             />
             <span className="font-mono w-8 text-right tabular-nums">
               {Math.round((config.imageOpacity ?? 0.35) * 100)}%
             </span>
           </label>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 p-0.5 rounded-full bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
             {(['contain', 'cover', 'tile'] as const).map((fit) => (
               <button
                 key={fit}
                 type="button"
                 onClick={() => onChange({ ...config, imageFit: fit })}
-                className={`flex-1 h-6 rounded-[5px] text-[11px] capitalize cursor-pointer ${
+                className={`flex-1 h-6 rounded-full text-[11px] capitalize cursor-pointer transition-all ${
                   (config.imageFit || 'contain') === fit
-                    ? 'bg-[var(--accent-blue-soft)] text-[var(--accent-blue)] font-semibold'
-                    : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]'
+                    ? 'bg-[var(--velum-segment-active)] text-[var(--velum-ink)] font-semibold shadow-xs'
+                    : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
                 }`}
               >
                 {fit}
@@ -385,8 +379,8 @@ export function SchemaBackgroundSwitcher({
       <CalqueCheckbox
         checked={config.includeInExport !== false}
         onChange={(next) => onChange({ ...config, includeInExport: next })}
-        label={<span className="text-[var(--text-variant)]">Include background in export</span>}
-        className="pt-2 border-t border-[var(--border-hairline)] text-[11px]"
+        label={<span className="text-[var(--velum-ink-secondary)]">Include background in export</span>}
+        className="pt-2 border-t border-[var(--velum-border)] text-[11px]"
       />
     </div>
   );

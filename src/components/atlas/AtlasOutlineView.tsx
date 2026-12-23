@@ -72,8 +72,8 @@ export function AtlasOutlineView({
       <div className="max-w-3xl mx-auto space-y-4">
         <div className="pb-4 border-b border-[var(--velum-border)] flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-              Linear Hierarchy Outline · Keyboard Synchronized
+            <div className="text-[11.5px] font-medium text-[var(--velum-ink-muted)]">
+              Linear hierarchy outline · Keyboard synchronized
             </div>
             <p className="text-[12.5px] text-[var(--velum-ink-secondary)] mt-1">
               <span className="font-mono font-semibold text-[var(--velum-ink)]">Tab</span> child ·{' '}

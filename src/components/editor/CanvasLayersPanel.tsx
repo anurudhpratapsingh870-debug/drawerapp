@@ -61,13 +61,13 @@ export function CanvasLayersPanel({
     <aside
       aria-label="Layers and Outline"
       onPointerDown={(e) => e.stopPropagation()}
-      className="velum-instrument-rail !rounded-[16px] fixed top-18 sm:top-20 right-2.5 sm:right-3.5 z-40 w-[min(19rem,calc(100vw-1.25rem))] max-h-[calc(100dvh-140px)] flex flex-col overflow-hidden velum-animate-in shadow-[0_12px_32px_rgba(0,0,0,0.18)] border border-[var(--velum-border-strong)]"
+      className="oc-floating-paper !rounded-[20px] fixed top-18 sm:top-20 right-2.5 sm:right-3.5 z-40 w-[min(19rem,calc(100vw-1.25rem))] max-h-[calc(100dvh-140px)] flex flex-col overflow-hidden velum-animate-in"
     >
-      <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--velum-border)]/80">
+      <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--velum-border)]/70">
         <div className="flex items-center gap-2 text-xs font-semibold">
           <IconLayers className="w-4 h-4 text-[var(--velum-accent)]" />
           <span>Layers &amp; outline</span>
-          <span className="font-mono-tabular text-[11px] px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)]">
+          <span className="font-mono-tabular text-[11px] px-2 py-0.5 rounded-full bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)]">
             {visibleElements.length}
           </span>
         </div>
@@ -75,7 +75,7 @@ export function CanvasLayersPanel({
           type="button"
           aria-label="Close Layers Panel"
           onClick={onClose}
-          className="w-7 h-7 rounded-[8px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer"
+          className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer"
         >
           <IconClose className="w-3.5 h-3.5" />
         </button>
@@ -100,7 +100,7 @@ export function CanvasLayersPanel({
             return (
               <div
                 key={el.id}
-                className={`group flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs transition-colors ${
+                className={`group flex items-center gap-1.5 px-2.5 py-1.5 rounded-[10px] text-xs transition-colors ${
                   isSelected
                     ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                     : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
@@ -129,17 +129,17 @@ export function CanvasLayersPanel({
                   <span className="shrink-0 opacity-80">{renderLayerIcon(el.type)}</span>
                   <span className="truncate font-medium">{layerLabel}</span>
                   {el.isMaskLayer && (
-                    <span className="shrink-0 px-1 py-0.2 rounded bg-purple-500/15 text-purple-600 dark:text-purple-300 text-[9.5px] font-semibold">
+                    <span className="shrink-0 px-1.5 py-0.5 rounded-full bg-purple-500/15 text-purple-600 dark:text-purple-300 text-[9.5px] font-semibold">
                       MASK
                     </span>
                   )}
                   {hasBlend && (
-                    <span className="shrink-0 px-1 rounded bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)] text-[9.5px] font-mono uppercase">
+                    <span className="shrink-0 px-1.5 rounded-full bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)] text-[9.5px] font-mono uppercase">
                       {el.blendMode}
                     </span>
                   )}
                   {hasMotion && (
-                    <span className="shrink-0 px-1 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 text-[9.5px] font-semibold">
+                    <span className="shrink-0 px-1.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 text-[9.5px] font-semibold">
                       FX
                     </span>
                   )}
@@ -150,7 +150,7 @@ export function CanvasLayersPanel({
                     title={el.isMaskLayer ? 'Unset clipping mask' : 'Use as clipping mask'}
                     aria-label={`Mask ${layerLabel}`}
                     onClick={() => onToggleMask(el.id)}
-                    className={`px-1 py-0.5 rounded text-[10px] font-semibold transition-opacity cursor-pointer ${
+                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-semibold transition-opacity cursor-pointer ${
                       el.isMaskLayer
                         ? 'opacity-100 text-purple-600 dark:text-purple-300 bg-purple-500/12'
                         : 'opacity-0 group-hover:opacity-70 hover:opacity-100'
@@ -165,7 +165,7 @@ export function CanvasLayersPanel({
                     title={el.isHidden ? 'Show layer' : 'Hide layer'}
                     aria-label={el.isHidden ? `Show ${layerLabel}` : `Hide ${layerLabel}`}
                     onClick={() => onToggleHidden(el.id)}
-                    className={`p-1 rounded transition-opacity cursor-pointer ${
+                    className={`p-1 rounded-full transition-opacity cursor-pointer ${
                       el.isHidden
                         ? 'opacity-100 text-[var(--velum-accent)]'
                         : 'opacity-0 group-hover:opacity-70 hover:opacity-100'
@@ -206,7 +206,7 @@ export function CanvasLayersPanel({
                       : `Lock ${layerLabel}`
                   }
                   onClick={() => onToggleElementLock(el.id)}
-                  className={`p-1 rounded transition-opacity ${
+                  className={`p-1 rounded-full transition-opacity ${
                     el.facilitatorLocked
                       ? isProtectedFacilitatorLock
                         ? 'text-amber-500 opacity-90 cursor-not-allowed'
@@ -232,7 +232,7 @@ export function CanvasLayersPanel({
           <button
             type="button"
             onClick={onTidyGrid}
-            className="flex-1 py-1.5 rounded-lg bg-[var(--velum-surface)] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+            className="flex-1 py-1.5 rounded-full bg-[var(--velum-surface)] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <IconTidyGrid className="w-3.5 h-3.5 text-[var(--velum-accent)]" />
             Auto-Tidy ({selectedIds.length})
@@ -240,7 +240,7 @@ export function CanvasLayersPanel({
           <button
             type="button"
             onClick={onGroupToggle}
-            className="px-2.5 py-1.5 rounded-lg bg-[var(--velum-surface)] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] text-[11px] font-semibold cursor-pointer"
+            className="px-3 py-1.5 rounded-full bg-[var(--velum-surface)] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] text-[11px] font-semibold cursor-pointer"
           >
             Group
           </button>

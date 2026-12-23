@@ -944,20 +944,20 @@ export function AIStudioDrawer({
 
       {/* Standalone Architect Split Pane Switcher */}
       {!embedded && isDocked && onSwitchToInspector && (
-        <div className="px-2.5 pt-2 pb-1.5 border-b border-[var(--velum-border)] flex items-center justify-between gap-1.5 bg-[var(--velum-surface-muted)]/40 shrink-0">
-          <div className="flex-1 grid grid-cols-2 gap-0.5 p-0.5 rounded-[8px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
+        <div className="px-3 pt-2.5 pb-2 border-b border-[var(--velum-border)] flex items-center justify-between gap-2 bg-[var(--velum-surface-muted)]/35 shrink-0">
+          <div className="flex-1 grid grid-cols-2 gap-0.5 p-0.5 rounded-full bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
             <button
               type="button"
               data-testid="split-pane-tab-inspector"
               onClick={onSwitchToInspector}
-              className="h-6.5 rounded-[6px] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] transition-colors cursor-pointer"
+              className="h-6.5 rounded-full text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] transition-colors cursor-pointer"
             >
               Spec Inspector
             </button>
             <button
               type="button"
               data-testid="split-pane-tab-studio"
-              className="h-6.5 rounded-[6px] text-[11px] font-semibold bg-[var(--velum-segment-active)] text-[var(--velum-accent)] shadow-xs cursor-pointer"
+              className="h-6.5 rounded-full text-[11px] font-semibold bg-[var(--velum-segment-active)] text-[var(--velum-accent)] shadow-xs cursor-pointer"
             >
               Docs &amp; Code
             </button>
@@ -967,7 +967,7 @@ export function AIStudioDrawer({
             data-testid="close-ai-studio-btn"
             onClick={onClose}
             aria-label="Close Studio"
-            className="w-6.5 h-6.5 rounded-[6px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] transition-colors shrink-0 cursor-pointer"
+            className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] transition-colors shrink-0 cursor-pointer"
           >
             <IconClose size={13} />
           </button>
@@ -978,7 +978,7 @@ export function AIStudioDrawer({
       {!embedded && (
         <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 border-b border-[var(--velum-border)] shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            <div className="w-7 h-7 rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] flex items-center justify-center shrink-0">
+            <div className="w-7 h-7 rounded-[10px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] flex items-center justify-center shrink-0">
               <CalqueAiOrb
                 size={18}
                 stirring={isGeneratingDiagram || isGeneratingCode || isExtractingPhoto || isAnalyzing}
@@ -994,13 +994,13 @@ export function AIStudioDrawer({
             </div>
           </div>
 
-          <div className="flex items-center gap-1 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               data-testid="toggle-studio-dock-btn"
               onClick={() => setLayoutMode((m) => (m === 'docked' ? 'modal' : 'docked'))}
               title={isDocked ? 'Expand to Center Modal' : 'Dock Right Split Pane'}
-              className="h-7 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/70 hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer"
+              className="h-7 px-2.5 rounded-full border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/70 hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer"
             >
               {isDocked ? <IconExpand size={12} /> : <IconSidebarRight size={12} />}
               <span>{isDocked ? 'Expand' : 'Dock'}</span>
@@ -1012,7 +1012,7 @@ export function AIStudioDrawer({
                 data-testid="close-ai-studio-btn"
                 onClick={onClose}
                 aria-label="Close AI Studio"
-                className="w-7 h-7 rounded-[6px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] transition-colors shrink-0 cursor-pointer"
+                className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] transition-colors shrink-0 cursor-pointer"
               >
                 <IconClose size={14} />
               </button>
@@ -1022,7 +1022,7 @@ export function AIStudioDrawer({
       )}
 
       {/* Mode Tabs */}
-      <div className="flex items-center justify-between gap-0.5 px-2 pt-1.5 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/45 text-[11px] font-semibold overflow-x-auto no-scrollbar shrink-0">
+      <div className="flex items-center justify-between gap-1 px-2.5 py-1.5 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40 text-[11px] font-semibold overflow-x-auto no-scrollbar shrink-0">
         {([
           { id: 'rfc' as const, label: 'RFC Brief', icon: <IconCopy size={12} />, modes: ['pro'] },
           { id: 'mermaid' as const, label: 'Mermaid', icon: <IconFlowGraph size={12} />, modes: ['sketch', 'pro'] },
@@ -1038,10 +1038,10 @@ export function AIStudioDrawer({
             type="button"
             data-testid={`studio-tab-${tab.id}`}
             onClick={() => setActiveTab(tab.id)}
-            className={`px-1.5 py-1.5 rounded-t-[6px] border-b-2 flex items-center justify-center gap-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+            className={`px-2.5 py-1 rounded-full flex items-center justify-center gap-1 whitespace-nowrap shrink-0 transition-all cursor-pointer ${
               activeTab === tab.id
-                ? 'border-[var(--velum-accent)] text-[var(--velum-accent)] bg-[var(--velum-surface)]'
-                : 'border-transparent text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                ? 'bg-[var(--velum-surface)] text-[var(--velum-accent)] shadow-xs border border-[var(--velum-border)]'
+                : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
             }`}
           >
             {!isDocked && tab.icon}
@@ -1056,14 +1056,14 @@ export function AIStudioDrawer({
         {activeTab === 'rfc' && (
           <div data-testid="architect-rfc-panel" className="h-full flex flex-col gap-2.5">
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <div className="inline-flex p-0.5 rounded-[8px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
+              <div className="inline-flex p-0.5 rounded-full bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
                 {(['edit', 'preview'] as const).map((mode) => (
                   <button
                     key={mode}
                     type="button"
                     data-testid={`rfc-mode-${mode}`}
                     onClick={() => setRfcViewMode(mode)}
-                    className={`h-6 px-2.5 rounded-[6px] text-[11px] font-semibold capitalize cursor-pointer ${
+                    className={`h-6 px-2.5 rounded-full text-[11px] font-semibold capitalize cursor-pointer transition-all ${
                       rfcViewMode === mode
                         ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] shadow-xs'
                         : 'text-[var(--velum-ink-secondary)]'
@@ -1078,14 +1078,14 @@ export function AIStudioDrawer({
                   type="button"
                   data-testid="rfc-sync-from-diagram-btn"
                   onClick={() => handleChangeRfcDraft(currentBoardRfc)}
-                  className="h-6.5 px-2 rounded-[6px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] text-[11px] font-medium text-[var(--velum-ink-secondary)] cursor-pointer transition-colors"
+                  className="h-6.5 px-2.5 rounded-full border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] text-[11px] font-medium text-[var(--velum-ink-secondary)] cursor-pointer transition-colors"
                 >
                   Sync Diagram
                 </button>
                 <button
                   type="button"
                   onClick={() => void copyToClipboard(rfcDraft, 'rfc-doc')}
-                  className="h-6.5 px-2 rounded-[6px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[11px] font-medium text-[var(--velum-ink-secondary)] cursor-pointer"
+                  className="h-6.5 px-2.5 rounded-full border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[11px] font-medium text-[var(--velum-ink-secondary)] cursor-pointer transition-colors"
                 >
                   {copiedMermaidKey === 'rfc-doc' ? 'Copied' : 'Copy'}
                 </button>
@@ -1098,7 +1098,7 @@ export function AIStudioDrawer({
                       'text/markdown;charset=utf-8'
                     )
                   }
-                  className="h-6.5 px-2 rounded-[6px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[11px] font-medium text-[var(--velum-ink-secondary)] cursor-pointer"
+                  className="h-6.5 px-2.5 rounded-full border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[11px] font-medium text-[var(--velum-ink-secondary)] cursor-pointer transition-colors"
                 >
                   .md
                 </button>
@@ -1112,12 +1112,12 @@ export function AIStudioDrawer({
                 onChange={(e) => handleChangeRfcDraft(e.target.value)}
                 spellCheck={false}
                 placeholder="# Architecture RFC&#10;&#10;Document service boundaries, SLAs, data flow, and trade-offs..."
-                className="w-full min-h-[380px] flex-1 p-3 rounded-[8px] bg-[var(--velum-surface-muted)]/60 border border-[var(--velum-border)] font-mono text-[11.5px] leading-relaxed text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)] resize-none"
+                className="w-full min-h-[380px] flex-1 p-3.5 rounded-[14px] bg-[var(--velum-surface-muted)]/60 border border-[var(--velum-border)] font-mono text-[11.5px] leading-relaxed text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)] resize-none"
               />
             ) : (
               <div
                 data-testid="architect-rfc-preview"
-                className="w-full min-h-[380px] flex-1 p-3.5 rounded-[8px] bg-[var(--velum-surface-muted)]/40 border border-[var(--velum-border)] text-[12px] leading-relaxed text-[var(--velum-ink)] space-y-2 overflow-y-auto"
+                className="w-full min-h-[380px] flex-1 p-4 rounded-[14px] bg-[var(--velum-surface-muted)]/40 border border-[var(--velum-border)] text-[12px] leading-relaxed text-[var(--velum-ink)] space-y-2 overflow-y-auto"
               >
                 {rfcDraft.split('\n').map((line, idx) => {
                   if (line.startsWith('### ')) {
@@ -1150,7 +1150,7 @@ export function AIStudioDrawer({
         {/* Responsive Parameter Strip */}
         {(activeTab === 'diagram' || activeTab === 'mermaid') && (
           <div
-            className={`p-3 rounded-[8px] bg-[var(--velum-surface-muted)]/70 border border-[var(--velum-border)] grid gap-2.5 text-xs ${
+            className={`p-3 rounded-[14px] bg-[var(--velum-surface-muted)]/70 border border-[var(--velum-border)] grid gap-2.5 text-xs ${
               isDocked ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-4'
             }`}
           >
@@ -1228,8 +1228,8 @@ export function AIStudioDrawer({
                 setScopedSubMode(id);
                 setDiagramError('');
               }}
-              className="w-full grid grid-cols-3 !p-1 !rounded-[8px]"
-              buttonClassName="py-1.5 px-2 rounded-[6px] text-[11px]"
+              className="w-full grid grid-cols-3 !p-1 !rounded-full"
+              buttonClassName="py-1.5 px-2 rounded-full text-[11px]"
               items={[
                 { id: 'generate', label: 'Generate / Edit', testId: 'ai-submode-generate' },
                 { id: 'photo', label: 'Photo → Canvas', testId: 'ai-submode-photo' },
@@ -1241,12 +1241,12 @@ export function AIStudioDrawer({
             {scopedSubMode === 'generate' && (
               <form onSubmit={handleGenerateCoArchitect} className="space-y-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                  <div className="inline-flex items-center p-0.5 rounded-[8px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
+                  <div className="inline-flex items-center p-0.5 rounded-full bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
                     <button
                       type="button"
                       data-testid="ai-op-create"
                       onClick={() => setAiOpMode('create')}
-                      className={`px-2 py-1 rounded-[6px] font-semibold cursor-pointer ${
+                      className={`px-2.5 py-1 rounded-full font-semibold cursor-pointer transition-all ${
                         aiOpMode === 'create'
                           ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] shadow-xs'
                           : 'text-[var(--velum-ink-muted)]'
@@ -1258,7 +1258,7 @@ export function AIStudioDrawer({
                       type="button"
                       data-testid="ai-op-edit"
                       onClick={() => setAiOpMode('edit')}
-                      className={`px-2 py-1 rounded-[6px] font-semibold cursor-pointer ${
+                      className={`px-2.5 py-1 rounded-full font-semibold cursor-pointer transition-all ${
                         aiOpMode === 'edit'
                           ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] shadow-xs'
                           : 'text-[var(--velum-ink-muted)]'
@@ -1268,7 +1268,7 @@ export function AIStudioDrawer({
                     </button>
                   </div>
 
-                  <span className="px-2 py-0.5 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] font-medium text-[var(--velum-ink-secondary)]">
+                  <span className="px-2.5 py-0.5 rounded-full bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] font-medium text-[var(--velum-ink-secondary)]">
                     Style:{' '}
                     <strong className="text-[var(--velum-ink)]">
                       {workspaceMode === 'sketch'
@@ -1294,7 +1294,7 @@ export function AIStudioDrawer({
                 {showPayloadPreview && (
                   <pre
                     data-testid="ai-payload-preview"
-                    className="p-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[11px] font-mono-tabular text-[var(--velum-ink-secondary)] whitespace-pre-wrap max-h-28 overflow-y-auto"
+                    className="p-3 rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[11px] font-mono-tabular text-[var(--velum-ink-secondary)] whitespace-pre-wrap max-h-28 overflow-y-auto"
                   >
                     {scopedPayloadPreview.effectivePrompt}
                   </pre>
@@ -1313,7 +1313,7 @@ export function AIStudioDrawer({
                     onChange={(e) => setDiagramPrompt(e.target.value)}
                     placeholder="e.g. Add a Redis cache between API Gateway and Postgres, and wrap backend services in a VPC boundary"
                     spellCheck={false}
-                    className="w-full p-3 text-xs rounded-[8px] border border-[var(--velum-border-strong)] bg-[var(--velum-bg)] text-[var(--velum-ink)] focus:outline-none focus:ring-1 focus:ring-[var(--velum-accent)] focus:border-[var(--velum-accent)]"
+                    className="w-full p-3.5 text-xs rounded-[14px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface-muted)]/45 text-[var(--velum-ink)] focus:outline-none focus:ring-1 focus:ring-[var(--velum-accent)] focus:border-[var(--velum-accent)]"
                   />
                 </div>
 
@@ -1342,7 +1342,7 @@ export function AIStudioDrawer({
                         setAiOpMode(preset.mode);
                         setDiagramPrompt(preset.prompt);
                       }}
-                      className="px-2 py-1 rounded-[8px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[var(--velum-ink-secondary)] transition-colors cursor-pointer"
+                      className="px-2.5 py-1 rounded-full bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[var(--velum-ink-secondary)] transition-colors cursor-pointer"
                     >
                       {preset.label}
                     </button>
@@ -1402,7 +1402,7 @@ export function AIStudioDrawer({
                 </div>
 
                 {photoPreviewUrl && (
-                  <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/50 overflow-hidden">
+                  <div className="rounded-[14px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/50 overflow-hidden">
                     <div className="flex items-center justify-between px-3 py-1.5 border-b border-[var(--velum-border)] text-[11px]">
                       <span className="font-semibold">Reference Image</span>
                       <button
@@ -1433,7 +1433,7 @@ export function AIStudioDrawer({
                     value={photoHint}
                     onChange={(e) => setPhotoHint(e.target.value)}
                     placeholder="e.g. Treat handwritten yellow squares as sticky notes"
-                    className="w-full px-3 py-2 text-xs rounded-[8px] border border-[var(--velum-border-strong)] bg-[var(--velum-bg)] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                    className="w-full px-3 py-2 text-xs rounded-[12px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface-muted)]/45 text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
                   />
                 </div>
 
@@ -1461,7 +1461,7 @@ export function AIStudioDrawer({
                     data-testid="run-architecture-audit-btn"
                     disabled={isAnalyzing}
                     onClick={() => void handleRunAnalyze('audit')}
-                    className="p-3 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:border-[var(--velum-accent)] text-left transition-colors cursor-pointer"
+                    className="p-3.5 rounded-[14px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:border-[var(--velum-accent)] text-left transition-colors cursor-pointer"
                   >
                     <div className="text-xs font-bold text-[var(--velum-ink)]">1. Architecture Auditor</div>
                     <p className="text-[11px] text-[var(--velum-ink-muted)] mt-0.5">
@@ -1474,7 +1474,7 @@ export function AIStudioDrawer({
                     data-testid="run-workshop-synthesize-btn"
                     disabled={isAnalyzing}
                     onClick={() => void handleRunAnalyze('synthesize')}
-                    className="p-3 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:border-[var(--velum-accent)] text-left transition-colors cursor-pointer"
+                    className="p-3.5 rounded-[14px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:border-[var(--velum-accent)] text-left transition-colors cursor-pointer"
                   >
                     <div className="text-xs font-bold text-[var(--velum-ink)]">2. Workshop Synthesizer</div>
                     <p className="text-[11px] text-[var(--velum-ink-muted)] mt-0.5">
@@ -1487,7 +1487,7 @@ export function AIStudioDrawer({
                     data-testid="run-system-rfc-btn"
                     disabled={isAnalyzing}
                     onClick={() => void handleRunAnalyze('rfc')}
-                    className="p-3 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:border-[var(--velum-accent)] text-left transition-colors cursor-pointer"
+                    className="p-3.5 rounded-[14px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:border-[var(--velum-accent)] text-left transition-colors cursor-pointer"
                   >
                     <div className="text-xs font-bold text-[var(--velum-ink)]">3. 1-Click System RFC / README</div>
                     <p className="text-[11px] text-[var(--velum-ink-muted)] mt-0.5">
@@ -1513,11 +1513,11 @@ export function AIStudioDrawer({
                       .map((f) => (
                         <div
                           key={f.id}
-                          className="p-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11px] space-y-1"
+                          className="p-3 rounded-[14px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11px] space-y-1"
                         >
                           <div className="flex items-center gap-1.5 font-bold">
                             <span
-                              className={`px-1.5 py-0.5 rounded text-[11px] uppercase ${
+                              className={`px-2 py-0.5 rounded-full text-[11px] uppercase ${
                                 f.severity === 'critical'
                                   ? 'bg-rose-500/15 text-rose-600'
                                   : f.severity === 'warning'
@@ -1558,7 +1558,7 @@ export function AIStudioDrawer({
                         </VelumButton>
                       </div>
                     </div>
-                    <pre className="p-3 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-canvas-bg)] dark:bg-[#0c0e12] text-[11px] font-mono-tabular whitespace-pre-wrap max-h-56 overflow-y-auto">
+                    <pre className="p-3.5 rounded-[14px] border border-[var(--velum-border)] bg-[var(--velum-canvas-bg)] dark:bg-[#17191d] text-[11px] font-mono-tabular whitespace-pre-wrap max-h-56 overflow-y-auto">
                       {generatedRfcMarkdown}
                     </pre>
                   </div>
@@ -1567,14 +1567,14 @@ export function AIStudioDrawer({
             )}
 
             {(diagramNotice || analysisSummary) && (
-              <div className="p-2.5 rounded-[8px] bg-[var(--velum-accent-soft)] border border-[var(--velum-accent)]/25 text-[11.5px] text-[var(--velum-accent)] font-medium">
+              <div className="p-3 rounded-[12px] bg-[var(--velum-accent-soft)] border border-[var(--velum-accent)]/25 text-[11.5px] text-[var(--velum-accent)] font-medium">
                 {diagramNotice || analysisSummary}
               </div>
             )}
             {diagramError && (
               <div
                 data-testid="studio-ai-error"
-                className="p-2.5 rounded-[8px] bg-rose-500/10 border border-rose-500/30 text-[11.5px] text-rose-700 dark:text-rose-300 font-medium"
+                className="p-3 rounded-[12px] bg-rose-500/10 border border-rose-500/30 text-[11.5px] text-rose-700 dark:text-rose-300 font-medium"
               >
                 {diagramError}
               </div>
@@ -1656,7 +1656,7 @@ export function AIStudioDrawer({
             </div>
 
             {/* Clean Export & Live Sync Toggles */}
-            <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 rounded-[8px] bg-[var(--velum-surface-muted)]/65 border border-[var(--velum-border)] text-[11px]">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-[12px] bg-[var(--velum-surface-muted)]/60 border border-[var(--velum-border)] text-[11px]">
               <CalqueCheckbox
                 testId="mermaid-exclude-tips-checkbox"
                 checked={excludeStickiesAndTips}
@@ -1677,7 +1677,7 @@ export function AIStudioDrawer({
             {showRfcPreview ? (
               <pre
                 data-testid="mermaid-rfc-preview"
-                className="p-3.5 rounded-[8px] border border-[var(--velum-border-strong)] bg-[var(--velum-canvas-bg)] dark:bg-[#0c0e12] text-[11px] font-mono-tabular whitespace-pre-wrap max-h-64 overflow-y-auto"
+                className="p-3.5 rounded-[14px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40 dark:bg-[#17191d] text-[11px] font-mono-tabular whitespace-pre-wrap max-h-64 overflow-y-auto"
               >
                 {currentBoardRfc}
               </pre>
@@ -1692,9 +1692,9 @@ export function AIStudioDrawer({
                 autoComplete="off"
                 autoCorrect="off"
                 data-gramm="false"
-                className={`w-full p-3.5 font-mono-tabular text-[11.5px] leading-relaxed rounded-[8px] border bg-[var(--velum-canvas-bg)] dark:bg-[#0c0e12] text-[var(--velum-ink)] dark:text-[#9de5c1] focus:outline-none focus:ring-1 ${
+                className={`w-full p-3.5 font-mono-tabular text-[11.5px] leading-relaxed rounded-[14px] border bg-[var(--velum-surface-muted)]/60 dark:bg-[#17191d] text-[var(--velum-ink)] dark:text-[#9de5c1] focus:outline-none focus:ring-1 ${
                   mermaidValidation.valid
-                    ? 'border-[var(--velum-border-strong)]/60 focus:ring-[var(--velum-accent)] focus:border-[var(--velum-accent)]'
+                    ? 'border-[var(--velum-border)] focus:ring-[var(--velum-accent)] focus:border-[var(--velum-accent)]'
                     : 'border-rose-500 focus:ring-rose-500 focus:border-rose-500'
                 }`}
               />
@@ -1704,7 +1704,7 @@ export function AIStudioDrawer({
             {!mermaidValidation.valid && (
               <div
                 data-testid="mermaid-syntax-errors"
-                className="p-2.5 rounded-[8px] bg-rose-500/10 border border-rose-500/30 text-[11px] text-rose-700 dark:text-rose-300 space-y-1"
+                className="p-2.5 rounded-[12px] bg-rose-500/10 border border-rose-500/30 text-[11px] text-rose-700 dark:text-rose-300 space-y-1"
               >
                 {mermaidValidation.errors.map((err, idx) => (
                   <div key={idx} className="font-mono-tabular">
@@ -1746,7 +1746,7 @@ export function AIStudioDrawer({
             </div>
 
             {diagramNotice && (
-              <div className="p-2.5 rounded-[8px] bg-[var(--velum-pine)]/12 border border-[var(--velum-pine)]/30 text-[11.5px] text-[var(--velum-pine)] font-medium">
+              <div className="p-3 rounded-[12px] bg-[var(--velum-pine)]/12 border border-[var(--velum-pine)]/30 text-[11.5px] text-[var(--velum-pine)] font-medium">
                 {diagramNotice}
               </div>
             )}
@@ -1798,7 +1798,7 @@ export function AIStudioDrawer({
               autoComplete="off"
               autoCorrect="off"
               data-gramm="false"
-              className="w-full p-3.5 font-mono-tabular text-[11.5px] rounded-[8px] border border-[var(--velum-border-strong)]/60 bg-[var(--velum-canvas-bg)] dark:bg-[#0c0e12] text-[var(--velum-ink)] dark:text-[#b8d4ff] focus:outline-none focus:ring-1 focus:ring-[var(--velum-accent)] focus:border-[var(--velum-accent)]"
+              className="w-full p-3.5 font-mono-tabular text-[11.5px] rounded-[14px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 dark:bg-[#17191d] text-[var(--velum-ink)] dark:text-[#b8d4ff] focus:outline-none focus:ring-1 focus:ring-[var(--velum-accent)] focus:border-[var(--velum-accent)]"
             />
 
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1824,7 +1824,7 @@ export function AIStudioDrawer({
             </div>
 
             {schemaNotice && (
-              <div className="p-2.5 rounded-[8px] bg-[var(--velum-accent-soft)] border border-[var(--velum-accent)]/25 text-[11.5px] text-[var(--velum-accent)] font-medium">
+              <div className="p-3 rounded-[12px] bg-[var(--velum-accent-soft)] border border-[var(--velum-accent)]/25 text-[11.5px] text-[var(--velum-accent)] font-medium">
                 {schemaNotice}
               </div>
             )}
@@ -1896,13 +1896,13 @@ export function AIStudioDrawer({
             {codeNotice && <div className="text-xs text-[var(--velum-accent)] font-medium">{codeNotice}</div>}
 
             <div className={`grid gap-3 ${isDocked ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-2'}`}>
-              <div className="rounded-[16px] border border-[var(--velum-border-strong)]/70 overflow-hidden bg-[var(--velum-canvas-bg)] dark:bg-[#0c0e12] flex flex-col">
-                <div className="flex items-center justify-between px-3.5 py-2 bg-[var(--velum-surface-muted)] dark:bg-[#13161D] border-b border-[var(--velum-border)] dark:border-[#242934] text-xs text-[var(--velum-ink)] dark:text-[#d0d6e0]">
+              <div className="rounded-[16px] border border-[var(--velum-border)] overflow-hidden bg-[var(--velum-canvas-bg)] dark:bg-[#17191d] flex flex-col">
+                <div className="flex items-center justify-between px-3.5 py-2 bg-[var(--velum-surface-muted)] border-b border-[var(--velum-border)] text-xs text-[var(--velum-ink)]">
                   <span className="font-mono-tabular font-semibold">{targetLanguage}</span>
                   <button
                     type="button"
                     onClick={handleCopyCode}
-                    className="px-2 py-1 rounded-[6px] bg-[var(--velum-surface)] dark:bg-[#1E232D] hover:bg-[var(--velum-surface-elevated)] text-[var(--velum-ink)] dark:text-white border border-[var(--velum-border)] text-[11px] flex items-center gap-1 cursor-pointer"
+                    className="px-2.5 py-1 rounded-full bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-elevated)] text-[var(--velum-ink)] border border-[var(--velum-border)] text-[11px] flex items-center gap-1 cursor-pointer transition-colors"
                   >
                     {copiedCode ? <IconCheck size={12} className="text-[#23B27E]" /> : <IconCopy size={12} />}
                     <span>{copiedCode ? 'Copied' : 'Copy Code'}</span>
@@ -1913,7 +1913,7 @@ export function AIStudioDrawer({
                 </pre>
               </div>
 
-              <div className="rounded-[16px] border border-[var(--velum-border-strong)] overflow-hidden bg-[var(--velum-surface)] flex flex-col">
+              <div className="rounded-[16px] border border-[var(--velum-border)] overflow-hidden bg-[var(--velum-surface)] flex flex-col">
                 <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 bg-[var(--velum-surface-muted)] border-b border-[var(--velum-border)] text-xs font-semibold text-[var(--velum-ink)]">
                   <span>Live Interactive Preview</span>
                   <div className="flex items-center gap-1">
@@ -1929,7 +1929,7 @@ export function AIStudioDrawer({
                         type="button"
                         data-testid={`drawer-wireframe-width-${preset.id}`}
                         onClick={() => setPreviewWidthMode(preset.id)}
-                        className={`px-1.5 py-0.5 rounded-[6px] text-[11px] font-mono cursor-pointer transition-colors ${
+                        className={`px-2 py-0.5 rounded-full text-[11px] font-mono cursor-pointer transition-colors ${
                           previewWidthMode === preset.id
                             ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)]'
                             : 'bg-[var(--velum-surface)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
@@ -1954,7 +1954,7 @@ export function AIStudioDrawer({
                           : '100%',
                       maxWidth: '100%',
                     }}
-                    className="h-full min-h-[224px] border-0 bg-white block rounded-[6px] shadow-xs transition-all duration-150"
+                    className="h-full min-h-[224px] border-0 bg-white block rounded-[10px] shadow-xs transition-all duration-150"
                     sandbox="allow-scripts"
                   />
                 </div>
@@ -2009,7 +2009,7 @@ export function AIStudioDrawer({
                 data-testid="load-sample-drawio-btn"
                 onClick={() => {
                   setImportFilename('sample-checkout.drawio');
-                  setImportText(`<mxfile><diagram name="Checkout"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/><mxCell id="2" value="Web Client" style="rounded=1;fillColor=#dbeafe;strokeColor=#1d4ed8;" vertex="1" parent="1"><mxGeometry x="40" y="80" width="140" height="60" as="geometry"/></mxCell><mxCell id="3" value="Checkout API" style="rounded=1;fillColor=#eef2ff;strokeColor=#4f46e5;" vertex="1" parent="1"><mxGeometry x="260" y="80" width="150" height="60" as="geometry"/></mxCell><mxCell id="4" value="POST /pay" style="edgeStyle=orthogonalEdgeStyle;" edge="1" parent="1" source="2" target="3"><mxGeometry relative="1" as="geometry"/></mxCell></root></mxGraphModel></diagram></mxfile>`);
+                  setImportText(`<mxfile><diagram name="Checkout"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/><mxCell id="2" value="Web Client" style="rounded=1;fillColor=#dbeafe;strokeColor=#1d4ed8;" vertex="1" parent="1"><mxGeometry x="40" y="80" width="140" height="60" as="geometry"/></mxCell><mxCell id="3" value="Checkout API" style="rounded=1;fillColor=#eef2ff;strokeColor=#4f46e5;" vertex="1" parent="1"><mxGeometry x="260" y="80" width="150" height="60" as="geometry"/></mxCell><mxCell id="4" value="POST /pay" style="edgeStyle=orthogonalEdgeStyle;" edge="1" parent="1" source="2" target="3"><mxGeometry relative="1" as="geometry"/></root></mxGraphModel></diagram></mxfile>`);
                 }}
                 className="text-[var(--velum-accent)] font-semibold hover:underline cursor-pointer"
               >
@@ -2024,7 +2024,7 @@ export function AIStudioDrawer({
               onChange={(e) => setImportText(e.target.value)}
               placeholder="Or paste raw .excalidraw JSON, .drawio XML, .mmd Mermaid, or .sql / .prisma here..."
               spellCheck={false}
-              className="w-full p-3 font-mono-tabular text-[11px] rounded-[8px] border border-[var(--velum-border-strong)]/60 bg-[var(--velum-canvas-bg)] dark:bg-[#0c0e12] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+              className="w-full p-3.5 font-mono-tabular text-[11px] rounded-[14px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 dark:bg-[#17191d] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
             />
 
             <div className="flex justify-end">
@@ -2043,13 +2043,13 @@ export function AIStudioDrawer({
             {importNotice && (
               <div
                 data-testid="import-success-notice"
-                className="p-2.5 rounded-[8px] bg-[var(--velum-pine)]/12 border border-[var(--velum-pine)]/30 text-[11.5px] text-[var(--velum-pine)] font-medium"
+                className="p-3 rounded-[12px] bg-[var(--velum-pine)]/12 border border-[var(--velum-pine)]/30 text-[11.5px] text-[var(--velum-pine)] font-medium"
               >
                 {importNotice}
               </div>
             )}
             {importError && (
-              <div className="p-2.5 rounded-[8px] bg-rose-500/10 border border-rose-500/30 text-[11.5px] text-rose-700 dark:text-rose-300 font-medium">
+              <div className="p-3 rounded-[12px] bg-rose-500/10 border border-rose-500/30 text-[11.5px] text-rose-700 dark:text-rose-300 font-medium">
                 {importError}
               </div>
             )}
@@ -2090,7 +2090,7 @@ export function AIStudioDrawer({
       aria-labelledby="ai-studio-modal-title"
       onPointerDown={onClose}
       onClick={onClose}
-      className="oc-command-overlay fixed inset-0 z-50 bg-[#0c0e12]/40 flex items-center justify-center p-2.5 sm:p-4"
+      className="oc-command-overlay fixed inset-0 z-50 bg-[#17191d]/40 flex items-center justify-center p-2.5 sm:p-4"
     >
       {panelContent}
     </div>

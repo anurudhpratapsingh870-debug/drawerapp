@@ -180,7 +180,7 @@ export function WorkspaceModeHUD({
         <div
           role="group"
           aria-label="Workspace Studio Mode"
-          className="flex items-center p-0.5 rounded-[8px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)] shrink-0"
+          className="flex items-center p-0.5 rounded-full bg-[var(--velum-segment-track)] border border-[var(--velum-border)] shrink-0"
         >
           {WORKSPACE_TIER_MODES.map((m) => {
             const active = mode === m.id;
@@ -192,7 +192,7 @@ export function WorkspaceModeHUD({
                 aria-pressed={active}
                 title={`${m.label} — ${m.tagline}`}
                 onClick={() => onChangeMode(m.id)}
-                className={`h-[28px] px-3 rounded-[8px] text-[12px] font-medium inline-flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`h-[28px] px-3 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                   active
                     ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] font-semibold shadow-xs'
                     : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
@@ -216,12 +216,12 @@ export function WorkspaceModeHUD({
         zenFadeActive ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
     >
-      <div className="velum-instrument-rail pointer-events-auto flex items-center gap-1 h-[36px] px-1.5 overflow-x-auto no-scrollbar max-w-full text-[11px]">
+      <div className="oc-floating-paper !rounded-full pointer-events-auto flex items-center gap-1 h-[38px] px-2 overflow-x-auto no-scrollbar max-w-full text-[11px]">
         {/* Always-Visible 3-Mode Segmented Switcher: [ Sketch ] [ Workshop ] [ Architect ] */}
         <div
           role="group"
           aria-label="Workspace Studio Mode"
-          className="flex items-center p-0.5 rounded-[8px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)] shrink-0"
+          className="flex items-center p-0.5 rounded-full bg-[var(--velum-segment-track)] border border-[var(--velum-border)] shrink-0"
         >
           {WORKSPACE_TIER_MODES.map((m) => {
             const active = mode === m.id;
@@ -233,7 +233,7 @@ export function WorkspaceModeHUD({
                 aria-pressed={active}
                 title={`${m.label} — ${m.tagline}`}
                 onClick={() => onChangeMode(m.id)}
-                className={`h-[26px] px-2.5 rounded-[6px] text-[11px] font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                className={`h-[26px] px-2.5 rounded-full text-[11px] font-semibold transition-all whitespace-nowrap cursor-pointer ${
                   active
                     ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] shadow-xs'
                     : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
@@ -253,7 +253,7 @@ export function WorkspaceModeHUD({
             aria-label="Workspace Settings"
             title="Workspace Settings — Paper presets, mode defaults & preferences"
             onClick={onOpenWorkspaceSettings}
-            className="h-[28px] px-2 rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+            className="h-[28px] px-2.5 rounded-full border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
           >
             <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="8" cy="8" r="2.2" />
@@ -268,7 +268,7 @@ export function WorkspaceModeHUD({
         {/* Clearly Labeled Mode-Exclusive Secondary Strip Prefix */}
         <span
           data-testid="mode-tools-strip-label"
-          className="px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-surface-muted)] text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] whitespace-nowrap shrink-0"
+          className="px-2 py-0.5 rounded-full bg-[var(--velum-surface-muted)] text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] whitespace-nowrap shrink-0"
         >
           {stripLabel}
         </span>
@@ -282,7 +282,7 @@ export function WorkspaceModeHUD({
               aria-pressed={zenFocusActive}
               title="Zen Focus Mode (Z) — Fades UI while actively drawing"
               onClick={onToggleZenFocus}
-              className={`h-7 px-2 rounded-[8px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer ${
+              className={`h-7 px-2.5 rounded-full font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer ${
                 zenFocusActive
                   ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)]'
                   : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
@@ -298,7 +298,7 @@ export function WorkspaceModeHUD({
               aria-pressed={smartShapeAssist}
               title="Ink-to-Shape — Auto-converts rough strokes into clean sketchy shapes"
               onClick={onToggleSmartShapeAssist}
-              className={`h-7 px-2 rounded-[8px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer ${
+              className={`h-7 px-2.5 rounded-full font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer ${
                 smartShapeAssist
                   ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/40'
                   : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
@@ -311,7 +311,7 @@ export function WorkspaceModeHUD({
             <div className="w-px h-4 bg-[var(--velum-border)] mx-0.5" />
 
             {/* Sketch Texture Studio: 3 Jitter Levels */}
-            <div className="flex items-center p-0.5 rounded-[8px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
+            <div className="flex items-center p-0.5 rounded-full bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
               {(
                 [
                   { id: 0 as RoughnessLevel, label: 'Clean' },
@@ -324,7 +324,7 @@ export function WorkspaceModeHUD({
                   type="button"
                   data-testid={`sketch-jitter-${lvl.id}`}
                   onClick={() => onChangeRoughness(lvl.id)}
-                  className={`h-5.5 px-1.5 rounded-[6px] text-[11px] font-semibold cursor-pointer ${
+                  className={`h-5.5 px-2 rounded-full text-[11px] font-semibold cursor-pointer ${
                     roughness === lvl.id
                       ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] shadow-xs'
                       : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
@@ -336,7 +336,7 @@ export function WorkspaceModeHUD({
             </div>
 
             {/* Hachure / Cross-Hatch Fill Controls */}
-            <div className="hidden lg:flex items-center p-0.5 rounded-[8px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
+            <div className="hidden lg:flex items-center p-0.5 rounded-full bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
               {(
                 [
                   { id: 'solid' as FillStyle, label: 'Solid' },
@@ -349,7 +349,7 @@ export function WorkspaceModeHUD({
                   type="button"
                   data-testid={`sketch-fill-${fs.id}`}
                   onClick={() => onChangeFillStyle(fs.id)}
-                  className={`h-5.5 px-1.5 rounded-[6px] text-[11px] font-semibold cursor-pointer ${
+                  className={`h-5.5 px-2 rounded-full text-[11px] font-semibold cursor-pointer ${
                     fillStyle === fs.id
                       ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] shadow-xs'
                       : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
@@ -367,7 +367,7 @@ export function WorkspaceModeHUD({
               data-testid="sketch-insert-callout-btn"
               onClick={onInsertCalloutPin}
               title="Insert numbered Callout Pin ①"
-              className="h-7 px-2 rounded-[8px] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[var(--velum-ink)] font-semibold inline-flex items-center gap-1 cursor-pointer"
+              className="h-7 px-2.5 rounded-full hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[var(--velum-ink)] font-semibold inline-flex items-center gap-1 cursor-pointer"
             >
               <span>① Callout</span>
             </button>
@@ -378,7 +378,7 @@ export function WorkspaceModeHUD({
               aria-pressed={isHighlighterActive}
               onClick={onToggleHighlighter}
               title="Translucent Highlighter (M)"
-              className={`h-7 px-2 rounded-[8px] font-semibold cursor-pointer ${
+              className={`h-7 px-2.5 rounded-full font-semibold cursor-pointer ${
                 isHighlighterActive
                   ? 'bg-amber-200/80 text-amber-950 dark:bg-amber-500/30 dark:text-amber-200'
                   : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
@@ -396,7 +396,7 @@ export function WorkspaceModeHUD({
             <div
               role="group"
               aria-label="Workshop Stage"
-              className="flex items-center p-0.5 rounded-[8px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]"
+              className="flex items-center p-0.5 rounded-full bg-[var(--velum-segment-track)] border border-[var(--velum-border)]"
             >
               {STAGES.map((st, idx) => (
                 <button
@@ -404,7 +404,7 @@ export function WorkspaceModeHUD({
                   type="button"
                   data-testid={`workshop-stage-${st.id}`}
                   onClick={() => onChangeWorkshopStage(st.id)}
-                  className={`h-5.5 px-1.5 rounded-[6px] text-[11px] font-semibold cursor-pointer ${
+                  className={`h-5.5 px-2 rounded-full text-[11px] font-semibold cursor-pointer ${
                     workshopStage === st.id
                       ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] shadow-xs'
                       : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
@@ -418,7 +418,7 @@ export function WorkspaceModeHUD({
             {/* Interactive Timer */}
             <div
               data-testid="workshop-timer-pill"
-              className={`flex items-center gap-1 h-7 px-1.5 rounded-[8px] border ${
+              className={`flex items-center gap-1 h-7 px-2 rounded-full border ${
                 timerDonePulse
                   ? 'border-amber-500 bg-amber-500/15 text-amber-600 dark:text-amber-300 animate-pulse'
                   : 'border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink)]'
@@ -433,7 +433,7 @@ export function WorkspaceModeHUD({
                   if (secondsLeft === 0) setSecondsLeft(5 * 60);
                   setTimerRunning((r) => !r);
                 }}
-                className="px-1.5 py-0.5 rounded bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-[11px] font-semibold cursor-pointer"
+                className="px-2 py-0.5 rounded-full bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-[11px] font-semibold cursor-pointer"
               >
                 {timerRunning ? 'Pause' : 'Start'}
               </button>
@@ -445,7 +445,7 @@ export function WorkspaceModeHUD({
                   setSecondsLeft((s) => s + 60);
                 }}
                 title="Add +1 minute"
-                className="px-1 py-0.5 rounded hover:bg-[var(--velum-surface)] text-[11px] font-semibold cursor-pointer"
+                className="px-1.5 py-0.5 rounded-full hover:bg-[var(--velum-surface)] text-[11px] font-semibold cursor-pointer"
               >
                 +1m
               </button>
@@ -457,7 +457,7 @@ export function WorkspaceModeHUD({
                   setSecondsLeft(5 * 60);
                 }}
                 title="Reset to 05:00"
-                className="px-1 py-0.5 rounded hover:bg-[var(--velum-surface)] text-[11px] text-[var(--velum-ink-muted)] cursor-pointer"
+                className="px-1.5 py-0.5 rounded-full hover:bg-[var(--velum-surface)] text-[11px] text-[var(--velum-ink-muted)] cursor-pointer"
               >
                 ↺
               </button>
@@ -471,9 +471,9 @@ export function WorkspaceModeHUD({
               data-testid="workshop-dot-vote-btn"
               aria-pressed={votingSession.active}
               onClick={onToggleVotingSession}
-              className={`h-7 px-2.5 rounded-[6px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors ${
+              className={`h-7 px-2.5 rounded-full font-medium inline-flex items-center gap-1 cursor-pointer transition-colors ${
                 votingSession.active
-                  ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
+                  ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)] font-semibold'
                   : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
               }`}
             >
@@ -488,7 +488,7 @@ export function WorkspaceModeHUD({
                 aria-label="Vote budget"
                 value={votingSession.budgetPerUser}
                 onChange={(e) => onChangeVoteBudget(Number(e.target.value))}
-                className="h-6.5 px-1 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11px] font-semibold cursor-pointer"
+                className="h-6.5 px-2 rounded-full border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11px] font-semibold cursor-pointer"
               >
                 {[3, 5, 8, 10].map((n) => (
                   <option key={n} value={n}>
@@ -504,7 +504,7 @@ export function WorkspaceModeHUD({
               aria-pressed={votingSession.blindMode}
               onClick={onToggleBlindVoting}
               title="Blind Voting — hides dot counts until revealed"
-              className={`h-7 px-1.5 rounded-[8px] text-[11px] font-semibold cursor-pointer ${
+              className={`h-7 px-2 rounded-full text-[11px] font-semibold cursor-pointer ${
                 votingSession.blindMode
                   ? 'bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900'
                   : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
@@ -518,7 +518,7 @@ export function WorkspaceModeHUD({
               data-testid="workshop-rank-winners-btn"
               onClick={onRankVoteWinners}
               title="Highlight & Rank Top Voted Cards"
-              className="h-7 px-1.5 rounded-[8px] hover:bg-amber-500/15 hover:text-amber-700 dark:hover:text-amber-300 text-[var(--velum-ink-secondary)] font-semibold cursor-pointer"
+              className="h-7 px-2 rounded-full hover:bg-amber-500/15 hover:text-amber-700 dark:hover:text-amber-300 text-[var(--velum-ink-secondary)] font-semibold cursor-pointer"
             >
               Rank ★
             </button>
@@ -529,7 +529,7 @@ export function WorkspaceModeHUD({
                 data-testid="workshop-reset-votes-btn"
                 onClick={onResetVotes}
                 title="Clear all votes"
-                className="h-7 px-1.5 rounded-[8px] hover:bg-rose-500/10 text-rose-600 text-[11px] font-semibold cursor-pointer"
+                className="h-7 px-2 rounded-full hover:bg-rose-500/10 text-rose-600 text-[11px] font-semibold cursor-pointer"
               >
                 Clear
               </button>
@@ -543,7 +543,7 @@ export function WorkspaceModeHUD({
               data-testid="workshop-auto-cluster-btn"
               onClick={onAutoClusterStickies}
               title="Cluster stickies into columns grouped by color"
-              className="h-7 px-1.5 rounded-[8px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:bg-[var(--velum-accent)] hover:text-[var(--velum-on-accent)] font-semibold transition-colors cursor-pointer"
+              className="h-7 px-2.5 rounded-full bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:bg-[var(--velum-accent)] hover:text-[var(--velum-on-accent)] font-semibold transition-colors cursor-pointer"
             >
               Cluster
             </button>
@@ -558,7 +558,7 @@ export function WorkspaceModeHUD({
                   aria-pressed={armedStamp === emoji}
                   onClick={() => onSelectStamp(armedStamp === emoji ? null : emoji)}
                   title={`Stamp ${emoji} onto cards`}
-                  className={`w-6 h-6 rounded-[6px] text-[12px] flex items-center justify-center transition-transform cursor-pointer ${
+                  className={`w-6 h-6 rounded-full text-[12px] flex items-center justify-center transition-transform cursor-pointer ${
                     armedStamp === emoji
                       ? 'bg-[var(--velum-accent)] scale-110 shadow-xs'
                       : 'hover:bg-[var(--velum-surface-muted)] hover:scale-110'
@@ -579,7 +579,7 @@ export function WorkspaceModeHUD({
               data-testid="pro-mermaid-sync-btn"
               title="Bi-Directional Mermaid Code Sync"
               onClick={onOpenMermaidSync}
-              className="h-7 px-1.5 rounded-[8px] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[var(--velum-ink)] font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+              className="h-7 px-2 rounded-full hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[var(--velum-ink)] font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
             >
               <IconFlowGraph className="w-3.5 h-3.5" />
               <span>Mermaid</span>
@@ -590,7 +590,7 @@ export function WorkspaceModeHUD({
               data-testid="pro-schema-erd-btn"
               title="SQL DDL & Prisma Schema to Instant ERD Generator"
               onClick={onOpenSchemaParser}
-              className="h-7 px-1.5 rounded-[8px] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[var(--velum-ink)] font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+              className="h-7 px-2 rounded-full hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[var(--velum-ink)] font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
             >
               <IconCode className="w-3.5 h-3.5" />
               <span>SQL / ERD</span>
@@ -603,7 +603,7 @@ export function WorkspaceModeHUD({
               data-testid="pro-layout-lr-btn"
               onClick={() => onAutoLayout('horizontal')}
               title="1-Click Smart Auto-Layout Left→Right"
-              className="h-7 px-1.5 rounded-[8px] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] font-semibold cursor-pointer whitespace-nowrap"
+              className="h-7 px-2 rounded-full hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] font-semibold cursor-pointer whitespace-nowrap"
             >
               Layout LR
             </button>
@@ -612,7 +612,7 @@ export function WorkspaceModeHUD({
               data-testid="pro-layout-td-btn"
               onClick={() => onAutoLayout('vertical')}
               title="1-Click Smart Auto-Layout Top→Down"
-              className="h-7 px-1.5 rounded-[8px] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] font-semibold cursor-pointer whitespace-nowrap"
+              className="h-7 px-2 rounded-full hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] font-semibold cursor-pointer whitespace-nowrap"
             >
               Layout TD
             </button>
@@ -624,7 +624,7 @@ export function WorkspaceModeHUD({
               data-testid="pro-rulers-btn"
               aria-pressed={showRulers}
               onClick={onToggleRulers}
-              className={`h-7 px-1.5 rounded-[8px] font-semibold cursor-pointer whitespace-nowrap ${
+              className={`h-7 px-2 rounded-full font-semibold cursor-pointer whitespace-nowrap ${
                 showRulers
                   ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                   : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
@@ -637,7 +637,7 @@ export function WorkspaceModeHUD({
               type="button"
               data-testid="pro-grid-btn"
               onClick={onCycleGridStyle}
-              className="h-7 px-1.5 rounded-[8px] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+              className="h-7 px-2 rounded-full hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
             >
               <IconTidyGrid className="w-3.5 h-3.5" />
               <span className="capitalize">{gridStyle}</span>
@@ -650,7 +650,7 @@ export function WorkspaceModeHUD({
                 data-testid="pro-insert-c4-btn"
                 title="Insert C4 Container Card"
                 onClick={() => onInsertProPreset('c4')}
-                className="h-7 px-1.5 rounded-[8px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] font-semibold cursor-pointer whitespace-nowrap"
+                className="h-7 px-2 rounded-full bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] font-semibold cursor-pointer whitespace-nowrap"
               >
                 + C4
               </button>
@@ -659,7 +659,7 @@ export function WorkspaceModeHUD({
                 data-testid="pro-insert-swimlane-btn"
                 title="Insert Swimlane Process Container"
                 onClick={() => onInsertProPreset('swimlane')}
-                className="h-7 px-1.5 rounded-[8px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] font-semibold cursor-pointer whitespace-nowrap"
+                className="h-7 px-2 rounded-full bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] font-semibold cursor-pointer whitespace-nowrap"
               >
                 + Lane
               </button>
@@ -668,7 +668,7 @@ export function WorkspaceModeHUD({
                 data-testid="pro-insert-vpc-btn"
                 title="Insert Dashed VPC Boundary"
                 onClick={() => onInsertProPreset('vpc')}
-                className="h-7 px-1.5 rounded-[8px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] font-semibold cursor-pointer whitespace-nowrap"
+                className="h-7 px-2 rounded-full bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] font-semibold cursor-pointer whitespace-nowrap"
               >
                 + VPC
               </button>
@@ -677,7 +677,7 @@ export function WorkspaceModeHUD({
                 data-testid="pro-insert-sla-btn"
                 title="Insert Attachable SLA / Metric Pill"
                 onClick={() => onInsertProPreset('sla')}
-                className="h-7 px-1.5 rounded-[8px] bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                className="h-7 px-2 rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
               >
                 <IconPlay className="w-3 h-3" />
                 <span>+ SLA</span>
@@ -690,7 +690,7 @@ export function WorkspaceModeHUD({
       {/* Subtle 1-Line Active Mode Unlock Subtitle */}
       <div
         data-testid="mode-unlock-subtitle"
-        className="pointer-events-none px-2.5 py-0.5 rounded-[6px] bg-[var(--velum-surface)]/80 backdrop-blur-xs border border-[var(--velum-border)]/70 text-[11px] font-medium text-[var(--velum-ink-muted)] truncate max-w-[90vw]"
+        className="pointer-events-none px-3 py-0.5 rounded-full bg-[var(--velum-surface)]/80 backdrop-blur-xs border border-[var(--velum-border)]/70 text-[11px] font-medium text-[var(--velum-ink-muted)] truncate max-w-[90vw]"
       >
         <span className="font-semibold text-[var(--velum-ink-secondary)]">{activeModeDef.label}:</span>{' '}
         {activeModeDef.tagline}

@@ -2,16 +2,38 @@ import React, { useState } from 'react';
 import { FrameAiPatchResult } from '../../utils/frameEngine';
 import { IconCheck, IconClose, IconSpark } from '../icons/VelumIcons';
 
+export interface FrameVariantOption {
+  name: string;
+  rationale?: string;
+  nodes: {
+    type: string;
+    label: string;
+    sublabel?: string;
+    variant?: 'primary' | 'secondary' | 'surface' | 'pastel';
+    height?: number;
+    customHtml?: string;
+    items?: string[];
+  }[];
+}
+
 interface FrameAiCommandBarProps {
   selectedArtboardName?: string | null;
   selectedNodeLabel?: string | null;
   loading: boolean;
   error: string | null;
   pendingPatch: FrameAiPatchResult | null;
+  pendingVariants?: FrameVariantOption[] | null;
   onSubmitPrompt: (prompt: string) => void;
   onPolishCopy: (mode: 'realistic' | 'stress-de') => void;
   onCreateResponsivePair: () => void;
   onTidyArtboards: () => void;
+  onExploreVariants?: () => void;
+  onOpenTemplates?: () => void;
+  onOpenImportCode?: () => void;
+  onTriggerPasteRef?: () => void;
+  onKeepVariant?: (variant: FrameVariantOption) => void;
+  onKeepAllVariants?: () => void;
+  onDiscardVariants?: () => void;
   onApplyPendingPatch: () => void;
   onDiscardPendingPatch: () => void;
   onClearError: () => void;
@@ -24,10 +46,18 @@ export function FrameAiCommandBar({
   loading,
   error,
   pendingPatch,
+  pendingVariants,
   onSubmitPrompt,
   onPolishCopy,
   onCreateResponsivePair,
   onTidyArtboards,
+  onExploreVariants,
+  onOpenTemplates,
+  onOpenImportCode,
+  onTriggerPasteRef,
+  onKeepVariant,
+  onKeepAllVariants,
+  onDiscardVariants,
   onApplyPendingPatch,
   onDiscardPendingPatch,
   onClearError,
@@ -45,9 +75,45 @@ export function FrameAiCommandBar({
   };
 
   const quickChips: { id: string; label: string; onClick: () => void }[] = [
+    ...(onExploreVariants
+      ? [
+          {
+            id: 'explore-variants',
+            label: '3 Variants',
+            onClick: onExploreVariants,
+          },
+        ]
+      : []),
+    ...(onOpenTemplates
+      ? [
+          {
+            id: 'templates',
+            label: 'Templates',
+            onClick: onOpenTemplates,
+          },
+        ]
+      : []),
+    ...(onOpenImportCode
+      ? [
+          {
+            id: 'import-code',
+            label: 'Import code',
+            onClick: onOpenImportCode,
+          },
+        ]
+      : []),
+    ...(onTriggerPasteRef
+      ? [
+          {
+            id: 'paste-ref',
+            label: 'Add reference',
+            onClick: onTriggerPasteRef,
+          },
+        ]
+      : []),
     {
       id: 'custom-widget',
-      label: '+ Custom AI Widget',
+      label: '+ Custom widget',
       onClick: () =>
         onSubmitPrompt(
           selectedArtboardName
@@ -56,18 +122,8 @@ export function FrameAiCommandBar({
         ),
     },
     {
-      id: 'state-matrix',
-      label: '+ State Matrix',
-      onClick: () =>
-        onSubmitPrompt(
-          selectedArtboardName
-            ? `Create 2 synchronized sibling artboards for "${selectedArtboardName}": a Loading Skeleton state and an Empty / Error Recovery state matching its layout and brand copy.`
-            : 'Create Loading Skeleton and Empty/Error Recovery state artboards matching the current flow.'
-        ),
-    },
-    {
       id: 'polish-copy',
-      label: 'Polish Copy',
+      label: 'Polish copy',
       onClick: () => onPolishCopy('realistic'),
     },
     {
@@ -77,12 +133,12 @@ export function FrameAiCommandBar({
     },
     {
       id: 'responsive-pair',
-      label: 'Responsive Pair',
+      label: 'Responsive pair',
       onClick: onCreateResponsivePair,
     },
     {
       id: 'tidy-stage',
-      label: 'Tidy Artboards',
+      label: 'Tidy stage',
       onClick: onTidyArtboards,
     },
   ];
@@ -116,6 +172,69 @@ export function FrameAiCommandBar({
           >
             <IconClose size={13} />
           </button>
+        </div>
+      )}
+
+      {pendingVariants && pendingVariants.length > 0 && (
+        <div
+          data-testid="frame-ai-variants-deck"
+          className="rounded-[10px] border border-[var(--velum-accent-brand)]/45 bg-[var(--velum-surface)] p-3 shadow-[var(--shadow-l3)] space-y-2.5 velum-animate-in"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-[12px] font-semibold">
+              <IconSpark size={13} className="text-[var(--velum-accent-brand)] shrink-0" />
+              <span>{pendingVariants.length} design variants ready</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              {onDiscardVariants && (
+                <button
+                  type="button"
+                  onClick={onDiscardVariants}
+                  className="calque-btn-secondary !h-6.5 !px-2 !text-[11px]"
+                >
+                  Discard
+                </button>
+              )}
+              {onKeepAllVariants && (
+                <button
+                  type="button"
+                  onClick={onKeepAllVariants}
+                  className="calque-btn-primary !h-6.5 !px-2.5 !text-[11px]"
+                >
+                  Keep all
+                </button>
+              )}
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            {pendingVariants.map((variant, idx) => (
+              <div
+                key={`${variant.name}_${idx}`}
+                className="rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/45 p-2.5 flex flex-col justify-between gap-2"
+              >
+                <div className="space-y-0.5">
+                  <div className="text-[11.5px] font-semibold truncate">{variant.name}</div>
+                  {variant.rationale && (
+                    <div className="text-[10.5px] text-[var(--velum-ink-muted)] line-clamp-2 leading-snug">
+                      {variant.rationale}
+                    </div>
+                  )}
+                  <div className="font-mono text-[10px] text-[var(--velum-ink-muted)]">
+                    {variant.nodes.length} layers
+                  </div>
+                </div>
+                {onKeepVariant && (
+                  <button
+                    type="button"
+                    onClick={() => onKeepVariant(variant)}
+                    className="calque-btn-secondary w-full !h-6.5 !text-[11px]"
+                  >
+                    Keep variant
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
         </div>
       )}
 

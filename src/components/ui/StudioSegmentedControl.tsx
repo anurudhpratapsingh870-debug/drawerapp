@@ -71,15 +71,15 @@ export function StudioSegmentedControl<T extends string = string>({
       ref={trackRef}
       aria-label={ariaLabel}
       role="tablist"
-      className={`oc-sliding-tabs inline-flex items-center gap-0.5 p-0.5 rounded-[7px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)] shrink-0 ${
-        size === 'sm' ? 'h-[26px]' : 'h-[28px]'
+      className={`oc-sliding-tabs inline-flex items-center gap-0.5 p-1 rounded-full bg-[var(--velum-segment-track)] border border-[var(--velum-border)] shrink-0 ${
+        size === 'sm' ? 'h-[30px]' : 'h-[32px]'
       } ${className}`}
     >
       {indicator.visible && (
         <span
           aria-hidden="true"
           data-slot="tabs-indicator"
-          className="!rounded-[5px]"
+          className="!rounded-full"
           style={{
             width: `${indicator.width}px`,
             height: `${indicator.height}px`,
@@ -112,8 +112,8 @@ export function StudioSegmentedControl<T extends string = string>({
               if (!active) playTactileSound('nav');
               onChange(opt.id);
             }}
-            className={`relative z-[1] inline-flex items-center justify-center gap-1.5 rounded-[5px] font-medium tracking-[-0.01em] whitespace-nowrap cursor-pointer select-none transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)] ${
-              size === 'sm' ? 'h-[20px] px-2 text-[11.5px]' : 'h-[22px] px-2.5 text-[12px]'
+            className={`relative z-[1] inline-flex items-center justify-center gap-1.5 rounded-full font-medium tracking-[-0.01em] whitespace-nowrap cursor-pointer select-none transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)] ${
+              size === 'sm' ? 'h-[22px] px-2.5 text-[11.5px]' : 'h-[24px] px-3 text-[12px]'
             } ${
               active
                 ? `${

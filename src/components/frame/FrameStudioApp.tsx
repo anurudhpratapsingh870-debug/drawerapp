@@ -81,7 +81,24 @@ import { FramePrototypePlayer } from './FramePrototypePlayer';
 import { FrameTokensDrawer } from './FrameTokensDrawer';
 import { FrameAccessibilityPanel } from './FrameAccessibilityPanel';
 import { FrameLeftRail } from './FrameLeftRail';
-import { FrameAiCommandBar } from './FrameAiCommandBar';
+import { FrameAiCommandBar, FrameVariantOption } from './FrameAiCommandBar';
+import { FrameCommandPalette, FrameQuickAction } from './FrameCommandPalette';
+import { FrameImportCodeModal } from './FrameImportCodeModal';
+import { FrameTemplatesModal } from './FrameTemplatesModal';
+import {
+  addFramePage,
+  applyNestedLayoutToArtboard,
+  buildFrameAiContextPacket,
+  emitFigmaReadyHtmlBundle,
+  ensureFramePages,
+  generateDesignMdFromState,
+  getVisibleArtboardsForPage,
+  instantiateFrameTemplate,
+  reparentNodeInArtboard,
+  unwrapContainer,
+  wrapNodesInContainer,
+} from '../../utils/frameStudioPro';
+import { summarizeBoardForMcp } from '../../utils/mcpSuiteEngine';
 import { StudioTopBar } from '../ui/StudioTopBar';
 import { StudioSegmentedControl } from '../ui/StudioSegmentedControl';
 import { StudioPopover } from '../ui/StudioPopover';
@@ -175,6 +192,12 @@ export function FrameStudioApp({
   const [copilotLoading, setCopilotLoading] = useState(false);
   const [copilotError, setCopilotError] = useState<string | null>(null);
   const [pendingAiPatch, setPendingAiPatch] = useState<FrameAiPatchResult | null>(null);
+  const [pendingVariants, setPendingVariants] = useState<FrameVariantOption[] | null>(null);
+  const [regenNodeLoading, setRegenNodeLoading] = useState(false);
+  const [extractingRefId, setExtractingRefId] = useState<string | null>(null);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [templatesModalOpen, setTemplatesModalOpen] = useState(false);
+  const [importCodeModalOpen, setImportCodeModalOpen] = useState(false);
   const [mobileRailOpen, setMobileRailOpen] = useState(false);
   const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
   const [artboardThemeMode, setArtboardThemeMode] = useState<'auto' | 'light' | 'dark'>('auto');
@@ -185,8 +208,10 @@ export function FrameStudioApp({
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   const sceneIdRef = useRef(scene.id);
+  const isEditingTitleRef = useRef(false);
   const toastTimerRef = useRef<number | null>(null);
   const aiCommandInputRef = useRef<HTMLInputElement | null>(null);
+  const refFileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (sceneIdRef.current !== scene.id) {
@@ -203,11 +228,16 @@ export function FrameStudioApp({
       setUndoStack([]);
       setRedoStack([]);
       setPendingAiPatch(null);
+      setPendingVariants(null);
       setCopilotError(null);
-    } else if (scene.title !== titleDraft) {
+    }
+  }, [scene]);
+
+  useEffect(() => {
+    if (!isEditingTitleRef.current) {
       setTitleDraft(scene.title);
     }
-  }, [scene, titleDraft]);
+  }, [scene.title]);
 
   useEffect(() => {
     document.title = `Calque Frame — ${scene.title}`;
@@ -1158,6 +1188,7 @@ export function FrameStudioApp({
     setAiLoading(true);
     setAiError(null);
     try {
+      const designSystemContext = buildFrameAiContextPacket(scene.title, frameState);
       const resp = await authorizedFetch('/api/ai/studio-assist', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1167,6 +1198,7 @@ export function FrameStudioApp({
           preset: aiPreset,
           includeStateMatrix: aiIncludeStateMatrix,
           workspaceContext,
+          designSystemContext,
           imageDataUrl: aiSketchDataUrl || undefined,
         }),
       });
@@ -1273,6 +1305,7 @@ export function FrameStudioApp({
     setCopilotLoading(true);
     setCopilotError(null);
     try {
+      const designSystemContext = buildFrameAiContextPacket(scene.title, frameState);
       const resp = await authorizedFetch('/api/ai/studio-assist', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1282,6 +1315,7 @@ export function FrameStudioApp({
           targetArtboardId: selectedArtboard?.id || '',
           selectedNodeId: selectedNodeId || '',
           workspaceContext,
+          designSystemContext,
           artboards: frameState.artboards.slice(0, 8).map((ab) => ({
             id: ab.id,
             name: ab.name,
@@ -1356,13 +1390,402 @@ export function FrameStudioApp({
     }
   };
 
+  const { pages: framePages, activePageId: currentActivePageId } = useMemo(
+    () => ensureFramePages(frameState),
+    [frameState]
+  );
+  const visibleArtboards = useMemo(
+    () => getVisibleArtboardsForPage(frameState),
+    [frameState]
+  );
+
+  // Cmd/Ctrl+K or Cmd/Ctrl+/ opens Quick Actions Palette exclusively inside Frame
+  useEffect(() => {
+    const onPaletteKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && (e.key.toLowerCase() === 'k' || e.key === '/')) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        setCommandPaletteOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onPaletteKey, true);
+    return () => window.removeEventListener('keydown', onPaletteKey, true);
+  }, []);
+
+  // Add image as Reference Pinboard card
+  const addReferenceFromDataUrl = useCallback(
+    (imageDataUrl: string, label: string) => {
+      const refId = `ref_${Date.now().toString(36)}`;
+      const minX = visibleArtboards.reduce((m, a) => Math.min(m, a.x), 64);
+      const nextRef = {
+        id: refId,
+        label: label || 'Visual Reference',
+        imageDataUrl,
+        x: Math.max(24, minX - 300),
+        y: 64 + (frameState.references?.length || 0) * 240,
+        width: 248,
+        height: 184,
+        createdAt: new Date().toISOString(),
+      };
+      commitFrameState({
+        ...frameState,
+        references: [...(frameState.references || []), nextRef],
+      });
+      showToast('Pinned reference image to canvas');
+    },
+    [commitFrameState, frameState, showToast, visibleArtboards]
+  );
+
+  // Cmd+V clipboard image paste -> Reference Card
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+        return;
+      }
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (const item of Array.from(items)) {
+        if (item.type.startsWith('image/')) {
+          const file = item.getAsFile();
+          if (!file) continue;
+          const reader = new FileReader();
+          reader.onload = () => {
+            if (typeof reader.result === 'string') {
+              addReferenceFromDataUrl(reader.result, 'Pasted Reference');
+            }
+          };
+          reader.readAsDataURL(file);
+          break;
+        }
+      }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [addReferenceFromDataUrl]);
+
+  const handleExtractReference = async (refId: string) => {
+    const refCard = (frameState.references || []).find((r) => r.id === refId);
+    if (!refCard || extractingRefId) return;
+    setExtractingRefId(refId);
+    try {
+      const resp = await authorizedFetch('/api/ai/studio-assist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'frame-extract-reference',
+          imageDataUrl: refCard.imageDataUrl,
+          prompt: refCard.label,
+        }),
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok || !data.result?.modes) {
+        throw new Error(data.error || 'Reference extraction failed.');
+      }
+      const nextTokens = {
+        ...frameState.tokens,
+        modes: data.result.modes,
+        ...(data.result.radiusScale ? { radiusScale: data.result.radiusScale } : {}),
+        ...(data.result.density === 'compact' ? { density: 'compact' as const } : { density: 'cozy' as const }),
+      };
+      const nextState: FrameState = {
+        ...frameState,
+        tokens: nextTokens,
+        designMd: {
+          ...frameState.designMd,
+          markdown: frameState.designMd?.markdown || '',
+          fontDisplay: data.result.fontDisplay || frameState.designMd?.fontDisplay,
+          fontBody: data.result.fontBody || frameState.designMd?.fontBody,
+          principles: Array.isArray(data.result.principles) ? data.result.principles : frameState.designMd?.principles,
+          lastSyncedAt: new Date().toISOString(),
+        },
+      };
+      nextState.designMd = {
+        ...nextState.designMd,
+        markdown: generateDesignMdFromState(scene.title, nextState),
+      };
+      commitFrameState(nextState);
+      showToast(data.result.summary || 'Extracted DESIGN.md tokens from reference');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not extract tokens from reference');
+    } finally {
+      setExtractingRefId(null);
+    }
+  };
+
+  const handleRemoveReference = (refId: string) => {
+    commitFrameState({
+      ...frameState,
+      references: (frameState.references || []).filter((r) => r.id !== refId),
+    });
+  };
+
+  const handleExploreVariants = async () => {
+    if (!selectedArtboard || copilotLoading) return;
+    setCopilotLoading(true);
+    setCopilotError(null);
+    setPendingVariants(null);
+    try {
+      const resp = await authorizedFetch('/api/ai/studio-assist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'frame-explore-variants',
+          designSystemContext: buildFrameAiContextPacket(scene.title, frameState),
+          artboard: {
+            name: selectedArtboard.name,
+            preset: selectedArtboard.preset,
+            nodes: selectedArtboard.nodes.slice(0, 16).map((n) => ({
+              type: n.type,
+              label: n.label,
+              sublabel: n.sublabel,
+              variant: n.variant,
+            })),
+          },
+        }),
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok || !Array.isArray(data.result?.variants)) {
+        throw new Error(data.error || 'Variant exploration unavailable.');
+      }
+      setPendingVariants(data.result.variants);
+    } catch (err) {
+      setCopilotError(err instanceof Error ? err.message : 'Variant exploration failed.');
+    } finally {
+      setCopilotLoading(false);
+    }
+  };
+
+  const handleKeepVariant = (variant: FrameVariantOption) => {
+    const preset = selectedArtboard?.preset || 'mobile';
+    const built = buildArtboardsFromGeminiPayload(
+      [{ name: `${selectedArtboard?.name || 'Screen'} — ${variant.name}`, nodes: variant.nodes as GeminiFrameScreenInput['nodes'] }],
+      frameState.artboards,
+      preset
+    );
+    commitFrameState({
+      ...frameState,
+      artboards: [...frameState.artboards, ...built.artboards],
+    });
+    if (built.artboards[0]) {
+      setSelectedArtboardId(built.artboards[0].id);
+      triggerScrollToArtboard(built.artboards[0].id);
+    }
+    setPendingVariants((prev) => (prev ? prev.filter((v) => v !== variant) : null));
+    showToast(`Added variant: ${variant.name}`);
+  };
+
+  const handleKeepAllVariants = () => {
+    if (!pendingVariants || pendingVariants.length === 0) return;
+    const preset = selectedArtboard?.preset || 'mobile';
+    const built = buildArtboardsFromGeminiPayload(
+      pendingVariants.map((v) => ({
+        name: `${selectedArtboard?.name || 'Screen'} — ${v.name}`,
+        nodes: v.nodes as GeminiFrameScreenInput['nodes'],
+      })),
+      frameState.artboards,
+      preset
+    );
+    commitFrameState({
+      ...frameState,
+      artboards: [...frameState.artboards, ...built.artboards],
+    });
+    setPendingVariants(null);
+    showToast(`Added ${built.artboards.length} design variants side-by-side`);
+  };
+
+  const handleRegenNode = async (artboardId: string, node: FrameNode) => {
+    if (regenNodeLoading) return;
+    setRegenNodeLoading(true);
+    setCopilotError(null);
+    try {
+      const resp = await authorizedFetch('/api/ai/studio-assist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'frame-regen-node',
+          designSystemContext: buildFrameAiContextPacket(scene.title, frameState),
+          node: {
+            type: node.type,
+            label: node.label,
+            sublabel: node.sublabel,
+            variant: node.variant,
+            items: node.items,
+          },
+        }),
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok || !Array.isArray(data.result?.alternatives) || data.result.alternatives.length === 0) {
+        throw new Error(data.error || 'Could not regenerate component.');
+      }
+      const alt = data.result.alternatives[0];
+      const nextArtboards = frameState.artboards.map((ab) =>
+        ab.id !== artboardId
+          ? ab
+          : {
+              ...ab,
+              nodes: ab.nodes.map((n) =>
+                n.id !== node.id
+                  ? n
+                  : {
+                      ...n,
+                      type: alt.type || n.type,
+                      label: alt.label || n.label,
+                      sublabel: alt.sublabel ?? n.sublabel,
+                      variant: alt.variant || n.variant,
+                      customHtml: alt.customHtml ?? n.customHtml,
+                      items: alt.items ?? n.items,
+                    }
+              ),
+            }
+      );
+      commitFrameState({ ...frameState, artboards: nextArtboards });
+      showToast(`Applied AI redo: ${alt.title || alt.label}`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'AI redo failed');
+    } finally {
+      setRegenNodeLoading(false);
+    }
+  };
+
+  const handleWrapInContainer = (artboardId: string, nodeIds: string[]) => {
+    const ab = frameState.artboards.find((a) => a.id === artboardId);
+    if (!ab) return;
+    const res = wrapNodesInContainer(ab, nodeIds, 'auto-vertical');
+    if (!res) return;
+    commitFrameState({
+      ...frameState,
+      artboards: frameState.artboards.map((a) => (a.id === artboardId ? res.artboard : a)),
+    });
+    setSelectedNodeId(res.container.id);
+    setSelectedNodeIds([res.container.id]);
+    showToast('Wrapped selection in nested Auto-Layout frame');
+  };
+
+  const handleUnwrapContainer = (artboardId: string, containerId: string) => {
+    const ab = frameState.artboards.find((a) => a.id === artboardId);
+    if (!ab) return;
+    const nextAb = unwrapContainer(ab, containerId);
+    commitFrameState({
+      ...frameState,
+      artboards: frameState.artboards.map((a) => (a.id === artboardId ? nextAb : a)),
+    });
+    setSelectedNodeId(null);
+    setSelectedNodeIds([]);
+    showToast('Unwrapped Auto-Layout container');
+  };
+
+  const handleReparentLayer = (artboardId: string, sourceNodeId: string, targetParentId: string | null) => {
+    const ab = frameState.artboards.find((a) => a.id === artboardId);
+    if (!ab) return;
+    const nextAb = reparentNodeInArtboard(ab, sourceNodeId, targetParentId);
+    commitFrameState({
+      ...frameState,
+      artboards: frameState.artboards.map((a) => (a.id === artboardId ? nextAb : a)),
+    });
+    showToast(targetParentId ? 'Nested layer inside frame' : 'Moved layer to root');
+  };
+
+  const handleInsertTemplate = (templateId: string, presetOverride?: DevicePresetId) => {
+    const ab = instantiateFrameTemplate(templateId, frameState, presetOverride);
+    if (!ab) return;
+    commitFrameState({
+      ...frameState,
+      artboards: [...frameState.artboards, ab],
+      pages: framePages.map((p) =>
+        p.id === currentActivePageId ? { ...p, artboardIds: [...p.artboardIds, ab.id] } : p
+      ),
+      activePageId: currentActivePageId,
+    });
+    setSelectedArtboardId(ab.id);
+    setSelectedNodeId(null);
+    triggerScrollToArtboard(ab.id);
+    showToast(`Inserted template: ${ab.name}`);
+  };
+
+  const handleImportCode = ({
+    nodes,
+    target,
+    layoutHint,
+    screenName,
+  }: {
+    nodes: FrameNode[];
+    target: 'current' | 'new';
+    layoutHint: FrameLayoutMode;
+    screenName: string;
+  }) => {
+    if (target === 'current' && selectedArtboard) {
+      const updated = applyNestedLayoutToArtboard({
+        ...selectedArtboard,
+        nodes: [...selectedArtboard.nodes, ...nodes],
+      });
+      commitFrameState({
+        ...frameState,
+        artboards: frameState.artboards.map((a) => (a.id === selectedArtboard.id ? updated : a)),
+      });
+      showToast(`Inserted ${nodes.length} parsed layers`);
+      return;
+    }
+    const preset: DevicePresetId = selectedArtboard?.preset || 'mobile';
+    const spec = DEVICE_PRESETS[preset];
+    const maxRight = frameState.artboards.reduce((m, a) => Math.max(m, a.x + a.width), 0);
+    const newAb = applyNestedLayoutToArtboard({
+      id: `ab_imp_${Date.now().toString(36)}`,
+      name: screenName,
+      preset,
+      x: frameState.artboards.length > 0 ? maxRight + 88 : 64,
+      y: 48,
+      width: spec.width,
+      height: spec.height,
+      minHeight: spec.height,
+      layoutMode: layoutHint,
+      gap: 12,
+      padding: 24,
+      devStatus: 'draft',
+      nodes,
+    });
+    commitFrameState({
+      ...frameState,
+      artboards: [...frameState.artboards, newAb],
+      pages: framePages.map((p) =>
+        p.id === currentActivePageId ? { ...p, artboardIds: [...p.artboardIds, newAb.id] } : p
+      ),
+      activePageId: currentActivePageId,
+    });
+    setSelectedArtboardId(newAb.id);
+    triggerScrollToArtboard(newAb.id);
+    showToast(`Imported ${nodes.length} layers into ${screenName}`);
+  };
+
+  const quickActions = useMemo<FrameQuickAction[]>(
+    () => [
+      { id: 'ai-variants', label: 'Generate 3 parallel design variants', category: 'AI & Generation', icon: 'ai', keywords: 'explore options stitch', onRun: () => void handleExploreVariants() },
+      { id: 'ai-modal', label: 'Open AI UI & Sketch generator', category: 'AI & Generation', icon: 'ai', onRun: () => setAiModalOpen(true) },
+      { id: 'open-templates', label: 'Browse SaaS UI template library', category: 'Templates & Import', icon: 'template', keywords: 'dashboard auth pricing', onRun: () => setTemplatesModalOpen(true) },
+      { id: 'import-code', label: 'Import HTML / Tailwind into layers', category: 'Templates & Import', icon: 'code', keywords: 'paste tailwind html convert', onRun: () => setImportCodeModalOpen(true) },
+      { id: 'add-ref', label: 'Upload visual reference card', category: 'Templates & Import', icon: 'ref', keywords: 'pinboard screenshot style', onRun: () => refFileInputRef.current?.click() },
+      { id: 'open-designmd', label: 'Open Tokens & DESIGN.md spec', category: 'System & Export', icon: 'doc', keywords: 'variables stitch tokens', onRun: () => { setA11yDrawerOpen(false); setTokensDrawerOpen(true); } },
+      { id: 'export-figma-html', label: 'Export Figma-ready HTML bundle', category: 'System & Export', icon: 'export', keywords: 'figma html.to.design', onRun: () => { triggerDownload(`${scene.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'frame'}.figma.html`, emitFigmaReadyHtmlBundle(scene.title, frameState), 'text/html;charset=utf-8'); showToast('Downloaded Figma-ready HTML'); } },
+      { id: 'export-mcp', label: 'Copy MCP AI context JSON', category: 'System & Export', icon: 'copy', keywords: 'mcp cursor claude context', onRun: () => { void navigator.clipboard.writeText(JSON.stringify(summarizeBoardForMcp({ ...scene, title: scene.title, appType: 'frame', studioData: { ...scene.studioData, frame: frameState } } as unknown as Record<string, unknown>), null, 2)); showToast('Copied MCP context JSON'); } },
+      { id: 'export-modal', label: 'Open full Export bundle modal', category: 'System & Export', icon: 'export', onRun: () => setExportModalOpen(true) },
+      { id: 'wrap-container', label: 'Wrap selection in Auto-Layout frame', category: 'Design & Layout', icon: 'layers', shortcut: '⇧A', onRun: () => { if (selectedArtboard && selectedNodeId) handleWrapInContainer(selectedArtboard.id, selectedNodeIds.length > 1 ? selectedNodeIds : [selectedNodeId]); } },
+      { id: 'tidy-stage', label: 'Tidy artboards into flow grid', category: 'Design & Layout', icon: 'layers', onRun: handleTidyArtboards },
+      { id: 'play-proto', label: 'Play interactive prototype', category: 'Design & Layout', icon: 'play', onRun: () => setPlayerOpen(true) },
+      { id: 'a11y-audit', label: 'Open WCAG Accessibility audit', category: 'System & Export', icon: 'a11y', onRun: () => { setTokensDrawerOpen(false); setA11yDrawerOpen(true); } },
+      { id: 'add-page', label: 'Add new page to file', category: 'Pages', icon: 'plus', onRun: () => commitFrameState(addFramePage(frameState, `Page ${framePages.length + 1}`)) },
+      { id: 'toggle-theme', label: appTheme === 'dark' ? 'Switch studio to light theme' : 'Switch studio to dark theme', category: 'System & Export', icon: appTheme === 'dark' ? 'light' : 'dark', onRun: onToggleTheme },
+    ],
+    [appTheme, framePages.length, frameState, onToggleTheme, scene, selectedArtboard, selectedNodeId, selectedNodeIds]
+  );
+
   const a11yAlertCount =
     (activeA11ySummary?.failCount || 0) + (activeA11ySummary?.warnCount || 0);
 
   return (
     <div
       data-testid="frame-studio-app"
-      className="h-screen w-screen overflow-hidden flex flex-col bg-[var(--velum-bg)] text-[var(--velum-ink)]"
+      className="frame-studio-precision h-screen w-screen overflow-hidden flex flex-col bg-[var(--velum-bg)] text-[var(--velum-ink)]"
     >
       {/* UNIFIED 44px CALQUE FRAME TOP BAR */}
       <StudioTopBar
@@ -1517,10 +1940,22 @@ export function FrameStudioApp({
               type="text"
               aria-label="Frame file title"
               value={titleDraft}
+              onFocus={() => {
+                isEditingTitleRef.current = true;
+              }}
               onChange={(e) => setTitleDraft(e.target.value)}
-              onBlur={handleCommitTitle}
+              onBlur={() => {
+                isEditingTitleRef.current = false;
+                handleCommitTitle();
+              }}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur();
+                if (e.key === 'Enter') {
+                  (e.currentTarget as HTMLInputElement).blur();
+                } else if (e.key === 'Escape') {
+                  isEditingTitleRef.current = false;
+                  setTitleDraft(scene.title);
+                  (e.currentTarget as HTMLInputElement).blur();
+                }
               }}
               className="hidden sm:block w-36 lg:w-44 min-w-0 bg-transparent px-2 h-[28px] rounded-[6px] text-[13px] font-semibold truncate border border-transparent hover:border-[var(--velum-border)] focus:border-[var(--velum-accent-brand)] focus:bg-[var(--velum-surface-muted)] focus:outline-none"
             />
@@ -1805,10 +2240,19 @@ export function FrameStudioApp({
       <main className="flex-1 min-h-0 flex overflow-hidden relative z-10">
         <FrameLeftRail
           state={frameState}
+          pages={framePages}
+          activePageId={currentActivePageId}
+          visibleArtboards={visibleArtboards}
           selectedArtboard={selectedArtboard}
           selectedNodeId={selectedNodeId}
           selectedNodeIds={selectedNodeIds}
           mobileOpen={mobileRailOpen}
+          onSwitchPage={(pid) => commitFrameState({ ...frameState, activePageId: pid })}
+          onAddPage={() => {
+            const next = addFramePage(frameState, `Page ${framePages.length + 1}`);
+            commitFrameState(next);
+            showToast(`Added page: Page ${framePages.length + 1}`);
+          }}
           onAddArtboard={handleAddArtboard}
           onSelectArtboard={(abId) => {
             handleSelectArtboard(abId, true);
@@ -1818,16 +2262,40 @@ export function FrameStudioApp({
           onInsertComponent={handleInsertComponent}
           onReorderNode={handleReorderNode}
           onMoveLayerStack={handleMoveLayerStack}
+          onReparentLayer={handleReparentLayer}
           onDuplicateNode={handleDuplicateNode}
           onUpdateNode={handleUpdateNode}
           onInsertMasterInstance={handleInsertMasterInstance}
           onPropagateMaster={(masterId) => handlePropagateMaster(masterId)}
+          onOpenTemplates={() => setTemplatesModalOpen(true)}
+          onOpenImportCode={() => setImportCodeModalOpen(true)}
+        />
+
+        {/* Hidden Reference Image Upload Input */}
+        <input
+          ref={refFileInputRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          className="sr-only"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+              if (typeof reader.result === 'string') {
+                addReferenceFromDataUrl(reader.result, file.name.replace(/\.[^.]+$/, ''));
+              }
+            };
+            reader.readAsDataURL(file);
+            e.target.value = '';
+          }}
         />
 
         {/* CENTER INTERACTIVE ARTBOARD STAGE + FLOATING AI COMMAND BAR */}
         <div className="relative flex-1 min-w-0 h-full overflow-hidden flex">
           <FrameStageCanvas
             state={effectiveStageState}
+            visibleArtboards={visibleArtboards}
             selectedArtboardId={selectedArtboard?.id || null}
             selectedNodeId={selectedNodeId}
             selectedNodeIds={selectedNodeIds}
@@ -1835,6 +2303,7 @@ export function FrameStudioApp({
             highlightedNodeKeys={highlightedNodeKeys}
             wiringSource={wiringSource}
             stageScrollTarget={stageScrollTarget}
+            extractingRefId={extractingRefId}
             onSelectArtboard={(abId) => handleSelectArtboard(abId, false)}
             onSelectNode={handleSelectNode}
             onSelectCanvasBackground={handleSelectCanvasBackground}
@@ -1856,6 +2325,8 @@ export function FrameStudioApp({
             onContextAction={handleContextAction}
             onAddGuide={handleAddGuide}
             onRemoveGuide={handleRemoveGuide}
+            onExtractReference={(id) => void handleExtractReference(id)}
+            onRemoveReference={handleRemoveReference}
           />
 
           <FrameAiCommandBar
@@ -1864,12 +2335,20 @@ export function FrameStudioApp({
             loading={copilotLoading}
             error={copilotError}
             pendingPatch={pendingAiPatch}
+            pendingVariants={pendingVariants}
             onSubmitPrompt={handleCopilotEdit}
             onPolishCopy={(mode) => {
               if (selectedArtboard) void handleRunAiCopyPolish(selectedArtboard.id, mode);
             }}
             onCreateResponsivePair={handleCreateResponsivePair}
             onTidyArtboards={handleTidyArtboards}
+            onExploreVariants={() => void handleExploreVariants()}
+            onOpenTemplates={() => setTemplatesModalOpen(true)}
+            onOpenImportCode={() => setImportCodeModalOpen(true)}
+            onTriggerPasteRef={() => refFileInputRef.current?.click()}
+            onKeepVariant={handleKeepVariant}
+            onKeepAllVariants={handleKeepAllVariants}
+            onDiscardVariants={() => setPendingVariants(null)}
             onApplyPendingPatch={handleApplyPendingPatch}
             onDiscardPendingPatch={() => setPendingAiPatch(null)}
             onClearError={() => setCopilotError(null)}
@@ -1922,12 +2401,17 @@ export function FrameStudioApp({
             onSelectArtboard={(abId) => handleSelectArtboard(abId, true)}
             onRunAiCopyPolish={handleRunAiCopyPolish}
             aiCopyLoading={aiCopyLoading}
+            onWrapInContainer={handleWrapInContainer}
+            onUnwrapContainer={handleUnwrapContainer}
+            onRegenNode={(abId, n) => void handleRegenNode(abId, n)}
+            regenNodeLoading={regenNodeLoading}
           />
         </div>
 
-        {/* SLIDE-OVER MULTI-MODE DESIGN TOKENS DRAWER */}
+        {/* SLIDE-OVER MULTI-MODE DESIGN TOKENS & DESIGN.MD DRAWER */}
         {tokensDrawerOpen && (
           <FrameTokensDrawer
+            title={scene.title}
             state={frameState}
             onUpdateState={(next) => commitFrameState(next)}
             onClose={() => setTokensDrawerOpen(false)}
@@ -2268,10 +2752,61 @@ export function FrameStudioApp({
                 )}
               </div>
 
-              {/* W3C Tokens & Open JSON */}
-              <div className="rounded-[8px] border border-[var(--velum-border)] p-3.5 flex flex-wrap items-center justify-between gap-2">
-                <div className="font-semibold">W3C Design Tokens &amp; Open JSON</div>
-                <div className="flex items-center gap-2">
+              {/* W3C Tokens, DESIGN.md, Figma-Ready HTML & MCP JSON */}
+              <div className="rounded-[8px] border border-[var(--velum-border)] p-3.5 space-y-2">
+                <div className="font-semibold">AI-Ready Specs, Figma &amp; Design Tokens</div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    data-testid="frame-export-designmd-btn"
+                    onClick={() => {
+                      triggerDownload(
+                        'DESIGN.md',
+                        generateDesignMdFromState(scene.title, frameState),
+                        'text/markdown;charset=utf-8'
+                      );
+                      showToast('Downloaded DESIGN.md');
+                    }}
+                    className="calque-btn-secondary"
+                  >
+                    DESIGN.md
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="frame-export-figma-html-btn"
+                    onClick={() => {
+                      triggerDownload(
+                        `${scene.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'calque-frame'}.figma.html`,
+                        emitFigmaReadyHtmlBundle(scene.title, frameState),
+                        'text/html;charset=utf-8'
+                      );
+                      showToast('Downloaded Figma-ready HTML');
+                    }}
+                    className="calque-btn-secondary"
+                  >
+                    Figma HTML
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="frame-export-mcp-btn"
+                    onClick={() => {
+                      const json = JSON.stringify(
+                        summarizeBoardForMcp({
+                          ...scene,
+                          title: scene.title,
+                          appType: 'frame',
+                          studioData: { ...scene.studioData, frame: frameState },
+                        } as unknown as Record<string, unknown>),
+                        null,
+                        2
+                      );
+                      void navigator.clipboard.writeText(json).catch(() => {});
+                      showToast('Copied MCP context JSON');
+                    }}
+                    className="calque-btn-secondary"
+                  >
+                    MCP JSON
+                  </button>
                   <button
                     type="button"
                     onClick={() => {
@@ -2306,6 +2841,26 @@ export function FrameStudioApp({
           </div>
         </div>
       )}
+
+      <FrameCommandPalette
+        open={commandPaletteOpen}
+        onClose={() => setCommandPaletteOpen(false)}
+        actions={quickActions}
+      />
+      <FrameTemplatesModal
+        open={templatesModalOpen}
+        onClose={() => setTemplatesModalOpen(false)}
+        tokens={frameState.tokens}
+        onInsert={handleInsertTemplate}
+      />
+      <FrameImportCodeModal
+        open={importCodeModalOpen}
+        onClose={() => setImportCodeModalOpen(false)}
+        tokens={frameState.tokens}
+        activeArtboardName={selectedArtboard?.name}
+        activeArtboardWidth={selectedArtboard?.width}
+        onImport={handleImportCode}
+      />
     </div>
   );
 }

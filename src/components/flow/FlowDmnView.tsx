@@ -241,8 +241,8 @@ export function FlowDmnView({
         {/* Top Bar */}
         <div className="pb-5 border-b border-[var(--velum-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
-            <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-              DMN 1.3 Decision Model &amp; Notation · Linked to BPMN Gateways
+            <div className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
+              DMN 1.3 Decision Model &amp; Notation · Linked to BPMN gateways
             </div>
             <h1 className="text-[22px] font-bold tracking-tight">Decision Rules &amp; Evaluator</h1>
           </div>
@@ -350,8 +350,8 @@ export function FlowDmnView({
                       data-testid="flow-dmn-issues-banner"
                       className="rounded-[8px] border border-[var(--velum-brass)]/45 bg-[var(--velum-surface)] px-3.5 py-2.5 space-y-1 text-[12px]"
                     >
-                      <div className="font-mono text-[11px] uppercase font-semibold text-[var(--velum-brass)]">
-                        Decision Rule Check ({dmnIssues.length})
+                      <div className="text-[11.5px] font-semibold text-[var(--velum-brass)]">
+                        Decision rule check ({dmnIssues.length})
                       </div>
                       {dmnIssues.map((iss) => (
                         <div
@@ -369,10 +369,10 @@ export function FlowDmnView({
                   )}
 
                   {/* Table Metadata Controls */}
-                  <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-4 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
-                    <label className="sm:col-span-2 block space-y-1">
-                      <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
-                        Table Name
+                  <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-4 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                    <label className="sm:col-span-12 block space-y-1">
+                      <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
+                        Table name
                       </span>
                       <input
                         type="text"
@@ -381,13 +381,13 @@ export function FlowDmnView({
                         onChange={(e) =>
                           updateTable(activeTable.id, (t) => ({ ...t, name: e.target.value }))
                         }
-                        className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] px-2.5 py-1.5 text-[12.5px] font-medium focus:outline-none focus:border-[var(--velum-accent)]"
+                        className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] px-2.5 py-1.5 text-[12.5px] font-medium focus:outline-none focus:border-[var(--velum-accent-brand)]"
                       />
                     </label>
 
-                    <label className="block space-y-1">
-                      <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
-                        Hit Policy
+                    <label className="sm:col-span-6 block space-y-1">
+                      <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
+                        Hit policy
                       </span>
                       <select
                         aria-label="DMN hit policy"
@@ -398,7 +398,7 @@ export function FlowDmnView({
                             hitPolicy: e.target.value as DmnHitPolicy,
                           }))
                         }
-                        className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] px-2 py-1.5 text-[12px] font-mono focus:outline-none focus:border-[var(--velum-accent)]"
+                        className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] px-2 py-1.5 text-[12px] font-mono focus:outline-none focus:border-[var(--velum-accent-brand)]"
                       >
                         <option value="FIRST">FIRST (Priority)</option>
                         <option value="UNIQUE">UNIQUE (Strict)</option>
@@ -406,9 +406,9 @@ export function FlowDmnView({
                       </select>
                     </label>
 
-                    <label className="block space-y-1">
-                      <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
-                        Linked Step
+                    <label className="sm:col-span-6 block space-y-1">
+                      <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
+                        Linked step
                       </span>
                       <select
                         aria-label="Linked BPMN step"
@@ -435,7 +435,7 @@ export function FlowDmnView({
                   <div className="rounded-[10px] border border-[var(--velum-border)] overflow-x-auto velum-thin-scroll bg-[var(--velum-surface)]">
                     <table className="w-full min-w-[600px] text-left text-[12px] border-collapse">
                       <thead>
-                        <tr className="border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)] font-mono text-[11px] uppercase text-[var(--velum-ink-secondary)]">
+                        <tr className="border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                           <th className="px-3 py-2.5 w-10">#</th>
                           {activeTable.inputs.map((inp, cIdx) => (
                             <th
@@ -443,7 +443,7 @@ export function FlowDmnView({
                               className="px-2.5 py-2 border-l border-[var(--velum-border)]"
                             >
                               <div className="flex items-center gap-1">
-                                <span className="text-[var(--velum-ink-muted)] shrink-0">IN·</span>
+                                <span className="text-[var(--velum-ink-muted)] shrink-0">In ·</span>
                                 <input
                                   type="text"
                                   aria-label={`Input column ${inp.name}`}
@@ -467,7 +467,7 @@ export function FlowDmnView({
                               className="px-2.5 py-2 border-l-2 border-[var(--velum-border-strong)] bg-[var(--velum-accent-brand-soft)] text-[var(--velum-ink)]"
                             >
                               <div className="flex items-center gap-1">
-                                <span className="opacity-70 shrink-0">OUT·</span>
+                                <span className="opacity-70 shrink-0">Out ·</span>
                                 <input
                                   type="text"
                                   aria-label={`Output column ${out.name}`}
@@ -510,9 +510,9 @@ export function FlowDmnView({
                                   {isMatched && (
                                     <span
                                       key={`${rule.id}-${simPulseTick}`}
-                                      className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-pine)] text-[#ffffff] text-[11px] font-bold tracking-wider"
+                                      className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-pine)] text-[#ffffff] text-[10.5px] font-semibold"
                                     >
-                                      FIRED
+                                      Fired
                                     </span>
                                   )}
                                 </div>
@@ -673,8 +673,8 @@ export function FlowDmnView({
                 {/* Live Interactive Rule Test Evaluator (1/3 width) */}
                 <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-4 space-y-4">
                   <div className="space-y-0.5">
-                    <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-                      Interactive Test Bench
+                    <div className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
+                      Interactive test bench
                     </div>
                     <div className="text-[14px] font-semibold">Evaluate Live Decision</div>
                   </div>
@@ -713,8 +713,8 @@ export function FlowDmnView({
                   </button>
 
                   <div className="pt-3 border-t border-[var(--velum-border)] space-y-2">
-                    <div className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
-                      Evaluated Decision Output
+                    <div className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
+                      Evaluated decision output
                     </div>
                     {evalResult?.conflictWarning && (
                       <div className="rounded-[8px] border border-[var(--velum-brass)]/50 bg-[#f4ecd6] dark:bg-[#78350f]/30 p-2.5 text-[11.5px] text-[#92400e] dark:text-[#fcd34d]">
@@ -746,11 +746,11 @@ export function FlowDmnView({
                       </div>
                     ) : (
                       <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-3 text-[12px] text-[var(--velum-ink-secondary)]">
-                        No rule matched current test inputs. Adjust inputs or add a wildcard fallback (`*`).
+                        No rule matched current test inputs. Adjust inputs or add a wildcard fallback (<code className="font-mono text-[11px] px-1 py-0.5 rounded bg-[var(--velum-surface-muted)]">*</code>).
                       </div>
                     )}
                     <p className="text-[11px] text-[var(--velum-ink-muted)] leading-relaxed">
-                      Supports exact values, numeric comparisons (`&lt; 30`, `&gt;= 50000`), ranges (`30..70`), and wildcard (`*`).
+                      Supports exact values, numeric comparisons (<code className="font-mono text-[10.5px]">&lt; 30</code>, <code className="font-mono text-[10.5px]">&gt;= 50000</code>), ranges (<code className="font-mono text-[10.5px]">30..70</code>), and wildcard (<code className="font-mono text-[10.5px]">*</code>).
                     </p>
                   </div>
                 </div>

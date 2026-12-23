@@ -81,7 +81,7 @@ export function CanvasSlashMenu({
       onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
       style={{ left: `${left}px`, top: `${top}px`, width: `${menuW}px` }}
-      className="fixed z-50 rounded-[16px] velum-menu-surface overflow-hidden text-[var(--velum-ink)] velum-animate-in"
+      className="fixed z-50 oc-floating-paper oc-popover-panel !rounded-[18px] overflow-hidden text-[var(--velum-ink)] velum-animate-in"
     >
       {mode === 'standalone' && (
         <div className="px-3 py-2 border-b border-[var(--velum-border)]/80 bg-[var(--velum-surface-muted)]/50">
@@ -131,7 +131,7 @@ export function CanvasSlashMenu({
             data-testid="spawn-flow-chain-btn"
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => onSpawnFlowChain(trimmed)}
-            className="h-7 px-2.5 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+            className="h-7 px-3 rounded-full bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
           >
             Build flow
           </button>
@@ -140,7 +140,7 @@ export function CanvasSlashMenu({
 
       {matchingCommands.length > 0 && (
         <div className="p-1.5 max-h-64 overflow-y-auto velum-thin-scroll space-y-0.5">
-          <div className="px-2 py-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+          <div className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
             {mode === 'standalone' ? 'Quick Insert · or type A -> B' : 'Canvas Commands'}
           </div>
           {matchingCommands.map((cmd, idx) => {
@@ -153,7 +153,7 @@ export function CanvasSlashMenu({
                 onMouseDown={(e) => e.preventDefault()}
                 onMouseEnter={() => setActiveIdx(idx)}
                 onClick={() => onSelectCommand(cmd.id, rawArgs)}
-                className={`w-full px-2.5 py-2 rounded-[8px] text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                className={`w-full px-2.5 py-2 rounded-[10px] text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                   active
                     ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                     : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ATLAS_PRIORITY_META,
   ATLAS_STATUS_META,
+  AtlasNode,
   AtlasSkeletonTheme,
   AtlasState,
   computeAtlasRelationArcPath,
@@ -18,11 +19,13 @@ import {
   isSlaMetricBreached,
 } from '../../utils/atlasEngine';
 import { IconPlus } from '../icons/VelumIcons';
+import { resolveInlineTitleCommit } from './atlasUiUtils';
 
 interface AtlasSpatialCanvasProps {
   state: AtlasState;
   selectedNodeId: string | null;
   onSelectNode: (nodeId: string) => void;
+  onUpdateNode?: (nodeId: string, patch: Partial<AtlasNode>) => void;
   onAddChild: (parentId: string) => void;
   onToggleCollapse: (nodeId: string) => void;
   onAddFloatingTopic: () => void;
@@ -37,6 +40,7 @@ export function AtlasSpatialCanvas({
   state,
   selectedNodeId,
   onSelectNode,
+  onUpdateNode,
   onAddChild,
   onToggleCollapse,
   onAddFloatingTopic,
@@ -48,6 +52,8 @@ export function AtlasSpatialCanvas({
 }: AtlasSpatialCanvasProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [zoomPct, setZoomPct] = useState(100);
+  const [editingNodeId, setEditingNodeId] = useState<string | null>(null);
+  const [editingTitleDraft, setEditingTitleDraft] = useState('');
   const zoomScale = zoomPct / 100;
   const mode =
     state.viewMode === 'tree' ||
@@ -221,7 +227,7 @@ export function AtlasSpatialCanvas({
             style={{ left: b.x, top: b.y, width: b.w, height: b.h }}
             className="absolute z-[5] rounded-[10px] border border-dashed border-[var(--velum-border-strong)] bg-[var(--velum-surface-muted)]/50 pointer-events-none"
           >
-            <div className="px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] truncate">
+            <div className="px-2.5 py-1 text-[11px] font-medium text-[var(--velum-ink-muted)] truncate">
               {b.label}
             </div>
           </div>
@@ -358,10 +364,10 @@ export function AtlasSpatialCanvas({
                   key={`dot_${n.id}_${n.dottedManagerId}`}
                   d={`M ${x1} ${y1} Q ${(x1 + x2) / 2} ${cy}, ${x2} ${y2}`}
                   fill="none"
-                  stroke="#2563eb"
+                  stroke="var(--velum-accent-brand, #3957a6)"
                   strokeWidth={1.5}
                   strokeDasharray="4 4"
-                  strokeOpacity={0.75}
+                  strokeOpacity={0.82}
                 />
               );
             })}
@@ -448,7 +454,7 @@ export function AtlasSpatialCanvas({
                         width={boxW}
                         height={boxH}
                         rx={5}
-                        fill="#ffffff"
+                        fill="var(--velum-surface, #ffffff)"
                         stroke="#d97706"
                         strokeWidth={1}
                       />
@@ -458,7 +464,7 @@ export function AtlasSpatialCanvas({
                         textAnchor="middle"
                         fontSize="9"
                         fontFamily="ui-monospace, monospace"
-                        fill="#92400e"
+                        fill="var(--velum-ink, #92400e)"
                       >
                         {lines.map((ln, idx) => (
                           <tspan key={idx} x={0} dy={idx === 0 ? 0 : 11}>
@@ -516,17 +522,24 @@ export function AtlasSpatialCanvas({
                 e.stopPropagation();
                 onSelectNode(node.id);
               }}
-              className={`absolute z-20 group px-3 py-1.5 flex flex-col justify-between text-[#000000] transition-opacity cursor-pointer ${
+              onDoubleClick={(e) => {
+                if (isPresentation || !onUpdateNode) return;
+                e.stopPropagation();
+                onSelectNode(node.id);
+                setEditingNodeId(node.id);
+                setEditingTitleDraft(node.title);
+              }}
+              className={`absolute z-20 group px-3 py-1.5 flex flex-col justify-between text-[#111318] transition-opacity cursor-pointer ${
                 isRoot
-                  ? 'rounded-[10px] border-2 border-[#000000] shadow-sm'
+                  ? 'rounded-[9px] border-2 border-[#111318] shadow-xs'
                   : node.isOpenRole
                   ? 'rounded-[8px] border-2 border-dashed border-[#525252]'
-                  : 'rounded-[8px] border border-[#000000]/25'
+                  : 'rounded-[8px] border border-[#000000]/20'
               } ${
                 isSelected
                   ? 'ring-2 ring-[var(--velum-selection-halo)] shadow-md z-[25]'
                   : isHighlightedByFilter
-                  ? 'ring-2 ring-[#2563eb]'
+                  ? 'ring-2 ring-[var(--velum-accent-brand)]'
                   : ''
               } ${dimmed ? 'opacity-25' : 'opacity-100'}`}
             >
@@ -572,14 +585,44 @@ export function AtlasSpatialCanvas({
                 </span>
               </div>
 
-              {/* Primary Title */}
-              <div
-                className={`${
-                  isRoot ? 'text-[12.5px] font-bold' : 'text-[11.5px] font-semibold'
-                } leading-snug line-clamp-2 text-left`}
-              >
-                {node.title}
-              </div>
+              {/* Primary Title (double-click to edit inline) */}
+              {editingNodeId === node.id ? (
+                <input
+                  type="text"
+                  autoFocus
+                  data-testid={`atlas-inline-edit-${node.id}`}
+                  value={editingTitleDraft}
+                  onClick={(e) => e.stopPropagation()}
+                  onDoubleClick={(e) => e.stopPropagation()}
+                  onChange={(e) => setEditingTitleDraft(e.target.value)}
+                  onBlur={() => {
+                    const nextTitle = resolveInlineTitleCommit(editingTitleDraft, node.title);
+                    if (nextTitle && onUpdateNode) {
+                      onUpdateNode(node.id, { title: nextTitle });
+                    }
+                    setEditingNodeId(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      (e.currentTarget as HTMLInputElement).blur();
+                    } else if (e.key === 'Escape') {
+                      e.preventDefault();
+                      setEditingNodeId(null);
+                    }
+                  }}
+                  className="w-full px-1 py-0.5 rounded-[4px] bg-white/95 border border-[var(--velum-accent-brand)] text-[#111318] text-[12px] font-semibold focus:outline-none"
+                />
+              ) : (
+                <div
+                  title={isPresentation || !onUpdateNode ? undefined : 'Double-click to rename'}
+                  className={`${
+                    isRoot ? 'text-[12.5px] font-bold' : 'text-[11.5px] font-semibold'
+                  } leading-snug line-clamp-2 text-left`}
+                >
+                  {node.title}
+                </div>
+              )}
 
               {/* Optional SRE / SLA Micro-Strip or Roll-up checklist bar */}
               {(node.slaMetric || node.serviceTier) ? (
@@ -631,7 +674,7 @@ export function AtlasSpatialCanvas({
                       : rect.side === 'left'
                       ? '-left-3 top-1/2 -translate-y-1/2'
                       : '-right-3 top-1/2 -translate-y-1/2'
-                  } min-w-[22px] h-[22px] px-1 rounded-full bg-[#ffffff] text-[#000000] border border-[#000000]/35 hover:border-[#000000] font-mono text-[11px] font-bold flex items-center justify-center shadow-sm cursor-pointer`}
+                  } min-w-[20px] h-[20px] px-1 rounded-full bg-[var(--velum-surface)] text-[var(--velum-ink)] border border-[var(--velum-border-strong)] hover:border-[var(--velum-accent-brand)] font-mono text-[10.5px] font-semibold flex items-center justify-center shadow-xs cursor-pointer transition-colors`}
                 >
                   {node.collapsed ? `+${hiddenCount}` : '−'}
                 </button>
@@ -667,8 +710,8 @@ export function AtlasSpatialCanvas({
           data-testid="atlas-floating-dock"
           className="sticky top-3 left-3 w-fit max-w-md z-30 ml-3 mt-3 p-2.5 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-elevated)] text-[var(--velum-ink)] shadow-[var(--shadow-l2)] space-y-1.5"
         >
-          <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-            Parking Lot Topics ({floatingNodes.length})
+          <div className="text-[11px] font-medium text-[var(--velum-ink-muted)]">
+            Parking lot topics ({floatingNodes.length})
           </div>
           <div className="flex flex-wrap gap-1.5">
             {floatingNodes.map((fn) => (

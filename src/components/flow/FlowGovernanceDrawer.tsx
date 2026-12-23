@@ -166,8 +166,8 @@ export function FlowGovernanceDrawer({
       {/* Header */}
       <div className="px-4 py-3 border-b border-[var(--velum-border)] flex items-center justify-between">
         <div>
-          <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-            Process Governance
+          <div className="text-[11px] font-medium text-[var(--velum-ink-secondary)]">
+            Process governance
           </div>
           <div className="text-[14px] font-semibold">Approvals, Glossary &amp; Mining</div>
         </div>
@@ -210,7 +210,7 @@ export function FlowGovernanceDrawer({
           <>
             <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-3.5 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Lifecycle Stage</span>
+                <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">Lifecycle stage</span>
                 <span className="font-mono text-[11px] font-semibold">
                   {approval.versionLabel}
                 </span>
@@ -249,8 +249,8 @@ export function FlowGovernanceDrawer({
 
             {/* Role-Owner Change Acknowledgment Log */}
             <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
-              <div className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
-                Role-Owner Read Acknowledgments ({approval.acknowledgments?.length || 0})
+              <div className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
+                Role-owner read acknowledgments ({approval.acknowledgments?.length || 0})
               </div>
               <div className="flex gap-1.5">
                 <input
@@ -283,16 +283,16 @@ export function FlowGovernanceDrawer({
 
             {/* Sign-off History */}
             <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
-              <div className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Audit Trail</div>
+              <div className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">Audit trail</div>
               <div className="space-y-1.5">
                 {approval.history.map((h) => (
                   <div
                     key={h.id}
                     className="rounded-[6px] border border-[var(--velum-border)] p-2.5 space-y-0.5"
                   >
-                    <div className="flex items-center justify-between font-mono text-[11px]">
-                      <span className="font-semibold uppercase">{h.stage}</span>
-                      <span className="text-[var(--velum-ink-muted)]">{h.timestamp}</span>
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-semibold capitalize">{h.stage.replace(/-/g, ' ')}</span>
+                      <span className="font-mono text-[var(--velum-ink-muted)]">{h.timestamp}</span>
                     </div>
                     <div className="text-[12px]">{h.note}</div>
                   </div>
@@ -305,8 +305,8 @@ export function FlowGovernanceDrawer({
         {tab === 'glossary' && (
           <>
             <div className="space-y-2">
-              <div className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
-                Actor Swimlanes &amp; Staffing Capacity (Monte Carlo Queueing)
+              <div className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
+                Actor swimlanes &amp; staffing capacity (Monte Carlo)
               </div>
               {state.lanes.map((lane) => (
                 <div
@@ -320,8 +320,8 @@ export function FlowGovernanceDrawer({
                     />
                     <span className="font-semibold text-[12.5px] truncate">{lane.name}</span>
                   </div>
-                  <label className="block font-mono">
-                    <span className="text-[11px] uppercase text-[var(--velum-ink-muted)]">Lane Name</span>
+                  <label className="block">
+                    <span className="text-[11px] font-medium text-[var(--velum-ink-secondary)]">Lane name</span>
                     <input
                       type="text"
                       aria-label={`Lane name for ${lane.name}`}
@@ -339,7 +339,7 @@ export function FlowGovernanceDrawer({
                   </label>
                   <div className="grid grid-cols-3 gap-2 font-mono text-[11px]">
                     <label className="block">
-                      <span className="text-[11px] uppercase text-[var(--velum-ink-muted)]">Role</span>
+                      <span className="font-sans text-[11px] font-medium text-[var(--velum-ink-secondary)]">Role</span>
                       <input
                         type="text"
                         value={lane.role}
@@ -355,7 +355,7 @@ export function FlowGovernanceDrawer({
                       />
                     </label>
                     <label className="block">
-                      <span className="text-[11px] uppercase text-[var(--velum-ink-muted)]">Staff</span>
+                      <span className="font-sans text-[11px] font-medium text-[var(--velum-ink-secondary)]">Staff</span>
                       <input
                         type="number"
                         min={1}
@@ -375,7 +375,7 @@ export function FlowGovernanceDrawer({
                       />
                     </label>
                     <label className="block">
-                      <span className="text-[11px] uppercase text-[var(--velum-ink-muted)]">$/Hr</span>
+                      <span className="font-sans text-[11px] font-medium text-[var(--velum-ink-secondary)]">$/hr</span>
                       <input
                         type="number"
                         min={0}
@@ -399,8 +399,8 @@ export function FlowGovernanceDrawer({
             </div>
 
             <div className="space-y-2 pt-3 border-t border-[var(--velum-border)]">
-              <div className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
-                IT System Dictionary ({(state.systemGlossary || []).length})
+              <div className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
+                IT system dictionary ({(state.systemGlossary || []).length})
               </div>
               <div className="flex gap-1.5">
                 <input
@@ -497,26 +497,26 @@ export function FlowGovernanceDrawer({
                     <div className="text-[14px] font-bold tabular-nums">
                       {state.miningOverlay.totalCases}
                     </div>
-                    <div className="text-[11px] uppercase text-[var(--velum-ink-muted)]">Cases</div>
+                    <div className="font-sans text-[11px] font-medium text-[var(--velum-ink-muted)]">Cases</div>
                   </div>
                   <div className="rounded-[6px] bg-[var(--velum-surface-muted)] p-2">
                     <div className="text-[14px] font-bold tabular-nums">
                       {state.miningOverlay.totalEvents}
                     </div>
-                    <div className="text-[11px] uppercase text-[var(--velum-ink-muted)]">Events</div>
+                    <div className="font-sans text-[11px] font-medium text-[var(--velum-ink-muted)]">Events</div>
                   </div>
                   <div className="rounded-[6px] bg-[var(--velum-surface-muted)] p-2">
                     <div className="text-[14px] font-bold tabular-nums">
                       {state.miningOverlay.conformancePct}%
                     </div>
-                    <div className="text-[11px] uppercase text-[var(--velum-ink-muted)]">Conformant</div>
+                    <div className="font-sans text-[11px] font-medium text-[var(--velum-ink-muted)]">Conformant</div>
                   </div>
                 </div>
 
                 {state.miningOverlay.deviations.length > 0 && (
                   <div className="space-y-1">
-                    <div className="font-mono text-[11px] uppercase text-[var(--velum-brass)] font-semibold">
-                      Observed Process Deviations
+                    <div className="text-[11.5px] font-semibold text-[var(--velum-brass)]">
+                      Observed process deviations
                     </div>
                     {state.miningOverlay.deviations.map((dev, i) => (
                       <div key={i} className="text-[11.5px] text-[var(--velum-ink-secondary)]">

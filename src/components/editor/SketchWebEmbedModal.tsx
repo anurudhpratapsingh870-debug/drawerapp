@@ -93,7 +93,7 @@ export function SketchWebEmbedModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[460px] rounded-[16px] oc-command-dialog oc-floating-paper shadow-[0_12px_32px_rgba(0,0,0,0.18)] text-[var(--velum-ink)] overflow-hidden"
+        className="w-full max-w-[460px] !rounded-[20px] oc-command-dialog oc-floating-paper shadow-[0_18px_48px_rgba(0,0,0,0.22)] text-[var(--velum-ink)] overflow-hidden"
       >
         <div className="px-5 py-4 border-b border-[var(--velum-border)] flex items-center justify-between gap-3">
           <div>
@@ -108,7 +108,7 @@ export function SketchWebEmbedModal({
             type="button"
             aria-label="Close Web Embed modal"
             onClick={onClose}
-            className="w-8 h-8 rounded-[8px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer"
           >
             <IconClose size={15} />
           </button>
@@ -130,7 +130,7 @@ export function SketchWebEmbedModal({
                 if (error) setError('');
               }}
               placeholder="https://www.youtube.com/watch?v=... or https://figma.com/..."
-              className="w-full h-10 px-3 rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border-strong)] text-[13px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)]"
+              className="w-full h-10 px-3 rounded-[10px] bg-[var(--velum-surface-muted)]/70 border border-[var(--velum-border)] text-[13px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)] focus:bg-[var(--velum-surface)] transition-colors"
             />
           </div>
 
@@ -145,21 +145,21 @@ export function SketchWebEmbedModal({
               value={titleInput}
               onChange={(e) => setTitleInput(e.target.value)}
               placeholder="e.g. Onboarding Prototype or Demo Video"
-              className="w-full h-9 px-3 rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[12.5px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)]"
+              className="w-full h-9.5 px-3 rounded-[10px] bg-[var(--velum-surface-muted)]/70 border border-[var(--velum-border)] text-[12.5px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)] focus:bg-[var(--velum-surface)] transition-colors"
             />
           </div>
 
           {error && (
             <div
               role="alert"
-              className="px-3 py-2 rounded-[8px] bg-red-500/10 border border-red-500/25 text-[12px] text-red-600 dark:text-red-400"
+              className="px-3 py-2 rounded-[12px] bg-red-500/10 border border-red-500/25 text-[12px] text-red-600 dark:text-red-400"
             >
               {error}
             </div>
           )}
 
           {preview && preview.ok && (
-            <div className="px-3 py-2.5 rounded-[8px] bg-[var(--velum-surface-muted)]/70 border border-[var(--velum-border)] flex items-center justify-between gap-2 text-[12px]">
+            <div className="px-3 py-2.5 rounded-[12px] bg-[var(--velum-surface-muted)]/70 border border-[var(--velum-border)] flex items-center justify-between gap-2 text-[12px]">
               <div className="min-w-0">
                 <div className="font-semibold text-[var(--velum-ink)] truncate">
                   {preview.providerLabel} · {preview.displayHost}
@@ -188,7 +188,7 @@ export function SketchWebEmbedModal({
                     setTitleInput(ex.title);
                     setError('');
                   }}
-                  className="h-8 px-2.5 rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/50 text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] text-left truncate cursor-pointer transition-colors"
+                  className="h-8.5 px-3 rounded-[10px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/50 text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] text-left truncate cursor-pointer transition-colors"
                 >
                   {ex.label}
                 </button>
@@ -200,14 +200,14 @@ export function SketchWebEmbedModal({
             <button
               type="button"
               onClick={onClose}
-              className="h-8 px-3.5 rounded-[6px] border border-[var(--velum-border)] text-[12px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+              className="h-8.5 px-4 rounded-full border border-[var(--velum-border)] text-[12px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               data-testid="sketch-embed-submit-btn"
-              className="h-8 px-3.5 rounded-[6px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] hover:opacity-90 text-[12px] font-medium cursor-pointer transition-opacity"
+              className="h-8.5 px-4.5 rounded-full bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[12px] font-semibold cursor-pointer transition-colors"
             >
               {editingElementId ? 'Update Embed' : 'Embed on Canvas'}
             </button>

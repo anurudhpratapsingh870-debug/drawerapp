@@ -58,14 +58,14 @@ export function WorkshopBreakoutOverlays({
       {breakoutSession?.active && (
         <div
           data-testid="workshop-breakout-bar"
-          className="pointer-events-auto rounded-[8px] velum-menu-surface px-2.5 py-1.5 shadow-lg border border-[var(--velum-border)] flex flex-wrap lg:flex-nowrap items-center gap-1.5 text-[11px]"
+          className="pointer-events-auto !rounded-full oc-floating-paper px-3 py-1.5 shadow-lg flex flex-wrap lg:flex-nowrap items-center gap-1.5 text-[11px]"
         >
           <div className="flex items-center gap-1 pr-1.5 border-r border-[var(--velum-border)] overflow-x-auto max-w-[38vw]">
             <button
               type="button"
               data-testid="breakout-room-tab-main"
               onClick={() => onSelectPage(breakoutSession.mainPageId)}
-              className={`h-6.5 px-2 rounded-[6px] font-semibold cursor-pointer whitespace-nowrap transition-colors ${
+              className={`h-6.5 px-2.5 rounded-full font-semibold cursor-pointer whitespace-nowrap transition-colors ${
                 activePageId === breakoutSession.mainPageId
                   ? 'bg-[var(--velum-accent)] text-white dark:text-[#0b0b0c]'
                   : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
@@ -83,7 +83,7 @@ export function WorkshopBreakoutOverlays({
                   data-testid={`breakout-room-tab-${rm.id}`}
                   title={`${rm.name} — Members: ${rm.members.join(', ')}`}
                   onClick={() => onSelectPage(rm.pageId)}
-                  className={`h-6.5 px-2 rounded-[6px] font-medium cursor-pointer whitespace-nowrap transition-colors ${
+                  className={`h-6.5 px-2.5 rounded-full font-medium cursor-pointer whitespace-nowrap transition-colors ${
                     isActiveRoom
                       ? 'bg-[var(--velum-accent)] text-white dark:text-[#0b0b0c] font-semibold'
                       : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
@@ -112,12 +112,12 @@ export function WorkshopBreakoutOverlays({
               value={broadcastText}
               onChange={(e) => onChangeBroadcastText(e.target.value)}
               placeholder="Broadcast..."
-              className="h-6.5 w-28 sm:w-32 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[11px] text-[var(--velum-ink)] outline-none focus:border-[var(--velum-accent)]"
+              className="h-6.5 w-28 sm:w-32 px-2.5 rounded-full border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[11px] text-[var(--velum-ink)] outline-none focus:border-[var(--velum-accent)]"
             />
             <button
               type="submit"
               data-testid="breakout-broadcast-send-btn"
-              className="h-6.5 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] text-[11px] font-medium text-[var(--velum-ink)] cursor-pointer whitespace-nowrap"
+              className="h-6.5 px-2.5 rounded-full border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] text-[11px] font-medium text-[var(--velum-ink)] cursor-pointer whitespace-nowrap transition-colors"
             >
               Broadcast
             </button>
@@ -127,7 +127,7 @@ export function WorkshopBreakoutOverlays({
             type="button"
             data-testid="breakout-recall-all-btn"
             onClick={onRecallBreakoutRooms}
-            className="h-6.5 px-2.5 rounded-[6px] bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+            className="h-6.5 px-3 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold cursor-pointer whitespace-nowrap transition-colors"
           >
             Recall &amp; Collect
           </button>
@@ -137,7 +137,7 @@ export function WorkshopBreakoutOverlays({
       {activeBreakoutAnnouncement && (
         <div
           data-testid="workshop-breakout-announcement"
-          className="pointer-events-auto rounded-[8px] bg-[var(--velum-accent)] text-white dark:text-[#0b0b0c] px-3 py-1.5 shadow-lg flex items-center gap-2.5 text-[11.5px] font-medium"
+          className="pointer-events-auto rounded-full bg-[var(--velum-accent)] text-white dark:text-[#0b0b0c] px-3.5 py-1.5 shadow-lg flex items-center gap-2.5 text-[11.5px] font-medium"
         >
           <span>
             <strong>{activeBreakoutAnnouncement.from}:</strong> {activeBreakoutAnnouncement.text}
@@ -156,7 +156,7 @@ export function WorkshopBreakoutOverlays({
       {spotlightPeerId && (
         <div
           data-testid="workshop-spotlight-banner"
-          className="pointer-events-auto rounded-[8px] velum-menu-surface px-3 py-1.5 shadow-md border border-[var(--velum-accent)]/40 flex items-center gap-2.5 text-[11.5px]"
+          className="pointer-events-auto !rounded-full oc-floating-paper px-3.5 py-1.5 shadow-md border border-[var(--velum-accent)]/40 flex items-center gap-2.5 text-[11.5px]"
         >
           <span className="font-semibold text-[var(--velum-ink)]">
             Spotlight:{' '}
@@ -178,14 +178,14 @@ export function WorkshopBreakoutOverlays({
                 type="button"
                 data-testid="spotlight-banner-summon-btn"
                 onClick={onSummonAll}
-                className="h-6 px-2 rounded-[6px] bg-[var(--velum-accent)] text-white dark:text-[#0b0b0c] text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+                className="h-6 px-2.5 rounded-full bg-[var(--velum-accent)] text-white dark:text-[#0b0b0c] text-[11px] font-semibold cursor-pointer whitespace-nowrap"
               >
                 Summon All
               </button>
               <button
                 type="button"
                 onClick={onToggleSpotlight}
-                className="h-6 px-2 rounded-[6px] border border-[var(--velum-border)] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer whitespace-nowrap"
+                className="h-6 px-2.5 rounded-full border border-[var(--velum-border)] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer whitespace-nowrap"
               >
                 End Spotlight
               </button>
@@ -196,7 +196,7 @@ export function WorkshopBreakoutOverlays({
                 type="button"
                 data-testid="spotlight-toggle-follow-btn"
                 onClick={onToggleFollowSpotlight}
-                className="h-6 px-2 rounded-[6px] border border-[var(--velum-border)] text-[11px] font-medium text-[var(--velum-ink)] cursor-pointer whitespace-nowrap"
+                className="h-6 px-2.5 rounded-full border border-[var(--velum-border)] text-[11px] font-medium text-[var(--velum-ink)] cursor-pointer whitespace-nowrap"
               >
                 {followSpotlight ? 'Stop Following' : 'Follow Presenter'}
               </button>
@@ -204,7 +204,7 @@ export function WorkshopBreakoutOverlays({
                 type="button"
                 data-testid="spotlight-take-lead-btn"
                 onClick={onTakeLead}
-                className="h-6 px-2 rounded-[6px] bg-[var(--velum-accent)] text-white dark:text-[#0b0b0c] text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+                className="h-6 px-2.5 rounded-full bg-[var(--velum-accent)] text-white dark:text-[#0b0b0c] text-[11px] font-semibold cursor-pointer whitespace-nowrap"
               >
                 Take the Lead
               </button>

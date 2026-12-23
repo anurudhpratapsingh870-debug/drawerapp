@@ -72,6 +72,7 @@ import {
   IconMoon,
   IconPlus,
   IconRedo,
+  IconSearch,
   IconSpark,
   IconSun,
   IconUndo,
@@ -83,6 +84,8 @@ import { AtlasDecisionMatrixView } from './AtlasDecisionMatrixView';
 import { AtlasTreeMatrixView } from './AtlasTreeMatrixView';
 import { AtlasTopologyCanvas } from './AtlasTopologyCanvas';
 import { AtlasNodeSidecar } from './AtlasNodeSidecar';
+import { AtlasCommandPalette } from './AtlasCommandPalette';
+import { AtlasCommandItem, resolveInlineTitleCommit } from './atlasUiUtils';
 import {
   FlashcardsStudyModal,
   KnowledgeGraphModal,
@@ -166,6 +169,7 @@ export function AtlasStudioApp({
   const [flashcardsOpen, setFlashcardsOpen] = useState(false);
   const [zenModeOpen, setZenModeOpen] = useState(false);
   const [pitchModeOpen, setPitchModeOpen] = useState(false);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
 
   // AI & Import Form States
   const [aiTab, setAiTab] = useState<'branch' | 'extract' | 'brief'>('branch');
@@ -201,6 +205,8 @@ export function AtlasStudioApp({
   const aiCommandInputRef = useRef<HTMLInputElement | null>(null);
 
   const sceneIdRef = useRef(scene.id);
+  const isEditingTitleRef = useRef(false);
+  const skipBlurCommitRef = useRef(false);
   const toastTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -209,6 +215,7 @@ export function AtlasStudioApp({
       const hydrated = hydrateAtlasState(scene);
       setAtlasState(hydrated);
       setTitleDraft(scene.title);
+      isEditingTitleRef.current = false;
       setSelectedNodeId(null);
       setFiltersBarOpen(false);
       setUndoStack([]);
@@ -216,10 +223,14 @@ export function AtlasStudioApp({
       setPendingAiPatch(null);
       setQaResult(null);
       setCopilotError(null);
-    } else if (scene.title !== titleDraft) {
+    }
+  }, [scene]);
+
+  useEffect(() => {
+    if (!isEditingTitleRef.current) {
       setTitleDraft(scene.title);
     }
-  }, [scene, titleDraft]);
+  }, [scene.title]);
 
   useEffect(() => {
     document.title = `Calque Atlas — ${scene.title}`;
@@ -725,6 +736,19 @@ export function AtlasStudioApp({
     }
   };
 
+  // Capture-phase ⌘K / ⌘/ handler so Atlas owns its Quick Actions palette exclusively
+  useEffect(() => {
+    const onCaptureShortcut = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && (e.key.toLowerCase() === 'k' || e.key === '/')) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        setCommandPaletteOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onCaptureShortcut, true);
+    return () => window.removeEventListener('keydown', onCaptureShortcut, true);
+  }, []);
+
   // Global keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -737,10 +761,12 @@ export function AtlasStudioApp({
           target.isContentEditable);
 
       if (e.key === 'Escape') {
-        if (pitchModeOpen) setPitchModeOpen(false);
+        if (commandPaletteOpen) setCommandPaletteOpen(false);
+        else if (pitchModeOpen) setPitchModeOpen(false);
         else if (zenModeOpen) setZenModeOpen(false);
         else if (graphModalOpen) setGraphModalOpen(false);
         else if (flashcardsOpen) setFlashcardsOpen(false);
+        else if (telemetryModalOpen) setTelemetryModalOpen(false);
         else if (aiModalOpen) setAiModalOpen(false);
         else if (exportModalOpen) setExportModalOpen(false);
         else if (boardMenuOpen) setBoardMenuOpen(false);
@@ -816,6 +842,7 @@ export function AtlasStudioApp({
     aiModalOpen,
     atlasState,
     boardMenuOpen,
+    commandPaletteOpen,
     commitAtlasState,
     exportModalOpen,
     flashcardsOpen,
@@ -829,14 +856,25 @@ export function AtlasStudioApp({
     handleUndo,
     pitchModeOpen,
     selectedNodeId,
+    telemetryModalOpen,
     zenModeOpen,
   ]);
 
   const handleCommitTitle = () => {
-    const trimmed = titleDraft.trim() || 'Untitled Knowledge Atlas';
-    setTitleDraft(trimmed);
-    if (trimmed !== scene.title) {
-      commitAtlasState(atlasState, trimmed);
+    isEditingTitleRef.current = false;
+    if (skipBlurCommitRef.current) {
+      skipBlurCommitRef.current = false;
+      setTitleDraft(scene.title);
+      return;
+    }
+    const nextTitle = resolveInlineTitleCommit(titleDraft, scene.title);
+    if (!titleDraft.trim()) {
+      setTitleDraft(scene.title);
+      return;
+    }
+    setTitleDraft(titleDraft.trim());
+    if (nextTitle) {
+      commitAtlasState(atlasState, nextTitle);
     }
   };
 
@@ -906,10 +944,155 @@ export function AtlasStudioApp({
     [atlasState.viewMode]
   );
 
+  const quickActions: AtlasCommandItem[] = useMemo(
+    () => [
+      ...VIEW_TABS.map((tab) => ({
+        id: `view-${tab.id}`,
+        group: 'Views' as const,
+        label: tab.label,
+        description: `Switch to ${tab.label} view`,
+        shortcut: tab.shortcut,
+        keywords: tab.id === 'topology' ? 'sre service catalog vpc sla' : tab.id === 'treematrix' ? 'readiness table' : tab.id,
+        onRun: () => commitAtlasState({ ...atlasState, viewMode: tab.id }),
+      })),
+      {
+        id: 'add-child',
+        group: 'Actions',
+        label: atlasState.viewMode === 'topology' ? 'Add service node' : 'Add child branch',
+        description: selectedNode ? `Under "${selectedNode.title}"` : 'Under root map node',
+        shortcut: 'Tab',
+        onRun: () => handleAddChild(selectedNode?.id || atlasState.rootId),
+      },
+      {
+        id: 'add-parking',
+        group: 'Actions',
+        label: 'Add parking lot topic',
+        description: 'Capture an unattached floating idea',
+        onRun: () => {
+          const { state: next, newNodeId } = addFloatingTopic(atlasState);
+          commitAtlasState(next);
+          if (newNodeId) setSelectedNodeId(newNodeId);
+          showToast('Added Parking Lot idea');
+        },
+      },
+      {
+        id: 'depth-1',
+        group: 'Actions',
+        label: 'Collapse to depth level 1',
+        onRun: () => commitAtlasState(setExpandDepth(atlasState, 1)),
+      },
+      {
+        id: 'depth-2',
+        group: 'Actions',
+        label: 'Show depth level 2',
+        onRun: () => commitAtlasState(setExpandDepth(atlasState, 2)),
+      },
+      {
+        id: 'depth-all',
+        group: 'Actions',
+        label: 'Expand all branches',
+        onRun: () => commitAtlasState(setExpandDepth(atlasState, 'all')),
+      },
+      {
+        id: 'toggle-filters',
+        group: 'Actions',
+        label: filtersBarOpen ? 'Hide filters bar' : 'Show filters & depth bar',
+        onRun: () => setFiltersBarOpen((v) => !v),
+      },
+      {
+        id: 'toggle-focus',
+        group: 'Actions',
+        label: atlasState.focusBranchId ? 'Exit branch focus' : 'Focus selected branch',
+        onRun: () => handleToggleFocusBranch(selectedNode?.id || atlasState.rootId),
+      },
+      {
+        id: 'open-ai',
+        group: 'Actions',
+        label: 'Open AI Studio',
+        description: 'Expand branches, extract doc, or view brief',
+        keywords: 'gemini brief synthesize',
+        onRun: () => setAiModalOpen(true),
+      },
+      {
+        id: 'open-telemetry',
+        group: 'Actions',
+        label: 'Ingest telemetry snapshot',
+        description: 'Update p99 latency and outage states from JSON',
+        keywords: 'sre slo metrics',
+        onRun: () => {
+          setTelemetryError(null);
+          setTelemetryModalOpen(true);
+        },
+      },
+      {
+        id: 'open-export',
+        group: 'Actions',
+        label: 'Export & import formats',
+        description: 'Markdown, Obsidian Canvas, OPML, SVG, Backstage YAML',
+        onRun: () => setExportModalOpen(true),
+      },
+      {
+        id: 'mode-zen',
+        group: 'Modes',
+        label: 'Enter Zen mode',
+        description: 'Distraction-free brainstorming canvas',
+        onRun: () => setZenModeOpen(true),
+      },
+      {
+        id: 'mode-pitch',
+        group: 'Modes',
+        label: 'Start Pitch mode',
+        description: 'Step-by-step branch presentation',
+        onRun: () => setPitchModeOpen(true),
+      },
+      {
+        id: 'mode-graph',
+        group: 'Modes',
+        label: 'Open Knowledge Graph',
+        description: `${knowledgeGraph.edges.length} cross-branch & backlink edges`,
+        onRun: () => setGraphModalOpen(true),
+      },
+      {
+        id: 'mode-flashcards',
+        group: 'Modes',
+        label: 'Study Flashcards',
+        description: 'Review branches as active-recall cards',
+        onRun: () => setFlashcardsOpen(true),
+      },
+      {
+        id: 'toggle-theme',
+        group: 'Modes',
+        label: appTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme',
+        onRun: onToggleTheme,
+      },
+      ...ATLAS_TEMPLATES.map((tpl) => ({
+        id: `tpl-${tpl.id}`,
+        group: 'Templates' as const,
+        label: tpl.name,
+        description: tpl.description,
+        keywords: 'starter template load',
+        onRun: () => handleApplyTemplate(tpl.id, tpl.name),
+      })),
+    ],
+    [
+      appTheme,
+      atlasState,
+      commitAtlasState,
+      filtersBarOpen,
+      handleAddChild,
+      handleApplyTemplate,
+      handleToggleFocusBranch,
+      knowledgeGraph.edges.length,
+      onToggleTheme,
+      selectedNode,
+      showToast,
+    ]
+  );
+
   return (
     <div
       data-testid="atlas-studio-app"
-      className="h-screen w-screen overflow-hidden flex flex-col bg-[var(--velum-bg)] text-[var(--velum-ink)]"
+      className="atlas-studio-precision h-screen w-screen overflow-hidden flex flex-col bg-[var(--velum-bg)] text-[var(--velum-ink)]"
     >
       {/* DEDICATED CALQUE ATLAS TOP NAVBAR (44px Unified Chrome) */}
       <StudioTopBar
@@ -945,7 +1128,7 @@ export function AtlasStudioApp({
                     app="atlas"
                     tileMode={appTheme === 'dark' ? 'dark' : 'light'}
                   />
-                  <span className="font-mono text-[11px] uppercase tracking-[0.06em] hidden sm:inline">
+                  <span className="text-[12px] font-semibold hidden sm:inline">
                     Atlas
                   </span>
                   <IconChevronDown size={12} className="opacity-60" />
@@ -953,8 +1136,8 @@ export function AtlasStudioApp({
               }
             >
               <div role="menu" className="space-y-0.5">
-                <div className="px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-                  Calque Atlas Maps ({atlasBoards.length})
+                <div className="px-2.5 py-1.5 text-[11px] font-medium text-[var(--velum-ink-muted)]">
+                  Atlas maps ({atlasBoards.length})
                 </div>
                 <div className="max-h-40 overflow-y-auto velum-thin-scroll space-y-0.5 my-1">
                   {atlasBoards.map((b) => (
@@ -990,8 +1173,8 @@ export function AtlasStudioApp({
                     <span>New Blank Atlas</span>
                   </button>
 
-                  <div className="px-2.5 pt-1.5 pb-0.5 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-                    Load Starter Template
+                  <div className="px-2.5 pt-1.5 pb-0.5 text-[11px] font-medium text-[var(--velum-ink-muted)]">
+                    Starter templates
                   </div>
                   {ATLAS_TEMPLATES.map((tpl) => (
                     <button
@@ -1009,8 +1192,8 @@ export function AtlasStudioApp({
                   {onPromoteBoard && (
                     <>
                       <div className="my-1 border-t border-[var(--velum-border)]" />
-                      <div className="px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-                        Promote To…
+                      <div className="px-2.5 py-1 text-[11px] font-medium text-[var(--velum-ink-muted)]">
+                        Promote to…
                       </div>
                       <button
                         type="button"
@@ -1068,11 +1251,25 @@ export function AtlasStudioApp({
             <h1 className="sr-only">Calque Atlas — {scene.title}</h1>
             <input
               type="text"
+              data-testid="atlas-scene-title-input"
               value={titleDraft}
+              onFocus={() => {
+                isEditingTitleRef.current = true;
+              }}
               onChange={(e) => setTitleDraft(e.target.value)}
               onBlur={handleCommitTitle}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur();
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  (e.currentTarget as HTMLInputElement).blur();
+                } else if (e.key === 'Escape') {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  isEditingTitleRef.current = false;
+                  skipBlurCommitRef.current = true;
+                  setTitleDraft(scene.title);
+                  (e.currentTarget as HTMLInputElement).blur();
+                }
               }}
               aria-label="Atlas map title"
               className="hidden sm:block min-w-[110px] w-32 xl:w-40 2xl:w-56 h-7 px-2 rounded-[6px] bg-transparent hover:border-[var(--velum-border)] focus:bg-[var(--velum-surface-muted)] text-[13px] font-semibold truncate border border-transparent focus:border-[var(--velum-accent-brand)] focus:outline-none"
@@ -1178,6 +1375,17 @@ export function AtlasStudioApp({
 
             <button
               type="button"
+              data-testid="atlas-quick-actions-btn"
+              onClick={() => setCommandPaletteOpen(true)}
+              aria-label="Quick actions (⌘K)"
+              title="Quick actions (⌘K)"
+              className="calque-icon-btn !w-7 !h-7"
+            >
+              <IconSearch size={13} />
+            </button>
+
+            <button
+              type="button"
               data-testid="atlas-filters-toggle"
               aria-pressed={filtersBarOpen || filterMatched !== null}
               onClick={() => setFiltersBarOpen((v) => !v)}
@@ -1188,9 +1396,6 @@ export function AtlasStudioApp({
               }`}
             >
               <span>Filters</span>
-              {filterMatched !== null && (
-                <span className="w-1.5 h-1.5 rounded-full bg-[var(--velum-accent-brand)]" />
-              )}
             </button>
 
             <button
@@ -1383,7 +1588,7 @@ export function AtlasStudioApp({
         ) : (
           /* Depth Controls & Knowledge Tools (Mind-Map / Outline Modes) */
           <div className="hidden sm:flex items-center gap-2 shrink-0">
-            <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+            <span className="text-[11px] font-medium text-[var(--velum-ink-muted)]">
               Depth
             </span>
             <div className="inline-flex items-center gap-0.5 p-0.5 rounded-[7px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
@@ -1557,7 +1762,7 @@ export function AtlasStudioApp({
               className="shrink-0 px-3 py-1.5 bg-[var(--velum-surface)] border-b border-[var(--velum-border)] flex items-center justify-between gap-2 text-[11.5px]"
             >
               <div className="flex items-center gap-1 min-w-0 overflow-x-auto velum-thin-scroll">
-                <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)] mr-1 shrink-0">
+                <span className="text-[11px] font-medium text-[var(--velum-ink-muted)] mr-1 shrink-0">
                   Focus:
                 </span>
                 {focusBreadcrumbs.map((crumb, idx) => (
@@ -1681,6 +1886,7 @@ export function AtlasStudioApp({
               state={atlasState}
               selectedNodeId={selectedNode?.id || null}
               onSelectNode={(id) => setSelectedNodeId(id)}
+              onUpdateNode={handleUpdateNode}
               onAddChild={handleAddChild}
               onToggleCollapse={handleToggleCollapse}
               onClearFilters={handleClearFilters}
@@ -2031,8 +2237,8 @@ export function AtlasStudioApp({
               {aiTab === 'brief' && (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-                      Live Executive Brief (Markdown)
+                    <span className="text-[11.5px] font-medium text-[var(--velum-ink-muted)]">
+                      Live executive brief (Markdown)
                     </span>
                     <button
                       type="button"
@@ -2191,8 +2397,8 @@ export function AtlasStudioApp({
 
               <div className="pt-3 border-t border-[var(--velum-border)] space-y-2">
                 <div className="flex items-center justify-between">
-                  <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-                    Import Backstage YAML, Obsidian .Canvas, or Markdown
+                  <div className="text-[11px] font-medium text-[var(--velum-ink-muted)]">
+                    Import Backstage YAML, Obsidian .canvas, or Markdown
                   </div>
                   <button
                     type="button"
@@ -2309,6 +2515,12 @@ export function AtlasStudioApp({
           </div>
         </div>
       )}
+
+      <AtlasCommandPalette
+        open={commandPaletteOpen}
+        items={quickActions}
+        onClose={() => setCommandPaletteOpen(false)}
+      />
     </div>
   );
 }

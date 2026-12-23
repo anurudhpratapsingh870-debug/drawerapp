@@ -36,6 +36,7 @@ import {
   getNodeTailwindClasses,
   resolveNodeEffectiveContrast,
 } from '../../utils/frameEngine';
+import { FRAME_BINDABLE_TOKENS } from '../../utils/frameStudioPro';
 import { IconCheck, IconCopy, IconDownload, IconTrash } from '../icons/VelumIcons';
 
 const PASTEL_SWATCHES = ['#d8e6f8', '#c8e6cd', '#dceeb1', '#f4ecd6', '#f3c9b6', '#e4dcf7'];
@@ -97,6 +98,10 @@ interface FrameInspectorPanelProps {
   onSelectArtboard: (artboardId: string) => void;
   onRunAiCopyPolish: (artboardId: string, mode: 'realistic' | 'stress-de') => void;
   aiCopyLoading?: boolean;
+  onWrapInContainer?: (artboardId: string, nodeIds: string[]) => void;
+  onUnwrapContainer?: (artboardId: string, containerId: string) => void;
+  onRegenNode?: (artboardId: string, node: FrameNode) => void;
+  regenNodeLoading?: boolean;
 }
 
 function downloadBlob(filename: string, blob: Blob) {
@@ -224,7 +229,7 @@ function ScrubNumberInput({
           scrubRef.current = null;
         }}
         title="Drag horizontally to scrub value"
-        className="block font-mono text-[11px] uppercase text-[var(--velum-ink-muted)] cursor-ew-resize select-none truncate"
+        className="block text-[11.5px] font-medium text-[var(--velum-ink-secondary)] cursor-ew-resize select-none truncate"
       >
         {label}
       </span>
@@ -279,6 +284,10 @@ export function FrameInspectorPanel({
   onSelectArtboard,
   onRunAiCopyPolish,
   aiCopyLoading = false,
+  onWrapInContainer,
+  onUnwrapContainer,
+  onRegenNode,
+  regenNodeLoading = false,
 }: FrameInspectorPanelProps) {
   const [codeLang, setCodeLang] = useState<CodeLangTarget>('tailwind');
   const [codeScope, setCodeScope] = useState<'node' | 'artboard'>('node');
@@ -399,7 +408,7 @@ export function FrameInspectorPanel({
         className="w-full lg:w-[332px] shrink-0 border-l border-[var(--velum-border)] bg-[var(--velum-surface)] flex flex-col overflow-hidden"
       >
         <div className="px-4 py-2.5 border-b border-[var(--velum-border)] flex items-center justify-between gap-2">
-          <span className="font-mono text-[11px] uppercase tracking-[0.06em] font-semibold">
+          <span className="text-[11.5px] font-semibold text-[var(--velum-ink-secondary)]">
             Dev Mode · Handoff
           </span>
           <select
@@ -426,7 +435,7 @@ export function FrameInspectorPanel({
           {/* Dev Baseline Snapshot & Diff Control */}
           <div className="rounded-[8px] border border-[var(--velum-border)] p-3 space-y-2 bg-[var(--velum-surface-muted)]/60">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
+              <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                 Baseline Diff ({baselineDiff?.capturedAt || 'No snapshot'})
               </span>
               <div className="flex items-center gap-1.5">
@@ -527,7 +536,7 @@ export function FrameInspectorPanel({
               {/* Code Connect Snippet */}
               {inspectTarget.codeConnect && (
                 <div className="rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-2 space-y-1">
-                  <div className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
+                  <div className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                     Code Connect (Repo)
                   </div>
                   <code className="block font-mono text-[11px] break-all">
@@ -674,7 +683,7 @@ export function FrameInspectorPanel({
           {/* Structured Dev Mode Spec Annotations */}
           {inspectTarget && (
             <div className="rounded-[8px] border border-[var(--velum-border)] p-3 space-y-2">
-              <div className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+              <div className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                 Dev Spec Annotations
               </div>
               <input
@@ -755,7 +764,7 @@ export function FrameInspectorPanel({
         className="w-full lg:w-[332px] shrink-0 border-l border-[var(--velum-border)] bg-[var(--velum-surface)] flex flex-col overflow-hidden"
       >
         <div className="px-4 py-2.5 border-b border-[var(--velum-border)] flex items-center justify-between">
-          <span className="font-mono text-[11px] uppercase tracking-[0.06em] font-semibold">
+          <span className="text-[11.5px] font-semibold text-[var(--velum-ink-secondary)]">
             Prototype · Stateful Flows
           </span>
           <span className="font-mono text-[11px] text-[var(--velum-ink-muted)] tabular-nums whitespace-nowrap">
@@ -768,7 +777,7 @@ export function FrameInspectorPanel({
             <div className="rounded-[8px] border border-[var(--velum-border)] p-3.5 space-y-3 bg-[var(--velum-surface-muted)]/60">
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Selected Trigger</div>
+                  <div className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">Selected Trigger</div>
                   <div className="font-semibold mt-0.5 truncate">{node.label}</div>
                 </div>
                 {nodeEdges.length > 0 && (
@@ -815,7 +824,7 @@ export function FrameInspectorPanel({
 
               <div className="grid grid-cols-2 gap-2">
                 <label className="block space-y-1">
-                  <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Action</span>
+                  <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">Action</span>
                   <select
                     aria-label="Prototype action"
                     value={activeAction}
@@ -833,7 +842,7 @@ export function FrameInspectorPanel({
                 </label>
 
                 <label className="block space-y-1">
-                  <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Trigger</span>
+                  <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">Trigger</span>
                   <select
                     aria-label="Prototype trigger"
                     value={activeTrigger}
@@ -855,7 +864,7 @@ export function FrameInspectorPanel({
               {activeAction !== 'back' && (
                 <div className="grid grid-cols-2 gap-2">
                   <label className="block space-y-1">
-                    <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Target Screen</span>
+                    <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">Target Screen</span>
                     <select
                       aria-label="Target screen"
                       value={activeTarget}
@@ -876,7 +885,7 @@ export function FrameInspectorPanel({
                   </label>
 
                   <label className="block space-y-1">
-                    <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Transition</span>
+                    <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">Transition</span>
                     <select
                       aria-label="Prototype transition"
                       value={activeTransition}
@@ -901,7 +910,7 @@ export function FrameInspectorPanel({
               {/* Set Variable Mutation */}
               {variables.length > 0 && (
                 <div className="pt-2 border-t border-[var(--velum-border)] space-y-1.5">
-                  <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
+                  <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                     Update Variable on Trigger
                   </span>
                   <div className="grid grid-cols-2 gap-1.5">
@@ -950,7 +959,7 @@ export function FrameInspectorPanel({
               {/* Conditional Branching */}
               {variables.length > 0 && otherArtboards.length > 1 && (
                 <div className="pt-2 border-t border-[var(--velum-border)] space-y-1.5">
-                  <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
+                  <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                     Conditional Branch (IF / ELSE)
                   </span>
                   <div className="grid grid-cols-2 gap-1.5">
@@ -1044,7 +1053,7 @@ export function FrameInspectorPanel({
 
           {/* Prototype State Variables Manager */}
           <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
-            <div className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+            <div className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
               Prototype State Variables ({variables.length})
             </div>
             <div className="space-y-1">
@@ -1109,7 +1118,7 @@ export function FrameInspectorPanel({
 
           {/* Flow Connections Ledger */}
           <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
-            <div className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+            <div className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
               Active Flow Connections ({state.edges.length})
             </div>
             <div className="space-y-1.5">
@@ -1203,7 +1212,7 @@ export function FrameInspectorPanel({
       className="w-full lg:w-[332px] shrink-0 border-l border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] flex flex-col overflow-hidden"
     >
       <div className="px-3.5 py-2.5 border-b border-[var(--velum-border)] flex items-center justify-between gap-2">
-        <span className="font-mono text-[11px] uppercase tracking-[0.06em] font-semibold text-[var(--velum-ink-secondary)] truncate">
+        <span className="text-[11.5px] font-semibold text-[var(--velum-ink-secondary)] truncate">
           {canvasBackgroundSelected
             ? 'Canvas · Batch Export'
             : selectedNodeIds.length > 1
@@ -1284,7 +1293,7 @@ export function FrameInspectorPanel({
               className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-3.5 space-y-3"
             >
               <div>
-                <div className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
+                <div className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                   Canvas Batch Export
                 </div>
                 <div className="font-semibold text-[13px] mt-0.5 text-[var(--velum-ink)]">
@@ -1347,7 +1356,7 @@ export function FrameInspectorPanel({
             {/* Component Master / Instance Actions + Multi-Edit */}
             <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-2.5 space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-secondary)]">
+                <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                   {node.isMaster
                     ? '◆ Master Component'
                     : node.masterId
@@ -1443,7 +1452,7 @@ export function FrameInspectorPanel({
 
             <div className="space-y-2.5">
               <label className="block space-y-1">
-                <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Label / Headline</span>
+                <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">Label / Headline</span>
                 <input
                   type="text"
                   aria-label="Element label or headline"
@@ -1455,7 +1464,7 @@ export function FrameInspectorPanel({
               </label>
 
               <label className="block space-y-1">
-                <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
+                <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                   {node.type === 'icon' ? 'Icon Glyph (star / check / bolt / heart)' : 'Sublabel / Copy'}
                 </span>
                 <textarea
@@ -1470,9 +1479,179 @@ export function FrameInspectorPanel({
               </label>
             </div>
 
+            {/* UI3 Pro Controls: AI Redo · Nested Auto Layout · Sizing · Variable Bindings · Props */}
+            <div className="frame-ui3-card p-2.5 space-y-2.5" data-testid="frame-ui3-pro-controls">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold text-[var(--velum-ink)]">
+                  Layout &amp; variable bindings
+                </span>
+                <div className="flex items-center gap-1">
+                  {onRegenNode && (
+                    <button
+                      type="button"
+                      data-testid="frame-regen-node-btn"
+                      disabled={regenNodeLoading}
+                      onClick={() => onRegenNode(artboard.id, node)}
+                      className="h-6 px-2 rounded-[5px] border border-[var(--velum-accent-brand)]/40 bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] text-[10.5px] font-medium cursor-pointer disabled:opacity-45 whitespace-nowrap"
+                    >
+                      {regenNodeLoading ? 'Redoing…' : 'AI redo node'}
+                    </button>
+                  )}
+                  {(node.isContainer || node.type === 'container') && onUnwrapContainer ? (
+                    <button
+                      type="button"
+                      onClick={() => onUnwrapContainer(artboard.id, node.id)}
+                      className="h-6 px-2 rounded-[5px] border border-[var(--velum-border)] text-[10.5px] font-medium cursor-pointer hover:bg-[var(--velum-surface-muted)] whitespace-nowrap"
+                    >
+                      Unwrap
+                    </button>
+                  ) : onWrapInContainer ? (
+                    <button
+                      type="button"
+                      data-testid="frame-wrap-container-btn"
+                      onClick={() =>
+                        onWrapInContainer(
+                          artboard.id,
+                          selectedNodeIds.length > 1 ? selectedNodeIds : [node.id]
+                        )
+                      }
+                      className="h-6 px-2 rounded-[5px] border border-[var(--velum-border)] text-[10.5px] font-medium cursor-pointer hover:bg-[var(--velum-surface-muted)] whitespace-nowrap"
+                    >
+                      Wrap frame
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+
+              {(node.isContainer || node.type === 'container') && (
+                <div className="space-y-1.5 pt-1.5 border-t border-[var(--velum-border)]">
+                  <div className="grid grid-cols-4 gap-1">
+                    {(['free', 'auto-vertical', 'auto-horizontal', 'css-grid'] as FrameLayoutMode[]).map((lm) => (
+                      <button
+                        key={lm}
+                        type="button"
+                        onClick={() => onUpdateNode(artboard.id, node.id, { layoutMode: lm })}
+                        className={`h-6 rounded-[5px] border text-[10px] font-medium cursor-pointer ${
+                          (node.layoutMode || 'auto-vertical') === lm
+                            ? 'border-[var(--velum-accent-brand)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)]'
+                            : 'border-[var(--velum-border)] text-[var(--velum-ink-muted)]'
+                        }`}
+                      >
+                        {lm === 'free' ? 'Free' : lm === 'auto-vertical' ? 'Col' : lm === 'auto-horizontal' ? 'Row' : 'Grid'}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-[10.5px]">
+                    <label className="flex items-center gap-1 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(node.layoutWrap)}
+                        onChange={(e) => onUpdateNode(artboard.id, node.id, { layoutWrap: e.target.checked })}
+                        className="accent-[var(--velum-accent-brand)]"
+                      />
+                      <span>Wrap</span>
+                    </label>
+                    <label className="flex items-center gap-1">
+                      <span className="text-[var(--velum-ink-muted)]">Gap</span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={48}
+                        value={node.gap ?? 10}
+                        onChange={(e) => onUpdateNode(artboard.id, node.id, { gap: Number(e.target.value) || 0 })}
+                        className="w-11 rounded-[4px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-1 py-0.5 font-mono text-[10.5px]"
+                      />
+                    </label>
+                    <label className="flex items-center gap-1">
+                      <span className="text-[var(--velum-ink-muted)]">Pad</span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={64}
+                        value={node.padding ?? 12}
+                        onChange={(e) => onUpdateNode(artboard.id, node.id, { padding: Number(e.target.value) || 0 })}
+                        className="w-11 rounded-[4px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-1 py-0.5 font-mono text-[10.5px]"
+                      />
+                    </label>
+                  </div>
+                </div>
+              )}
+
+              {/* Child Sizing (Fixed / Hug / Fill) */}
+              <div className="grid grid-cols-2 gap-2 pt-1.5 border-t border-[var(--velum-border)]">
+                <label className="space-y-0.5 text-[10.5px]">
+                  <span className="text-[var(--velum-ink-muted)]">Width sizing</span>
+                  <select
+                    value={node.sizingH || 'fill'}
+                    onChange={(e) => onUpdateNode(artboard.id, node.id, { sizingH: e.target.value as 'fixed' | 'hug' | 'fill' })}
+                    className="w-full rounded-[5px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-1.5 py-1 text-[11px]"
+                  >
+                    <option value="fill">Fill container</option>
+                    <option value="fixed">Fixed px</option>
+                    <option value="hug">Hug content</option>
+                  </select>
+                </label>
+                <label className="space-y-0.5 text-[10.5px]">
+                  <span className="text-[var(--velum-ink-muted)]">Height sizing</span>
+                  <select
+                    value={node.sizingV || 'fixed'}
+                    onChange={(e) => onUpdateNode(artboard.id, node.id, { sizingV: e.target.value as 'fixed' | 'hug' | 'fill' })}
+                    className="w-full rounded-[5px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-1.5 py-1 text-[11px]"
+                  >
+                    <option value="fixed">Fixed px</option>
+                    <option value="hug">Hug content</option>
+                    <option value="fill">Fill container</option>
+                  </select>
+                </label>
+              </div>
+
+              {/* Inline Diamond Variable Binding */}
+              <div className="space-y-1 pt-1.5 border-t border-[var(--velum-border)]">
+                <div className="text-[10.5px] text-[var(--velum-ink-muted)] flex items-center justify-between">
+                  <span>◆ Variable bindings</span>
+                  <span className="font-mono text-[10px]">
+                    {Object.values(node.tokenBindings || {}).filter(Boolean).length} bound
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {(
+                    [
+                      { prop: 'fill', label: 'Fill', group: 'color' },
+                      { prop: 'strokeColor', label: 'Stroke', group: 'color' },
+                      { prop: 'textColor', label: 'Text', group: 'color' },
+                      { prop: 'radius', label: 'Radius', group: 'number' },
+                    ] as const
+                  ).map(({ prop, label, group }) => (
+                    <label key={prop} className="flex items-center justify-between gap-1 text-[10.5px]">
+                      <span className="text-[var(--velum-ink-muted)] truncate">{label}</span>
+                      <select
+                        data-testid={`frame-bind-${prop}`}
+                        value={node.tokenBindings?.[prop] || ''}
+                        onChange={(e) => {
+                          const val = e.target.value || undefined;
+                          const next = { ...(node.tokenBindings || {}) };
+                          if (val) next[prop] = val;
+                          else delete next[prop];
+                          onUpdateNode(artboard.id, node.id, { tokenBindings: next });
+                        }}
+                        className="w-24 rounded-[4px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-1 py-0.5 font-mono text-[10px]"
+                      >
+                        <option value="">Raw</option>
+                        {FRAME_BINDABLE_TOKENS.filter((t) => t.group === group).map((tok) => (
+                          <option key={tok.key} value={tok.key}>
+                            ◆ {tok.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            </div>
+
             {/* Interactive 5-State Variant Matrix */}
             <div data-testid="frame-state-matrix" className="space-y-1.5">
-              <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
+              <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                 Interactive State Matrix
               </span>
               <div className="grid grid-cols-5 gap-1">
@@ -1522,7 +1701,7 @@ export function FrameInspectorPanel({
             {/* Variants & Interactive States */}
             <div className="grid grid-cols-2 gap-2">
               <label className="block space-y-1">
-                <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Surface Variant</span>
+                <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">Surface Variant</span>
                 <select
                   aria-label="Surface variant"
                   data-testid="frame-node-variant-select"
@@ -1543,7 +1722,7 @@ export function FrameInspectorPanel({
               </label>
 
               <label className="block space-y-1">
-                <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">State Variant</span>
+                <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">State Variant</span>
                 <select
                   aria-label="State variant"
                   data-testid="frame-node-state-select"
@@ -1564,7 +1743,7 @@ export function FrameInspectorPanel({
               </label>
 
               <label className="block space-y-1">
-                <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Size Scale</span>
+                <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">Size Scale</span>
                 <select
                   aria-label="Size scale"
                   value={node.sizeVariant || 'md'}
@@ -1583,7 +1762,7 @@ export function FrameInspectorPanel({
 
               <div className="space-y-1">
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Shadow</span>
+                  <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">Shadow</span>
                   <button
                     type="button"
                     onClick={() => setShowCustomShadow((v) => !v)}
@@ -1633,7 +1812,7 @@ export function FrameInspectorPanel({
             {/* Fill, Stroke & Opacity */}
             <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Opacity</span>
+                <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">Opacity</span>
                 <span className="font-mono text-[11px] tabular-nums text-[var(--velum-ink)]">
                   {Math.round((node.opacity ?? 1) * 100)}%
                 </span>
@@ -1653,7 +1832,7 @@ export function FrameInspectorPanel({
               />
               <div className="grid grid-cols-3 gap-2 items-end">
                 <label className="block space-y-1">
-                  <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Fill</span>
+                  <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">Fill</span>
                   <input
                     type="color"
                     aria-label="Node fill color"
@@ -1669,7 +1848,7 @@ export function FrameInspectorPanel({
                   />
                 </label>
                 <label className="block space-y-1">
-                  <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Stroke</span>
+                  <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">Stroke</span>
                   <input
                     type="color"
                     aria-label="Node stroke color"
@@ -1695,7 +1874,7 @@ export function FrameInspectorPanel({
 
             {node.variant === 'pastel' && (
               <div className="space-y-1.5">
-                <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Pastel Swatches</span>
+                <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">Pastel Swatches</span>
                 <div className="flex items-center gap-2">
                   {PASTEL_SWATCHES.map((hex) => (
                     <button
@@ -1717,7 +1896,7 @@ export function FrameInspectorPanel({
 
             {/* Typography Controls */}
             <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
-              <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Typography</span>
+              <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">Typography</span>
               <div className="grid grid-cols-2 gap-2">
                 <select
                   aria-label="Font family"
@@ -1780,7 +1959,7 @@ export function FrameInspectorPanel({
             <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
               <div className="grid grid-cols-2 gap-2">
                 <label className="block space-y-1">
-                  <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">H-Constraint</span>
+                  <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">H-Constraint</span>
                   <select
                     aria-label="Horizontal constraint"
                     value={node.constraints?.horizontal || 'scale'}
@@ -1803,7 +1982,7 @@ export function FrameInspectorPanel({
 
                 <div className="space-y-1">
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Radius (px)</span>
+                    <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">Radius (px)</span>
                     <button
                       type="button"
                       data-testid="frame-individual-radii-toggle"
@@ -1857,7 +2036,7 @@ export function FrameInspectorPanel({
 
               {/* Fix Position While Scrolling */}
               <div className="space-y-1">
-                <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
+                <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                   Scroll Behavior (Play Mode)
                 </span>
                 <div className="grid grid-cols-3 gap-1">
@@ -1920,7 +2099,7 @@ export function FrameInspectorPanel({
               className="rounded-[8px] border border-[var(--velum-border)] p-2.5 space-y-2"
             >
               <div className="flex items-center justify-between">
-                <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
+                <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                   Asset Slicing Export
                 </span>
                 <span className="font-mono text-[11px] text-[var(--velum-ink-muted)] tabular-nums">
@@ -1968,7 +2147,7 @@ export function FrameInspectorPanel({
 
             {/* Code Connect Production JSX Mapping */}
             <label className="block space-y-1 pt-2 border-t border-[var(--velum-border)]">
-              <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
+              <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                 Code Connect JSX Snippet
               </span>
               <input
@@ -1987,7 +2166,7 @@ export function FrameInspectorPanel({
           <>
             {/* Artboard Inspector */}
             <label className="block space-y-1">
-              <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Screen Name</span>
+              <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">Screen Name</span>
               <input
                 type="text"
                 aria-label="Artboard screen name"
@@ -2000,7 +2179,7 @@ export function FrameInspectorPanel({
             {/* Dimensions & Orientation */}
             <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
+                <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                   Viewport &amp; Orientation
                 </span>
                 <button
@@ -2040,7 +2219,7 @@ export function FrameInspectorPanel({
               </div>
 
               <div className="flex items-center justify-between pt-1">
-                <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
+                <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                   Scrollable Artboard
                 </span>
                 <button
@@ -2066,7 +2245,7 @@ export function FrameInspectorPanel({
               className="rounded-[8px] border border-[var(--velum-border)] p-2.5 space-y-2"
             >
               <div className="flex items-center justify-between">
-                <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
+                <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                   Asset Slicing Export
                 </span>
                 <span className="font-mono text-[11px] text-[var(--velum-ink-muted)] tabular-nums">
@@ -2117,7 +2296,7 @@ export function FrameInspectorPanel({
 
             {/* 2D Flexbox & CSS Grid Auto-Layout Engine */}
             <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
-              <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
+              <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                 2D Layout Engine (Flexbox &amp; CSS Grid)
               </span>
               <div className="grid grid-cols-2 gap-1.5">
@@ -2187,7 +2366,7 @@ export function FrameInspectorPanel({
 
             {/* Responsive Reflow */}
             <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
-              <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
+              <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                 Responsive Reflow (Create Breakpoint Copy)
               </span>
               <div className="grid grid-cols-3 gap-1.5">
@@ -2207,7 +2386,7 @@ export function FrameInspectorPanel({
 
             {/* AI UX Copy & Localization Stress-Test */}
             <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
-              <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
+              <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                 AI UX Copy &amp; Localization Test
               </span>
               <div className="grid grid-cols-2 gap-1.5">

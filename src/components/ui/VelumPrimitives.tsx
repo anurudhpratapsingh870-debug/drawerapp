@@ -24,24 +24,24 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
     'bg-[var(--velum-accent-brand)] hover:bg-[var(--velum-accent-brand-hover)] text-[var(--velum-on-accent-brand)] border border-transparent t-raise',
   secondary:
-    'bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] border border-[var(--velum-border-strong)] t-raise',
+    'bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] border border-[var(--velum-border)] t-raise',
   magenta:
     'bg-[#c81e68] hover:bg-[#ad1457] text-[#ffffff] border border-transparent t-raise',
   inverse:
-    'bg-[#ffffff] hover:bg-[#f7f7f5] text-[#000000] border border-transparent t-raise',
+    'bg-[#ffffff] hover:bg-[var(--velum-surface-muted)] text-[#181a1f] border border-transparent t-raise',
   subtle:
-    'bg-[#f7f7f5] hover:bg-[#f1f1f1] text-[#000000] border border-[#e6e6e6] dark:bg-[#1b1b1f] dark:hover:bg-[#252529] dark:text-[#ffffff] dark:border-[#27272a] t-raise',
+    'bg-[var(--velum-surface-muted)]/75 hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] border border-[var(--velum-border)] t-raise',
   ghost:
-    'bg-transparent hover:bg-[#f7f7f5] text-[#000000] border border-transparent dark:hover:bg-[#1e1e22] dark:text-[#ffffff]',
+    'bg-transparent hover:bg-[var(--velum-surface-muted)]/80 text-[var(--velum-ink)] border border-transparent',
   danger:
-    'bg-[#dc2626]/10 hover:bg-[#dc2626]/16 text-[#dc2626] dark:text-[#f87171] border border-[#dc2626]/30 t-raise',
+    'bg-[#dc2626]/10 hover:bg-[#dc2626]/16 text-[#dc2626] dark:text-[#f87171] border border-[#dc2626]/25 t-raise',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  xs: 'h-7 px-2.5 text-[11.5px] font-medium tracking-[-0.01em] rounded-[6px] gap-1.5',
-  sm: 'h-8 px-3 text-[12px] font-medium tracking-[-0.01em] rounded-[6px] gap-1.5',
-  md: 'h-9 px-3.5 text-[13px] font-medium tracking-[-0.01em] rounded-[6px] gap-2',
-  lg: 'min-h-[40px] px-4 py-2 text-[14px] font-medium tracking-[-0.01em] rounded-[8px] gap-2',
+  xs: 'h-7 px-3 text-[11.5px] font-medium tracking-[-0.01em] rounded-full gap-1.5',
+  sm: 'h-8 px-3.5 text-[12px] font-medium tracking-[-0.01em] rounded-full gap-1.5',
+  md: 'h-9 px-4 text-[13px] font-medium tracking-[-0.01em] rounded-full gap-2',
+  lg: 'min-h-[42px] px-5 py-2 text-[14px] font-medium tracking-[-0.01em] rounded-full gap-2',
 };
 
 export function VelumButton({
@@ -90,7 +90,7 @@ export function VelumIconButton({
   onClick,
   ...props
 }: VelumIconButtonProps) {
-  const dims = size === 'sm' ? 'w-7 h-7 rounded-[6px]' : 'w-8 h-8 rounded-[6px]';
+  const dims = size === 'sm' ? 'w-7 h-7 rounded-[10px]' : 'w-8 h-8 rounded-[11px]';
   const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
     if (sound !== false) {
       playTactileSound(sound);
@@ -103,7 +103,7 @@ export function VelumIconButton({
       type={type}
       onClick={handleClick}
       data-active={active ? 'true' : 'false'}
-      className={`velum-instrument-btn inline-flex items-center justify-center shrink-0 border border-transparent transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)] disabled:opacity-35 disabled:pointer-events-none cursor-pointer ${dims} ${
+      className={`velum-instrument-btn inline-flex items-center justify-center shrink-0 border border-transparent transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)] disabled:opacity-35 disabled:pointer-events-none cursor-pointer ${dims} ${
         inverse
           ? 'bg-white/16 hover:bg-white/24 text-white'
           : active
@@ -133,7 +133,7 @@ export function VelumThemeToggle({
       }}
       aria-label={theme === 'dark' ? 'Switch to Light theme' : 'Switch to Dark theme'}
       title={theme === 'dark' ? 'Switch to Light theme' : 'Switch to Dark theme'}
-      className={`t-raise inline-flex items-center justify-center w-8 h-8 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] transition-[background-color,color,transform] duration-150 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#000000]/25 dark:focus-visible:ring-white/30 cursor-pointer shrink-0 ${className}`}
+      className={`t-raise inline-flex items-center justify-center w-8 h-8 rounded-full border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] transition-[background-color,color,transform] duration-150 active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)] cursor-pointer shrink-0 ${className}`}
     >
       {theme === 'dark' ? <IconSun size={15} /> : <IconMoon size={15} />}
     </button>
@@ -162,7 +162,7 @@ export function CalqueSoundToggle({
       onClick={toggleMuted}
       className={`t-raise inline-flex items-center justify-center ${
         compact ? 'w-7 h-7' : 'w-8 h-8'
-      } rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)] ${className}`}
+      } rounded-full border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)] ${className}`}
     >
       <svg
         width="15"
@@ -261,7 +261,7 @@ export function CalqueCheckbox({
         playTactileSound('click');
         onChange(!checked);
       }}
-      className={`inline-flex items-center gap-2 text-left cursor-pointer disabled:opacity-45 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)] rounded-[6px] ${className}`}
+      className={`inline-flex items-center gap-2 text-left cursor-pointer disabled:opacity-45 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)] rounded-full ${className}`}
     >
       <span className="oc-check-box shrink-0" data-checked={checked ? 'true' : 'false'} aria-hidden="true">
         <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
@@ -468,23 +468,23 @@ export function CalqueGlidingTabs<T extends string>({
 
   const defaultButtonSizeClass =
     size === 'xs'
-      ? 'h-6.5 px-2 text-[11.5px] rounded-[5px] gap-1'
+      ? 'h-6.5 px-2.5 text-[11.5px] rounded-full gap-1'
       : size === 'md'
-      ? 'h-8 px-3 text-[13px] rounded-[7px] gap-1.5'
-      : 'h-7 px-2.5 text-[12px] rounded-[6px] gap-1.5';
+      ? 'h-8 px-3.5 text-[13px] rounded-full gap-1.5'
+      : 'h-7 px-3 text-[12px] rounded-full gap-1.5';
 
   return (
     <div
       ref={navRef}
       role="tablist"
       aria-label={ariaLabel}
-      className={`oc-sliding-tabs inline-flex items-center gap-0.5 p-1 rounded-[10px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)] ${className}`}
+      className={`oc-sliding-tabs inline-flex items-center gap-0.5 p-1 rounded-full bg-[var(--velum-segment-track)] border border-[var(--velum-border)] ${className}`}
     >
       {indicator.visible && (
         <span
           aria-hidden="true"
           data-slot="tabs-indicator"
-          className={indicatorClassName}
+          className={`!rounded-full ${indicatorClassName}`}
           style={{
             width: `${indicator.width}px`,
             height: `${indicator.height}px`,
@@ -515,7 +515,7 @@ export function CalqueGlidingTabs<T extends string>({
               active
                 ? 'text-[var(--velum-segment-active-ink)] font-semibold'
                 : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] font-medium'
-            } ${!indicator.visible && active ? 'bg-[var(--velum-segment-active)] rounded-[6px]' : ''} ${buttonClassName}`}
+            } ${!indicator.visible && active ? 'bg-[var(--velum-segment-active)] rounded-full' : ''} ${buttonClassName}`}
           >
             {item.label}
           </button>
@@ -527,7 +527,7 @@ export function CalqueGlidingTabs<T extends string>({
 
 export function VelumKbd({ children }: { children: React.ReactNode }) {
   return (
-    <kbd className="inline-flex items-center justify-center min-w-[20px] h-[18px] px-1.5 text-[11px] font-mono-tabular font-medium rounded-[6px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#27272a] text-[#000000] dark:text-[#ffffff] leading-none">
+    <kbd className="inline-flex items-center justify-center min-w-[20px] h-[18px] px-1.5 text-[11px] font-mono-tabular font-medium rounded-full bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[var(--velum-ink-secondary)] leading-none">
       {children}
     </kbd>
   );
@@ -563,11 +563,11 @@ export function getVelumPaperClass(surface: VelumPaperSurface): string {
 export type VelumPlateVariant = 'satin' | 'chamfer' | 'layered' | 'asymmetric' | 'obsidian';
 
 const PLATE_VARIANT_CLASSES: Record<VelumPlateVariant, string> = {
-  satin: 'rounded-[12px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#27272a] overflow-hidden',
-  chamfer: 'rounded-[12px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#27272a] overflow-hidden relative',
-  layered: 'rounded-[12px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#27272a] overflow-hidden',
-  asymmetric: 'rounded-[12px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#27272a] overflow-hidden',
-  obsidian: 'rounded-[12px] bg-[#1f1d3d] text-[#ffffff] border border-white/10 overflow-hidden',
+  satin: 'rounded-[18px] bg-[var(--velum-surface)] border border-[var(--velum-border)] overflow-hidden',
+  chamfer: 'rounded-[18px] bg-[var(--velum-surface)] border border-[var(--velum-border)] overflow-hidden relative',
+  layered: 'rounded-[18px] bg-[var(--velum-surface)] border border-[var(--velum-border)] overflow-hidden',
+  asymmetric: 'rounded-[18px] bg-[var(--velum-surface)] border border-[var(--velum-border)] overflow-hidden',
+  obsidian: 'rounded-[18px] bg-[#1f1d3d] text-[#ffffff] border border-white/10 overflow-hidden',
 };
 
 interface VelumDraftingPlateProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -598,7 +598,7 @@ export function VelumDraftingPlate({
   return (
     <div
       className={`${baseClass} ${
-        interactive ? 'transition-[border-color,transform] duration-150 hover:border-[#000000] dark:hover:border-white/50' : ''
+        interactive ? 'transition-[border-color,box-shadow,transform] duration-150 hover:border-[var(--velum-border-strong)] hover:shadow-[var(--velum-shadow-md)]' : ''
       } ${className}`}
       {...rest}
     >
@@ -607,7 +607,7 @@ export function VelumDraftingPlate({
           className={
             isObsidian
               ? 'flex items-center justify-between gap-3 px-5 py-3 border-b border-white/12 bg-white/[0.04] font-mono text-[11px] tracking-[0.06em] uppercase text-white/80'
-              : 'flex items-center justify-between gap-3 px-5 py-3 border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px] tracking-[0.06em] uppercase text-[#000000] dark:text-[#ffffff]'
+              : 'flex items-center justify-between gap-3 px-5 py-3 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 font-mono text-[11px] tracking-[0.06em] uppercase text-[var(--velum-ink)]'
           }
         >
           <div className="flex items-center gap-2 min-w-0">
@@ -769,7 +769,7 @@ export function VelumPaperSwitcher({
   return (
     <div
       ref={railRef}
-      className="velum-instrument-rail oc-sliding-tabs inline-flex items-center p-0.5 gap-0.5 shrink-0"
+      className="velum-instrument-rail oc-sliding-tabs inline-flex items-center p-1 gap-0.5 rounded-full shrink-0"
       role="group"
       aria-label="Drafting paper surface"
     >
@@ -777,7 +777,7 @@ export function VelumPaperSwitcher({
         <span
           aria-hidden="true"
           data-slot="tabs-indicator"
-          className="!rounded-[4px]"
+          className="!rounded-full"
           style={{
             width: `${indicator.width}px`,
             height: `${indicator.height}px`,
@@ -801,8 +801,8 @@ export function VelumPaperSwitcher({
             }}
             title={opt.label}
             aria-label={`Paper surface: ${opt.label}`}
-            className={`velum-instrument-btn relative z-[1] inline-flex items-center gap-1.5 rounded-[4px] font-mono-tabular uppercase tracking-wider cursor-pointer whitespace-nowrap transition-colors duration-150 ${
-              compact ? 'h-7 px-2 text-[11px]' : 'h-7 px-2.5 text-[11px]'
+            className={`velum-instrument-btn relative z-[1] inline-flex items-center gap-1.5 rounded-full font-mono-tabular uppercase tracking-wider cursor-pointer whitespace-nowrap transition-colors duration-150 ${
+              compact ? 'h-7 px-2.5 text-[11px]' : 'h-7 px-3 text-[11px]'
             } ${
               isActive
                 ? 'font-semibold text-[var(--velum-accent)]'
@@ -811,7 +811,7 @@ export function VelumPaperSwitcher({
           >
             <span
               aria-hidden="true"
-              className={`w-3 h-3 rounded-[2px] border border-[var(--velum-ink-frame)]/50 shrink-0 ${getVelumPaperClass(
+              className={`w-3 h-3 rounded-full border border-[var(--velum-border-strong)] shrink-0 ${getVelumPaperClass(
                 opt.id
               )}`}
             />

@@ -7,6 +7,7 @@ import {
   resolveNodeEffectiveColors,
   sanitizeCustomFrameHtml,
 } from '../../utils/frameEngine';
+import { resolveNodeWithTokenBindings } from '../../utils/frameStudioPro';
 
 interface FrameNodeRendererProps {
   node: FrameNode;
@@ -15,6 +16,7 @@ interface FrameNodeRendererProps {
   hasEdge?: boolean;
   showHotspot?: boolean;
   runtimeVars?: Record<string, string | number | boolean>;
+  children?: React.ReactNode;
   onInputVarChange?: (varKey: string, value: string) => void;
   onInteractiveClick?: () => void;
   onInteractiveHover?: () => void;
@@ -35,12 +37,13 @@ const FONT_WEIGHT_NUM: Record<NonNullable<FrameNode['fontWeight']>, number> = {
 };
 
 export function FrameNodeRenderer({
-  node,
+  node: rawNode,
   tokens,
   interactive = false,
   hasEdge = false,
   showHotspot = false,
   runtimeVars,
+  children,
   onInputVarChange,
   onInteractiveClick,
   onInteractiveHover,
@@ -48,6 +51,7 @@ export function FrameNodeRenderer({
   const [liveHovered, setLiveHovered] = useState(false);
   const [livePressed, setLivePressed] = useState(false);
 
+  const node = resolveNodeWithTokenBindings(rawNode, tokens);
   const palette = resolveActiveTokenPalette(tokens);
   const { fgHex: fg, bgHex: bg } = resolveNodeEffectiveColors(node, tokens);
   const displayLabel = runtimeVars ? interpolateFrameVariables(node.label, runtimeVars) : node.label;
@@ -445,6 +449,25 @@ export function FrameNodeRenderer({
         );
       }
 
+      case 'container':
+        return (
+          <div className="relative w-full h-full">
+            {children ? (
+              children
+            ) : (
+              <div
+                className="w-full h-full flex flex-col items-center justify-center p-3 text-center gap-1 border border-dashed rounded-[inherit]"
+                style={{ borderColor: borderCol, color: subFg }}
+              >
+                <span className="text-[11px] font-medium truncate max-w-full">{displayLabel}</span>
+                <span className="font-mono text-[10px] opacity-75">
+                  {node.layoutMode || 'auto-vertical'} · empty frame
+                </span>
+              </div>
+            )}
+          </div>
+        );
+
       case 'modal':
       case 'card':
       default:
@@ -453,10 +476,10 @@ export function FrameNodeRenderer({
             <div className="space-y-1">
               {node.type === 'modal' && (
                 <div
-                  className="font-mono text-[11px] uppercase tracking-[0.06em]"
+                  className="text-[10.5px] font-medium"
                   style={{ color: subFg }}
                 >
-                  Modal Dialog
+                  Modal dialog
                 </div>
               )}
               <div
@@ -546,7 +569,7 @@ export function FrameNodeRenderer({
     transform: effectiveState === 'pressed' ? 'scale(0.985)' : undefined,
     boxShadow:
       showHotspot && hasEdge && !isDisabled
-        ? '0 0 0 2px #2563eb, 0 0 0 4px rgba(37, 99, 235, 0.22)'
+        ? '0 0 0 2px var(--velum-accent-brand, #3957a6), 0 0 0 4px rgba(57, 87, 166, 0.22)'
         : customShadowCss,
     filter: stateFilter,
   };

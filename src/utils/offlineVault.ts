@@ -85,11 +85,31 @@ export function hashBlobContent(input: string): string {
   return `${p1}${p2}_${input.length.toString(36)}`;
 }
 
+/**
+ * Filters out null/undefined/malformed elements lacking a valid string id or type
+ * so persisted, synced, or imported scenes never crash canvas rendering.
+ */
+export function sanitizeSceneElements(raw: unknown): ExcalidrawElement[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(
+    (el): el is ExcalidrawElement =>
+      Boolean(
+        el &&
+          typeof el === 'object' &&
+          !Array.isArray(el) &&
+          typeof (el as ExcalidrawElement).id === 'string' &&
+          (el as ExcalidrawElement).id.trim().length > 0 &&
+          typeof (el as ExcalidrawElement).type === 'string' &&
+          (el as ExcalidrawElement).type.trim().length > 0
+      )
+  );
+}
+
 function dehydrateElements(
   elements: ExcalidrawElement[],
   blobs: Record<string, string>
 ): ExcalidrawElement[] {
-  return elements.map((el) => {
+  return sanitizeSceneElements(elements).map((el) => {
     if (
       el.imageDataUrl &&
       el.imageDataUrl.startsWith('data:') &&
@@ -110,7 +130,7 @@ function hydrateElements(
   elements: ExcalidrawElement[],
   blobs: Record<string, string>
 ): ExcalidrawElement[] {
-  return elements.map((el) => {
+  return sanitizeSceneElements(elements).map((el) => {
     if (el.imageDataUrl && el.imageDataUrl.startsWith(BLOB_URI_PREFIX)) {
       const hash = el.imageDataUrl.slice(BLOB_URI_PREFIX.length);
       const dataUrl = blobs[hash];
@@ -210,7 +230,17 @@ export function validateAndQuarantineScenes(rawScenes: unknown[]): {
       isFavorite: Boolean(s.isFavorite),
       author: typeof s.author === 'string' ? s.author : 'You',
       collaboratorsCount: typeof s.collaboratorsCount === 'number' ? s.collaboratorsCount : 1,
-      elements: s.elements.filter((el): el is ExcalidrawElement => Boolean(el && typeof el === 'object' && typeof el.id === 'string')),
+      elements: sanitizeSceneElements(s.elements),
+      ...(Array.isArray(s.pages)
+        ? {
+            pages: s.pages
+              .filter((p) => Boolean(p && typeof p === 'object' && typeof p.id === 'string'))
+              .map((p) => ({
+                ...p,
+                elements: sanitizeSceneElements(p.elements),
+              })),
+          }
+        : {}),
       comments: Array.isArray(s.comments) ? s.comments : [],
       appState: {
         ...s.appState,

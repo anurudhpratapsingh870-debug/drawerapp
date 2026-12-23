@@ -95,7 +95,7 @@ export function FlowAiCommandBar({
   return (
     <div
       data-testid="flow-ai-command-bar"
-      className="absolute bottom-14 left-1/2 -translate-x-1/2 z-30 w-[min(680px,calc(100%-24px))] pointer-events-auto flex flex-col gap-2"
+      className="absolute bottom-[54px] left-1/2 -translate-x-1/2 z-30 w-[min(680px,calc(100%-24px))] pointer-events-auto flex flex-col gap-2"
     >
       {/* Error Banner */}
       {error && (
@@ -119,7 +119,7 @@ export function FlowAiCommandBar({
       {pendingPatch && (
         <div
           data-testid="flow-ai-patch-preview"
-          className="rounded-[10px] border border-[var(--velum-accent-brand)]/45 bg-[var(--velum-surface)] px-3.5 py-2.5 shadow-[var(--shadow-l3)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 velum-animate-in"
+          className="rounded-[8px] border border-[var(--velum-accent-brand)]/40 bg-[var(--velum-surface)] px-3.5 py-2.5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 velum-animate-in"
         >
           <div className="min-w-0 space-y-0.5">
             <div className="flex items-center gap-2 text-[12px] font-semibold text-[var(--velum-ink)]">
@@ -153,7 +153,7 @@ export function FlowAiCommandBar({
       )}
 
       {/* Prompt Input + Autopilot Quick Chips */}
-      <div className="rounded-[10px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)]/95 backdrop-blur-md shadow-[var(--shadow-l3)] px-2.5 py-1.5">
+      <div className="rounded-[8px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)]/95 backdrop-blur-md shadow-sm px-2.5 py-1.5">
         <form onSubmit={handleSubmit} className="flex items-center gap-2">
           <IconSpark
             size={14}
@@ -178,7 +178,7 @@ export function FlowAiCommandBar({
             type="button"
             data-testid="flow-ai-chips-toggle"
             onClick={() => setExpanded((v) => !v)}
-            className="hidden sm:inline-flex text-[11px] font-mono text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] px-1.5 py-0.5 rounded-[5px] hover:bg-[var(--velum-surface-muted)] cursor-pointer shrink-0"
+            className="hidden sm:inline-flex text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] px-1.5 py-0.5 rounded-[5px] hover:bg-[var(--velum-surface-muted)] cursor-pointer shrink-0 whitespace-nowrap"
           >
             {expanded ? 'Hide' : 'Autopilot'}
           </button>

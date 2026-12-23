@@ -106,7 +106,7 @@ export function ArchitectFilterBar({
     <div
       data-testid="architect-map-filter-bar"
       onPointerDown={(e) => e.stopPropagation()}
-      className="pointer-events-auto mx-auto max-w-[min(920px,calc(100%-24px))] rounded-[10px] bg-[var(--velum-surface)]/95 backdrop-blur-md border border-[var(--velum-border-strong)] shadow-[var(--shadow-l2)] px-3 py-2 flex flex-wrap items-center gap-2 text-[11.5px]"
+      className="oc-floating-paper pointer-events-auto mx-auto max-w-[min(920px,calc(100%-24px))] !rounded-full px-3.5 py-2 flex flex-wrap items-center gap-2 text-[11.5px]"
     >
       <div className="flex items-center gap-1.5 font-semibold text-[var(--velum-ink)] shrink-0">
         <IconFilter className="w-3.5 h-3.5 text-[var(--velum-accent-ink)]" />
@@ -128,7 +128,7 @@ export function ArchitectFilterBar({
               type="button"
               data-testid={`map-filter-kind-${kind.toLowerCase().replace(/\s+/g, '-')}`}
               onClick={() => toggleKind(kind)}
-              className={`h-6 px-2 rounded-[6px] border text-[11px] font-medium cursor-pointer transition-colors ${
+              className={`h-6 px-2.5 rounded-full border text-[11px] font-medium cursor-pointer transition-colors ${
                 active
                   ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] font-semibold'
                   : 'border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
@@ -152,7 +152,7 @@ export function ArchitectFilterBar({
               type="button"
               data-testid={`map-filter-tier-${tier.toLowerCase().replace(/\s+/g, '-')}`}
               onClick={() => toggleTier(tier)}
-              className={`h-6 px-2.5 rounded-[6px] border text-[11px] font-medium cursor-pointer transition-colors ${
+              className={`h-6 px-2.5 rounded-full border text-[11px] font-medium cursor-pointer transition-colors ${
                 active
                   ? 'border-[var(--velum-accent)] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] font-semibold'
                   : 'border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
@@ -175,7 +175,7 @@ export function ArchitectFilterBar({
                   key={owner}
                   type="button"
                   onClick={() => toggleOwner(owner)}
-                  className={`h-6 px-2.5 rounded-[6px] border text-[11px] font-medium cursor-pointer transition-colors ${
+                  className={`h-6 px-2.5 rounded-full border text-[11px] font-medium cursor-pointer transition-colors ${
                     active
                       ? 'border-[var(--velum-accent)] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] font-semibold'
                       : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
@@ -201,7 +201,7 @@ export function ArchitectFilterBar({
                   type="button"
                   data-testid={`map-filter-tag-${entry.tag}`}
                   onClick={() => toggleTag(entry.tag)}
-                  className={`h-6 px-2.5 rounded-[6px] border font-mono text-[11px] font-medium cursor-pointer transition-colors ${
+                  className={`h-6 px-2.5 rounded-full border font-mono text-[11px] font-medium cursor-pointer transition-colors ${
                     active
                       ? 'border-[var(--velum-accent)] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] font-semibold'
                       : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
@@ -221,7 +221,7 @@ export function ArchitectFilterBar({
             type="button"
             data-testid="map-filter-clear-btn"
             onClick={() => onChangeFilters(EMPTY_MAP_FILTERS)}
-            className="h-6 px-2 rounded-[6px] text-[11px] font-semibold text-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)] cursor-pointer"
+            className="h-6 px-2.5 rounded-full text-[11px] font-semibold text-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)] cursor-pointer"
           >
             Clear
           </button>
@@ -230,7 +230,7 @@ export function ArchitectFilterBar({
           type="button"
           aria-label="Close Map Filters"
           onClick={onClose}
-          className="w-6 h-6 rounded-[6px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+          className="w-6 h-6 rounded-full flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
         >
           <IconClose className="w-3.5 h-3.5" />
         </button>
@@ -273,11 +273,11 @@ export function ArchitectFlowPlayerBar({
     <div
       data-testid="architect-flow-player-bar"
       onPointerDown={(e) => e.stopPropagation()}
-      className="pointer-events-auto mx-auto max-w-[min(780px,calc(100%-24px))] rounded-[8px] bg-[var(--velum-surface)]/95 backdrop-blur-md border border-[var(--velum-accent)]/45 shadow-[0_4px_16px_rgba(0,0,0,0.06)] px-3.5 py-2.5 space-y-2"
+      className="oc-floating-paper pointer-events-auto mx-auto max-w-[min(780px,calc(100%-24px))] !rounded-[20px] px-4 py-2.5 space-y-2"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="w-6 h-6 rounded-[6px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] flex items-center justify-center shrink-0">
+          <span className="w-6 h-6 rounded-full bg-[var(--velum-accent)] text-[var(--velum-on-accent)] flex items-center justify-center shrink-0">
             <IconPlay className="w-3 h-3" />
           </span>
           {flows.length > 0 ? (
@@ -288,7 +288,7 @@ export function ArchitectFlowPlayerBar({
                 onSelectFlow(e.target.value);
                 onStepChange(0);
               }}
-              className="h-7 px-2 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[12px] font-semibold text-[var(--velum-ink)] focus:outline-none"
+              className="h-7 px-2.5 rounded-full bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[12px] font-semibold text-[var(--velum-ink)] focus:outline-none"
             >
               {flows.map((f) => (
                 <option key={f.id} value={f.id}>
@@ -308,7 +308,7 @@ export function ArchitectFlowPlayerBar({
             type="button"
             data-testid="architect-flow-autogen-btn"
             onClick={onAutoGenerateFlow}
-            className="h-7 px-2.5 rounded-[6px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[11px] font-semibold text-[var(--velum-ink)] inline-flex items-center gap-1 cursor-pointer"
+            className="h-7 px-3 rounded-full border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[11px] font-semibold text-[var(--velum-ink)] inline-flex items-center gap-1 cursor-pointer"
           >
             <IconSpark className="w-3 h-3 text-[var(--velum-accent)]" />
             <span>Auto-Trace Flow</span>
@@ -322,7 +322,7 @@ export function ArchitectFlowPlayerBar({
                 disabled={activeStepIndex <= 0}
                 onClick={() => onStepChange(Math.max(0, activeStepIndex - 1))}
                 aria-label="Previous flow step"
-                className="w-7 h-7 rounded-[6px] border border-[var(--velum-border)] flex items-center justify-center text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] disabled:opacity-35 cursor-pointer"
+                className="w-7 h-7 rounded-full border border-[var(--velum-border)] flex items-center justify-center text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] disabled:opacity-35 cursor-pointer"
               >
                 <IconChevronLeft className="w-3.5 h-3.5" />
               </button>
@@ -330,7 +330,7 @@ export function ArchitectFlowPlayerBar({
                 type="button"
                 data-testid="architect-flow-play-toggle"
                 onClick={onToggleAutoPlay}
-                className="h-7 px-2.5 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11.5px] font-semibold cursor-pointer"
+                className="h-7 px-3 rounded-full bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11.5px] font-semibold cursor-pointer"
               >
                 {isAutoPlaying ? 'Pause' : 'Auto-Play'}
               </button>
@@ -340,7 +340,7 @@ export function ArchitectFlowPlayerBar({
                 disabled={activeStepIndex >= totalSteps - 1}
                 onClick={() => onStepChange(Math.min(totalSteps - 1, activeStepIndex + 1))}
                 aria-label="Next flow step"
-                className="w-7 h-7 rounded-[6px] border border-[var(--velum-border)] flex items-center justify-center text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] disabled:opacity-35 cursor-pointer"
+                className="w-7 h-7 rounded-full border border-[var(--velum-border)] flex items-center justify-center text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] disabled:opacity-35 cursor-pointer"
               >
                 <IconChevronRight className="w-3.5 h-3.5" />
               </button>
@@ -352,7 +352,7 @@ export function ArchitectFlowPlayerBar({
             data-testid="architect-flow-close-btn"
             aria-label="Exit Flow Walkthrough"
             onClick={onClose}
-            className="w-7 h-7 rounded-[6px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+            className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
           >
             <IconClose className="w-3.5 h-3.5" />
           </button>
@@ -446,7 +446,7 @@ export function ArchitectRecordDrawer({
       data-testid="architect-record-drawer"
       onPointerDown={(e) => e.stopPropagation()}
       style={{ right: `${16 + rightOffsetPx}px` }}
-      className="fixed top-[92px] z-40 w-[330px] max-h-[calc(100vh-112px)] rounded-[16px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] shadow-[0_12px_32px_rgba(0,0,0,0.18)] flex flex-col overflow-hidden"
+      className="oc-floating-paper fixed top-[92px] z-40 w-[332px] max-h-[calc(100vh-112px)] !rounded-[20px] flex flex-col overflow-hidden"
     >
       <div className="px-4 py-3 border-b border-[var(--velum-border)] flex items-start justify-between gap-2">
         <div className="min-w-0">
@@ -461,7 +461,7 @@ export function ArchitectRecordDrawer({
           type="button"
           aria-label="Close Record Drawer"
           onClick={onClose}
-          className="w-7 h-7 rounded-[6px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] cursor-pointer shrink-0"
+          className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] cursor-pointer shrink-0"
         >
           <IconClose className="w-4 h-4" />
         </button>
@@ -473,7 +473,7 @@ export function ArchitectRecordDrawer({
             type="button"
             data-testid="record-drilldown-view-btn"
             onClick={() => onDrillDownPage(linkedPage.id)}
-            className="w-full h-9 px-3 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[12px] font-semibold flex items-center justify-between cursor-pointer transition-colors"
+            className="w-full h-9 px-3.5 rounded-full bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[12px] font-semibold flex items-center justify-between cursor-pointer transition-colors"
           >
             <span>Drill Into View: {linkedPage.name}</span>
             <IconArrowRight size={14} />
@@ -481,25 +481,25 @@ export function ArchitectRecordDrawer({
         )}
 
         <div className="grid grid-cols-2 gap-2.5">
-          <div className="p-2.5 rounded-[8px] bg-[var(--velum-surface-muted)]/60 border border-[var(--velum-border)]">
+          <div className="p-2.5 rounded-[12px] bg-[var(--velum-surface-muted)]/60 border border-[var(--velum-border)]">
             <div className="text-[11px] uppercase tracking-wider text-[var(--velum-ink-muted)]">Technology</div>
             <div className="font-mono text-[11.5px] font-semibold text-[var(--velum-ink)] mt-0.5 break-words whitespace-normal">
               {record?.technology || '—'}
             </div>
           </div>
-          <div className="p-2.5 rounded-[8px] bg-[var(--velum-surface-muted)]/60 border border-[var(--velum-border)]">
+          <div className="p-2.5 rounded-[12px] bg-[var(--velum-surface-muted)]/60 border border-[var(--velum-border)]">
             <div className="text-[11px] uppercase tracking-wider text-[var(--velum-ink-muted)]">Owner Team</div>
             <div className="text-[11.5px] font-semibold text-[var(--velum-ink)] mt-0.5 break-words whitespace-normal">
               {record?.owner || 'Platform Team'}
             </div>
           </div>
-          <div className="p-2.5 rounded-[8px] bg-[var(--velum-surface-muted)]/60 border border-[var(--velum-border)]">
+          <div className="p-2.5 rounded-[12px] bg-[var(--velum-surface-muted)]/60 border border-[var(--velum-border)]">
             <div className="text-[11px] uppercase tracking-wider text-[var(--velum-ink-muted)]">Criticality</div>
             <div className="text-[11.5px] font-semibold text-[var(--velum-ink)] mt-0.5">
               {record?.criticality || 'Tier 2'}
             </div>
           </div>
-          <div className="p-2.5 rounded-[8px] bg-[var(--velum-surface-muted)]/60 border border-[var(--velum-border)]">
+          <div className="p-2.5 rounded-[12px] bg-[var(--velum-surface-muted)]/60 border border-[var(--velum-border)]">
             <div className="text-[11px] uppercase tracking-wider text-[var(--velum-ink-muted)]">SLA / Status</div>
             <div className="font-mono text-[11.5px] font-semibold text-[var(--velum-ink)] mt-0.5 break-words whitespace-normal">
               {record?.slaMetric || '—'} · {record?.status || 'production'}
@@ -512,7 +512,7 @@ export function ArchitectRecordDrawer({
             {element.adrIds?.map((adrId) => (
               <span
                 key={adrId}
-                className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-mono text-[11px] font-semibold"
+                className="px-2 py-0.5 rounded-full bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-mono text-[11px] font-semibold"
               >
                 {adrId}
               </span>
@@ -520,7 +520,7 @@ export function ArchitectRecordDrawer({
             {element.tags?.map((tag) => (
               <span
                 key={tag}
-                className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] font-mono text-[11px]"
+                className="px-2 py-0.5 rounded-full bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] font-mono text-[11px]"
               >
                 #{tag}
               </span>
@@ -541,7 +541,7 @@ export function ArchitectRecordDrawer({
                   key={item.edgeId}
                   type="button"
                   onClick={() => item.peer && onFocusElement(item.peer.elementId)}
-                  className="w-full px-2.5 py-1.5 rounded-[8px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between text-left cursor-pointer"
+                  className="w-full px-3 py-2 rounded-[12px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between text-left cursor-pointer"
                 >
                   <span className="font-medium text-[var(--velum-ink)] truncate">
                     {item.peer?.name || 'Upstream'}
@@ -568,7 +568,7 @@ export function ArchitectRecordDrawer({
                   key={item.edgeId}
                   type="button"
                   onClick={() => item.peer && onFocusElement(item.peer.elementId)}
-                  className="w-full px-2.5 py-1.5 rounded-[8px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between text-left cursor-pointer"
+                  className="w-full px-3 py-2 rounded-[12px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between text-left cursor-pointer"
                 >
                   <span className="font-medium text-[var(--velum-ink)] truncate">
                     {item.peer?.name || 'Downstream'}
@@ -657,7 +657,7 @@ export function ArchitectVerifyDrawer({
       data-testid="architect-verify-drawer"
       onPointerDown={(e) => e.stopPropagation()}
       style={{ right: `${16 + rightOffsetPx}px` }}
-      className="fixed top-[84px] z-40 w-[336px] max-h-[calc(100vh-176px)] rounded-[10px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] shadow-[var(--shadow-l3)] flex flex-col overflow-hidden"
+      className="oc-floating-paper fixed top-[84px] z-40 w-[338px] max-h-[calc(100vh-176px)] !rounded-[20px] flex flex-col overflow-hidden"
     >
       <div className="px-4 py-3 border-b border-[var(--velum-border)] flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
@@ -678,7 +678,7 @@ export function ArchitectVerifyDrawer({
               data-testid="verify-autofix-btn"
               title="Automatically label connectors, add VPC isolation, owner/SLA specs & legend"
               onClick={onAutoFixIssues}
-              className="h-7 px-2 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors"
+              className="h-7 px-2.5 rounded-full bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors"
             >
               <span>Auto-Fix</span>
             </button>
@@ -688,7 +688,7 @@ export function ArchitectVerifyDrawer({
             data-testid="verify-rerun-btn"
             title="Re-run verification checks"
             onClick={() => setRunCounter((c) => c + 1)}
-            className="h-7 px-2 rounded-[6px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
+            className="h-7 px-2.5 rounded-full border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
           >
             <IconRefresh className="w-3 h-3" />
             <span>Re-run</span>
@@ -697,7 +697,7 @@ export function ArchitectVerifyDrawer({
             type="button"
             aria-label="Close Verification Report"
             onClick={onClose}
-            className="w-7 h-7 rounded-[6px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+            className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
           >
             <IconClose className="w-4 h-4" />
           </button>
@@ -735,13 +735,13 @@ export function ArchitectVerifyDrawer({
             placeholder="Rule title (e.g. Enforce mTLS on ingress)"
             value={newRuleTitle}
             onChange={(e) => setNewRuleTitle(e.target.value)}
-            className="w-full h-7.5 px-2.5 rounded-[6px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+            className="w-full h-8 px-2.5 rounded-[10px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
           />
           <div className="grid grid-cols-2 gap-1.5">
             <select
               value={newRuleKind}
               onChange={(e) => setNewRuleKind(e.target.value as ArchitectCustomRule['kind'])}
-              className="h-7 px-2 rounded-[6px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[var(--velum-ink)]"
+              className="h-7.5 px-2 rounded-[10px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[var(--velum-ink)]"
             >
               <option value="require_keyword">Require Keyword</option>
               <option value="forbid_keyword">Forbid Keyword</option>
@@ -752,7 +752,7 @@ export function ArchitectVerifyDrawer({
             <select
               value={newRuleSeverity}
               onChange={(e) => setNewRuleSeverity(e.target.value as 'warn' | 'fail')}
-              className="h-7 px-2 rounded-[6px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[var(--velum-ink)]"
+              className="h-7.5 px-2 rounded-[10px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[var(--velum-ink)]"
             >
               <option value="warn">Severity: Warn</option>
               <option value="fail">Severity: Fail</option>
@@ -765,21 +765,21 @@ export function ArchitectVerifyDrawer({
               placeholder="Keyword to match (e.g. TLS, gRPC, SOAP)"
               value={newRuleTarget}
               onChange={(e) => setNewRuleTarget(e.target.value)}
-              className="w-full h-7 px-2.5 rounded-[6px] bg-[var(--velum-surface)] border border-[var(--velum-border)] font-mono text-[11px] text-[var(--velum-ink)]"
+              className="w-full h-7.5 px-2.5 rounded-[10px] bg-[var(--velum-surface)] border border-[var(--velum-border)] font-mono text-[11px] text-[var(--velum-ink)]"
             />
           )}
           <div className="flex justify-end gap-1.5">
             <button
               type="button"
               onClick={() => setShowNewRuleForm(false)}
-              className="h-7 px-2.5 rounded-[6px] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+              className="h-7 px-3 rounded-full text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               data-testid="verify-rule-save-btn"
-              className="h-7 px-3 rounded-[6px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] font-semibold cursor-pointer"
+              className="h-7 px-3 rounded-full bg-[var(--velum-accent)] text-[var(--velum-on-accent)] font-semibold cursor-pointer"
             >
               Save Rule
             </button>
@@ -800,7 +800,7 @@ export function ArchitectVerifyDrawer({
             <div
               key={item.id}
               data-testid={`verify-finding-${item.id}`}
-              className={`rounded-[8px] border border-[var(--velum-border)] p-3 space-y-1.5 transition-opacity ${
+              className={`rounded-[14px] border border-[var(--velum-border)] p-3 space-y-1.5 transition-opacity ${
                 item.dismissed ? 'opacity-50' : ''
               }`}
             >
@@ -808,7 +808,7 @@ export function ArchitectVerifyDrawer({
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
                     <span
-                      className={`px-1.5 py-0.5 rounded text-[11px] font-mono font-bold uppercase border ${tone}`}
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-mono font-bold uppercase border ${tone}`}
                     >
                       {item.status}
                     </span>

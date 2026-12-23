@@ -138,7 +138,7 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
     <div className="h-full overflow-auto bg-[var(--velum-bg)] text-[var(--velum-ink)] p-4 sm:p-5">
       <div className="max-w-[1440px] mx-auto space-y-4">
         {/* Framework & Quadrant Filter Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 bg-[var(--velum-surface)] border border-[var(--velum-border)] rounded-[10px] px-4 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-3 bg-[var(--velum-surface)] border border-[var(--velum-border)] rounded-[8px] px-4 py-2.5">
           <div className="flex flex-wrap items-center gap-3">
             <div className="calque-segment-track">
               <button
@@ -218,7 +218,7 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
         {/* Interactive 2x2 Impact vs. Effort Matrix + Ranked Table */}
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
           {/* 2x2 Matrix Card */}
-          <div className="xl:col-span-5 bg-[var(--velum-surface)] border border-[var(--velum-border)] rounded-[10px] p-4 flex flex-col">
+          <div className="xl:col-span-5 bg-[var(--velum-surface)] border border-[var(--velum-border)] rounded-[8px] p-4 flex flex-col">
             <div className="flex items-center justify-between gap-2 mb-3">
               <div>
                 <h2 className="text-[13.5px] font-semibold text-[var(--velum-ink)]">
@@ -280,34 +280,34 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
                 />
 
                 {/* Quadrant Labels */}
-                <text x="58" y="42" fontSize="10" fontWeight="700" fill="#16a34a">
-                  QUICK WINS
+                <text x="58" y="42" fontSize="10.5" fontWeight="600" fill="#16a34a">
+                  Quick wins
                 </text>
-                <text x="426" y="42" textAnchor="end" fontSize="10" fontWeight="700" fill="currentColor" fillOpacity="0.65">
-                  BIG BETS
+                <text x="426" y="42" textAnchor="end" fontSize="10.5" fontWeight="600" fill="currentColor" fillOpacity="0.65">
+                  Big bets
                 </text>
-                <text x="58" y="290" fontSize="10" fontWeight="600" fill="currentColor" fillOpacity="0.48">
-                  FILL-INS
+                <text x="58" y="290" fontSize="10.5" fontWeight="600" fill="currentColor" fillOpacity="0.52">
+                  Fill-ins
                 </text>
-                <text x="426" y="290" textAnchor="end" fontSize="10" fontWeight="700" fill="#d97706">
-                  RECONSIDER
+                <text x="426" y="290" textAnchor="end" fontSize="10.5" fontWeight="600" fill="#d97706">
+                  Reconsider
                 </text>
 
                 {/* Axis Titles */}
-                <text x="242" y="324" textAnchor="middle" fontSize="10" fontWeight="600" fill="currentColor" fillOpacity="0.6">
-                  EFFORT (Person-Weeks: Low → High)
+                <text x="242" y="324" textAnchor="middle" fontSize="10.5" fontWeight="500" fill="currentColor" fillOpacity="0.62">
+                  Effort (person-weeks: low → high)
                 </text>
                 <text
                   x="16"
                   y="162"
                   textAnchor="middle"
-                  fontSize="10"
-                  fontWeight="600"
+                  fontSize="10.5"
+                  fontWeight="500"
                   fill="currentColor"
-                  fillOpacity="0.6"
+                  fillOpacity="0.62"
                   transform="rotate(-90 16 162)"
                 >
-                  IMPACT (Low → Massive)
+                  Impact (low → massive)
                 </text>
 
                 {/* Draggable Item Nodes (de-overlapped cleanly below quadrant headers) */}
@@ -337,10 +337,14 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
                     [116, -38],
                     [-116, 38],
                   ];
-                  return rankedItems.map(({ item, impactPct, effortPct, arr }) => {
-                    // Map impact 0..100 into plot Y [58..264] so nodes never collide with top/bottom quadrant headers
-                    const baseX = 76 + (effortPct / 100) * 326;
-                    const baseY = 60 + (1 - impactPct / 100) * 202;
+                  return rankedItems.map(({ item, impactPct, effortPct, arr, quadrant }) => {
+                    // Clamp dot placement inside its true quadrant so collision-avoidance never misleads visually
+                    const minX = quadrant === 'quick_win' || quadrant === 'fill_in' ? 68 : 262;
+                    const maxX = quadrant === 'quick_win' || quadrant === 'fill_in' ? 222 : 412;
+                    const minY = quadrant === 'quick_win' || quadrant === 'big_bet' ? 60 : 182;
+                    const maxY = quadrant === 'quick_win' || quadrant === 'big_bet' ? 148 : 264;
+                    const baseX = Math.max(minX, Math.min(maxX, 76 + (effortPct / 100) * 326));
+                    const baseY = Math.max(minY, Math.min(maxY, 60 + (1 - impactPct / 100) * 202));
 
                     let cx = baseX;
                     let cy = baseY;
@@ -348,10 +352,10 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
                     let bestMinDist = -1;
 
                     for (const [dx, dy] of candidates) {
-                      const candX = Math.max(76, Math.min(402, baseX + dx));
-                      const candY = Math.max(60, Math.min(264, baseY + dy));
+                      const candX = Math.max(minX, Math.min(maxX, baseX + dx));
+                      const candY = Math.max(minY, Math.min(maxY, baseY + dy));
                       const collides = placed.some(
-                        (p) => Math.abs(p.x - candX) < 56 && Math.abs(p.y - candY) < 38
+                        (p) => Math.abs(p.x - candX) < 56 && Math.abs(p.y - candY) < 34
                       );
                       if (!collides) {
                         cx = candX;
@@ -406,7 +410,7 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
                         <circle
                           r={radius}
                           fill={squad?.color || '#d4d4d8'}
-                          stroke="#101828"
+                          stroke="var(--velum-ink)"
                           strokeWidth={isSelected ? 2 : 1.25}
                         />
                         <text
@@ -430,7 +434,7 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
           </div>
 
           {/* Ranked Scoring Table */}
-          <div className="xl:col-span-7 bg-[var(--velum-surface)] border border-[var(--velum-border)] rounded-[10px] overflow-hidden flex flex-col">
+          <div className="xl:col-span-7 bg-[var(--velum-surface)] border border-[var(--velum-border)] rounded-[8px] overflow-hidden flex flex-col">
             <div className="px-4 py-3 border-b border-[var(--velum-border)] flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <ArrowUpDown className="w-3.5 h-3.5 text-[var(--velum-ink-muted)]" />
@@ -446,9 +450,9 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs tabular-nums">
                 <thead>
-                  <tr className="border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[11px] font-semibold uppercase tracking-wider text-[var(--velum-ink-muted)]">
+                  <tr className="border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[11px] font-medium text-[var(--velum-ink-muted)]">
                     <th className="py-2.5 px-3 w-10">#</th>
-                    <th className="py-2.5 px-3">Work Item</th>
+                    <th className="py-2.5 px-3">Work item</th>
                     {framework === 'rice' || framework === 'rice_arr' ? (
                       <>
                         <th className="py-2.5 px-2 text-right">Reach</th>
@@ -458,9 +462,9 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
                       </>
                     ) : (
                       <>
-                        <th className="py-2.5 px-2 text-right">Biz Val</th>
-                        <th className="py-2.5 px-2 text-right">Time Crit</th>
-                        <th className="py-2.5 px-2 text-right">Risk Red</th>
+                        <th className="py-2.5 px-2 text-right">Biz val</th>
+                        <th className="py-2.5 px-2 text-right">Time crit</th>
+                        <th className="py-2.5 px-2 text-right">Risk red</th>
                         <th className="py-2.5 px-2 text-right">Size</th>
                       </>
                     )}
@@ -549,9 +553,13 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
                                 }
                                 className="w-[68px] px-1.5 py-1 rounded-[5px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)]"
                               >
-                                <option value={50}>50%</option>
-                                <option value={80}>80%</option>
-                                <option value={100}>100%</option>
+                                {Array.from(new Set([50, 80, 100, rice.confidence]))
+                                  .sort((a, b) => a - b)
+                                  .map((c) => (
+                                    <option key={c} value={c}>
+                                      {c}%
+                                    </option>
+                                  ))}
                               </select>
                             </td>
                             <td className="py-2 px-1.5 text-right" onClick={(e) => e.stopPropagation()}>

@@ -186,3 +186,49 @@ test('Interactive Maps filters, auto-generated playable flows, design doc genera
   assert.equal(soapCheck?.status, 'pass');
   assert.equal(legendCheck?.dismissed, true);
 });
+
+test('compileArchitectDslToElements prevents sibling top-level groups from overlapping', () => {
+  const multiGroupDsl = `
+title Multi-tenant SaaS Billing
+direction right
+colorMode pastel
+
+EdgeLayer [color: indigo] {
+  ClientApp [icon: webapp, label: "Web & API Client"]
+  EdgeGateway [icon: gateway, label: "API Gateway"]
+}
+
+CoreServices [color: blue] {
+  BillingEngine [icon: service, label: "Billing & Metering"]
+  EventBus [icon: kafka, label: "Event Broker & DLQ"]
+}
+
+DataLayer [color: emerald] {
+  PrimaryPostgres [icon: postgres, label: "PostgreSQL Primary"]
+  RedisCluster [icon: redis, label: "Redis Cache"]
+}
+
+ClientApp > EdgeGateway: HTTPS
+EdgeGateway > BillingEngine: Route Request
+BillingEngine > PrimaryPostgres: ACID Write
+BillingEngine > RedisCluster: Idempotency Key
+BillingEngine > EventBus: Publish Async Event
+EventBus > PrimaryPostgres: Audit Checkpoint
+`;
+  const res = compileArchitectDslToElements(multiGroupDsl);
+  const groups = res.elements.filter((e) => e.dslKey?.startsWith('group:'));
+  assert.equal(groups.length, 3);
+  for (let i = 0; i < groups.length; i++) {
+    for (let j = i + 1; j < groups.length; j++) {
+      const a = groups[i];
+      const b = groups[j];
+      const overlaps =
+        a.x < b.x + b.width &&
+        a.x + a.width > b.x &&
+        a.y < b.y + b.height &&
+        a.y + a.height > b.y;
+      assert.equal(overlaps, false, `Groups "${a.text}" and "${b.text}" must not overlap`);
+    }
+  }
+});
+

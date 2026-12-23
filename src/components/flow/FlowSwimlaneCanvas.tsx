@@ -579,8 +579,8 @@ export function FlowSwimlaneCanvas({
         <div data-testid="flow-pool-header" className="flex items-center gap-2 min-w-0 flex-wrap">
           {pools.map((pool, pIdx) => (
             <div key={pool.id} className="flex items-center gap-1.5 min-w-0">
-              <span className="font-mono text-[11px] uppercase tracking-[0.06em] px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-ink)] text-[var(--velum-bg)] font-bold shrink-0">
-                Pool {pools.length > 1 ? pIdx + 1 : ''}
+              <span className="text-[11px] font-medium px-1.5 py-0.5 rounded-[5px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-[var(--velum-ink-secondary)] shrink-0">
+                Pool{pools.length > 1 ? ` ${pIdx + 1}` : ''}
               </span>
               {onRenamePool ? (
                 <input
@@ -648,7 +648,7 @@ export function FlowSwimlaneCanvas({
               data-testid="flow-heatmap-banner"
               className="px-2.5 py-1 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11px] font-mono flex items-center gap-2.5"
             >
-              <span className="font-semibold uppercase">Heatmap · {heatmapMode}</span>
+              <span className="font-semibold">Heatmap · {heatmapMode}</span>
               <span className="text-[var(--velum-pine)]">Nominal</span>
               <span className="text-[var(--velum-brass)]">Warning</span>
               <span className="text-[var(--velum-danger)]">Hotspot</span>
@@ -701,7 +701,7 @@ export function FlowSwimlaneCanvas({
               >
                 <div className="space-y-1">
                   {pools.length > 1 && (
-                    <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#0f766e] dark:text-[#5eead4] truncate">
+                    <div className="text-[11px] font-medium text-[#0f766e] dark:text-[#5eead4] truncate">
                       {poolNameMap.get(lane.poolId || pools[0].id)}
                     </div>
                   )}
@@ -1376,41 +1376,41 @@ export function FlowSwimlaneCanvas({
                   }
                   onSelectNode(node.id);
                 }}
-                className={`absolute z-20 group px-3 py-2 flex flex-col justify-between text-[#000000] transition-shadow ${
+                className={`absolute z-20 group px-3.5 py-2.5 flex flex-col justify-between text-[#000000] transition-shadow ${
                   node.type === 'call_subprocess'
                     ? 'rounded-[8px] border-2 border-[#000000]'
-                    : 'rounded-[8px] border border-[#000000]/25'
+                    : 'rounded-[8px] border border-[#000000]/20'
                 } ${
                   isSnapHost
                     ? 'ring-2 ring-[#16a34a] shadow-lg'
                     : isSimToken
-                    ? 'ring-4 ring-[#2563eb] shadow-lg'
+                    ? 'ring-2 ring-[#3957a6] shadow-md'
                     : isBottleneck
                     ? 'ring-2 ring-[#dc2626]'
                     : isSelected
-                    ? 'ring-2 ring-[#000000] dark:ring-[#ffffff] shadow-md'
+                    ? 'ring-2 ring-[#3957a6] shadow-md'
                     : ''
                 } ${
                   state.mode === 'model' ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
                 } ${draggingId === node.id ? 'z-[25] opacity-90' : ''}`}
               >
                 {/* Header row */}
-                <div className="flex items-center justify-between gap-1 font-mono text-[11px] uppercase tracking-[0.04em] opacity-85">
-                  <span className="flex items-center gap-1 font-bold min-w-0">
+                <div className="flex items-center justify-between gap-1 text-[10.5px] opacity-80">
+                  <span className="flex items-center gap-1 font-medium min-w-0">
                     <BpmnGlyphIcon type={node.type} />
                     <span className="truncate">{typeShort}</span>
                   </span>
                   {heatReadout ? (
-                    <span className="font-bold tabular-nums shrink-0">{heatReadout}</span>
+                    <span className="font-mono font-semibold tabular-nums shrink-0">{heatReadout}</span>
                   ) : state.showMetricsOverlay ? (
-                    <span className="tabular-nums shrink-0">
+                    <span className="font-mono tabular-nums shrink-0">
                       {node.durationMinutes}m{node.costAmount > 0 ? ` · $${node.costAmount}` : ''}
                     </span>
                   ) : null}
                 </div>
 
                 {/* Label */}
-                <div className="text-[12px] font-semibold leading-tight line-clamp-2 text-left">
+                <div className="text-[11.5px] font-semibold leading-[1.28] line-clamp-2 text-left tracking-[-0.01em]">
                   {node.label}
                 </div>
 
@@ -1497,16 +1497,16 @@ export function FlowSwimlaneCanvas({
                   </span>
                 )}
 
-                {/* Active Simulation Token Pill */}
+                {/* Active Simulation Token Badge */}
                 {isSimToken && (
-                  <span className="absolute -top-3 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-[#2563eb] text-[#ffffff] font-mono text-[11px] font-bold whitespace-nowrap shadow">
+                  <span className="absolute -top-[22px] left-1/2 -translate-x-1/2 px-1.5 py-[1px] rounded-[5px] bg-[#3957a6] text-[#ffffff] font-mono text-[10px] font-semibold whitespace-nowrap shadow-xs">
                     Token · Step {activeSimStepIdx + 1}
                   </span>
                 )}
 
                 {/* Bottleneck Badge */}
                 {isBottleneck && !isSimToken && (
-                  <span className="absolute -bottom-2.5 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-[#dc2626] text-[#ffffff] font-mono text-[11px] font-bold whitespace-nowrap shadow">
+                  <span className="absolute -bottom-[19px] left-1/2 -translate-x-1/2 px-1.5 py-[1px] rounded-[5px] bg-[#dc2626] text-[#ffffff] text-[10px] font-semibold whitespace-nowrap shadow-xs">
                     Bottleneck
                   </span>
                 )}

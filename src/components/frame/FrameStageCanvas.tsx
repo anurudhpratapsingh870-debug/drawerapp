@@ -10,6 +10,7 @@ import {
   snapToGrid,
 } from '../../utils/frameEngine';
 import { FrameNodeRenderer } from './FrameNodeRenderer';
+import { getChildNodes, getRootNodes } from '../../utils/frameStudioPro';
 
 export type FrameContextMenuAction =
   | 'duplicate'
@@ -23,6 +24,7 @@ export type FrameContextMenuAction =
 
 interface FrameStageCanvasProps {
   state: FrameState;
+  visibleArtboards?: FrameArtboard[];
   selectedArtboardId: string | null;
   selectedNodeId: string | null;
   selectedNodeIds?: string[];
@@ -30,6 +32,7 @@ interface FrameStageCanvasProps {
   highlightedNodeKeys?: Set<string>;
   wiringSource: { artboardId: string; nodeId: string } | null;
   stageScrollTarget?: { artboardId: string; nonce: number } | null;
+  extractingRefId?: string | null;
   onSelectArtboard: (artboardId: string) => void;
   onSelectNode: (artboardId: string, nodeId: string, additive?: boolean) => void;
   onSelectCanvasBackground?: () => void;
@@ -57,10 +60,13 @@ interface FrameStageCanvasProps {
   ) => void;
   onAddGuide?: (axis: 'x' | 'y', pos: number) => void;
   onRemoveGuide?: (guideId: string) => void;
+  onExtractReference?: (refId: string) => void;
+  onRemoveReference?: (refId: string) => void;
 }
 
 export function FrameStageCanvas({
   state,
+  visibleArtboards,
   selectedArtboardId,
   selectedNodeId,
   selectedNodeIds = [],
@@ -68,6 +74,7 @@ export function FrameStageCanvas({
   highlightedNodeKeys,
   wiringSource,
   stageScrollTarget,
+  extractingRefId,
   onSelectArtboard,
   onSelectNode,
   onSelectCanvasBackground,
@@ -82,7 +89,10 @@ export function FrameStageCanvas({
   onContextAction,
   onAddGuide,
   onRemoveGuide,
+  onExtractReference,
+  onRemoveReference,
 }: FrameStageCanvasProps) {
+  const renderedArtboards = visibleArtboards || state.artboards;
   const stageContainerRef = useRef<HTMLDivElement | null>(null);
   const stageContentRef = useRef<HTMLDivElement | null>(null);
 
@@ -139,14 +149,17 @@ export function FrameStageCanvas({
   } | null>(null);
 
   const stageBounds = useMemo(() => {
-    const maxX = state.artboards.reduce((m, ab) => Math.max(m, ab.x + ab.width + 160), 1200);
-    const maxY = state.artboards.reduce((m, ab) => Math.max(m, ab.y + ab.height + 140), 920);
-    return { width: maxX, height: maxY };
-  }, [state.artboards]);
+    const abMaxX = renderedArtboards.reduce((m, ab) => Math.max(m, ab.x + ab.width + 160), 1200);
+    const abMaxY = renderedArtboards.reduce((m, ab) => Math.max(m, ab.y + ab.height + 140), 920);
+    const refs = state.references || [];
+    const refMaxX = refs.reduce((m, r) => Math.max(m, r.x + r.width + 120), 0);
+    const refMaxY = refs.reduce((m, r) => Math.max(m, r.y + r.height + 140), 0);
+    return { width: Math.max(abMaxX, refMaxX), height: Math.max(abMaxY, refMaxY) };
+  }, [renderedArtboards, state.references]);
 
   const artboardMap = useMemo(
-    () => new Map(state.artboards.map((ab) => [ab.id, ab])),
-    [state.artboards]
+    () => new Map(renderedArtboards.map((ab) => [ab.id, ab])),
+    [renderedArtboards]
   );
 
   const wiredNodeIds = useMemo(
@@ -199,7 +212,7 @@ export function FrameStageCanvas({
   };
 
   const hitTestArtboard = (stageX: number, stageY: number): FrameArtboard | null => {
-    for (const ab of state.artboards) {
+    for (const ab of renderedArtboards) {
       if (
         stageX >= ab.x &&
         stageX <= ab.x + ab.width &&
@@ -666,7 +679,7 @@ export function FrameStageCanvas({
                   }}
                   title={`Vertical guide at ${g.pos}px (click to remove)`}
                   style={{ left: g.pos, top: 0, height: stageBounds.height }}
-                  className="absolute w-px bg-[#2563eb]/70 z-25 cursor-pointer hover:bg-[#dc2626]"
+                  className="absolute w-px bg-[var(--velum-accent-brand)]/70 z-25 cursor-pointer hover:bg-[#dc2626]"
                 />
               ) : (
                 <div
@@ -677,7 +690,7 @@ export function FrameStageCanvas({
                   }}
                   title={`Horizontal guide at ${g.pos}px (click to remove)`}
                   style={{ top: g.pos, left: 0, width: stageBounds.width }}
-                  className="absolute h-px bg-[#2563eb]/70 z-25 cursor-pointer hover:bg-[#dc2626]"
+                  className="absolute h-px bg-[var(--velum-accent-brand)]/70 z-25 cursor-pointer hover:bg-[#dc2626]"
                 />
               )
             )}
@@ -701,7 +714,7 @@ export function FrameStageCanvas({
                   markerHeight="7"
                   orient="auto"
                 >
-                  <path d="M 0 1 L 8 5 L 0 9 z" fill="#2563eb" />
+                  <path d="M 0 1 L 8 5 L 0 9 z" fill="var(--velum-accent-brand, #3957a6)" />
                 </marker>
                 <marker
                   id="frameProtoArrowSelected"
@@ -712,7 +725,7 @@ export function FrameStageCanvas({
                   markerHeight="7"
                   orient="auto"
                 >
-                  <path d="M 0 1 L 8 5 L 0 9 z" fill="#1d4ed8" />
+                  <path d="M 0 1 L 8 5 L 0 9 z" fill="var(--velum-accent-brand-hover, #2f498f)" />
                 </marker>
               </defs>
 
@@ -737,7 +750,7 @@ export function FrameStageCanvas({
                     <path
                       d={d}
                       fill="none"
-                      stroke={isSelected ? '#1d4ed8' : '#2563eb'}
+                      stroke={isSelected ? 'var(--velum-accent-brand-hover, #2f498f)' : 'var(--velum-accent-brand, #3957a6)'}
                       strokeWidth={isSelected ? 2.8 : 1.75}
                       strokeOpacity={isSelected ? 1 : 0.62}
                       strokeDasharray={edge.condition?.variableName ? '6 4' : undefined}
@@ -757,7 +770,7 @@ export function FrameStageCanvas({
                         width={pillWidth}
                         height={20}
                         rx={6}
-                        fill={isSelected ? '#0f172a' : '#2563eb'}
+                        fill={isSelected ? '#0f172a' : 'var(--velum-accent-brand, #3957a6)'}
                         stroke="#ffffff"
                         strokeWidth={1.5}
                       />
@@ -781,7 +794,7 @@ export function FrameStageCanvas({
                   data-testid="frame-wire-drag-preview"
                   d={`M ${wireDragLine.x1} ${wireDragLine.y1} C ${wireDragLine.x1 + 64} ${wireDragLine.y1}, ${wireDragLine.x2 - 64} ${wireDragLine.y2}, ${wireDragLine.x2} ${wireDragLine.y2}`}
                   fill="none"
-                  stroke="#2563eb"
+                  stroke="var(--velum-accent-brand, #3957a6)"
                   strokeWidth={2.5}
                   strokeDasharray="5 4"
                   markerEnd="url(#frameProtoArrow)"
@@ -790,8 +803,54 @@ export function FrameStageCanvas({
             </svg>
           )}
 
+          {/* REFERENCE PINBOARD CARDS */}
+          {(state.references || []).map((refCard) => (
+            <div
+              key={refCard.id}
+              data-testid={`frame-ref-card-${refCard.id}`}
+              style={{ left: refCard.x, top: refCard.y, width: refCard.width }}
+              onClick={(e) => e.stopPropagation()}
+              className="absolute rounded-[10px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] p-2 shadow-sm z-10 space-y-1.5"
+            >
+              <div className="flex items-center justify-between gap-1.5 px-0.5">
+                <span className="truncate text-[11px] font-medium text-[var(--velum-ink)]">
+                  Ref · {refCard.label}
+                </span>
+                <div className="flex items-center gap-1 shrink-0">
+                  {onExtractReference && (
+                    <button
+                      type="button"
+                      disabled={extractingRefId === refCard.id}
+                      onClick={() => onExtractReference(refCard.id)}
+                      className="h-5.5 px-1.5 rounded-[5px] bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] text-[10.5px] font-medium cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                    >
+                      {extractingRefId === refCard.id ? 'Extracting…' : 'Extract system'}
+                    </button>
+                  )}
+                  {onRemoveReference && (
+                    <button
+                      type="button"
+                      onClick={() => onRemoveReference(refCard.id)}
+                      aria-label={`Remove reference ${refCard.label}`}
+                      className="w-5 h-5 rounded-[4px] text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] text-[11px] cursor-pointer"
+                    >
+                      ×
+                    </button>
+                  )}
+                </div>
+              </div>
+              <img
+                src={refCard.imageDataUrl}
+                alt={refCard.label}
+                className="w-full rounded-[6px] border border-[var(--velum-border)] object-cover"
+                style={{ maxHeight: Math.max(120, refCard.height) }}
+                draggable={false}
+              />
+            </div>
+          ))}
+
           {/* ARTBOARDS */}
-          {state.artboards.map((ab) => {
+          {renderedArtboards.map((ab) => {
             const isAbSelected = selectedArtboardId === ab.id;
             const isValidWireTarget =
               Boolean(wiringSource) || wireDragLine?.hoverArtboardId === ab.id;
@@ -943,7 +1002,7 @@ export function FrameStageCanvas({
                         width: multiBox.right - multiBox.x + 4,
                         height: multiBox.bottom - multiBox.y + 4,
                       }}
-                      className="absolute border border-dashed border-[#2563eb] bg-[#2563eb]/5 rounded-[8px] pointer-events-none z-20"
+                      className="absolute border border-dashed border-[var(--velum-accent-brand)] bg-[var(--velum-accent-brand)]/5 rounded-[8px] pointer-events-none z-20"
                     />
                   )}
 
@@ -1033,7 +1092,7 @@ export function FrameStageCanvas({
                         left: dimTooltip.cx,
                         top: Math.min(ab.height - 24, dimTooltip.top),
                       }}
-                      className="absolute -translate-x-1/2 bg-[#2563eb] text-[#ffffff] font-mono text-[11px] px-1.5 py-0.5 rounded whitespace-nowrap tabular-nums pointer-events-none z-35 shadow"
+                      className="absolute -translate-x-1/2 -translate-y-0 bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] font-mono text-[11px] px-1.5 py-0.5 rounded whitespace-nowrap tabular-nums pointer-events-none z-35 shadow"
                     >
                       {selectedNodeInAb.width} × {selectedNodeInAb.height}px
                     </div>
@@ -1101,133 +1160,146 @@ export function FrameStageCanvas({
                     </div>
                   )}
 
-                  {/* UI NODES */}
-                  {visibleNodes.map((node, tabIdx) => {
-                    const isNodeSelected =
-                      isAbSelected &&
-                      (selectedNodeId === node.id || selectedNodeIds.includes(node.id));
-                    const isBatchHighlighted = highlightedNodeKeys?.has(`${ab.id}:${node.id}`);
-                    const hasEdge = wiredNodeIds.has(`${ab.id}:${node.id}`);
-                    const isAltHovered =
-                      hoveredNode?.artboardId === ab.id &&
-                      hoveredNode?.nodeId === node.id &&
-                      altPressed &&
-                      !isNodeSelected;
+                  {/* UI NODES (Recursive Nested Auto-Layout Tree) */}
+                  {(() => {
+                    let tabCounter = 0;
+                    const renderNodeBox = (node: FrameNode): React.ReactNode => {
+                      if (node.hidden) return null;
+                      const tabIdx = tabCounter++;
+                      const isNodeSelected =
+                        isAbSelected &&
+                        (selectedNodeId === node.id || selectedNodeIds.includes(node.id));
+                      const isBatchHighlighted = highlightedNodeKeys?.has(`${ab.id}:${node.id}`);
+                      const hasEdge = wiredNodeIds.has(`${ab.id}:${node.id}`);
+                      const isAltHovered =
+                        hoveredNode?.artboardId === ab.id &&
+                        hoveredNode?.nodeId === node.id &&
+                        altPressed &&
+                        !isNodeSelected;
+                      const isContainer = Boolean(node.isContainer || node.type === 'container');
+                      const childNodes = isContainer ? getChildNodes(ab, node.id).filter((c) => !c.hidden) : [];
 
-                    return (
-                      <div
-                        key={node.id}
-                        data-testid={`frame-node-${node.id}`}
-                        style={{
-                          left: node.x,
-                          top: node.y,
-                          width: node.width,
-                          height: node.height,
-                        }}
-                        onPointerEnter={() => setHoveredNode({ artboardId: ab.id, nodeId: node.id })}
-                        onPointerLeave={() =>
-                          setHoveredNode((prev) =>
-                            prev?.artboardId === ab.id && prev?.nodeId === node.id ? null : prev
-                          )
-                        }
-                        onPointerDown={(e) => handleNodePointerDown(e, ab, node, 'move')}
-                        onPointerMove={handleNodePointerMove}
-                        onPointerUp={handleNodePointerUp}
-                        onContextMenu={(e) => openContextMenu(e, ab.id, node.id)}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setContextMenu(null);
-                          if (wiringSource) {
-                            onCompleteWiring(ab.id);
-                            return;
-                          }
-                          onSelectNode(ab.id, node.id, e.shiftKey);
-                        }}
-                        className={`absolute group ${
-                          state.mode === 'design' && !node.locked
-                            ? 'cursor-grab active:cursor-grabbing'
-                            : 'cursor-pointer'
-                        } ${draggingNodeId === node.id ? 'z-30 opacity-90' : 'z-10'}`}
-                      >
+                      return (
                         <div
-                          className={`w-full h-full rounded-[8px] ${
-                            isNodeSelected
-                              ? state.mode === 'inspect'
-                                ? 'ring-2 ring-[#dc2626]'
-                                : 'ring-2 ring-[#2563eb]'
-                              : isAltHovered
-                              ? 'ring-1 ring-[#dc2626]'
-                              : isBatchHighlighted
-                              ? 'ring-2 ring-[#d97706]'
-                              : hasEdge && state.mode === 'prototype'
-                              ? 'ring-1 ring-[#2563eb]'
-                              : ''
-                          }`}
+                          key={node.id}
+                          data-testid={`frame-node-${node.id}`}
+                          style={{
+                            left: node.x,
+                            top: node.y,
+                            width: node.width,
+                            height: node.height,
+                          }}
+                          onPointerEnter={(e) => {
+                            e.stopPropagation();
+                            setHoveredNode({ artboardId: ab.id, nodeId: node.id });
+                          }}
+                          onPointerLeave={() =>
+                            setHoveredNode((prev) =>
+                              prev?.artboardId === ab.id && prev?.nodeId === node.id ? null : prev
+                            )
+                          }
+                          onPointerDown={(e) => handleNodePointerDown(e, ab, node, 'move')}
+                          onPointerMove={handleNodePointerMove}
+                          onPointerUp={handleNodePointerUp}
+                          onContextMenu={(e) => openContextMenu(e, ab.id, node.id)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setContextMenu(null);
+                            if (wiringSource) {
+                              onCompleteWiring(ab.id);
+                              return;
+                            }
+                            onSelectNode(ab.id, node.id, e.shiftKey);
+                          }}
+                          className={`absolute group ${
+                            state.mode === 'design' && !node.locked
+                              ? 'cursor-grab active:cursor-grabbing'
+                              : 'cursor-pointer'
+                          } ${draggingNodeId === node.id ? 'z-30 opacity-90' : 'z-10'}`}
                         >
-                          <FrameNodeRenderer node={node} tokens={state.tokens} />
-                        </div>
-
-                        {(node.isMaster || node.masterId) && (
-                          <span
-                            title={node.isMaster ? 'Master Component' : 'Linked Instance'}
-                            className="absolute -top-2 -left-1.5 px-1 rounded bg-[#2563eb] text-[#ffffff] font-mono text-[11px] leading-tight pointer-events-none z-20"
+                          <div
+                            className={`w-full h-full rounded-[8px] ${
+                              isNodeSelected
+                                ? state.mode === 'inspect'
+                                  ? 'ring-2 ring-[#dc2626]'
+                                  : 'ring-2 ring-[var(--velum-accent-brand)]'
+                                : isAltHovered
+                                ? 'ring-1 ring-[#dc2626]'
+                                : isBatchHighlighted
+                                ? 'ring-2 ring-[#d97706]'
+                                : hasEdge && state.mode === 'prototype'
+                                ? 'ring-1 ring-[var(--velum-accent-brand)]'
+                                : ''
+                            }`}
                           >
-                            {node.isMaster ? '◆' : '◇'}
-                          </span>
-                        )}
+                            <FrameNodeRenderer node={node} tokens={state.tokens}>
+                              {childNodes.length > 0 ? childNodes.map((child) => renderNodeBox(child)) : undefined}
+                            </FrameNodeRenderer>
+                          </div>
 
-                        {state.showTabOrder && (
-                          <span
-                            data-testid={`frame-tab-badge-${node.id}`}
-                            className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-[#000000] text-[#ffffff] border border-[#ffffff] font-mono text-[11px] font-bold flex items-center justify-center shadow pointer-events-none z-30 tabular-nums"
-                          >
-                            {tabIdx + 1}
-                          </span>
-                        )}
-
-                        {state.mode === 'inspect' &&
-                          (node.devAnnotation?.endpoint || node.devAnnotation?.rule) && (
+                          {(node.isMaster || node.masterId) && (
                             <span
-                              title={`Dev Spec: ${
-                                node.devAnnotation.endpoint || node.devAnnotation.rule
-                              }`}
-                              className="absolute -top-2 right-1 px-1.5 py-0.5 rounded bg-[#000000] text-[#ffffff] font-mono text-[11px] uppercase pointer-events-none z-20"
+                              title={node.isMaster ? 'Master Component' : 'Linked Instance'}
+                              className="absolute -top-2 -left-1.5 px-1 rounded bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] font-mono text-[11px] leading-tight pointer-events-none z-20"
                             >
-                              Spec
+                              {node.isMaster ? '◆' : '◇'}
                             </span>
                           )}
 
-                        {state.mode === 'design' && isNodeSelected && !node.locked && (
-                          <div
-                            title="Drag to resize"
-                            onPointerDown={(e) => handleNodePointerDown(e, ab, node, 'resize')}
-                            onPointerMove={handleNodePointerMove}
-                            onPointerUp={handleNodePointerUp}
-                            className="absolute -right-1.5 -bottom-1.5 w-3.5 h-3.5 rounded-full bg-[#2563eb] border-2 border-[#ffffff] cursor-nwse-resize z-30"
-                          />
-                        )}
+                          {state.showTabOrder && (
+                            <span
+                              data-testid={`frame-tab-badge-${node.id}`}
+                              className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-[#0f172a] text-[#ffffff] border border-[#ffffff] font-mono text-[11px] font-bold flex items-center justify-center shadow pointer-events-none z-30 tabular-nums"
+                            >
+                              {tabIdx + 1}
+                            </span>
+                          )}
 
-                        {state.mode === 'prototype' && (
-                          <button
-                            type="button"
-                            title="Click or drag noodle to wire interaction"
-                            aria-label={`Wire prototype transition from ${node.label}`}
-                            onPointerDown={(e) => handlePortPointerDown(e, ab, node)}
-                            onPointerMove={handlePortPointerMove}
-                            onPointerUp={handlePortPointerUp}
-                            onClick={(e) => e.stopPropagation()}
-                            className={`absolute -right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full border-2 border-[#ffffff] text-[#ffffff] text-[11px] font-bold flex items-center justify-center shadow cursor-crosshair z-30 transition-opacity ${
-                              isNodeSelected || hasEdge
-                                ? 'bg-[#2563eb] opacity-100'
-                                : 'bg-[#2563eb]/85 opacity-0 group-hover:opacity-100'
-                            }`}
-                          >
-                            +
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })}
+                          {state.mode === 'inspect' &&
+                            (node.devAnnotation?.endpoint || node.devAnnotation?.rule) && (
+                              <span
+                                title={`Dev Spec: ${
+                                  node.devAnnotation.endpoint || node.devAnnotation.rule
+                                }`}
+                                className="absolute -top-2 right-1 px-1.5 py-0.5 rounded bg-[#0f172a] text-[#ffffff] font-mono text-[10.5px] pointer-events-none z-20"
+                              >
+                                Spec
+                              </span>
+                            )}
+
+                          {state.mode === 'design' && isNodeSelected && !node.locked && (
+                            <div
+                              title="Drag to resize"
+                              onPointerDown={(e) => handleNodePointerDown(e, ab, node, 'resize')}
+                              onPointerMove={handleNodePointerMove}
+                              onPointerUp={handleNodePointerUp}
+                              className="absolute -right-1.5 -bottom-1.5 w-3.5 h-3.5 rounded-full bg-[var(--velum-accent-brand)] border-2 border-[#ffffff] cursor-nwse-resize z-30"
+                            />
+                          )}
+
+                          {state.mode === 'prototype' && (
+                            <button
+                              type="button"
+                              title="Click or drag noodle to wire interaction"
+                              aria-label={`Wire prototype transition from ${node.label}`}
+                              onPointerDown={(e) => handlePortPointerDown(e, ab, node)}
+                              onPointerMove={handlePortPointerMove}
+                              onPointerUp={handlePortPointerUp}
+                              onClick={(e) => e.stopPropagation()}
+                              className={`absolute -right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full border-2 border-[#ffffff] text-[var(--velum-on-accent-brand)] text-[11px] font-bold flex items-center justify-center shadow cursor-crosshair z-30 transition-opacity ${
+                                isNodeSelected || hasEdge
+                                  ? 'bg-[var(--velum-accent-brand)] opacity-100'
+                                  : 'bg-[var(--velum-accent-brand)]/85 opacity-0 group-hover:opacity-100'
+                              }`}
+                            >
+                              +
+                            </button>
+                          )}
+                        </div>
+                      );
+                    };
+                    return getRootNodes(ab).map((n) => renderNodeBox(n));
+                  })()}
 
                   {/* Canvas Comment Pins (Design/Inspect Review) */}
                   {state.comments

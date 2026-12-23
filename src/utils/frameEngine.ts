@@ -19,7 +19,8 @@ export type FrameNodeType =
   | 'toast'
   | 'tabbar'
   | 'icon'
-  | 'custom_html';
+  | 'custom_html'
+  | 'container';
 
 export type PrototypeTrigger = 'click' | 'hover' | 'submit' | 'delay';
 export type PrototypeTransition =
@@ -249,6 +250,33 @@ export interface FrameNode {
   exportSlices?: ('1x-svg' | '2x-png' | '3x-webp')[];
   customHtml?: string;
   aiPrompt?: string;
+  // Nested Auto Layout container & child sizing (optional — safe migration from flat artboards)
+  isContainer?: boolean;
+  parentId?: string | null;
+  childIds?: string[];
+  layoutMode?: FrameLayoutMode;
+  layoutWrap?: boolean;
+  gridColumns?: 1 | 2 | 3 | 4;
+  alignItems?: 'start' | 'center' | 'end' | 'stretch';
+  justifyContent?: 'start' | 'center' | 'end' | 'between';
+  gap?: number;
+  paddingSides?: { t: number; r: number; b: number; l: number };
+  sizingH?: 'fixed' | 'hug' | 'fill';
+  sizingV?: 'fixed' | 'hug' | 'fill';
+  minWidth?: number;
+  maxWidth?: number;
+  minHeight?: number;
+  maxHeight?: number;
+  absoluteInAutoLayout?: boolean;
+  // Inline semantic token variable bindings (key -> token name like "accent", "surfaceAlt", "radius")
+  tokenBindings?: Partial<Record<'fill' | 'strokeColor' | 'textColor' | 'radius' | 'gap' | 'padding', string>>;
+  // Figma-style component properties
+  componentProps?: Array<{
+    id: string;
+    name: string;
+    kind: 'text' | 'boolean' | 'instance-swap';
+    value: string | boolean;
+  }>;
 }
 
 export interface FrameArtboard {
@@ -311,6 +339,38 @@ export interface FrameGuideLine {
   pos: number;
 }
 
+export interface FramePage {
+  id: string;
+  name: string;
+  artboardIds: string[];
+}
+
+export interface FrameReferenceCard {
+  id: string;
+  pageId?: string;
+  label: string;
+  imageDataUrl: string;
+  notes?: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  extractedSummary?: string;
+  extractedPalette?: Partial<FrameTokenPalette>;
+  createdAt: string;
+}
+
+export interface FrameDesignMdSpec {
+  markdown: string;
+  lastSyncedAt?: string;
+  autoSync?: boolean;
+  principles?: string[];
+  antiPatterns?: string[];
+  fontDisplay?: string;
+  fontBody?: string;
+  fontMono?: string;
+}
+
 export interface FrameState {
   version: 1;
   mode: FrameStudioMode;
@@ -329,6 +389,10 @@ export interface FrameState {
   artboards: FrameArtboard[];
   edges: PrototypeEdge[];
   comments: PrototypeComment[];
+  pages?: FramePage[];
+  activePageId?: string;
+  references?: FrameReferenceCard[];
+  designMd?: FrameDesignMdSpec;
 }
 
 export interface FrameKitDefinition {
@@ -506,6 +570,16 @@ export const UI_COMPONENT_KIT: FrameKitDefinition[] = [
     defaultHeight: 168,
     defaultLabel: 'Custom AI Component',
     defaultSublabel: 'Token-bound interactive HTML/Tailwind widget',
+    defaultVariant: 'surface',
+  },
+  {
+    type: 'container',
+    name: 'Auto-Layout Frame',
+    category: 'Layout',
+    defaultWidth: 342,
+    defaultHeight: 164,
+    defaultLabel: 'Auto-Layout Frame',
+    defaultSublabel: 'Nested flex/grid container',
     defaultVariant: 'surface',
   },
 ];
@@ -1677,6 +1751,10 @@ export function hydrateFrameState(scene: Pick<SceneDocument, 'studioData'>): Fra
     artboards: normalizeSeededArtboards(raw.artboards),
     edges: Array.isArray(raw.edges) ? raw.edges : [],
     comments: Array.isArray(raw.comments) ? raw.comments : [],
+    ...(Array.isArray(raw.pages) && raw.pages.length > 0 ? { pages: raw.pages } : {}),
+    ...(typeof raw.activePageId === 'string' && raw.activePageId ? { activePageId: raw.activePageId } : {}),
+    ...(Array.isArray(raw.references) ? { references: raw.references } : {}),
+    ...(raw.designMd && typeof raw.designMd.markdown === 'string' ? { designMd: raw.designMd } : {}),
   };
 }
 

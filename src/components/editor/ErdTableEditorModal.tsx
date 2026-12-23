@@ -256,21 +256,21 @@ export function ErdTableEditorModal({
         e.stopPropagation();
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-[75] bg-slate-950/45 backdrop-blur-[2px] flex items-center justify-center p-4"
+      className="fixed inset-0 z-[75] oc-command-overlay flex items-center justify-center p-4"
     >
       <form
         data-testid="erd-editor-modal"
         onSubmit={handleSubmit}
         onPointerDown={(e) => e.stopPropagation()}
-        className="w-full max-w-[660px] max-h-[86vh] flex flex-col rounded-[6px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-[0_12px_32px_rgba(0,0,0,0.18)] overflow-hidden"
+        className="w-full max-w-[660px] max-h-[86vh] flex flex-col oc-floating-paper !rounded-[20px] text-[var(--velum-ink)] shadow-[0_18px_48px_rgba(0,0,0,0.22)] overflow-hidden"
       >
         {/* Header */}
-        <div className="px-4 py-3 border-b border-[var(--velum-border)] flex items-center justify-between gap-3 bg-[var(--velum-surface-muted)]/60">
+        <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between gap-3 bg-[var(--velum-surface-muted)]/45">
           <div className="min-w-0">
             <div className="text-[11px] font-mono uppercase tracking-[0.08em] text-[var(--velum-accent)] font-bold">
               PostgreSQL / Relational ERD Table
             </div>
-            <h3 className="text-[14px] font-semibold tracking-[-0.01em] text-[var(--velum-ink)]">
+            <h3 className="text-[14.5px] font-semibold tracking-[-0.01em] text-[var(--velum-ink)]">
               Edit Table Schema, Keys &amp; Indexes
             </h3>
           </div>
@@ -278,7 +278,7 @@ export function ErdTableEditorModal({
             type="button"
             onClick={onClose}
             aria-label="Close ERD editor"
-            className="w-7 h-7 rounded-[6px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+            className="w-7.5 h-7.5 rounded-full flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer"
           >
             <IconClose size={14} />
           </button>
@@ -301,7 +301,7 @@ export function ErdTableEditorModal({
               value={tableName}
               onChange={(e) => setTableName(e.target.value)}
               placeholder="e.g., organizations"
-              className="w-full h-9 px-3 rounded-[6px] border border-[var(--velum-border-strong)] bg-[var(--velum-bg)] font-mono text-[13px] font-semibold text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+              className="w-full h-9.5 px-3 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/55 font-mono text-[13px] font-semibold text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)] focus:bg-[var(--velum-surface)] transition-colors"
             />
           </div>
 
@@ -315,7 +315,7 @@ export function ErdTableEditorModal({
                 type="button"
                 data-testid="erd-add-row-btn"
                 onClick={addColumn}
-                className="h-7 px-2.5 rounded-[6px] border border-[var(--velum-accent)]/40 bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:bg-[var(--velum-accent)] hover:text-[var(--velum-on-accent)] text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                className="h-7.5 px-3 rounded-full border border-[var(--velum-accent)]/35 bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:bg-[var(--velum-accent)] hover:text-[var(--velum-on-accent)] text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
               >
                 <IconPlus size={12} />
                 <span>Add Column</span>
@@ -329,7 +329,7 @@ export function ErdTableEditorModal({
                   <div
                     key={col.id}
                     data-testid={`erd-column-row-${idx}`}
-                    className="p-2.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/35 space-y-2"
+                    className="p-3 rounded-[14px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/35 space-y-2"
                   >
                     <div className="grid grid-cols-[1fr_150px_auto] gap-2 items-center">
                       <input
@@ -339,7 +339,7 @@ export function ErdTableEditorModal({
                         value={col.name}
                         onChange={(e) => updateCol(col.id, { name: e.target.value })}
                         placeholder="column_name"
-                        className="h-8 px-2.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-bg)] font-mono text-[12px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                        className="h-8.5 px-2.5 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-bg)] font-mono text-[12px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
                       />
                       <input
                         type="text"
@@ -349,14 +349,14 @@ export function ErdTableEditorModal({
                         value={col.type}
                         onChange={(e) => updateCol(col.id, { type: e.target.value })}
                         placeholder="UUID"
-                        className="h-8 px-2.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-bg)] font-mono text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                        className="h-8.5 px-2.5 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-bg)] font-mono text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
                       />
                       <button
                         type="button"
                         onClick={() => removeColumn(col.id)}
                         disabled={columns.length <= 1}
                         aria-label={`Remove column ${col.name || idx + 1}`}
-                        className="w-8 h-8 rounded-[6px] border border-[var(--velum-border)] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-danger)] hover:border-[var(--velum-danger)]/40 disabled:opacity-35 cursor-pointer"
+                        className="w-8 h-8 rounded-full border border-[var(--velum-border)] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-danger)] hover:border-[var(--velum-danger)]/40 disabled:opacity-35 transition-colors cursor-pointer"
                       >
                         <IconTrash size={13} />
                       </button>
@@ -371,14 +371,14 @@ export function ErdTableEditorModal({
                             type="button"
                             data-testid={`erd-col-${idx}-badge-${badge.toLowerCase().replace(/\s+/g, '-')}`}
                             onClick={() => toggleBadge(col.id, badge)}
-                            className={`h-6 px-2 rounded-[4px] border font-mono text-[11px] font-bold transition-colors cursor-pointer ${
+                            className={`h-6 px-2.5 rounded-full border font-mono text-[10.5px] font-bold transition-colors cursor-pointer ${
                               active
                                 ? badge === 'PK'
-                                  ? 'border-amber-500 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                  ? 'border-amber-500/60 bg-amber-500/15 text-amber-700 dark:text-amber-300'
                                   : badge === 'FK'
-                                  ? 'border-blue-500 bg-blue-500/15 text-blue-700 dark:text-sky-300'
+                                  ? 'border-blue-500/60 bg-blue-500/15 text-blue-700 dark:text-sky-300'
                                   : badge === 'UQ'
-                                  ? 'border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                  ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                                   : 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                                 : 'border-[var(--velum-border)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
                             }`}
@@ -396,7 +396,7 @@ export function ErdTableEditorModal({
                             onChange={(e) => updateCol(col.id, { fkRef: e.target.value })}
                             placeholder="ref table (e.g., orgs.id)"
                             aria-label={`Foreign key target for ${col.name}`}
-                            className="h-6 px-2 rounded-[4px] border border-[var(--velum-border)] bg-[var(--velum-bg)] font-mono text-[11px] text-[var(--velum-ink)] flex-1 min-w-[120px] focus:outline-none focus:border-[var(--velum-accent)]"
+                            className="h-6.5 px-2.5 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-bg)] font-mono text-[11px] text-[var(--velum-ink)] flex-1 min-w-[120px] focus:outline-none focus:border-[var(--velum-accent)]"
                           />
                           <select
                             aria-label={`ON DELETE behavior for ${col.name}`}
@@ -407,7 +407,7 @@ export function ErdTableEditorModal({
                                 onDelete: e.target.value as NonNullable<ErdColumnRow['onDelete']>,
                               })
                             }
-                            className="h-6 px-1.5 rounded-[4px] border border-[var(--velum-border)] bg-[var(--velum-bg)] font-mono text-[11px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)] cursor-pointer"
+                            className="h-6.5 px-2 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-bg)] font-mono text-[11px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)] cursor-pointer"
                           >
                             {ON_DELETE_OPTIONS.map((opt) => (
                               <option key={opt} value={opt}>
@@ -439,7 +439,7 @@ export function ErdTableEditorModal({
                 type="button"
                 data-testid="erd-add-index-btn"
                 onClick={addIndex}
-                className="h-7 px-2.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                className="h-7.5 px-3 rounded-full border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
               >
                 <IconPlus size={12} />
                 <span>Add Index</span>
@@ -452,7 +452,7 @@ export function ErdTableEditorModal({
                   <div
                     key={idxItem.id}
                     data-testid={`erd-index-row-${i}`}
-                    className="p-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/25 grid grid-cols-[1fr_1fr_auto_auto] gap-2 items-center"
+                    className="p-2.5 rounded-[14px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/25 grid grid-cols-[1fr_1fr_auto_auto] gap-2 items-center"
                   >
                     <input
                       type="text"
@@ -460,7 +460,7 @@ export function ErdTableEditorModal({
                       value={idxItem.name}
                       onChange={(e) => updateIndex(idxItem.id, { name: e.target.value })}
                       placeholder="idx_name"
-                      className="h-7.5 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-bg)] font-mono text-[11px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                      className="h-8 px-2.5 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-bg)] font-mono text-[11px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
                     />
                     <input
                       type="text"
@@ -468,16 +468,16 @@ export function ErdTableEditorModal({
                       value={idxItem.columnsText}
                       onChange={(e) => updateIndex(idxItem.id, { columnsText: e.target.value })}
                       placeholder="col_a, col_b"
-                      className="h-7.5 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-bg)] font-mono text-[11px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                      className="h-8 px-2.5 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-bg)] font-mono text-[11px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
                     />
                     <button
                       type="button"
                       data-testid={`erd-index-${i}-unique`}
                       onClick={() => updateIndex(idxItem.id, { unique: !idxItem.unique })}
-                      className={`h-7.5 px-2 rounded-[6px] border font-mono text-[11px] font-bold cursor-pointer ${
+                      className={`h-7.5 px-3 rounded-full border font-mono text-[10.5px] font-bold transition-colors cursor-pointer ${
                         idxItem.unique
-                          ? 'border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                          : 'border-[var(--velum-border)] text-[var(--velum-ink-muted)]'
+                          ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                          : 'border-[var(--velum-border)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
                       }`}
                     >
                       UNIQUE
@@ -486,7 +486,7 @@ export function ErdTableEditorModal({
                       type="button"
                       onClick={() => removeIndex(idxItem.id)}
                       aria-label={`Remove index ${idxItem.name}`}
-                      className="w-7.5 h-7.5 rounded-[6px] border border-[var(--velum-border)] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-danger)] cursor-pointer"
+                      className="w-7.5 h-7.5 rounded-full border border-[var(--velum-border)] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-danger)] transition-colors cursor-pointer"
                     >
                       <IconTrash size={12} />
                     </button>
@@ -498,7 +498,7 @@ export function ErdTableEditorModal({
         </div>
 
         {/* Footer */}
-        <div className="px-4 py-3 border-t border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40 flex items-center justify-between gap-2">
+        <div className="px-5 py-3.5 border-t border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/35 flex items-center justify-between gap-2">
           <span className="text-[11px] font-mono text-[var(--velum-ink-muted)]">
             Double-click any ERD table to edit schema &amp; indexes
           </span>
@@ -506,14 +506,14 @@ export function ErdTableEditorModal({
             <button
               type="button"
               onClick={onClose}
-              className="h-8 px-3 rounded-[6px] border border-[var(--velum-border-strong)] text-[12px] font-semibold text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+              className="h-8.5 px-4 rounded-full border border-[var(--velum-border)] text-[12px] font-semibold text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               data-testid="erd-save-btn"
-              className="h-8 px-3.5 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[12px] font-semibold cursor-pointer"
+              className="h-8.5 px-4.5 rounded-full bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[12px] font-semibold transition-colors cursor-pointer"
             >
               Save Schema
             </button>

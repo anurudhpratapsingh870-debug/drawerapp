@@ -406,8 +406,8 @@ export const PlanTriageDrawer: React.FC<PlanTriageDrawerProps> = ({
             onSubmit={handleCreateIntake}
             className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-4 space-y-3"
           >
-            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--velum-ink-muted)]">
-              Submit Incoming Ask / Bug to Triage
+            <h3 className="text-[11.5px] font-medium text-[var(--velum-ink-muted)]">
+              Submit incoming ask / bug to triage
             </h3>
             <input
               type="text"
@@ -508,11 +508,12 @@ export const PlanOpsHubModal: React.FC<PlanOpsHubModalProps> = ({
       setHasEditedDraft(false);
       return;
     }
+    setTab(initialTab);
     if (!hasEditedDraft) {
       setUpdateHealth(autoDraft.health);
       setUpdateSummary(autoDraft.summary);
     }
-  }, [open, autoDraft.health, autoDraft.summary, hasEditedDraft]);
+  }, [open, initialTab, autoDraft.health, autoDraft.summary, hasEditedDraft]);
 
   // Release state
   const releases = planState.releases || [];
@@ -725,8 +726,8 @@ export const PlanOpsHubModal: React.FC<PlanOpsHubModalProps> = ({
               </div>
 
               <div className="space-y-3">
-                <h4 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--velum-ink-muted)]">
-                  Health History ({(planState.updates || []).length})
+                <h4 className="text-[11.5px] font-medium text-[var(--velum-ink-muted)]">
+                  Health history ({(planState.updates || []).length})
                 </h4>
                 {(planState.updates || []).map((upd) => (
                   <div

@@ -116,7 +116,7 @@ export function FlowRightPanel({
         className="w-full lg:w-[292px] 2xl:w-[332px] shrink-0 border-l border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] flex flex-col overflow-hidden"
       >
         <div className="px-4 py-3 border-b border-[var(--velum-border)] flex items-center justify-between">
-          <span className="font-mono text-[11px] uppercase tracking-[0.06em] font-semibold">
+          <span className="text-[12px] font-semibold text-[var(--velum-ink)]">
             BPMN Linter &amp; Audit
           </span>
           <span
@@ -271,7 +271,7 @@ export function FlowRightPanel({
               {/* What-If Arrival & SLA Controls */}
               <div className="grid grid-cols-2 gap-2 font-mono">
                 <label className="block space-y-1">
-                  <span className="text-[11px] uppercase text-[var(--velum-ink-muted)]">Arrivals / Hr</span>
+                  <span className="text-[11px] font-medium text-[var(--velum-ink-muted)]">Arrivals / Hr</span>
                   <input
                     type="number"
                     min={1}
@@ -287,7 +287,7 @@ export function FlowRightPanel({
                   />
                 </label>
                 <label className="block space-y-1">
-                  <span className="text-[11px] uppercase text-[var(--velum-ink-muted)]">SLA Target (min)</span>
+                  <span className="text-[11px] font-medium text-[var(--velum-ink-muted)]">SLA Target (min)</span>
                   <input
                     type="number"
                     min={10}
@@ -307,15 +307,15 @@ export function FlowRightPanel({
               <div className="grid grid-cols-3 gap-2 font-mono text-center tabular-nums">
                 <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-2.5">
                   <div className="text-[15px] font-bold">{monteCarlo.p50Minutes}m</div>
-                  <div className="text-[11px] uppercase text-[var(--velum-ink-muted)] mt-0.5">P50 Median</div>
+                  <div className="text-[11px] font-medium text-[var(--velum-ink-muted)] mt-0.5">P50 Median</div>
                 </div>
                 <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-2.5">
                   <div className="text-[15px] font-bold">{monteCarlo.p90Minutes}m</div>
-                  <div className="text-[11px] uppercase text-[var(--velum-ink-muted)] mt-0.5">P90 Tail</div>
+                  <div className="text-[11px] font-medium text-[var(--velum-ink-muted)] mt-0.5">P90 Tail</div>
                 </div>
                 <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-2.5">
                   <div className="text-[15px] font-bold">{monteCarlo.p99Minutes}m</div>
-                  <div className="text-[11px] uppercase text-[var(--velum-ink-muted)] mt-0.5">P99 Worst</div>
+                  <div className="text-[11px] font-medium text-[var(--velum-ink-muted)] mt-0.5">P99 Worst</div>
                 </div>
               </div>
 
@@ -354,7 +354,7 @@ export function FlowRightPanel({
 
               {/* Lead-Time Distribution SVG Histogram */}
               <div className="space-y-1.5">
-                <div className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
+                <div className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                   Lead-Time Distribution ({monteCarlo.trials} Trials)
                 </div>
                 <div className="rounded-[8px] border border-[var(--velum-border)] p-3 bg-[var(--velum-surface)]">
@@ -396,7 +396,7 @@ export function FlowRightPanel({
               {/* As-Is vs To-Be Scenario Diff */}
               <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
+                  <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                     As-Is vs. To-Be Compare
                   </span>
                   <div className="flex items-center gap-2">
@@ -535,8 +535,8 @@ export function FlowRightPanel({
                 </div>
 
                 {onChangeSimSpeed && (
-                  <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
-                    <span className="uppercase text-[var(--velum-ink-muted)]">Replay Speed</span>
+                  <div className="flex items-center justify-between gap-2 text-[11.5px]">
+                    <span className="text-[var(--velum-ink-secondary)] font-medium">Replay speed</span>
                     <div className="calque-segment-track flex items-center">
                       {[
                         { label: 'Slow', ms: 1600 },
@@ -566,27 +566,27 @@ export function FlowRightPanel({
               >
                 <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-2.5">
                   <div className="text-[15px] font-bold">{simulation.totalDurationMinutes}m</div>
-                  <div className="text-[11px] uppercase text-[var(--velum-ink-muted)] mt-0.5">Cycle Time</div>
+                  <div className="font-sans tracking-normal text-[11px] font-medium text-[var(--velum-ink-muted)] mt-0.5">Cycle time</div>
                 </div>
                 <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-2.5">
                   <div className="text-[15px] font-bold">${simulation.totalCost}</div>
-                  <div className="text-[11px] uppercase text-[var(--velum-ink-muted)] mt-0.5">Run Cost</div>
+                  <div className="font-sans tracking-normal text-[11px] font-medium text-[var(--velum-ink-muted)] mt-0.5">Run cost</div>
                 </div>
                 <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-2.5">
                   <div className="text-[15px] font-bold">{simulation.automationPct}%</div>
-                  <div className="text-[11px] uppercase text-[var(--velum-ink-muted)] mt-0.5">Automated</div>
+                  <div className="font-sans tracking-normal text-[11px] font-medium text-[var(--velum-ink-muted)] mt-0.5">Path auto</div>
                 </div>
               </div>
 
               {bottleneckNode && (
                 <div
                   data-testid="flow-sim-bottleneck"
-                  className="rounded-[8px] border border-[var(--velum-danger)]/40 bg-[var(--velum-danger)]/10 p-3 space-y-1"
+                  className="rounded-[8px] border border-[var(--velum-danger)]/35 bg-[var(--velum-danger)]/8 p-3 space-y-1"
                 >
-                  <div className="font-mono text-[11px] uppercase font-bold text-[var(--velum-danger)]">
-                    Primary Bottleneck
+                  <div className="text-[11.5px] font-semibold text-[var(--velum-danger)]">
+                    Primary bottleneck
                   </div>
-                  <div className="font-semibold">
+                  <div className="font-semibold text-[12.5px]">
                     {bottleneckNode.label} ({simulation.bottleneckMinutes} min)
                   </div>
                 </div>
@@ -594,7 +594,7 @@ export function FlowRightPanel({
 
               {gateways.length > 0 && (
                 <div className="space-y-2">
-                  <div className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
+                  <div className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                     Simulate Gateway Scenario
                   </div>
                   {gateways.map((gw) => {
@@ -628,7 +628,7 @@ export function FlowRightPanel({
               )}
 
               <div className="space-y-1.5">
-                <div className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Execution Trace</div>
+                <div className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">Execution Trace</div>
                 <div className="space-y-1">
                   {simulation.steps.map((step, idx) => {
                     const isActive = idx === activeSimStepIdx;
@@ -695,7 +695,7 @@ export function FlowRightPanel({
       className="w-full lg:w-[292px] 2xl:w-[332px] shrink-0 border-l border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] flex flex-col overflow-hidden velum-animate-in"
     >
       <div className="px-4 py-2.5 border-b border-[var(--velum-border)] flex items-center justify-between gap-2">
-        <span className="font-mono text-[11px] uppercase tracking-[0.06em] font-semibold truncate">
+        <span className="text-[12px] font-semibold text-[var(--velum-ink)] truncate">
           {selectedNode ? `Step · ${selectedNode.type.replace(/_/g, ' ')}` : 'BPMN Step Inspector'}
         </span>
         <div className="flex items-center gap-1 shrink-0">
@@ -732,7 +732,7 @@ export function FlowRightPanel({
         {selectedNode ? (
           <>
             <label className="block space-y-1">
-              <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Step Name</span>
+              <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">Step Name</span>
               <input
                 type="text"
                 disabled={isPublishedLocked}
@@ -744,7 +744,7 @@ export function FlowRightPanel({
             </label>
 
             <label className="block space-y-1">
-              <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">SOP Instructions</span>
+              <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">SOP Instructions</span>
               <textarea
                 rows={2}
                 disabled={isPublishedLocked}
@@ -759,7 +759,7 @@ export function FlowRightPanel({
                 data-testid="flow-step-ai-actions"
                 className="rounded-[8px] border border-[var(--velum-accent-brand)]/30 bg-[var(--velum-accent-soft)]/35 p-2.5 space-y-2"
               >
-                <div className="flex items-center gap-1.5 font-mono text-[11px] uppercase text-[var(--velum-accent-ink)]">
+                <div className="flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--velum-accent-ink)]">
                   <IconSpark size={12} className="text-[var(--velum-accent-brand)] shrink-0" />
                   <span>AI Step Actions</span>
                 </div>
@@ -818,7 +818,7 @@ export function FlowRightPanel({
 
             <div className="grid grid-cols-2 gap-2.5">
               <label className="block space-y-1">
-                <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">BPMN Type</span>
+                <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">BPMN Type</span>
                 <select
                   disabled={isPublishedLocked}
                   value={selectedNode.type}
@@ -841,7 +841,7 @@ export function FlowRightPanel({
               </label>
 
               <label className="block space-y-1">
-                <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Actor Swimlane</span>
+                <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">Actor Swimlane</span>
                 <select
                   disabled={isPublishedLocked}
                   value={selectedNode.laneId}
@@ -859,7 +859,7 @@ export function FlowRightPanel({
 
             <div className="grid grid-cols-3 gap-2 font-mono">
               <label className="block space-y-1">
-                <span className="text-[11px] uppercase text-[var(--velum-ink-muted)]">Avg (m)</span>
+                <span className="text-[11px] font-medium text-[var(--velum-ink-muted)]">Avg (m)</span>
                 <input
                   type="number"
                   min={0}
@@ -875,7 +875,7 @@ export function FlowRightPanel({
               </label>
 
               <label className="block space-y-1">
-                <span className="text-[11px] uppercase text-[var(--velum-ink-muted)]">Max (m)</span>
+                <span className="text-[11px] font-medium text-[var(--velum-ink-muted)]">Max (m)</span>
                 <input
                   type="number"
                   min={0}
@@ -891,7 +891,7 @@ export function FlowRightPanel({
               </label>
 
               <label className="block space-y-1">
-                <span className="text-[11px] uppercase text-[var(--velum-ink-muted)]">Cost ($)</span>
+                <span className="text-[11px] font-medium text-[var(--velum-ink-muted)]">Cost ($)</span>
                 <input
                   type="number"
                   min={0}
@@ -909,7 +909,7 @@ export function FlowRightPanel({
 
             <div className="grid grid-cols-2 gap-2 font-mono">
               <label className="block space-y-1">
-                <span className="text-[11px] uppercase text-[var(--velum-ink-muted)]">SLA Target (m)</span>
+                <span className="text-[11px] font-medium text-[var(--velum-ink-muted)]">SLA Target (m)</span>
                 <input
                   type="number"
                   min={0}
@@ -925,7 +925,7 @@ export function FlowRightPanel({
                 />
               </label>
               <label className="block space-y-1">
-                <span className="text-[11px] uppercase text-[var(--velum-ink-muted)]">IT System</span>
+                <span className="text-[11px] font-medium text-[var(--velum-ink-muted)]">IT System</span>
                 <input
                   type="text"
                   disabled={isPublishedLocked}
@@ -951,7 +951,7 @@ export function FlowRightPanel({
             {/* AI Execution Mode */}
             <div className="rounded-[8px] border border-[var(--velum-border)] p-2.5 space-y-2 bg-[var(--velum-surface-muted)]/60">
               <label className="block space-y-1">
-                <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
+                <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                   AI Execution Mode
                 </span>
                 <select
@@ -1031,7 +1031,7 @@ export function FlowRightPanel({
             {/* Boundary Event Host Docking Controls */}
             {(selectedNode.type === 'boundary_sla_event' || selectedNode.type === 'timer_event') && (
               <div className="rounded-[8px] border border-[var(--velum-border)] p-2.5 space-y-2 bg-[var(--velum-surface-muted)]/60">
-                <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
+                <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                   Boundary Host Task Docking
                 </span>
                 <select
@@ -1079,7 +1079,7 @@ export function FlowRightPanel({
               selectedNode.type === 'or_gateway') && (
               <div className="rounded-[8px] border border-[var(--velum-border)] p-2.5 space-y-2 bg-[var(--velum-surface-muted)]/60">
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Linked DMN Table</span>
+                  <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">Linked DMN Table</span>
                   <button
                     type="button"
                     onClick={onOpenDmnTab}
@@ -1107,7 +1107,7 @@ export function FlowRightPanel({
 
             {selectedNode.type === 'call_subprocess' && (
               <div className="rounded-[8px] border border-[var(--velum-border)] p-2.5 space-y-2 bg-[var(--velum-surface-muted)]/60">
-                <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
+                <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                   Linked Child Process Board
                 </span>
                 <select
@@ -1140,7 +1140,7 @@ export function FlowRightPanel({
 
             {/* Risk & Compliance Tags */}
             <div className="pt-2 border-t border-[var(--velum-border)] space-y-2">
-              <div className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
+              <div className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                 Risk, Compliance &amp; Visual Guide
               </div>
               <div className="grid grid-cols-3 gap-1.5 font-mono text-[11px]">
@@ -1222,7 +1222,7 @@ export function FlowRightPanel({
             {/* Service Task Executable Webhook Contract */}
             {selectedNode.type === 'service_task' && (
               <div className="pt-2 border-t border-[var(--velum-border)] space-y-1.5">
-                <div className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
+                <div className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                   Executable Webhook Contract
                 </div>
                 <div className="flex gap-1.5">
@@ -1267,7 +1267,7 @@ export function FlowRightPanel({
             {/* Outgoing Sequence Flows */}
             <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
               <div className="flex items-center justify-between gap-2">
-                <div className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
+                <div className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                   Outgoing Branches ({outgoingEdges.length})
                 </div>
                 {!isPublishedLocked &&
