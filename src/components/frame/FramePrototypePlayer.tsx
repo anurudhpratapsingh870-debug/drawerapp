@@ -446,7 +446,7 @@ export function FramePrototypePlayer({
             style={{
               width: currentArtboard.width,
               height: viewportHeight,
-              transform: `scale(${scaleFactor})`,
+              transform: Math.abs(scaleFactor - 1) < 0.001 ? undefined : `scale(${scaleFactor})`,
               transformOrigin: 'top left',
               backgroundColor: palette.surface,
             }}

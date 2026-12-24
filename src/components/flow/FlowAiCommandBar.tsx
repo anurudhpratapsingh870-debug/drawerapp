@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { FlowAiPatchResult } from '../../utils/flowEngine';
+import { ArrowUp, Loader2 } from 'lucide-react';
 import { IconCheck, IconClose, IconSpark } from '../icons/VelumIcons';
+import { DockGlyphAiOrb } from '../studio/TactileCanvasDock';
 
 interface FlowAiCommandBarProps {
   selectedNodeLabel?: string | null;
@@ -152,12 +154,11 @@ export function FlowAiCommandBar({
         </div>
       )}
 
-      {/* Prompt Input + Autopilot Quick Chips */}
-      <div className="rounded-[8px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)]/95 backdrop-blur-md shadow-sm px-2.5 py-1.5">
+      <div className="calque-ai-rainbow-frame !rounded-[14px]">
+        <div className="calque-ai-rainbow-inner !rounded-[12.5px] bg-[var(--velum-surface)]/98 backdrop-blur-md px-2.5 py-1.5">
         <form onSubmit={handleSubmit} className="flex items-center gap-2">
-          <IconSpark
-            size={14}
-            className={`shrink-0 text-[var(--velum-accent-brand)] ${loading ? 'animate-pulse' : ''}`}
+          <DockGlyphAiOrb
+            className={`w-5.5 h-5.5 shrink-0 ${loading ? 'animate-pulse' : ''}`}
           />
           <input
             ref={inputRef}
@@ -169,26 +170,31 @@ export function FlowAiCommandBar({
             disabled={loading}
             placeholder={
               selectedNodeLabel
-                ? `Ask AI to edit "${selectedNodeLabel}" or whole flow… (⌘I)`
-                : 'Ask AI to build, edit, automate, or add rules… (⌘I)'
+                ? `Edit "${selectedNodeLabel}" or update the whole flow…`
+                : 'Build, edit, automate, or add decision rules…'
             }
-            className="flex-1 min-w-0 bg-transparent text-[12px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none py-1 disabled:opacity-60"
+            className="calque-seamless-input flex-1 min-w-0 bg-transparent border-0 text-[12.5px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] py-1 pr-2 disabled:opacity-60"
           />
           <button
             type="button"
             data-testid="flow-ai-chips-toggle"
             onClick={() => setExpanded((v) => !v)}
-            className="hidden sm:inline-flex text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] px-1.5 py-0.5 rounded-[5px] hover:bg-[var(--velum-surface-muted)] cursor-pointer shrink-0 whitespace-nowrap"
+            className="hidden sm:inline-flex h-7 items-center text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] px-2 rounded-[7px] hover:bg-[var(--velum-surface-muted)] cursor-pointer shrink-0 whitespace-nowrap transition-colors"
           >
-            {expanded ? 'Hide' : 'Autopilot'}
+            {expanded ? 'Hide' : 'Actions'}
           </button>
           <button
             type="submit"
             data-testid="flow-ai-command-submit"
+            aria-label={loading ? 'Working' : 'Run AI command'}
             disabled={loading || !prompt.trim()}
-            className="calque-btn-primary !h-6.5 !px-2.5 !text-[11px] disabled:opacity-40 shrink-0"
+            className={`size-7 rounded-full inline-flex items-center justify-center shrink-0 transition-all duration-150 cursor-pointer ${
+              loading || !prompt.trim()
+                ? 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)] cursor-not-allowed'
+                : 'bg-[#111827] text-white hover:bg-[#1f2937] dark:bg-[#f4f4f5] dark:text-[#111827] shadow-xs active:scale-[0.95]'
+            }`}
           >
-            {loading ? 'Working…' : 'Run'}
+            {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ArrowUp className="w-3.5 h-3.5" />}
           </button>
         </form>
 
@@ -208,6 +214,7 @@ export function FlowAiCommandBar({
             ))}
           </div>
         )}
+        </div>
       </div>
     </div>
   );

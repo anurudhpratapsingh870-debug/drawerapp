@@ -47,7 +47,7 @@ export function RouteUnavailableCard({
             <button
               type="button"
               onClick={onAction}
-              className="calque-btn-primary !h-9 !px-4 cursor-pointer"
+              className="calque-btn-primary !h-9 !px-4 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)]"
             >
               {actionLabel}
             </button>

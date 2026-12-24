@@ -1,8 +1,24 @@
 import React, { useRef, useState } from 'react';
+import {
+  Button,
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  EmptyState,
+  Field,
+  Input,
+  RouteUnavailableCard,
+  Select,
+  Skeleton,
+  emitCalqueToast,
+} from '@/src/components/ui';
 import { SceneDocument } from '../../types/excalidraw';
 import { SceneThumbnailSVG } from '../SceneThumbnailSVG';
-import { IconCheck, IconClose, IconCopy, IconLink } from '../icons/VelumIcons';
-import { RouteUnavailableCard } from '../ui/RouteUnavailableCard';
+import { IconCheck, IconCopy, IconLink } from '../icons/VelumIcons';
 
 interface InteractiveEmbedViewerProps {
   scene: SceneDocument | null;
@@ -37,15 +53,32 @@ export function InteractiveEmbedViewer({
   });
   const [copied, setCopied] = useState(false);
 
+  const isLightEmbed = embedTheme === 'light';
+
   if (loading) {
     return (
       <main
         data-testid="interactive-embed-loading"
-        className="w-screen h-screen bg-[#0a0a0b] text-[#ffffff] flex items-center justify-center font-sans"
+        aria-busy="true"
+        aria-label="Loading embedded board"
+        className={`w-screen h-screen bg-[var(--velum-canvas-bg)] text-[var(--velum-ink)] flex flex-col items-center justify-center p-4 sm:p-8 font-sans ${
+          isLightEmbed ? '' : 'dark'
+        }`}
       >
-        <div className="text-center space-y-2">
-          <div className="w-7 h-7 rounded-full border-2 border-[#27272a] border-t-[#ffffff] animate-spin mx-auto" />
-          <p className="text-xs font-mono text-[#a1a1aa]">Loading embedded board…</p>
+        <div className="w-full max-w-6xl space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <Skeleton className="h-9 w-40 rounded-[8px]" />
+            <Skeleton className="h-9 w-28 rounded-[8px]" />
+          </div>
+          <div className="w-full aspect-[16/10] rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-4 sm:p-6 flex flex-col justify-between">
+            <Skeleton className="h-5 w-48 rounded-[6px]" />
+            <Skeleton className="h-40 w-full rounded-[8px]" />
+            <Skeleton className="h-4 w-32 rounded-[6px]" />
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <Skeleton className="h-10 w-64 rounded-[8px]" />
+            <Skeleton className="h-9 w-40 rounded-[8px]" />
+          </div>
         </div>
       </main>
     );
@@ -75,6 +108,7 @@ export function InteractiveEmbedViewer({
     );
   }
 
+  const visibleElements = scene.elements.filter((e) => !e.isDeleted);
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
   const iframeCode = `<iframe src="${origin}/embed/${encodeURIComponent(
     scene.id
@@ -84,9 +118,20 @@ export function InteractiveEmbedViewer({
     try {
       await navigator.clipboard.writeText(iframeCode);
       setCopied(true);
+      emitCalqueToast({
+        id: 'embed-copy-snippet',
+        title: 'Embed snippet copied to clipboard',
+        tone: 'success',
+        durationMs: 2200,
+      });
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      // fallback
+      emitCalqueToast({
+        id: 'embed-copy-error',
+        title: 'Unable to copy automatically — select the snippet manually',
+        tone: 'info',
+        durationMs: 2800,
+      });
     }
   };
 
@@ -141,13 +186,11 @@ export function InteractiveEmbedViewer({
     }
   };
 
-  const isLightEmbed = embedTheme === 'light';
-
   return (
     <div
       data-testid="interactive-embed-viewer"
-      className={`relative w-screen h-screen overflow-hidden flex flex-col font-sans select-none ${
-        isLightEmbed ? 'bg-[#f7f7f5]' : 'bg-[#0a0a0b]'
+      className={`relative w-screen h-screen overflow-hidden flex flex-col font-sans select-none bg-[var(--velum-canvas-bg)] text-[var(--velum-ink)] ${
+        isLightEmbed ? '' : 'dark'
       }`}
     >
       {/* Interactive Pan/Zoom Canvas Viewport */}
@@ -158,45 +201,49 @@ export function InteractiveEmbedViewer({
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
         onWheel={handleWheel}
-        className={`flex-1 w-full h-full relative overflow-hidden flex items-center justify-center p-8 ${
-          isLightEmbed ? 'bg-[#f7f7f5]' : 'bg-[#0a0a0b]'
-        } ${isPanning ? 'cursor-grabbing' : 'cursor-grab'}`}
+        className={`flex-1 w-full h-full relative overflow-hidden flex items-center justify-center p-4 sm:p-8 bg-[var(--velum-canvas-bg)] ${
+          isPanning ? 'cursor-grabbing' : 'cursor-grab'
+        }`}
       >
         <div
           style={{
             transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
             transformOrigin: 'center center',
-            transition: isPanning ? 'none' : 'transform 0.12s ease-out',
+            transition: isPanning ? 'none' : 'transform 150ms cubic-bezier(0.23, 1, 0.32, 1)',
           }}
-          className={`w-full max-w-6xl aspect-[16/10] rounded-[10px] shadow-sm border overflow-hidden flex items-center justify-center pointer-events-none ${
-            isLightEmbed ? 'bg-[#ffffff] border-[#e6e6e6]' : 'bg-[#141416] border-[#27272a]'
-          }`}
+          className="w-full max-w-6xl aspect-[16/10] rounded-[12px] shadow-[var(--shadow-l1)] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] overflow-hidden flex items-center justify-center"
         >
-          <SceneThumbnailSVG
-            elements={scene.elements}
-            theme={embedTheme}
-            backgroundColor={isLightEmbed ? '#ffffff' : '#141416'}
-            className="w-full h-full"
-          />
+          {visibleElements.length === 0 ? (
+            <EmptyState
+              compact
+              testId="embed-empty-board"
+              className="border-0 bg-transparent"
+              title="This board has no elements yet"
+              description="Open the board in Calque Studio to sketch shapes, flows, or architecture nodes."
+              actionLabel="Open in Calque Studio"
+              onAction={onOpenFullEditor}
+            />
+          ) : (
+            <div className="w-full h-full pointer-events-none">
+              <SceneThumbnailSVG
+                elements={scene.elements}
+                theme={embedTheme}
+                backgroundColor="transparent"
+                className="w-full h-full"
+              />
+            </div>
+          )}
         </div>
       </div>
 
       {/* Floating Toolbar Controls */}
-      <div className="absolute top-4 right-4 flex items-center gap-2 z-20">
-        <div
-          className={`flex items-center rounded-[8px] border p-1 shadow-sm text-xs font-mono ${
-            isLightEmbed
-              ? 'bg-[#ffffff] border-[#e6e6e6] text-[#000000]'
-              : 'bg-[#141416] border-[#27272a] text-[#ffffff]'
-          }`}
-        >
+      <div className="absolute top-3 right-3 sm:top-4 sm:right-4 flex flex-wrap items-center justify-end gap-2 z-20 max-w-[calc(100vw-1.5rem)]">
+        <div className="flex items-center rounded-[8px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-[var(--velum-ink)] p-1 shadow-[var(--shadow-l2)] text-xs font-mono">
           <button
             type="button"
             onClick={handleZoomOut}
             aria-label="Zoom out"
-            className={`w-7 h-7 rounded-[6px] transition-colors cursor-pointer flex items-center justify-center ${
-              isLightEmbed ? 'hover:bg-[#f7f7f5]' : 'hover:bg-[#1b1b1f]'
-            }`}
+            className="w-9 h-9 sm:w-7 sm:h-7 rounded-[6px] hover:bg-[var(--velum-surface-muted)] transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] cursor-pointer flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)]"
           >
             -
           </button>
@@ -205,9 +252,7 @@ export function InteractiveEmbedViewer({
             onClick={handleResetView}
             aria-label="Reset view"
             title="Reset zoom and pan"
-            className={`px-2 py-1 rounded-[6px] transition-colors min-w-[54px] text-center tabular-nums cursor-pointer ${
-              isLightEmbed ? 'hover:bg-[#f7f7f5]' : 'hover:bg-[#1b1b1f]'
-            }`}
+            className="px-2 h-9 sm:h-7 rounded-[6px] hover:bg-[var(--velum-surface-muted)] transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] min-w-[54px] text-center tabular-nums cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)]"
           >
             {Math.round(zoom * 100)}%
           </button>
@@ -215,9 +260,7 @@ export function InteractiveEmbedViewer({
             type="button"
             onClick={handleZoomIn}
             aria-label="Zoom in"
-            className={`w-7 h-7 rounded-[6px] transition-colors cursor-pointer flex items-center justify-center ${
-              isLightEmbed ? 'hover:bg-[#f7f7f5]' : 'hover:bg-[#1b1b1f]'
-            }`}
+            className="w-9 h-9 sm:w-7 sm:h-7 rounded-[6px] hover:bg-[var(--velum-surface-muted)] transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] cursor-pointer flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)]"
           >
             +
           </button>
@@ -225,167 +268,116 @@ export function InteractiveEmbedViewer({
             <button
               type="button"
               onClick={handleResetView}
-              className={`px-2 py-1 ml-0.5 text-[11px] rounded-[6px] transition-colors cursor-pointer font-medium ${
-                isLightEmbed
-                  ? 'bg-[#f7f7f5] text-[#000000] hover:bg-[#e6e6e6]'
-                  : 'bg-[#1b1b1f] text-[#ffffff] hover:bg-[#27272a]'
-              }`}
+              className="px-2.5 h-9 sm:h-7 ml-0.5 text-[11px] rounded-[6px] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] hover:bg-[var(--velum-surface-hover)] transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] cursor-pointer font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)]"
             >
               Reset
             </button>
           )}
         </div>
 
-        <button
-          type="button"
+        <Button
+          variant="secondary"
+          size="sm"
           onClick={() => setShowEmbedModal(true)}
-          className={`flex items-center gap-1.5 h-8 px-3 rounded-[8px] border text-xs font-medium shadow-sm transition-colors cursor-pointer ${
-            isLightEmbed
-              ? 'bg-[#ffffff] border-[#e6e6e6] hover:bg-[#f7f7f5] text-[#000000]'
-              : 'bg-[#141416] border-[#27272a] hover:bg-[#1b1b1f] text-[#ffffff]'
-          }`}
+          className="shadow-[var(--shadow-l2)]"
         >
           <IconCopy className="w-3.5 h-3.5" />
-          Embed Code
-        </button>
+          <span>Embed Code</span>
+        </Button>
       </div>
 
       {/* Floating Brand & Scene Footer */}
-      <div className="absolute bottom-4 left-4 right-4 flex flex-wrap items-center justify-between gap-2 pointer-events-none z-20">
+      <div className="absolute bottom-3 left-3 right-3 sm:bottom-4 sm:left-4 sm:right-4 flex flex-wrap items-center justify-between gap-2 pointer-events-none z-20">
         <div
           data-testid="embed-footer-card"
-          className={`pointer-events-auto flex items-center gap-3 px-3.5 py-2 rounded-[8px] border shadow-sm ${
-            isLightEmbed
-              ? 'bg-[#ffffff] border-[#e6e6e6] text-[#000000]'
-              : 'bg-[#141416] border-[#27272a] text-[#ffffff]'
-          }`}
+          className="pointer-events-auto flex items-center gap-3 px-3.5 py-2 rounded-[8px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-[var(--shadow-l2)] max-w-full min-w-0"
         >
-          <div className="flex flex-col">
-            <span className="text-xs font-semibold">{scene.title}</span>
+          <div className="flex flex-col min-w-0">
+            <span className="text-xs font-semibold truncate">{scene.title}</span>
             <span
               data-testid="embed-footer-subtitle"
-              className={`text-[11px] font-mono tabular-nums ${
-                isLightEmbed ? 'text-[#52525b]' : 'text-[#a1a1aa]'
-              }`}
+              className="text-[11px] font-mono tabular-nums text-[var(--velum-ink-muted)] truncate"
             >
-              Calque Interactive Embed • {scene.elements.filter((e) => !e.isDeleted).length} elements • Drag to pan
+              Calque Interactive Embed · {visibleElements.length} elements · Drag to pan
             </span>
           </div>
         </div>
 
-        <div className="pointer-events-auto flex items-center gap-2">
-          <button
-            type="button"
+        <div className="pointer-events-auto flex items-center gap-2 shrink-0">
+          <Button
+            variant="primary"
+            size="sm"
             onClick={onOpenFullEditor}
-            className={`flex items-center gap-1.5 h-8 px-3.5 rounded-[6px] text-xs font-medium shadow-sm transition-opacity hover:opacity-90 cursor-pointer ${
-              isLightEmbed ? 'bg-[#000000] text-[#ffffff]' : 'bg-[#ffffff] text-[#000000]'
-            }`}
+            className="shadow-[var(--shadow-l2)]"
           >
             <IconLink className="w-3.5 h-3.5" />
-            Open in Calque Studio
-          </button>
+            <span>Open in Calque Studio</span>
+          </Button>
         </div>
       </div>
 
-      {/* Embed Configurator Modal */}
-      {showEmbedModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Configure Embed Code"
-          className="fixed inset-0 z-50 flex items-center justify-center oc-command-overlay p-4"
-          onClick={() => setShowEmbedModal(false)}
-        >
-          <div
-            className="oc-command-dialog w-full max-w-lg rounded-[10px] border border-[#27272a] bg-[#141416] text-[#ffffff] shadow-[var(--shadow-l3)] overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between px-5 py-4 border-b border-[#27272a]">
-              <div>
-                <h2 className="text-sm font-semibold">Embed &lt;iframe&gt; Configurator</h2>
-                <p className="text-[11px] text-[#a1a1aa] mt-0.5">
-                  Customize dimensions and theme for Notion, Linear, or Confluence
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowEmbedModal(false)}
-                aria-label="Close embed configurator"
-                className="w-7 h-7 rounded-[6px] bg-[#1b1b1f] hover:bg-[#27272a] text-[#ffffff] flex items-center justify-center cursor-pointer"
-              >
-                <IconClose className="w-3.5 h-3.5" />
-              </button>
+      {/* Embed Configurator Dialog */}
+      <Dialog open={showEmbedModal} onOpenChange={setShowEmbedModal}>
+        <DialogContent size="md" aria-label="Configure Embed Code">
+          <DialogHeader>
+            <DialogTitle>Embed &lt;iframe&gt; Configurator</DialogTitle>
+            <DialogDescription>
+              Customize dimensions and theme for Notion, Linear, or Confluence.
+            </DialogDescription>
+          </DialogHeader>
+
+          <DialogBody className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <Field label="Width">
+                <Input
+                  type="text"
+                  value={embedWidth}
+                  onChange={(e) => setEmbedWidth(e.target.value)}
+                  className="font-mono text-xs"
+                />
+              </Field>
+              <Field label="Height (px)">
+                <Input
+                  type="text"
+                  value={embedHeight}
+                  onChange={(e) => setEmbedHeight(e.target.value)}
+                  className="font-mono text-xs"
+                />
+              </Field>
+              <Field label="Theme">
+                <Select
+                  ariaLabel="Embed theme"
+                  value={embedTheme}
+                  onChange={(val) => setEmbedTheme(val === 'light' ? 'light' : 'dark')}
+                  options={[
+                    { value: 'dark', label: 'Dark' },
+                    { value: 'light', label: 'Light' },
+                  ]}
+                />
+              </Field>
             </div>
-            <div className="p-5 space-y-4 text-xs">
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="block font-mono text-[11px] uppercase tracking-[0.05em] text-[#a1a1aa] mb-1">
-                    Width
-                  </label>
-                  <input
-                    type="text"
-                    value={embedWidth}
-                    onChange={(e) => setEmbedWidth(e.target.value)}
-                    aria-label="Embed width"
-                    className="w-full px-2.5 py-1.5 rounded-[6px] bg-[#1b1b1f] border border-[#27272a] font-mono text-xs text-white focus:outline-none focus:ring-1 focus:ring-white"
-                  />
-                </div>
-                <div>
-                  <label className="block font-mono text-[11px] uppercase tracking-[0.05em] text-[#a1a1aa] mb-1">
-                    Height (px)
-                  </label>
-                  <input
-                    type="text"
-                    value={embedHeight}
-                    onChange={(e) => setEmbedHeight(e.target.value)}
-                    aria-label="Embed height"
-                    className="w-full px-2.5 py-1.5 rounded-[6px] bg-[#1b1b1f] border border-[#27272a] font-mono text-xs text-white focus:outline-none focus:ring-1 focus:ring-white"
-                  />
-                </div>
-                <div>
-                  <label className="block font-mono text-[11px] uppercase tracking-[0.05em] text-[#a1a1aa] mb-1">
-                    Theme
-                  </label>
-                  <select
-                    value={embedTheme}
-                    onChange={(e) => setEmbedTheme(e.target.value === 'light' ? 'light' : 'dark')}
-                    aria-label="Embed theme"
-                    className="w-full px-2.5 py-1.5 rounded-[6px] bg-[#1b1b1f] border border-[#27272a] font-mono text-xs text-white focus:outline-none focus:ring-1 focus:ring-white"
-                  >
-                    <option value="dark">Dark</option>
-                    <option value="light">Light</option>
-                  </select>
-                </div>
+
+            <div className="space-y-1.5">
+              <div className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                HTML Snippet
               </div>
-              <div>
-                <div className="font-mono text-[11px] uppercase tracking-[0.05em] text-[#a1a1aa] mb-1">
-                  HTML Snippet
-                </div>
-                <pre className="p-3 rounded-[8px] bg-[#0a0a0b] border border-[#27272a] font-mono text-[11px] text-[#ffffff] whitespace-pre-wrap break-all">
-                  {iframeCode}
-                </pre>
-              </div>
+              <pre className="p-3 rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] font-mono text-[11px] text-[var(--velum-ink)] whitespace-pre-wrap break-all">
+                {iframeCode}
+              </pre>
             </div>
-            <div className="flex items-center justify-end gap-2 px-5 py-3.5 bg-[#1b1b1f] border-t border-[#27272a]">
-              <button
-                type="button"
-                onClick={() => setShowEmbedModal(false)}
-                className="h-8 px-3.5 rounded-[6px] border border-[#27272a] text-xs text-[#ffffff] hover:bg-[#27272a] cursor-pointer"
-              >
-                Close
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleCopyIframe()}
-                className="h-8 px-3.5 rounded-[6px] bg-[#ffffff] text-[#000000] hover:opacity-90 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
-              >
-                {copied ? <IconCheck className="w-3.5 h-3.5" /> : <IconCopy className="w-3.5 h-3.5" />}
-                {copied ? 'Copied Snippet' : 'Copy Snippet'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          </DialogBody>
+
+          <DialogFooter>
+            <Button variant="secondary" size="sm" onClick={() => setShowEmbedModal(false)}>
+              Close
+            </Button>
+            <Button variant="primary" size="sm" onClick={() => void handleCopyIframe()}>
+              {copied ? <IconCheck className="w-3.5 h-3.5" /> : <IconCopy className="w-3.5 h-3.5" />}
+              <span>{copied ? 'Copied Snippet' : 'Copy Snippet'}</span>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

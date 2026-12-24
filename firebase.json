@@ -1,0 +1,8 @@
+{
+  "firestore": {
+    "databaseId": "ai-studio-excallidrawplus-f540b83a-57be-43d4-b1fa-812f87fc83ec",
+    "rules": "firestore.rules",
+    "edition": "ENTERPRISE",
+    "dataAccessMode": "FIRESTORE_NATIVE"
+  }
+}

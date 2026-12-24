@@ -32,9 +32,11 @@ test('sanitizeWorkspacePayload rejects non-object or missing arrays', () => {
   assert.equal(sanitizeWorkspacePayload({ folders: [] }).ok, false);
 });
 
-test('computeCanvasHdDpr enforces at least 2x HD supersampling and caps at 3x', () => {
-  assert.equal(computeCanvasHdDpr(1), 2);
-  assert.equal(computeCanvasHdDpr(undefined), 2);
+test('computeCanvasHdDpr matches physical display density (1x to 3x) to avoid bilinear downsampling blur', () => {
+  assert.equal(computeCanvasHdDpr(1), 1);
+  assert.equal(computeCanvasHdDpr(undefined), 1);
+  assert.equal(computeCanvasHdDpr(1.25), 1.25);
+  assert.equal(computeCanvasHdDpr(1.5), 1.5);
   assert.equal(computeCanvasHdDpr(2), 2);
   assert.equal(computeCanvasHdDpr(2.5), 2.5);
   assert.equal(computeCanvasHdDpr(4), 3);

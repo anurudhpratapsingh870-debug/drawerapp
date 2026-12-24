@@ -25,6 +25,13 @@ import {
   TrustCredentialId,
 } from '../icons/TrustEcosystemIcons';
 import { CalqueGlareCard, CalqueGlidingTabs } from '../ui/VelumPrimitives';
+import { HdStudioBadge } from '../icons/HdUiIcons';
+import {
+  HeroProductSwitcher,
+  ProductWindowFrame,
+  REAL_STUDIO_SCREENSHOTS,
+  RevealSection,
+} from './MotionShowcase';
 import { computeIndicatorMetrics, computePointerGlare, IndicatorMetrics } from '../../utils/uiMotionEngine';
 import { playTactileSound } from '../../utils/tactileSound';
 
@@ -237,7 +244,7 @@ function SuiteHeroPreviewStage({
   return (
     <div
       data-testid="suite-hero-stage"
-      className="rounded-[16px] border border-[var(--velum-border)] bg-[var(--velum-surface)] shadow-[0_8px_30px_-10px_rgba(16,24,40,0.08)] overflow-hidden flex flex-col"
+      className="rounded-[20px] border border-[rgba(16,24,40,0.07)] bg-[var(--velum-surface)] shadow-[0_20px_54px_-16px_rgba(16,24,40,0.12),0_2px_6px_rgba(16,24,40,0.04)] overflow-hidden flex flex-col"
     >
       {/* Clean Segmented 8-Studio Switcher Header */}
       <div className="px-4 sm:px-5 pt-4 pb-3 border-b border-[var(--velum-border)] bg-[var(--velum-surface)] space-y-3">
@@ -314,11 +321,11 @@ function SuiteHeroPreviewStage({
       </div>
 
       {/* Live Visual Stage */}
-      <div className="relative h-[300px] sm:h-[336px] p-4 sm:p-5 overflow-hidden bg-[#f7f7f5] dark:bg-[#0e0e11]">
+      <div className="relative h-[300px] sm:h-[336px] overflow-hidden bg-[#ffffff] dark:bg-[#141416]">
         {activeApp === 'sketch' && (
           <div
             data-testid="suite-preview-sketch"
-            className="h-full w-full rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-4 flex flex-col justify-between relative overflow-hidden"
+            className="h-full w-full p-4 sm:p-5 flex flex-col justify-between relative overflow-hidden"
           >
             {/* Mini floating pill toolbar */}
             <div className="mx-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f]">
@@ -408,7 +415,7 @@ function SuiteHeroPreviewStage({
         {activeApp === 'workshop' && (
           <div
             data-testid="suite-preview-workshop"
-            className="h-full w-full rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-4 flex flex-col justify-between"
+            className="h-full w-full p-4 sm:p-5 flex flex-col justify-between"
           >
             <div className="flex items-center justify-between gap-2">
               <div className="text-[14px] font-semibold text-[#000000] dark:text-[#ffffff]">
@@ -464,7 +471,7 @@ function SuiteHeroPreviewStage({
         {activeApp === 'architect' && (
           <div
             data-testid="suite-preview-architect"
-            className="h-full w-full rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-4 flex flex-col justify-between"
+            className="h-full w-full p-4 sm:p-5 flex flex-col justify-between"
           >
             <div className="flex items-center justify-between text-[12px]">
               <span className="font-mono text-[11.5px] uppercase tracking-[0.05em] font-medium text-[#000000] dark:text-[#ffffff]">
@@ -529,7 +536,7 @@ function SuiteHeroPreviewStage({
         {activeApp === 'plan' && (
           <div
             data-testid="suite-preview-plan"
-            className="h-full w-full rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-4 flex flex-col justify-between"
+            className="h-full w-full p-4 sm:p-5 flex flex-col justify-between"
           >
             <div className="flex items-center justify-between text-[12px]">
               <span className="font-mono text-[11.5px] uppercase tracking-[0.05em] font-medium">
@@ -577,7 +584,7 @@ function SuiteHeroPreviewStage({
         {activeApp === 'frame' && (
           <div
             data-testid="suite-preview-frame"
-            className="h-full w-full rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-4 flex flex-col justify-between"
+            className="h-full w-full p-4 sm:p-5 flex flex-col justify-between"
           >
             <div className="flex items-center justify-between text-[12px]">
               <span className="font-mono text-[11.5px] uppercase tracking-[0.05em] font-medium">
@@ -624,7 +631,7 @@ function SuiteHeroPreviewStage({
         {activeApp === 'flow' && (
           <div
             data-testid="suite-preview-flow"
-            className="h-full w-full rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-4 flex flex-col justify-between"
+            className="h-full w-full p-4 sm:p-5 flex flex-col justify-between"
           >
             <div className="flex items-center justify-between text-[12px]">
               <span className="font-mono text-[11.5px] uppercase tracking-[0.05em] font-medium">
@@ -670,7 +677,7 @@ function SuiteHeroPreviewStage({
         {activeApp === 'atlas' && (
           <div
             data-testid="suite-preview-atlas"
-            className="h-full w-full rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-4 flex flex-col justify-between"
+            className="h-full w-full p-4 sm:p-5 flex flex-col justify-between"
           >
             <div className="flex items-center justify-between text-[12px]">
               <span className="font-mono text-[11.5px] uppercase tracking-[0.05em] font-medium">
@@ -712,7 +719,7 @@ function SuiteHeroPreviewStage({
         {activeApp === 'deck' && (
           <div
             data-testid="suite-preview-deck"
-            className="h-full w-full rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-4 flex flex-col justify-between"
+            className="h-full w-full p-4 sm:p-5 flex flex-col justify-between"
           >
             <div className="flex items-center justify-between text-[12px]">
               <span className="font-mono text-[11.5px] uppercase tracking-[0.05em] font-medium">
@@ -806,10 +813,11 @@ export function VelumSuiteLanding({
             <p className="text-[13px] font-medium text-[var(--velum-accent-brand)]">
               Eight dedicated visual studios in one workspace
             </p>
-            <h1 className="text-[clamp(2.25rem,3.6vw,3.35rem)] font-bold leading-[1.08] tracking-[-0.03em] text-[var(--velum-ink)] [text-wrap:balance]">
-              One visual suite for every stage of your work.
+            <h1 className="text-[clamp(2.35rem,3.8vw,3.45rem)] font-bold leading-[1.06] tracking-[-0.035em] text-[var(--velum-ink)] [text-wrap:balance]">
+              One visual suite for every stage{' '}
+              <span className="text-[#94a3b8] dark:text-[#64748b]">of your work.</span>
             </h1>
-            <p className="text-[16px] sm:text-[17px] font-normal leading-[1.6] text-[var(--velum-ink-muted)] max-w-[44ch]">
+            <p className="text-[16px] sm:text-[17px] font-normal leading-[1.6] text-[var(--velum-ink-secondary)] max-w-[44ch]">
               Move smoothly from freehand ideas in Trace and Huddle to architecture in Schema, roadmaps in Plan, prototypes in Frame, workflows in Flow, strategy in Atlas, and live decks.
             </p>
 
@@ -821,7 +829,7 @@ export function VelumSuiteLanding({
                   playTactileSound('click');
                   onNavigate('workspace', { workspaceLens: 'all' });
                 }}
-                className="oc-btn-push h-[44px] px-5 rounded-[9px] bg-[var(--velum-accent-brand)] hover:bg-[var(--velum-accent-brand-hover)] text-[var(--velum-on-accent-brand)] text-[14px] font-medium inline-flex items-center gap-2 whitespace-nowrap cursor-pointer"
+                className="oc-btn-push h-[44px] px-5 rounded-[10px] bg-[#111827] hover:bg-[#1f2937] dark:bg-[#f8fafc] dark:hover:bg-[#e2e8f0] text-[#ffffff] dark:text-[#111827] text-[14px] font-medium inline-flex items-center gap-2 whitespace-nowrap cursor-pointer shadow-[0_2px_8px_rgba(16,24,40,0.12)]"
               >
                 <span>Enter Workspace</span>
                 <IconArrowRight size={15} />
@@ -833,26 +841,25 @@ export function VelumSuiteLanding({
                   playTactileSound('click');
                   document.getElementById('suite-catalog')?.scrollIntoView({ behavior: 'smooth' });
                 }}
-                className="t-raise h-[44px] px-5 rounded-[9px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[14px] font-medium inline-flex items-center whitespace-nowrap cursor-pointer"
+                className="t-raise h-[44px] px-5 rounded-[10px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-subtle)] text-[var(--velum-ink)] text-[14px] font-medium inline-flex items-center whitespace-nowrap cursor-pointer"
               >
                 Explore All 8 Apps
               </button>
             </div>
 
-            <div className="pt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono text-[11px] uppercase tracking-[0.06em] opacity-70">
+            <div className="pt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-[var(--velum-ink-muted)]">
               <span className="whitespace-nowrap">8 dedicated studios</span>
-              <span aria-hidden="true">/</span>
-              <span className="whitespace-nowrap">Local + Firestore sync</span>
-              <span className="hidden sm:inline" aria-hidden="true">/</span>
+              <span aria-hidden="true">·</span>
+              <span className="whitespace-nowrap">Local + cloud sync</span>
+              <span aria-hidden="true">·</span>
               <span className="whitespace-nowrap">Zero-lock-in exports</span>
             </div>
           </div>
 
           <div className="lg:col-span-7">
-            <SuiteHeroPreviewStage
+            <HeroProductSwitcher
               activeApp={heroApp}
               onSelectApp={setHeroApp}
-              onNavigate={onNavigate}
               onLaunchSubApp={onLaunchSubApp}
             />
           </div>
@@ -860,18 +867,18 @@ export function VelumSuiteLanding({
       </section>
 
       {/* ---------------------------------------------------------------------
-       * 1B. REAL ECOSYSTEM MARQUEE STRIP (Pure Black Ribbon + Real App Icons)
+       * 1B. REAL ECOSYSTEM STRIP (Static Responsive Ribbon + Real App Icons)
        * --------------------------------------------------------------------- */}
-      <div className="figma-marquee-strip" aria-label="Built for modern engineering and product ecosystems">
-        <div className="figma-marquee-track">
-          {[...REAL_ECOSYSTEM_APPS, ...REAL_ECOSYSTEM_APPS].map((item, idx) => (
+      <div className="figma-ecosystem-strip" aria-label="Built for modern engineering and product ecosystems">
+        <div className="figma-ecosystem-list">
+          {REAL_ECOSYSTEM_APPS.map((item) => (
             <span
-              key={`${item.id}-${idx}`}
-              className="inline-flex items-center gap-2 text-[#ffffff]"
+              key={item.id}
+              className="inline-flex items-center gap-2 text-[var(--velum-ink-secondary)] whitespace-nowrap text-[12px] font-medium"
             >
-              <RealAppIcon app={item.id} size={14} className="opacity-90" />
+              <RealAppIcon app={item.id} size={14} />
               <span>{item.name}</span>
-              <span className="opacity-75 font-normal">· {item.category}</span>
+              <span className="text-[var(--velum-ink-muted)] font-normal">· {item.category}</span>
             </span>
           ))}
         </div>
@@ -935,26 +942,21 @@ export function VelumSuiteLanding({
               <CalqueGlareCard
                 key={appId}
                 data-testid={`suite-catalog-card-${appId}`}
-                className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] hover:border-[#000000] dark:hover:border-[#ffffff] p-5 flex flex-col justify-between gap-5 transition-colors"
+                className="rounded-[16px] border border-[rgba(16,24,40,0.07)] dark:border-[#2a2f3a] bg-[#ffffff] dark:bg-[#161920] hover:border-[rgba(16,24,40,0.16)] dark:hover:border-[#3b4252] shadow-[0_2px_10px_-4px_rgba(16,24,40,0.04)] hover:shadow-[0_12px_30px_-10px_rgba(16,24,40,0.10)] p-5 flex flex-col justify-between gap-5 transition-[border-color,box-shadow] duration-200"
               >
                 <div className="space-y-3.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span
-                      className="w-10 h-10 rounded-[8px] border border-[#000000]/10 flex items-center justify-center text-[#000000] shrink-0"
-                      style={{ backgroundColor: def.blockBg }}
-                    >
-                      <VelumStudioEmblem app={appId} size={22} />
-                    </span>
-                    <span className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-60">
+                    <HdStudioBadge appType={appId} size={30} />
+                    <span className="text-[11.5px] font-medium text-[var(--velum-ink-muted)] tabular-nums">
                       {def.number} · {def.categoryLabel}
                     </span>
                   </div>
 
                   <div>
-                    <h3 className="font-sans text-[18px] font-semibold tracking-[-0.015em] text-[#000000] dark:text-[#ffffff]">
+                    <h3 className="font-sans text-[17px] font-semibold tracking-[-0.02em] text-[#111827] dark:text-[#f8fafc]">
                       {def.fullName}
                     </h3>
-                    <p className="text-[13.5px] font-normal leading-[1.45] text-[#000000]/80 dark:text-[#ffffff]/80 mt-1">
+                    <p className="text-[13.5px] font-normal leading-[1.5] text-[#475467] dark:text-[#94a3b8] mt-1">
                       {def.shortTagline} — {def.primaryWorkflow}.
                     </p>
                   </div>
@@ -997,12 +999,11 @@ export function VelumSuiteLanding({
        * --------------------------------------------------------------------- */}
       <section id="suite-products" className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-12 py-20 lg:py-24 space-y-20">
         <div className="max-w-3xl space-y-4">
-          <p className="figma-eyebrow">01 — Independent by design</p>
           <h2 className="figma-display-lg text-[#000000] dark:text-[#ffffff]">
             Deep applications. Zero compromised toolbars.
           </h2>
           <p className="text-[18px] sm:text-[20px] font-normal leading-[1.45] tracking-[-0.14px] text-[#000000] dark:text-[#ffffff]">
-            Instead of squeezing every feature onto one cluttered screen, each Calque studio has its own canvas mechanics, templates, inspector, and dedicated home.
+            Independent by design: instead of squeezing every feature onto one cluttered screen, each Calque studio has its own canvas mechanics, templates, inspector, and dedicated home.
           </p>
         </div>
 
@@ -1152,7 +1153,7 @@ export function VelumSuiteLanding({
             </div>
           </div>
 
-          <div className="lg:col-span-7 rounded-[12px] border border-[#e6e6e6] bg-[#ffffff] text-[#000000] p-6 space-y-5">
+          <div className="lg:col-span-7 lg:border-l lg:border-[#000000]/12 lg:pl-10 text-[#000000] space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="inline-flex items-center gap-1.5 flex-wrap">
                 {(
@@ -1172,7 +1173,7 @@ export function VelumSuiteLanding({
                     className={`min-h-[32px] px-3 rounded-[6px] text-[13px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       workspacePreviewLens === lens.id
                         ? 'bg-[#000000] text-[#ffffff]'
-                        : 'bg-[#ffffff] text-[#000000] border border-[#f1f1f1] hover:bg-[#f7f7f5]'
+                        : 'bg-[#ffffff] text-[#000000] border border-[#000000]/12 hover:bg-[#f7f7f5]'
                     }`}
                   >
                     {lens.label}{' '}
@@ -1180,12 +1181,12 @@ export function VelumSuiteLanding({
                   </button>
                 ))}
               </div>
-              <span className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-65">
+              <span className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-75">
                 Live Workspace Preview
               </span>
             </div>
 
-            <div className="divide-y divide-[#f1f1f1] rounded-[16px] border border-[#e6e6e6] bg-[#ffffff] overflow-hidden">
+            <div className="divide-y divide-[#000000]/10 border-y border-[#000000]/10">
               {previewScenes.length > 0 ? (
                 previewScenes.map((scene) => {
                   const sub = resolveSceneSubApp(scene);
@@ -1195,7 +1196,7 @@ export function VelumSuiteLanding({
                       key={scene.id}
                       type="button"
                       onClick={() => onNavigate('workspace', { workspaceLens: sub })}
-                      className="w-full px-4 py-3.5 flex items-center justify-between gap-4 text-left hover:bg-[#f7f7f5] transition-colors cursor-pointer"
+                      className="w-full px-3 py-3.5 flex items-center justify-between gap-4 text-left hover:bg-[#000000]/5 transition-colors cursor-pointer"
                     >
                       <div className="min-w-0">
                         <div className="text-[15px] font-medium text-[#000000] truncate">
@@ -1328,39 +1329,53 @@ export function VelumSuiteLanding({
       </section>
 
       {/* ---------------------------------------------------------------------
-       * 4. CLOSING CONVERSION BAND (White Canvas + Monochrome Pill Pair)
+       * 4. CLOSING AURORA BANNER (ClickUp-grade Dark Gradient + Floating Real Workspace)
        * --------------------------------------------------------------------- */}
-      <section className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-12 pb-24 pt-4 text-center space-y-6">
-        <p className="figma-eyebrow">Start creating today</p>
-        <h2 className="figma-display-lg text-[#000000] dark:text-[#ffffff] max-w-3xl mx-auto">
-          Start in one studio. Grow across the whole suite.
-        </h2>
-        <p className="text-[18px] font-normal leading-[1.45] tracking-[-0.14px] text-[#000000] dark:text-[#ffffff] max-w-xl mx-auto">
-          Open a fresh Trace, kick off a Huddle board, or map your system in Schema—with instant local saving and cloud sync whenever you sign in.
-        </p>
-        <div className="flex flex-wrap items-center justify-center gap-3 pt-3">
-          <button
-            type="button"
-            onClick={() => onCreateSubAppScene('sketch')}
-            className="figma-btn figma-btn-primary figma-cta-responsive"
-          >
-            New Trace Board
-          </button>
-          <button
-            type="button"
-            onClick={() => onCreateSubAppScene('workshop')}
-            className="figma-btn figma-btn-secondary figma-cta-responsive"
-          >
-            New Huddle Board
-          </button>
-          <button
-            type="button"
-            onClick={() => onCreateSubAppScene('architect')}
-            className="figma-btn figma-btn-secondary figma-cta-responsive"
-          >
-            New Schema Blueprint
-          </button>
-        </div>
+      <section className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-12 pb-20 pt-4">
+        <RevealSection>
+          <div className="calque-aura-frame calque-aura-aurora p-8 sm:p-12 lg:p-14 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+            <div
+              aria-hidden="true"
+              className="calque-aurora-orb pointer-events-none absolute -inset-16 bg-[radial-gradient(circle_at_22%_18%,rgba(167,139,250,0.40),transparent_46%),radial-gradient(circle_at_82%_80%,rgba(251,146,60,0.34),transparent_48%)]"
+            />
+            <div className="relative z-[1] lg:col-span-5 space-y-5 text-white">
+              <h2 className="text-[clamp(1.9rem,3vw,2.6rem)] font-bold leading-[1.08] tracking-[-0.03em]">
+                Start in one studio. Grow across the whole suite.
+              </h2>
+              <p className="text-[15.5px] leading-[1.55] text-white/85 max-w-[42ch]">
+                Open a fresh Trace board, run a Huddle retro, or map cloud systems in Schema today — with instant local saving and cloud sync whenever you sign in.
+              </p>
+              <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => onCreateSubAppScene('sketch')}
+                  className="h-11 px-5 rounded-[10px] bg-white hover:bg-[#f1f5f9] text-[#111827] text-[14px] font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors shadow-[0_6px_20px_rgba(0,0,0,0.22)]"
+                >
+                  <span>Start for Free</span>
+                  <IconArrowRight size={15} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('workspace', { workspaceLens: 'all' })}
+                  className="h-11 px-5 rounded-[10px] border border-white/25 bg-white/10 hover:bg-white/18 text-white text-[14px] font-medium inline-flex items-center cursor-pointer transition-colors backdrop-blur-sm"
+                >
+                  Open Workspace
+                </button>
+              </div>
+            </div>
+
+            <div className="relative z-[1] lg:col-span-7">
+              <ProductWindowFrame
+                src={REAL_STUDIO_SCREENSHOTS.workspace.src}
+                alt={REAL_STUDIO_SCREENSHOTS.workspace.alt}
+                title="Calque Workspace · Recents"
+                studioIcon="architect"
+                aura="none"
+                badgeLabel="Synced"
+              />
+            </div>
+          </div>
+        </RevealSection>
       </section>
     </main>
   );

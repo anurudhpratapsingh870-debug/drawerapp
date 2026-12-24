@@ -26,15 +26,15 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   secondary:
     'bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] border border-[var(--velum-border)] t-raise',
   magenta:
-    'bg-[#c81e68] hover:bg-[#ad1457] text-[#ffffff] border border-transparent t-raise',
+    'bg-[var(--velum-nib)] hover:opacity-90 text-[var(--velum-on-accent-brand)] border border-transparent t-raise',
   inverse:
-    'bg-[#ffffff] hover:bg-[var(--velum-surface-muted)] text-[#181a1f] border border-transparent t-raise',
+    'bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] border border-[var(--velum-border)] t-raise',
   subtle:
     'bg-[var(--velum-surface-muted)]/75 hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] border border-[var(--velum-border)] t-raise',
   ghost:
     'bg-transparent hover:bg-[var(--velum-surface-muted)]/80 text-[var(--velum-ink)] border border-transparent',
   danger:
-    'bg-[#dc2626]/10 hover:bg-[#dc2626]/16 text-[#dc2626] dark:text-[#f87171] border border-[#dc2626]/25 t-raise',
+    'bg-[var(--velum-danger-soft)] hover:bg-[color-mix(in_srgb,var(--velum-danger)_16%,transparent)] text-[var(--velum-danger)] border border-[color-mix(in_srgb,var(--velum-danger)_28%,transparent)] t-raise',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
@@ -525,9 +525,17 @@ export function CalqueGlidingTabs<T extends string>({
   );
 }
 
-export function VelumKbd({ children }: { children: React.ReactNode }) {
+export function VelumKbd({
+  children,
+  className = '',
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
   return (
-    <kbd className="inline-flex items-center justify-center min-w-[20px] h-[18px] px-1.5 text-[11px] font-mono-tabular font-medium rounded-full bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[var(--velum-ink-secondary)] leading-none">
+    <kbd
+      className={`inline-flex items-center justify-center min-w-[20px] h-[19px] px-1.5 text-[11px] font-medium tabular-nums rounded-[5px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border-strong)] text-[var(--velum-ink-secondary)] leading-none ${className}`}
+    >
       {children}
     </kbd>
   );
@@ -567,7 +575,7 @@ const PLATE_VARIANT_CLASSES: Record<VelumPlateVariant, string> = {
   chamfer: 'rounded-[18px] bg-[var(--velum-surface)] border border-[var(--velum-border)] overflow-hidden relative',
   layered: 'rounded-[18px] bg-[var(--velum-surface)] border border-[var(--velum-border)] overflow-hidden',
   asymmetric: 'rounded-[18px] bg-[var(--velum-surface)] border border-[var(--velum-border)] overflow-hidden',
-  obsidian: 'rounded-[18px] bg-[#1f1d3d] text-[#ffffff] border border-white/10 overflow-hidden',
+  obsidian: 'rounded-[18px] bg-[var(--block-navy)] text-[var(--on-accent-brand)] border border-white/10 overflow-hidden',
 };
 
 interface VelumDraftingPlateProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -617,7 +625,7 @@ export function VelumDraftingPlate({
               </span>
             )}
             {fig && title && (
-              <span className={isObsidian ? 'text-white/35' : 'text-[#000000]/35 dark:text-white/35'}>
+              <span className={isObsidian ? 'text-white/35' : 'text-[var(--velum-ink-muted)]/50'}>
                 ·
               </span>
             )}
@@ -629,7 +637,7 @@ export function VelumDraftingPlate({
           </div>
           <div className="flex items-center gap-2.5 shrink-0">
             {meta && (
-              <span className={`hidden sm:inline ${isObsidian ? 'text-white/65' : 'text-[#000000]/65 dark:text-white/65'}`}>
+              <span className={`hidden sm:inline ${isObsidian ? 'text-white/65' : 'text-[var(--velum-ink-muted)]'}`}>
                 {meta}
               </span>
             )}

@@ -138,6 +138,7 @@ export function sanitizeWorkspacePayload(input: unknown): {
 
 export function computeCanvasHdDpr(devicePixelRatio: number | undefined | null): number {
   const raw = typeof devicePixelRatio === 'number' && Number.isFinite(devicePixelRatio) ? devicePixelRatio : 1;
-  // Always supersample at least 2x (up to 3x on Retina/4K displays) so lines and typography stay razor-sharp.
-  return Math.min(3, Math.max(2, raw));
+  // Match exact physical display density (capped at 3x) so 1px strokes and typography render 1:1
+  // without bilinear downsampling blur on 1x / 1.25x / 1.5x Windows displays.
+  return Math.min(3, Math.max(1, raw));
 }

@@ -1,5 +1,20 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
+  DockGlyphAiOrb,
+  DockGlyphArrow,
+  DockGlyphComment,
+  DockGlyphEraser,
+  DockGlyphLayout,
+  DockGlyphPencil,
+  DockGlyphSelect,
+  DockGlyphShape,
+  DockGlyphStamp,
+  DockGlyphSticky,
+  DockGlyphTable,
+  DockGlyphText,
+  DockGlyphZone,
+} from '../studio/TactileCanvasDock';
+import {
   ElementType,
   ExcalidrawElement,
   ScenePage,
@@ -454,7 +469,7 @@ export function WorkshopBoardShell({
             data-testid="workshop-left-dock"
             data-workshop-flyout-zone="true"
             onPointerDown={(e) => e.stopPropagation()}
-            className="calque-dock oc-floating-paper absolute left-[12px] top-1/2 -translate-y-1/2 z-30 w-[54px] max-h-[calc(100dvh-112px)] overflow-y-auto no-scrollbar !rounded-[22px] !py-2 !px-1.5 flex flex-col items-center gap-1 select-none"
+            className="calque-dock oc-floating-paper hidden sm:flex absolute left-[12px] top-1/2 -translate-y-1/2 z-30 w-[54px] max-h-[calc(100dvh-112px)] overflow-y-auto no-scrollbar !rounded-[22px] !py-2 !px-1.5 flex-col items-center gap-1 select-none"
           >
             {/* 1. Select (V) */}
             <button
@@ -470,13 +485,13 @@ export function WorkshopBoardShell({
                 onSelectStamp(null);
                 onSelectTool('selection');
               }}
-              className={`relative w-10 h-10 shrink-0 rounded-[12px] flex items-center justify-center cursor-pointer transition-all ${
+              className={`relative w-10 h-10 shrink-0 rounded-[12px] flex items-center justify-center cursor-pointer transition-all duration-150 ease-out active:scale-[0.94] ${
                 tool === 'selection' && !activeFlyout
-                  ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)] shadow-xs'
-                  : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+                  ? 'bg-[var(--velum-accent-soft)] ring-1 ring-[color-mix(in_srgb,var(--velum-accent-brand)_32%,transparent)] shadow-[0_1px_2px_rgba(16,24,40,0.07)]'
+                  : 'hover:bg-[var(--velum-surface-muted)]'
               }`}
             >
-              <IconSelect className="w-[17px] h-[17px]" />
+              <DockGlyphSelect className="w-[22px] h-[22px]" />
             </button>
 
             {/* 2. Templates */}
@@ -494,7 +509,7 @@ export function WorkshopBoardShell({
                   : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
               }`}
             >
-              <IconFlowGraph className="w-[17px] h-[17px]" />
+              <DockGlyphLayout className="w-[22px] h-[22px]" />
             </button>
 
             {/* 3. Text (T) */}
@@ -512,11 +527,11 @@ export function WorkshopBoardShell({
               }}
               className={`w-10 h-10 shrink-0 rounded-[12px] flex items-center justify-center cursor-pointer transition-all ${
                 tool === 'text'
-                  ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)] shadow-xs'
-                  : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+                  ? 'bg-[var(--velum-accent-soft)] ring-1 ring-[var(--velum-accent)]/35 shadow-xs'
+                  : 'hover:bg-[var(--velum-surface-muted)]'
               }`}
             >
-              <IconText className="w-[17px] h-[17px]" />
+              <DockGlyphText className="w-[22px] h-[22px]" />
             </button>
 
             {/* 4. Sticky Note (S / N) */}
@@ -537,11 +552,11 @@ export function WorkshopBoardShell({
               }}
               className={`relative w-10 h-10 shrink-0 rounded-[12px] flex items-center justify-center cursor-pointer transition-all ${
                 activeFlyout === 'sticky' || tool === 'sticky'
-                  ? 'bg-[#FFE066] text-[#1E1E1E] ring-2 ring-[#F59E0B] shadow-sm scale-[1.03]'
-                  : 'bg-[#FEF3C7]/90 text-[#92400E] border border-[#FCD34D]/60 hover:bg-[#FFE066] hover:text-[#1E1E1E]'
+                  ? 'bg-amber-400/20 ring-2 ring-amber-400/70 shadow-xs scale-[1.03]'
+                  : 'hover:bg-[var(--velum-surface-muted)]'
               }`}
             >
-              <IconSticky className="w-[17px] h-[17px]" />
+              <DockGlyphSticky className="w-[23px] h-[23px]" />
             </button>
 
             {/* 5. Categorized Shapes (Basic / Flowchart / Tech Cloud) */}
@@ -555,11 +570,11 @@ export function WorkshopBoardShell({
               onClick={() => toggleFlyout('shapes')}
               className={`w-10 h-10 shrink-0 rounded-[12px] flex items-center justify-center cursor-pointer transition-all ${
                 activeFlyout === 'shapes' || tool === 'rectangle'
-                  ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
-                  : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+                  ? 'bg-[var(--velum-accent-soft)] ring-1 ring-[var(--velum-accent)]/35 shadow-xs'
+                  : 'hover:bg-[var(--velum-surface-muted)]'
               }`}
             >
-              <IconRect className="w-[17px] h-[17px]" />
+              <DockGlyphShape className="w-[22px] h-[22px]" />
             </button>
 
             {/* 6. Connector (A) */}
@@ -577,11 +592,11 @@ export function WorkshopBoardShell({
               }}
               className={`w-10 h-10 shrink-0 rounded-[12px] flex items-center justify-center cursor-pointer transition-all ${
                 tool === 'arrow'
-                  ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)] shadow-xs'
-                  : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+                  ? 'bg-[var(--velum-accent-soft)] ring-1 ring-[var(--velum-accent)]/35 shadow-xs'
+                  : 'hover:bg-[var(--velum-surface-muted)]'
               }`}
             >
-              <IconArrow className="w-[17px] h-[17px]" />
+              <DockGlyphArrow className="w-[22px] h-[22px]" />
             </button>
 
             {/* 7. Marker, Highlighter, Washi Tape, Laser & Eraser (P) */}
@@ -601,16 +616,16 @@ export function WorkshopBoardShell({
               }}
               className={`w-10 h-10 shrink-0 rounded-[12px] flex items-center justify-center cursor-pointer transition-all ${
                 activeFlyout === 'draw' || isDrawingToolActive
-                  ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)] shadow-xs'
-                  : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+                  ? 'bg-[var(--velum-accent-soft)] ring-1 ring-[var(--velum-accent)]/35 shadow-xs'
+                  : 'hover:bg-[var(--velum-surface-muted)]'
               }`}
             >
               {tool === 'eraser' ? (
-                <IconEraser className="w-[17px] h-[17px]" />
+                <DockGlyphEraser className="w-[22px] h-[22px]" />
               ) : tool === 'laser' ? (
-                <IconLaser className="w-[17px] h-[17px]" />
+                <IconLaser className="w-[18px] h-[18px] text-rose-500" />
               ) : (
-                <IconPen className="w-[17px] h-[17px]" />
+                <DockGlyphPencil className="w-[22px] h-[22px]" />
               )}
             </button>
 
@@ -630,11 +645,11 @@ export function WorkshopBoardShell({
               }}
               className={`w-10 h-10 shrink-0 rounded-[12px] flex items-center justify-center cursor-pointer transition-all ${
                 tool === 'frame'
-                  ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)] shadow-xs'
-                  : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+                  ? 'bg-[var(--velum-accent-soft)] ring-1 ring-[var(--velum-accent)]/35 shadow-xs'
+                  : 'hover:bg-[var(--velum-surface-muted)]'
               }`}
             >
-              <IconSection className="w-[17px] h-[17px]" />
+              <DockGlyphZone className="w-[22px] h-[22px]" />
             </button>
 
             <div className="w-6 h-px bg-[var(--velum-border)] my-0.5 shrink-0" />
@@ -650,11 +665,11 @@ export function WorkshopBoardShell({
               onClick={() => toggleFlyout('widgets')}
               className={`w-10 h-10 shrink-0 rounded-[12px] flex items-center justify-center cursor-pointer transition-all ${
                 activeFlyout === 'widgets'
-                  ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
-                  : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+                  ? 'bg-[var(--velum-accent-soft)] ring-1 ring-[var(--velum-accent)]/35 shadow-xs'
+                  : 'hover:bg-[var(--velum-surface-muted)]'
               }`}
             >
-              <IconTidyGrid className="w-[17px] h-[17px]" />
+              <DockGlyphTable className="w-[22px] h-[22px]" />
             </button>
 
             {/* 10. Stamps, Emotes & Cursor Chat (E) */}
@@ -669,11 +684,11 @@ export function WorkshopBoardShell({
               onClick={() => toggleFlyout('stickers')}
               className={`relative w-10 h-10 shrink-0 rounded-[12px] flex items-center justify-center cursor-pointer transition-all ${
                 activeFlyout === 'stickers' || armedStamp || cursorChatActive
-                  ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] ring-1 ring-[var(--velum-accent)]'
-                  : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+                  ? 'bg-amber-400/20 ring-1 ring-amber-400/60 shadow-xs'
+                  : 'hover:bg-[var(--velum-surface-muted)]'
               }`}
             >
-              <IconStamp className="w-[17px] h-[17px]" />
+              <DockGlyphStamp className="w-[22px] h-[22px]" />
               {armedStamp && (
                 <span className="absolute -top-1 -right-1 text-[11px] leading-none bg-[var(--velum-surface)] rounded-full shadow-xs border border-[var(--velum-border)] px-0.5">
                   {armedStamp}
@@ -696,11 +711,11 @@ export function WorkshopBoardShell({
               }}
               className={`w-10 h-10 shrink-0 rounded-[12px] flex items-center justify-center cursor-pointer transition-all ${
                 tool === 'comment'
-                  ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)] shadow-xs'
-                  : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+                  ? 'bg-[var(--velum-accent-soft)] ring-1 ring-[var(--velum-accent)]/35 shadow-xs'
+                  : 'hover:bg-[var(--velum-surface-muted)]'
               }`}
             >
-              <IconComment className="w-[17px] h-[17px]" />
+              <DockGlyphComment className="w-[22px] h-[22px]" />
             </button>
 
             {/* 12. AI Assist (Preview before apply) */}
@@ -717,9 +732,9 @@ export function WorkshopBoardShell({
                   setActiveFlyout(null);
                   onOpenWorkshopAiAssist();
                 }}
-                className="w-10 h-10 shrink-0 rounded-[12px] flex items-center justify-center text-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)] cursor-pointer transition-all"
+                className="w-10 h-10 shrink-0 rounded-[12px] flex items-center justify-center hover:bg-[var(--velum-accent-soft)] cursor-pointer transition-all"
               >
-                <IconSpark className="w-[17px] h-[17px]" />
+                <DockGlyphAiOrb className="w-[23px] h-[23px]" />
               </button>
             )}
           </div>

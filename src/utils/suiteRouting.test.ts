@@ -86,6 +86,21 @@ test('preserves editor deep-links, share links, autostart, and offline hashes', 
     subApp: 'architect',
   });
   assert.equal(resolveRouteFromLocation('/', '?autostart=1', '').view, 'editor');
+  assert.deepEqual(resolveRouteFromLocation('/plan', '?autostart=1', ''), {
+    view: 'editor',
+    workspaceLens: 'plan',
+    subApp: 'plan',
+  });
+  assert.deepEqual(resolveRouteFromLocation('/trace', '?autostart=1', ''), {
+    view: 'editor',
+    workspaceLens: 'sketch',
+    subApp: 'sketch',
+  });
+  assert.deepEqual(resolveRouteFromLocation('/deck', '?autostart=1', ''), {
+    view: 'editor',
+    workspaceLens: 'deck',
+    subApp: 'deck',
+  });
   assert.equal(resolveRouteFromLocation('/', '?share=abc123', '').view, 'editor');
   assert.equal(
     resolveRouteFromLocation('/', '', '#calque-board=eyJ0aXRsZSI6IlRlc3QifQ').view,

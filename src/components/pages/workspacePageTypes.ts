@@ -79,6 +79,9 @@ export interface WorkspaceSharedData {
   vaultSizeLabel: string;
   activeMemberId: string;
   activeMemberRole: WorkspaceMember['role'];
+  isWorkspaceHydrating?: boolean;
+  workspaceLoadError?: string | null;
+  pendingMutationId?: string | null;
 }
 
 export interface WorkspaceSharedActions {
@@ -145,4 +148,5 @@ export interface WorkspaceSharedActions {
   onDownloadFullVaultBackup: () => Promise<void>;
   onImportFullVaultBackup: (file: File) => Promise<{ ok: boolean; message: string }>;
   onImportBoardScene: (scene: SceneDocument, openImmediately?: boolean) => void;
+  onRetryWorkspaceLoad?: () => void;
 }

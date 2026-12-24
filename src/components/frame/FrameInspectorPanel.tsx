@@ -37,7 +37,13 @@ import {
   resolveNodeEffectiveContrast,
 } from '../../utils/frameEngine';
 import { FRAME_BINDABLE_TOKENS } from '../../utils/frameStudioPro';
+import {
+  AlignHorizontalDistributeCenter,
+  AlignVerticalDistributeCenter,
+  LayoutGrid,
+} from 'lucide-react';
 import { IconCheck, IconCopy, IconDownload, IconTrash } from '../icons/VelumIcons';
+import { Select } from '../ui';
 
 const PASTEL_SWATCHES = ['#d8e6f8', '#c8e6cd', '#dceeb1', '#f4ecd6', '#f3c9b6', '#e4dcf7'];
 
@@ -411,24 +417,26 @@ export function FrameInspectorPanel({
           <span className="text-[11.5px] font-semibold text-[var(--velum-ink-secondary)]">
             Dev Mode · Handoff
           </span>
-          <select
-            aria-label="Artboard Dev Readiness Status"
-            data-testid="frame-dev-status-select"
+          <Select
+            ariaLabel="Artboard Dev Readiness Status"
+            testId="frame-dev-status-select"
+            compact
+            className="w-[138px]"
             value={artboard.devStatus || 'draft'}
-            onChange={(e) => {
-              const nextStatus = e.target.value as FrameArtboardDevStatus;
+            onChange={(val) => {
+              const nextStatus = val as FrameArtboardDevStatus;
               if (nextStatus === 'ready-for-dev' && !artboard.baselineSnapshot) {
                 onCaptureBaseline(artboard.id);
               } else {
                 onUpdateArtboard(artboard.id, { devStatus: nextStatus });
               }
             }}
-            className="h-7 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2 font-mono text-[11px]"
-          >
-            <option value="draft">Draft</option>
-            <option value="in-review">In Review</option>
-            <option value="ready-for-dev">Ready for Dev</option>
-          </select>
+            options={[
+              { value: 'draft', label: 'Draft' },
+              { value: 'in-review', label: 'In Review' },
+              { value: 'ready-for-dev', label: 'Ready for Dev' },
+            ]}
+          />
         </div>
 
         <div className="flex-1 overflow-y-auto velum-thin-scroll p-3.5 space-y-3.5 text-[12px]">
@@ -823,87 +831,89 @@ export function FrameInspectorPanel({
               )}
 
               <div className="grid grid-cols-2 gap-2">
-                <label className="block space-y-1">
+                <div className="block space-y-1">
                   <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">Action</span>
-                  <select
-                    aria-label="Prototype action"
+                  <Select
+                    ariaLabel="Prototype action"
+                    compact
                     value={activeAction}
-                    onChange={(e) => {
-                      const nextAct = e.target.value as PrototypeActionType;
+                    onChange={(val) => {
+                      const nextAct = val as PrototypeActionType;
                       setEdgeActionType(nextAct);
                       if (existingEdge) saveEdgePatch({ actionType: nextAct });
                     }}
-                    className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] px-2 py-1.5 text-[11.5px]"
-                  >
-                    <option value="navigate">Navigate</option>
-                    <option value="open-overlay">Open Overlay</option>
-                    <option value="back">Go Back</option>
-                  </select>
-                </label>
+                    options={[
+                      { value: 'navigate', label: 'Navigate' },
+                      { value: 'open-overlay', label: 'Open Overlay' },
+                      { value: 'back', label: 'Go Back' },
+                    ]}
+                  />
+                </div>
 
-                <label className="block space-y-1">
+                <div className="block space-y-1">
                   <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">Trigger</span>
-                  <select
-                    aria-label="Prototype trigger"
+                  <Select
+                    ariaLabel="Prototype trigger"
+                    compact
                     value={activeTrigger}
-                    onChange={(e) => {
-                      const nextTr = e.target.value as PrototypeTrigger;
+                    onChange={(val) => {
+                      const nextTr = val as PrototypeTrigger;
                       setEdgeTrigger(nextTr);
                       if (existingEdge) saveEdgePatch({ trigger: nextTr });
                     }}
-                    className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] px-2 py-1.5 text-[11.5px]"
-                  >
-                    <option value="click">On Click</option>
-                    <option value="hover">On Hover</option>
-                    <option value="submit">On Submit</option>
-                    <option value="delay">After Delay</option>
-                  </select>
-                </label>
+                    options={[
+                      { value: 'click', label: 'On Click' },
+                      { value: 'hover', label: 'On Hover' },
+                      { value: 'submit', label: 'On Submit' },
+                      { value: 'delay', label: 'After Delay' },
+                    ]}
+                  />
+                </div>
               </div>
 
               {activeAction !== 'back' && (
                 <div className="grid grid-cols-2 gap-2">
-                  <label className="block space-y-1">
+                  <div className="block space-y-1">
                     <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">Target Screen</span>
-                    <select
-                      aria-label="Target screen"
+                    <Select
+                      ariaLabel="Target screen"
+                      compact
                       value={activeTarget}
-                      onChange={(e) => {
-                        setEdgeTargetId(e.target.value);
-                        if (existingEdge) saveEdgePatch({ targetArtboardId: e.target.value });
+                      onChange={(val) => {
+                        setEdgeTargetId(val);
+                        if (existingEdge) saveEdgePatch({ targetArtboardId: val });
                       }}
-                      className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] px-2 py-1.5 text-[11.5px]"
-                    >
-                      {allArtboards.map((target) => (
-                        <option key={target.id} value={target.id}>
-                          {target.id === artboard.id
+                      options={allArtboards.map((target) => ({
+                        value: target.id,
+                        label:
+                          target.id === artboard.id
                             ? `${target.name} (This Screen)`
-                            : target.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                            : target.name,
+                      }))}
+                    />
+                  </div>
 
-                  <label className="block space-y-1">
+                  <div className="block space-y-1">
                     <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">Transition</span>
-                    <select
-                      aria-label="Prototype transition"
+                    <Select
+                      ariaLabel="Prototype transition"
+                      compact
                       value={activeTransition}
-                      onChange={(e) => {
-                        const nextTrans = e.target.value as PrototypeTransition;
+                      onChange={(val) => {
+                        const nextTrans = val as PrototypeTransition;
                         setEdgeTransition(nextTrans);
                         if (existingEdge) saveEdgePatch({ transition: nextTrans });
                       }}
-                      className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] px-2 py-1.5 text-[11.5px]"
-                    >
-                      <option value="instant">Instant</option>
-                      <option value="fade">Fade</option>
-                      <option value="slide-left">Slide Left</option>
-                      <option value="slide-up">Slide Up</option>
-                      <option value="modal-sheet">Modal Sheet</option>
-                      <option value="smart-morph">Smart Morph</option>
-                    </select>
-                  </label>
+                      options={[
+                        { value: 'instant', label: 'Instant' },
+                        { value: 'fade', label: 'Fade' },
+                        { value: 'slide-left', label: 'Slide Left' },
+                        { value: 'slide-up', label: 'Slide Up' },
+                        { value: 'modal-sheet', label: 'Modal Sheet' },
+                        { value: 'smart-morph', label: 'Smart Morph' },
+                      ]}
+                    />
+                  </div>
                 </div>
               )}
 
@@ -914,43 +924,40 @@ export function FrameInspectorPanel({
                     Update Variable on Trigger
                   </span>
                   <div className="grid grid-cols-2 gap-1.5">
-                    <select
-                      aria-label="Variable to mutate"
+                    <Select
+                      ariaLabel="Variable to mutate"
+                      compact
                       value={existingEdge?.setVariable?.name || ''}
-                      onChange={(e) => {
-                        const name = e.target.value;
+                      onChange={(name) => {
                         saveEdgePatch({
                           setVariable: name ? { name, op: 'toggle' } : undefined,
                         });
                       }}
-                      className="rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] px-2 py-1 font-mono text-[11px]"
-                    >
-                      <option value="">None</option>
-                      {variables.map((v) => (
-                        <option key={v.id} value={v.name}>
-                          {v.name}
-                        </option>
-                      ))}
-                    </select>
+                      options={[
+                        { value: '', label: 'None' },
+                        ...variables.map((v) => ({ value: v.name, label: v.name })),
+                      ]}
+                    />
                     {existingEdge?.setVariable?.name && (
-                      <select
-                        aria-label="Variable mutation op"
+                      <Select
+                        ariaLabel="Variable mutation op"
+                        compact
                         value={existingEdge.setVariable.op}
-                        onChange={(e) =>
+                        onChange={(val) =>
                           saveEdgePatch({
                             setVariable: {
                               name: existingEdge.setVariable!.name,
-                              op: e.target.value as 'set' | 'toggle' | 'increment',
-                              value: e.target.value === 'set' ? true : 1,
+                              op: val as 'set' | 'toggle' | 'increment',
+                              value: val === 'set' ? true : 1,
                             },
                           })
                         }
-                        className="rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] px-2 py-1 font-mono text-[11px]"
-                      >
-                        <option value="toggle">Toggle</option>
-                        <option value="set">Set True</option>
-                        <option value="increment">+1 Increment</option>
-                      </select>
+                        options={[
+                          { value: 'toggle', label: 'Toggle' },
+                          { value: 'set', label: 'Set True' },
+                          { value: 'increment', label: '+1 Increment' },
+                        ]}
+                      />
                     )}
                   </div>
                 </div>
@@ -963,52 +970,50 @@ export function FrameInspectorPanel({
                     Conditional Branch (IF / ELSE)
                   </span>
                   <div className="grid grid-cols-2 gap-1.5">
-                      <select
-                        aria-label="Condition variable"
-                        value={existingEdge?.condition?.variableName || ''}
-                        onChange={(e) => {
-                          const vName = e.target.value;
-                          const matchedVar = variables.find((v) => v.name === vName);
-                          const condition = vName
-                            ? matchedVar?.type === 'number'
-                              ? { variableName: vName, operator: '>' as const, value: 0 }
-                              : matchedVar?.type === 'string'
-                              ? { variableName: vName, operator: '!=' as const, value: '' }
-                              : { variableName: vName, operator: '==' as const, value: true }
-                            : undefined;
-                          saveEdgePatch({
-                            condition,
-                            fallbackTargetArtboardId: vName ? otherArtboards[1]?.id : undefined,
-                          });
-                        }}
-                        className="rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] px-2 py-1 font-mono text-[11px]"
-                      >
-                        <option value="">Always Navigate</option>
-                        {variables.map((v) => (
-                          <option key={v.id} value={v.name}>
-                            {v.type === 'number'
+                    <Select
+                      ariaLabel="Condition variable"
+                      compact
+                      value={existingEdge?.condition?.variableName || ''}
+                      onChange={(vName) => {
+                        const matchedVar = variables.find((v) => v.name === vName);
+                        const condition = vName
+                          ? matchedVar?.type === 'number'
+                            ? { variableName: vName, operator: '>' as const, value: 0 }
+                            : matchedVar?.type === 'string'
+                            ? { variableName: vName, operator: '!=' as const, value: '' }
+                            : { variableName: vName, operator: '==' as const, value: true }
+                          : undefined;
+                        saveEdgePatch({
+                          condition,
+                          fallbackTargetArtboardId: vName ? otherArtboards[1]?.id : undefined,
+                        });
+                      }}
+                      options={[
+                        { value: '', label: 'Always Navigate' },
+                        ...variables.map((v) => ({
+                          value: v.name,
+                          label:
+                            v.type === 'number'
                               ? `IF ${v.name} > 0`
                               : v.type === 'string'
                               ? `IF ${v.name} is set`
-                              : `IF ${v.name}: Enabled`}
-                          </option>
-                        ))}
-                      </select>
+                              : `IF ${v.name}: Enabled`,
+                        })),
+                      ]}
+                    />
                     {existingEdge?.condition?.variableName && (
-                      <select
-                        aria-label="Fallback else screen"
+                      <Select
+                        ariaLabel="Fallback else screen"
+                        compact
                         value={existingEdge.fallbackTargetArtboardId || ''}
-                        onChange={(e) =>
-                          saveEdgePatch({ fallbackTargetArtboardId: e.target.value })
+                        onChange={(val) =>
+                          saveEdgePatch({ fallbackTargetArtboardId: val })
                         }
-                        className="rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] px-2 py-1 text-[11px]"
-                      >
-                        {otherArtboards.map((t) => (
-                          <option key={t.id} value={t.id}>
-                            ELSE → {t.name}
-                          </option>
-                        ))}
-                      </select>
+                        options={otherArtboards.map((t) => ({
+                          value: t.id,
+                          label: `ELSE → ${t.name}`,
+                        }))}
+                      />
                     )}
                   </div>
                 </div>
@@ -1085,18 +1090,20 @@ export function FrameInspectorPanel({
                 placeholder="e.g. cartItems"
                 className="flex-1 min-w-0 h-7 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2 font-mono text-[11px]"
               />
-              <select
-                aria-label="New prototype variable type"
+              <Select
+                ariaLabel="New prototype variable type"
+                compact
+                className="w-[72px] shrink-0"
                 value={newVarType}
-                onChange={(e) =>
-                  setNewVarType(e.target.value as 'boolean' | 'number' | 'string')
+                onChange={(val) =>
+                  setNewVarType(val as 'boolean' | 'number' | 'string')
                 }
-                className="h-7 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-1.5 font-mono text-[11px]"
-              >
-                <option value="boolean">bool</option>
-                <option value="number">num</option>
-                <option value="string">str</option>
-              </select>
+                options={[
+                  { value: 'boolean', label: 'bool' },
+                  { value: 'number', label: 'num' },
+                  { value: 'string', label: 'str' },
+                ]}
+              />
               <button
                 type="button"
                 onClick={() => {
@@ -1266,19 +1273,22 @@ export function FrameInspectorPanel({
           <div className="grid grid-cols-3 gap-1">
             {(
               [
-                { id: 'horizontal', label: 'Dist H' },
-                { id: 'vertical', label: 'Dist V' },
-                { id: 'tidy', label: 'Tidy Up' },
+                { id: 'horizontal', label: 'Distribute', title: 'Distribute Horizontally', Icon: AlignHorizontalDistributeCenter },
+                { id: 'vertical', label: 'Space V', title: 'Distribute Vertically', Icon: AlignVerticalDistributeCenter },
+                { id: 'tidy', label: 'Tidy', title: 'Tidy Up Spacing', Icon: LayoutGrid },
               ] as const
-            ).map((dist) => (
+            ).map(({ id, label, title, Icon }) => (
               <button
-                key={dist.id}
+                key={id}
                 type="button"
+                title={title}
+                aria-label={title}
                 disabled={selectedNodeIds.length < 2 || !onDistributeNodes}
-                onClick={() => onDistributeNodes?.(artboard.id, selectedNodeIds, dist.id)}
-                className="h-6 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] hover:border-[var(--velum-border-strong)] disabled:opacity-35 font-mono text-[11px] cursor-pointer whitespace-nowrap"
+                onClick={() => onDistributeNodes?.(artboard.id, selectedNodeIds, id)}
+                className="h-7 px-1.5 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] disabled:opacity-35 inline-flex items-center justify-center gap-1 text-[11px] font-medium cursor-pointer whitespace-nowrap transition-colors"
               >
-                {dist.label}
+                <Icon className="w-3 h-3 shrink-0" aria-hidden="true" />
+                <span>{label}</span>
               </button>
             ))}
           </div>
@@ -1579,30 +1589,34 @@ export function FrameInspectorPanel({
 
               {/* Child Sizing (Fixed / Hug / Fill) */}
               <div className="grid grid-cols-2 gap-2 pt-1.5 border-t border-[var(--velum-border)]">
-                <label className="space-y-0.5 text-[10.5px]">
+                <div className="space-y-0.5 text-[10.5px]">
                   <span className="text-[var(--velum-ink-muted)]">Width sizing</span>
-                  <select
+                  <Select
+                    ariaLabel="Width sizing"
+                    compact
                     value={node.sizingH || 'fill'}
-                    onChange={(e) => onUpdateNode(artboard.id, node.id, { sizingH: e.target.value as 'fixed' | 'hug' | 'fill' })}
-                    className="w-full rounded-[5px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-1.5 py-1 text-[11px]"
-                  >
-                    <option value="fill">Fill container</option>
-                    <option value="fixed">Fixed px</option>
-                    <option value="hug">Hug content</option>
-                  </select>
-                </label>
-                <label className="space-y-0.5 text-[10.5px]">
+                    onChange={(val) => onUpdateNode(artboard.id, node.id, { sizingH: val as 'fixed' | 'hug' | 'fill' })}
+                    options={[
+                      { value: 'fill', label: 'Fill container' },
+                      { value: 'fixed', label: 'Fixed px' },
+                      { value: 'hug', label: 'Hug content' },
+                    ]}
+                  />
+                </div>
+                <div className="space-y-0.5 text-[10.5px]">
                   <span className="text-[var(--velum-ink-muted)]">Height sizing</span>
-                  <select
+                  <Select
+                    ariaLabel="Height sizing"
+                    compact
                     value={node.sizingV || 'fixed'}
-                    onChange={(e) => onUpdateNode(artboard.id, node.id, { sizingV: e.target.value as 'fixed' | 'hug' | 'fill' })}
-                    className="w-full rounded-[5px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-1.5 py-1 text-[11px]"
-                  >
-                    <option value="fixed">Fixed px</option>
-                    <option value="hug">Hug content</option>
-                    <option value="fill">Fill container</option>
-                  </select>
-                </label>
+                    onChange={(val) => onUpdateNode(artboard.id, node.id, { sizingV: val as 'fixed' | 'hug' | 'fill' })}
+                    options={[
+                      { value: 'fixed', label: 'Fixed px' },
+                      { value: 'hug', label: 'Hug content' },
+                      { value: 'fill', label: 'Fill container' },
+                    ]}
+                  />
+                </div>
               </div>
 
               {/* Inline Diamond Variable Binding */}
@@ -1622,28 +1636,30 @@ export function FrameInspectorPanel({
                       { prop: 'radius', label: 'Radius', group: 'number' },
                     ] as const
                   ).map(({ prop, label, group }) => (
-                    <label key={prop} className="flex items-center justify-between gap-1 text-[10.5px]">
+                    <div key={prop} className="flex items-center justify-between gap-1 text-[10.5px]">
                       <span className="text-[var(--velum-ink-muted)] truncate">{label}</span>
-                      <select
-                        data-testid={`frame-bind-${prop}`}
+                      <Select
+                        testId={`frame-bind-${prop}`}
+                        ariaLabel={`Bind ${label} token`}
+                        compact
+                        className="w-[100px] shrink-0"
                         value={node.tokenBindings?.[prop] || ''}
-                        onChange={(e) => {
-                          const val = e.target.value || undefined;
+                        onChange={(raw) => {
+                          const val = raw || undefined;
                           const next = { ...(node.tokenBindings || {}) };
                           if (val) next[prop] = val;
                           else delete next[prop];
                           onUpdateNode(artboard.id, node.id, { tokenBindings: next });
                         }}
-                        className="w-24 rounded-[4px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-1 py-0.5 font-mono text-[10px]"
-                      >
-                        <option value="">Raw</option>
-                        {FRAME_BINDABLE_TOKENS.filter((t) => t.group === group).map((tok) => (
-                          <option key={tok.key} value={tok.key}>
-                            ◆ {tok.label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                        options={[
+                          { value: '', label: 'Raw' },
+                          ...FRAME_BINDABLE_TOKENS.filter((t) => t.group === group).map((tok) => ({
+                            value: tok.key,
+                            label: `◆ ${tok.label}`,
+                          })),
+                        ]}
+                      />
+                    </div>
                   ))}
                 </div>
               </div>
@@ -1700,65 +1716,68 @@ export function FrameInspectorPanel({
 
             {/* Variants & Interactive States */}
             <div className="grid grid-cols-2 gap-2">
-              <label className="block space-y-1">
+              <div className="block space-y-1">
                 <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">Surface Variant</span>
-                <select
-                  aria-label="Surface variant"
-                  data-testid="frame-node-variant-select"
+                <Select
+                  ariaLabel="Surface variant"
+                  testId="frame-node-variant-select"
+                  compact
                   value={node.variant || 'surface'}
-                  onChange={(e) =>
+                  onChange={(val) =>
                     onUpdateNode(artboard.id, node.id, {
-                      variant: e.target.value as FrameNode['variant'],
-                      fill: e.target.value === 'pastel' ? node.fill || '#d8e6f8' : undefined,
+                      variant: val as FrameNode['variant'],
+                      fill: val === 'pastel' ? node.fill || '#d8e6f8' : undefined,
                     })
                   }
-                  className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2 py-1.5 text-[11.5px] text-[var(--velum-ink)]"
-                >
-                  <option value="primary">Primary Ink</option>
-                  <option value="secondary">Secondary</option>
-                  <option value="surface">Surface Card</option>
-                  <option value="pastel">Pastel Swatch</option>
-                </select>
-              </label>
+                  options={[
+                    { value: 'primary', label: 'Primary Ink' },
+                    { value: 'secondary', label: 'Secondary' },
+                    { value: 'surface', label: 'Surface Card' },
+                    { value: 'pastel', label: 'Pastel Swatch' },
+                  ]}
+                />
+              </div>
 
-              <label className="block space-y-1">
+              <div className="block space-y-1">
                 <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">State Variant</span>
-                <select
-                  aria-label="State variant"
-                  data-testid="frame-node-state-select"
+                <Select
+                  ariaLabel="State variant"
+                  testId="frame-node-state-select"
+                  compact
                   value={node.stateVariant || 'default'}
-                  onChange={(e) =>
+                  onChange={(val) =>
                     onUpdateNode(artboard.id, node.id, {
-                      stateVariant: e.target.value as FrameNodeStateVariant,
+                      stateVariant: val as FrameNodeStateVariant,
                     })
                   }
-                  className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2 py-1.5 text-[11.5px] text-[var(--velum-ink)]"
-                >
-                  <option value="default">Default</option>
-                  <option value="hover">Hover</option>
-                  <option value="pressed">Pressed</option>
-                  <option value="disabled">Disabled</option>
-                  <option value="loading">Loading</option>
-                </select>
-              </label>
+                  options={[
+                    { value: 'default', label: 'Default' },
+                    { value: 'hover', label: 'Hover' },
+                    { value: 'pressed', label: 'Pressed' },
+                    { value: 'disabled', label: 'Disabled' },
+                    { value: 'loading', label: 'Loading' },
+                  ]}
+                />
+              </div>
 
-              <label className="block space-y-1">
+              <div className="block space-y-1">
                 <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">Size Scale</span>
-                <select
-                  aria-label="Size scale"
+                <Select
+                  ariaLabel="Size scale"
+                  compact
                   value={node.sizeVariant || 'md'}
-                  onChange={(e) =>
+                  onChange={(val) =>
                     onUpdateNode(artboard.id, node.id, {
-                      sizeVariant: e.target.value as FrameNodeSizeVariant,
+                      sizeVariant: val as FrameNodeSizeVariant,
                     })
                   }
-                  className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2 py-1.5 text-[11.5px] text-[var(--velum-ink)]"
-                >
-                  <option value="sm">Small (sm)</option>
-                  <option value="md">Medium (md)</option>
-                  <option value="lg">Large (lg)</option>
-                </select>
-              </label>
+                  options={[
+                    { value: 'sm', label: 'Small (sm)' },
+                    { value: 'md', label: 'Medium (md)' },
+                    { value: 'lg', label: 'Large (lg)' },
+                  ]}
+                />
+              </div>
 
               <div className="space-y-1">
                 <div className="flex items-center justify-between">
@@ -1771,22 +1790,23 @@ export function FrameInspectorPanel({
                     {showCustomShadow ? 'Preset' : 'Custom'}
                   </button>
                 </div>
-                <select
-                  aria-label="Shadow preset"
+                <Select
+                  ariaLabel="Shadow preset"
+                  compact
                   value={node.shadow || 'none'}
-                  onChange={(e) =>
+                  onChange={(val) =>
                     onUpdateNode(artboard.id, node.id, {
-                      shadow: e.target.value as FrameNodeShadow,
+                      shadow: val as FrameNodeShadow,
                       customShadow: undefined,
                     })
                   }
-                  className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2 py-1.5 text-[11.5px] text-[var(--velum-ink)]"
-                >
-                  <option value="none">Flat</option>
-                  <option value="sm">Subtle SM</option>
-                  <option value="md">Elevated MD</option>
-                  <option value="lg">Floating LG</option>
-                </select>
+                  options={[
+                    { value: 'none', label: 'Flat' },
+                    { value: 'sm', label: 'Subtle SM' },
+                    { value: 'md', label: 'Elevated MD' },
+                    { value: 'lg', label: 'Floating LG' },
+                  ]}
+                />
               </div>
             </div>
 
@@ -1898,20 +1918,15 @@ export function FrameInspectorPanel({
             <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
               <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">Typography</span>
               <div className="grid grid-cols-2 gap-2">
-                <select
-                  aria-label="Font family"
+                <Select
+                  ariaLabel="Font family"
+                  compact
                   value={node.fontFamily || 'Inter'}
-                  onChange={(e) =>
-                    onUpdateNode(artboard.id, node.id, { fontFamily: e.target.value })
+                  onChange={(val) =>
+                    onUpdateNode(artboard.id, node.id, { fontFamily: val })
                   }
-                  className="rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2 py-1 text-[11.5px] text-[var(--velum-ink)]"
-                >
-                  {FONT_FAMILIES.map((ff) => (
-                    <option key={ff} value={ff}>
-                      {ff}
-                    </option>
-                  ))}
-                </select>
+                  options={FONT_FAMILIES.map((ff) => ({ value: ff, label: ff }))}
+                />
                 <div className="grid grid-cols-4 gap-0.5 calque-segment-track">
                   {FONT_WEIGHT_OPTIONS.map((fw) => (
                     <button
@@ -1958,27 +1973,28 @@ export function FrameInspectorPanel({
             {/* Responsive Pinning, Scroll Position & Corner Radii */}
             <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
               <div className="grid grid-cols-2 gap-2">
-                <label className="block space-y-1">
+                <div className="block space-y-1">
                   <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">H-Constraint</span>
-                  <select
-                    aria-label="Horizontal constraint"
+                  <Select
+                    ariaLabel="Horizontal constraint"
+                    compact
                     value={node.constraints?.horizontal || 'scale'}
-                    onChange={(e) =>
+                    onChange={(val) =>
                       onUpdateNode(artboard.id, node.id, {
                         constraints: {
-                          horizontal: e.target.value as FrameNodeConstraints['horizontal'],
+                          horizontal: val as FrameNodeConstraints['horizontal'],
                           vertical: node.constraints?.vertical || 'top',
                         },
                       })
                     }
-                    className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2 py-1.5 text-[11.5px] text-[var(--velum-ink)]"
-                  >
-                    <option value="scale">Stretch / Scale</option>
-                    <option value="left">Pin Left</option>
-                    <option value="center">Pin Center</option>
-                    <option value="right">Pin Right</option>
-                  </select>
-                </label>
+                    options={[
+                      { value: 'scale', label: 'Stretch / Scale' },
+                      { value: 'left', label: 'Pin Left' },
+                      { value: 'center', label: 'Pin Center' },
+                      { value: 'right', label: 'Pin Right' },
+                    ]}
+                  />
+                </div>
 
                 <div className="space-y-1">
                   <div className="flex items-center justify-between">

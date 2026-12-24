@@ -28,6 +28,7 @@ import {
   IconTrash,
 } from '../icons/VelumIcons';
 import { CalqueCheckbox } from '../ui/VelumPrimitives';
+import { Select } from '../ui';
 import { playTactileSound } from '../../utils/tactileSound';
 import { nodeHasSreMetadata, shouldAutoExpandSreSection } from './atlasUiUtils';
 
@@ -309,45 +310,45 @@ export function AtlasNodeSidecar({
               className="w-full h-8 px-2.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[12px] focus:outline-none focus:border-[var(--velum-accent-brand)]"
             />
           </label>
-          <label className="block space-y-1">
+          <div className="block space-y-1">
             <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
               Status
             </span>
-            <select
+            <Select
+              ariaLabel="Node status"
+              compact
               value={node.status}
-              onChange={(e) =>
-                onUpdateNode(node.id, { status: e.target.value as AtlasNodeStatus })
+              onChange={(val) =>
+                onUpdateNode(node.id, { status: val as AtlasNodeStatus })
               }
-              className="w-full h-8 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[12px] focus:outline-none focus:border-[var(--velum-accent-brand)]"
-            >
-              {(Object.keys(ATLAS_STATUS_META) as AtlasNodeStatus[]).map((st) => (
-                <option key={st} value={st}>
-                  {ATLAS_STATUS_META[st].label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block space-y-1">
+              options={(Object.keys(ATLAS_STATUS_META) as AtlasNodeStatus[]).map((st) => ({
+                value: st,
+                label: ATLAS_STATUS_META[st].label,
+              }))}
+            />
+          </div>
+          <div className="block space-y-1">
             <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
               Priority
             </span>
-            <select
+            <Select
+              ariaLabel="Node priority"
+              compact
               value={node.priority || ''}
-              onChange={(e) =>
+              onChange={(val) =>
                 onUpdateNode(node.id, {
-                  priority: (e.target.value || undefined) as AtlasPriority | undefined,
+                  priority: (val || undefined) as AtlasPriority | undefined,
                 })
               }
-              className="w-full h-8 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] font-mono text-[11.5px] focus:outline-none focus:border-[var(--velum-accent-brand)]"
-            >
-              <option value="">None</option>
-              {(Object.keys(ATLAS_PRIORITY_META) as AtlasPriority[]).map((p) => (
-                <option key={p} value={p}>
-                  {ATLAS_PRIORITY_META[p].label}
-                </option>
-              ))}
-            </select>
-          </label>
+              options={[
+                { value: '', label: 'None' },
+                ...(Object.keys(ATLAS_PRIORITY_META) as AtlasPriority[]).map((p) => ({
+                  value: p,
+                  label: ATLAS_PRIORITY_META[p].label,
+                })),
+              ]}
+            />
+          </div>
           <label className="block space-y-1">
             <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
               Timeframe
@@ -424,90 +425,98 @@ export function AtlasNodeSidecar({
           <div className="px-2.5 pb-2.5 pt-1 space-y-2.5 border-t border-[var(--velum-border)]/70">
 
           <div className="grid grid-cols-2 gap-2">
-            <label className="block space-y-1">
+            <div className="block space-y-1">
               <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                 Service Tier
               </span>
-              <select
-                data-testid="atlas-service-tier-select"
+              <Select
+                testId="atlas-service-tier-select"
+                ariaLabel="Service tier"
+                compact
                 value={node.serviceTier || ''}
-                onChange={(e) =>
+                onChange={(val) =>
                   onUpdateNode(node.id, {
-                    serviceTier: (e.target.value || undefined) as AtlasServiceTier | undefined,
+                    serviceTier: (val || undefined) as AtlasServiceTier | undefined,
                   })
                 }
-                className="w-full h-7 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] font-mono text-[11px] focus:outline-none focus:border-[var(--velum-accent-brand)]"
-              >
-                <option value="">Unset</option>
-                <option value="Tier-1">Tier-1 (Core)</option>
-                <option value="Tier-2">Tier-2 (Std)</option>
-                <option value="Tier-3">Tier-3 (Dev)</option>
-              </select>
-            </label>
+                options={[
+                  { value: '', label: 'Unset' },
+                  { value: 'Tier-1', label: 'Tier-1 (Core)' },
+                  { value: 'Tier-2', label: 'Tier-2 (Std)' },
+                  { value: 'Tier-3', label: 'Tier-3 (Dev)' },
+                ]}
+              />
+            </div>
 
-            <label className="block space-y-1">
+            <div className="block space-y-1">
               <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                 Language / Tech
               </span>
-              <select
-                data-testid="atlas-service-lang-select"
+              <Select
+                testId="atlas-service-lang-select"
+                ariaLabel="Language or runtime"
+                compact
                 value={node.language || ''}
-                onChange={(e) =>
-                  onUpdateNode(node.id, { language: e.target.value || undefined })
+                onChange={(val) =>
+                  onUpdateNode(node.id, { language: val || undefined })
                 }
-                className="w-full h-7 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] font-mono text-[11px] focus:outline-none focus:border-[var(--velum-accent-brand)]"
-              >
-                <option value="">Select runtime</option>
-                <option value="Go">Go</option>
-                <option value="Node">Node</option>
-                <option value="Python">Python</option>
-                <option value="Rust">Rust</option>
-                <option value="Postgres">Postgres</option>
-                <option value="Redis">Redis</option>
-                <option value="TypeScript">TypeScript</option>
-              </select>
-            </label>
+                options={[
+                  { value: '', label: 'Select runtime' },
+                  { value: 'Go', label: 'Go' },
+                  { value: 'Node', label: 'Node' },
+                  { value: 'Python', label: 'Python' },
+                  { value: 'Rust', label: 'Rust' },
+                  { value: 'Postgres', label: 'Postgres' },
+                  { value: 'Redis', label: 'Redis' },
+                  { value: 'TypeScript', label: 'TypeScript' },
+                ]}
+              />
+            </div>
 
-            <label className="block space-y-1">
+            <div className="block space-y-1">
               <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                 Cloud Provider
               </span>
-              <select
-                data-testid="atlas-service-cloud-select"
+              <Select
+                testId="atlas-service-cloud-select"
+                ariaLabel="Cloud provider"
+                compact
                 value={node.cloudProvider || ''}
-                onChange={(e) =>
+                onChange={(val) =>
                   onUpdateNode(node.id, {
-                    cloudProvider: (e.target.value || undefined) as AtlasCloudProvider | undefined,
+                    cloudProvider: (val || undefined) as AtlasCloudProvider | undefined,
                   })
                 }
-                className="w-full h-7 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] font-mono text-[11px] focus:outline-none focus:border-[var(--velum-accent-brand)]"
-              >
-                <option value="">Auto</option>
-                <option value="aws">AWS</option>
-                <option value="gcp">GCP</option>
-                <option value="on-prem">On-Premises</option>
-              </select>
-            </label>
+                options={[
+                  { value: '', label: 'Auto' },
+                  { value: 'aws', label: 'AWS' },
+                  { value: 'gcp', label: 'GCP' },
+                  { value: 'on-prem', label: 'On-Premises' },
+                ]}
+              />
+            </div>
 
-            <label className="block space-y-1">
+            <div className="block space-y-1">
               <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                 Health Aura
               </span>
-              <select
-                data-testid="atlas-service-health-select"
+              <Select
+                testId="atlas-service-health-select"
+                ariaLabel="Health status"
+                compact
                 value={node.healthStatus || 'healthy'}
-                onChange={(e) =>
+                onChange={(val) =>
                   onUpdateNode(node.id, {
-                    healthStatus: e.target.value as AtlasServiceHealth,
+                    healthStatus: val as AtlasServiceHealth,
                   })
                 }
-                className="w-full h-7 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] font-mono text-[11px] focus:outline-none focus:border-[var(--velum-accent-brand)]"
-              >
-                <option value="healthy">Healthy</option>
-                <option value="degraded">Degraded</option>
-                <option value="outage">Outage</option>
-              </select>
-            </label>
+                options={[
+                  { value: 'healthy', label: 'Healthy' },
+                  { value: 'degraded', label: 'Degraded' },
+                  { value: 'outage', label: 'Outage' },
+                ]}
+              />
+            </div>
           </div>
 
           {(() => {
@@ -715,23 +724,25 @@ export function AtlasNodeSidecar({
                     />
                   </label>
 
-                  <label className="block space-y-1">
+                  <div className="block space-y-1">
                     <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                       Environment
                     </span>
-                    <select
-                      data-testid="atlas-service-env-select"
+                    <Select
+                      testId="atlas-service-env-select"
+                      ariaLabel="Service environment"
+                      compact
                       value={node.environment || 'prod'}
-                      onChange={(e) =>
-                        onUpdateNode(node.id, { environment: e.target.value as AtlasEnvironment })
+                      onChange={(val) =>
+                        onUpdateNode(node.id, { environment: val as AtlasEnvironment })
                       }
-                      className="w-full h-7 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] font-mono text-[11px] focus:outline-none focus:border-[var(--velum-accent-brand)]"
-                    >
-                      <option value="prod">Production</option>
-                      <option value="staging">Staging</option>
-                      <option value="dev">Dev</option>
-                    </select>
-                  </label>
+                      options={[
+                        { value: 'prod', label: 'Production' },
+                        { value: 'staging', label: 'Staging' },
+                        { value: 'dev', label: 'Dev' },
+                      ]}
+                    />
+                  </div>
 
                   <label className="block space-y-1">
                     <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
@@ -921,21 +932,22 @@ export function AtlasNodeSidecar({
                 label="Open Hiring Slot"
                 className="text-[11.5px]"
               />
-              <select
+              <Select
+                ariaLabel="Dotted line secondary manager"
+                compact
+                className="max-w-[160px] flex-1 min-w-0"
                 value={node.dottedManagerId || ''}
-                aria-label="Dotted line secondary manager"
-                onChange={(e) =>
-                  onUpdateNode(node.id, { dottedManagerId: e.target.value || null })
+                onChange={(val) =>
+                  onUpdateNode(node.id, { dottedManagerId: val || null })
                 }
-                className="h-7 max-w-[160px] px-1.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[11px] focus:outline-none focus:border-[var(--velum-accent-brand)]"
-              >
-                <option value="">No dotted report</option>
-                {otherNodes.map((n) => (
-                  <option key={n.id} value={n.id}>
-                    Dotted: {n.title.slice(0, 22)}
-                  </option>
-                ))}
-              </select>
+                options={[
+                  { value: '', label: 'No dotted report' },
+                  ...otherNodes.map((n) => ({
+                    value: n.id,
+                    label: `Dotted: ${n.title.slice(0, 22)}`,
+                  })),
+                ]}
+              />
             </div>
           )}
         </div>
@@ -1098,18 +1110,17 @@ export function AtlasNodeSidecar({
               Cross-Branch Relationship Arc
             </div>
             <div className="flex items-center gap-1.5">
-              <select
+              <Select
+                ariaLabel="Target node for relationship arc"
+                compact
+                className="flex-1 min-w-0"
                 value={relTargetId || otherNodes[0]?.id || ''}
-                onChange={(e) => setRelTargetId(e.target.value)}
-                aria-label="Target node for relationship arc"
-                className="flex-1 h-7 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[11px] focus:outline-none focus:border-[var(--velum-accent-brand)]"
-              >
-                {otherNodes.map((n) => (
-                  <option key={n.id} value={n.id}>
-                    {n.title.slice(0, 26)}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setRelTargetId(val)}
+                options={otherNodes.map((n) => ({
+                  value: n.id,
+                  label: n.title.slice(0, 26),
+                }))}
+              />
               <input
                 type="text"
                 value={relLabel}

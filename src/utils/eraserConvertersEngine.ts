@@ -243,7 +243,7 @@ export function exportMapToInteractiveHtml(input: {
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>${safeTitle}</title>
 <style>
-  body{margin:0;font-family:Inter,system-ui,sans-serif;background:#f8fafc;color:#0f172a;display:flex;flex-direction:column;min-height:100vh}
+  body{margin:0;font-family:'IBM Plex Sans',system-ui,-apple-system,sans-serif;background:#f8fafc;color:#0f172a;display:flex;flex-direction:column;min-height:100vh}
   header{display:flex;align-items:center;gap:12px;padding:12px 20px;background:#fff;border-bottom:1px solid #e2e8f0;flex-wrap:wrap}
   header h1{font-size:16px;margin:0;margin-right:auto}
   button{padding:6px 12px;border:1px solid #cbd5e1;background:#fff;border-radius:6px;cursor:pointer;font-size:13px}

@@ -513,14 +513,17 @@ export function DeckSlideStage({
               </p>
             )}
             {slide.bullets.length > 0 && (
-              <div className="pt-3 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11.5px] opacity-70">
+              <ul className="pt-3 flex flex-col gap-1.5 text-[13.5px] font-medium tracking-[-0.005em] opacity-80">
                 {slide.bullets.map((b, i) => (
-                  <React.Fragment key={i}>
-                    {i > 0 && <span aria-hidden="true">/</span>}
+                  <li key={i} className="flex items-start gap-2.5 leading-snug">
+                    <span
+                      aria-hidden="true"
+                      className="mt-[7px] w-1.5 h-1.5 rounded-full bg-[var(--velum-accent-brand)] opacity-75 shrink-0"
+                    />
                     <span>{b}</span>
-                  </React.Fragment>
+                  </li>
                 ))}
-              </div>
+              </ul>
             )}
           </div>
         )}

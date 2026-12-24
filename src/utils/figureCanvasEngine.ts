@@ -48,7 +48,7 @@ export function createFigureContainerElement(
     width,
     height,
     frameName: title,
-    text: title,
+    text: '',
     roleLayer: options?.tag || 'Figure',
     shapeVariant: 'figure-container',
     strokeColor: isDark ? '#3a4152' : '#d0d5df',

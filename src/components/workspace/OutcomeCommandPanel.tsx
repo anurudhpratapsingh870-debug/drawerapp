@@ -61,6 +61,16 @@ import {
   IconUpload,
 } from '../icons/VelumIcons';
 import { CalqueAiDots, CalqueAiOrb, CalqueCheckbox, CalqueGlidingTabs } from '../ui/VelumPrimitives';
+import {
+  Button,
+  EmptyState,
+  ErrorState,
+  Field,
+  Input,
+  Select,
+  Textarea,
+  emitCalqueToast,
+} from '../ui';
 import { playTactileSound } from '../../utils/tactileSound';
 
 type PanelTab = 'compose' | 'workflows' | 'memory';
@@ -519,7 +529,9 @@ export function OutcomeCommandPanel({
       onApplyUpdatedScene(snap);
     }
     setLastUndoMap({});
-    setStatusNote(`Reverted ${snapshots.length} board${snapshots.length === 1 ? '' : 's'} to before the AI run.`);
+    const msg = `Reverted ${snapshots.length} board${snapshots.length === 1 ? '' : 's'} to before the AI run.`;
+    setStatusNote(msg);
+    emitCalqueToast({ title: msg, tone: 'info' });
   };
 
   const handleSaveAsWorkflow = () => {
@@ -578,7 +590,9 @@ export function OutcomeCommandPanel({
     });
     setCustomWorkflows(created.list);
     setSavingWorkflowOpen(false);
-    setStatusNote(`Saved "${created.created.name}" to Workflows.`);
+    const msg = `Saved "${created.created.name}" to Workflows.`;
+    setStatusNote(msg);
+    emitCalqueToast({ title: msg, tone: 'success' });
   };
 
   const handleApplyStarter = (starter: (typeof STARTER_ACTIONS)[number]) => {
@@ -694,20 +708,17 @@ export function OutcomeCommandPanel({
       {/* Body */}
       <div className="p-4 sm:p-5 space-y-3.5">
         {errorMsg && (
-          <div
-            role="alert"
-            className="px-3 py-2 rounded-[8px] border border-red-200 dark:border-red-900/60 bg-red-50/70 dark:bg-red-950/30 text-[12.5px] text-red-700 dark:text-red-300 flex items-center justify-between gap-2"
-          >
-            <span>{errorMsg}</span>
-            <button
-              type="button"
-              onClick={() => setErrorMsg(null)}
-              aria-label="Dismiss error"
-              className="text-red-600 dark:text-red-300 hover:opacity-75 cursor-pointer"
-            >
-              <IconClose size={13} />
-            </button>
-          </div>
+          <ErrorState
+            compact
+            title="AI Workspace Error"
+            message={errorMsg}
+            onRetry={activePlan ? () => void handleExecutePlan() : () => void handleBuildPlan()}
+            secondarySlot={
+              <Button variant="ghost" size="xs" onClick={() => setErrorMsg(null)}>
+                Dismiss
+              </Button>
+            }
+          />
         )}
 
         {statusNote && (
@@ -728,24 +739,25 @@ export function OutcomeCommandPanel({
         {activeTab === 'compose' && (
           <div className="space-y-3">
             <div className="space-y-2">
-              <textarea
-                aria-label="Describe your goal"
-                data-testid="outcome-prompt-input"
-                rows={2}
-                value={prompt}
-                onChange={(e) => {
-                  setPrompt(e.target.value);
-                  if (selectedWorkflowId) setSelectedWorkflowId(null);
-                }}
-                onKeyDown={(e) => {
-                  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
-                    e.preventDefault();
-                    void handleBuildPlan();
-                  }
-                }}
-                placeholder="Describe your goal — e.g., design a checkout service, process flow, and roadmap..."
-                className="w-full px-3.5 py-2.5 text-[13.5px] leading-relaxed rounded-[9px] bg-[var(--velum-bg)] border border-[var(--velum-border-strong)] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent-brand)] focus:ring-2 focus:ring-[var(--velum-accent-ring)] resize-y min-h-[76px]"
-              />
+              <Field label="Describe your goal" labelClassName="sr-only">
+                <Textarea
+                  data-testid="outcome-prompt-input"
+                  rows={2}
+                  value={prompt}
+                  onChange={(e) => {
+                    setPrompt(e.target.value);
+                    if (selectedWorkflowId) setSelectedWorkflowId(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                      e.preventDefault();
+                      void handleBuildPlan();
+                    }
+                  }}
+                  placeholder="Describe your goal — e.g., design a checkout service, process flow, and roadmap..."
+                  className="bg-[var(--velum-bg)] min-h-[76px] resize-y"
+                />
+              </Field>
 
               {/* Compact Action Controls */}
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -753,6 +765,7 @@ export function OutcomeCommandPanel({
                   <input
                     ref={fileInputRef}
                     type="file"
+                    aria-label="Attach specification file"
                     accept=".sql,.prisma,.tf,.hcl,.yaml,.yml,.json,.mmd,.mermaid,.md,.txt"
                     className="hidden"
                     onChange={(e) => {
@@ -785,34 +798,36 @@ export function OutcomeCommandPanel({
                   )}
 
                   {activeBoards.length > 0 && (
-                    <select
-                      aria-label="Target existing board (optional)"
-                      data-testid="outcome-target-board"
+                    <Select
+                      compact
+                      ariaLabel="Target existing board (optional)"
+                      testId="outcome-target-board"
                       value={targetSceneId}
-                      onChange={(e) => setTargetSceneId(e.target.value)}
-                      className="h-8 pl-2.5 pr-7 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[12px] text-[var(--velum-ink-secondary)] focus:outline-none focus:border-[var(--velum-accent-brand)] max-w-[200px]"
-                    >
-                      <option value="">New linked outcome</option>
-                      {activeBoards.slice(0, 30).map((b) => (
-                        <option key={b.id} value={b.id}>
-                          Board: {b.title}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={setTargetSceneId}
+                      className="max-w-[200px]"
+                      options={[
+                        { value: '', label: 'New linked outcome' },
+                        ...activeBoards.slice(0, 30).map((b) => ({
+                          value: b.id,
+                          label: `Board: ${b.title}`,
+                        })),
+                      ]}
+                    />
                   )}
 
-                  <select
-                    aria-label="AI speed profile"
-                    data-testid="outcome-speed-select"
+                  <Select
+                    compact
+                    ariaLabel="AI speed profile"
+                    testId="outcome-speed-select"
                     value={speedProfile}
-                    onChange={(e) => setSpeedProfile(normalizeAiSpeedProfile(e.target.value))}
-                    className="h-8 pl-2.5 pr-6 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[12px] text-[var(--velum-ink-secondary)] focus:outline-none focus:border-[var(--velum-accent-brand)]"
-                    title="Choose model routing speed vs reasoning depth (with automatic fallback)"
-                  >
-                    <option value="auto">AI: Auto</option>
-                    <option value="fast">AI: Fast</option>
-                    <option value="balanced">AI: Balanced</option>
-                  </select>
+                    onChange={(val) => setSpeedProfile(normalizeAiSpeedProfile(val))}
+                    className="w-[132px]"
+                    options={[
+                      { value: 'auto', label: 'AI: Auto' },
+                      { value: 'fast', label: 'AI: Fast' },
+                      { value: 'balanced', label: 'AI: Balanced' },
+                    ]}
+                  />
                 </div>
 
                 <button
@@ -1068,22 +1083,23 @@ export function OutcomeCommandPanel({
 
                 {savingWorkflowOpen && (
                   <div className="flex flex-wrap items-center gap-2 pt-1">
-                    <input
-                      type="text"
-                      aria-label="Workflow name"
-                      value={newWorkflowName}
-                      onChange={(e) => setNewWorkflowName(e.target.value)}
-                      placeholder="Workflow name..."
-                      className="flex-1 min-w-[200px] h-8 px-2.5 rounded-[7px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-[12px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent-brand)]"
-                    />
-                    <button
-                      type="button"
+                    <Field label="Workflow name" labelClassName="sr-only" className="flex-1 min-w-[200px]">
+                      <Input
+                        type="text"
+                        value={newWorkflowName}
+                        onChange={(e) => setNewWorkflowName(e.target.value)}
+                        placeholder="Workflow name..."
+                        className="h-8 sm:min-h-[32px] text-[12px]"
+                      />
+                    </Field>
+                    <Button
+                      variant="primary"
+                      size="sm"
                       data-testid="outcome-confirm-save-workflow"
                       onClick={handleSaveAsWorkflow}
-                      className="h-8 px-3 rounded-[7px] bg-[var(--velum-accent-brand)] hover:bg-[var(--velum-accent-brand-hover)] text-[var(--velum-on-accent-brand)] text-[12px] font-medium cursor-pointer"
                     >
                       Save Workflow
-                    </button>
+                    </Button>
                   </div>
                 )}
 
@@ -1209,6 +1225,7 @@ export function OutcomeCommandPanel({
                 <input
                   ref={importWfRef}
                   type="file"
+                  aria-label="Import workflow JSON file"
                   accept=".json"
                   className="hidden"
                   onChange={(e) => {
@@ -1242,21 +1259,23 @@ export function OutcomeCommandPanel({
                   >
                     {isEditing ? (
                       <div className="space-y-2.5" data-testid={`workflow-editor-${wf.id}`}>
-                        <input
-                          type="text"
-                          aria-label="Workflow name"
-                          data-testid="workflow-edit-name"
-                          value={editWfName}
-                          onChange={(e) => setEditWfName(e.target.value)}
-                          className="w-full h-8 px-2.5 rounded-[6px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-[12.5px] text-[var(--velum-ink)]"
-                        />
-                        <textarea
-                          rows={2}
-                          aria-label="Workflow purpose"
-                          value={editWfPurpose}
-                          onChange={(e) => setEditWfPurpose(e.target.value)}
-                          className="w-full p-2 rounded-[6px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-[12px] text-[var(--velum-ink)]"
-                        />
+                        <Field label="Workflow name">
+                          <Input
+                            type="text"
+                            data-testid="workflow-edit-name"
+                            value={editWfName}
+                            onChange={(e) => setEditWfName(e.target.value)}
+                            className="h-8 sm:min-h-[32px] text-[12.5px]"
+                          />
+                        </Field>
+                        <Field label="Workflow purpose">
+                          <Textarea
+                            rows={2}
+                            value={editWfPurpose}
+                            onChange={(e) => setEditWfPurpose(e.target.value)}
+                            className="min-h-[56px] text-[12px]"
+                          />
+                        </Field>
 
                         {/* Inline Step Editor */}
                         <div className="space-y-1.5 pt-1 border-t border-[var(--velum-border)]">
@@ -1286,17 +1305,18 @@ export function OutcomeCommandPanel({
                                   <span className="text-[11px] font-mono text-[var(--velum-ink-muted)] tabular-nums shrink-0">
                                     {sIdx + 1}.
                                   </span>
-                                  <input
-                                    type="text"
-                                    aria-label={`Step ${sIdx + 1} title`}
-                                    value={step.title}
-                                    onChange={(e) =>
-                                      setEditWfSteps((prev) =>
-                                        updateWorkflowStep(prev, step.id, { title: e.target.value })
-                                      )
-                                    }
-                                    className="flex-1 min-w-0 h-7 px-2 rounded-[5px] border border-[var(--velum-border)] bg-[var(--velum-bg)] text-[11.5px] font-medium text-[var(--velum-ink)]"
-                                  />
+                                  <Field label={`Step ${sIdx + 1} title`} labelClassName="sr-only" className="flex-1 min-w-0">
+                                    <Input
+                                      type="text"
+                                      value={step.title}
+                                      onChange={(e) =>
+                                        setEditWfSteps((prev) =>
+                                          updateWorkflowStep(prev, step.id, { title: e.target.value })
+                                        )
+                                      }
+                                      className="h-7 sm:min-h-[28px] px-2 text-[11.5px] font-medium bg-[var(--velum-bg)]"
+                                    />
+                                  </Field>
                                   <button
                                     type="button"
                                     aria-label={`Move step ${sIdx + 1} up`}
@@ -1325,40 +1345,43 @@ export function OutcomeCommandPanel({
                                     <IconTrash size={11} />
                                   </button>
                                 </div>
-                                <input
-                                  type="text"
-                                  aria-label={`Step ${sIdx + 1} description`}
-                                  value={step.description}
-                                  onChange={(e) =>
-                                    setEditWfSteps((prev) =>
-                                      updateWorkflowStep(prev, step.id, { description: e.target.value })
-                                    )
-                                  }
-                                  className="w-full h-6.5 px-2 rounded-[5px] border border-[var(--velum-border)] bg-[var(--velum-bg)] text-[11px] text-[var(--velum-ink-secondary)]"
-                                />
-                                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                                  <select
-                                    aria-label={`Step ${sIdx + 1} target studio`}
-                                    value={step.targetStudio || 'workspace'}
+                                <Field label={`Step ${sIdx + 1} description`} labelClassName="sr-only">
+                                  <Input
+                                    type="text"
+                                    value={step.description}
                                     onChange={(e) =>
                                       setEditWfSteps((prev) =>
+                                        updateWorkflowStep(prev, step.id, { description: e.target.value })
+                                      )
+                                    }
+                                    className="h-7 sm:min-h-[26px] px-2 text-[11px] text-[var(--velum-ink-secondary)] bg-[var(--velum-bg)]"
+                                  />
+                                </Field>
+                                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                                  <Select
+                                    compact
+                                    ariaLabel={`Step ${sIdx + 1} target studio`}
+                                    value={step.targetStudio || 'workspace'}
+                                    onChange={(val) =>
+                                      setEditWfSteps((prev) =>
                                         updateWorkflowStep(prev, step.id, {
-                                          targetStudio: e.target.value as WorkflowStepDefinition['targetStudio'],
+                                          targetStudio: val as WorkflowStepDefinition['targetStudio'],
                                         })
                                       )
                                     }
-                                    className="h-6 px-1.5 rounded-[4px] border border-[var(--velum-border)] bg-[var(--velum-bg)] text-[11px] text-[var(--velum-ink-secondary)]"
-                                  >
-                                    <option value="workspace">All studios</option>
-                                    <option value="sketch">Trace</option>
-                                    <option value="workshop">Huddle</option>
-                                    <option value="architect">Schema</option>
-                                    <option value="frame">Frame</option>
-                                    <option value="flow">Flow</option>
-                                    <option value="atlas">Atlas</option>
-                                    <option value="plan">Plan</option>
-                                    <option value="deck">Deck</option>
-                                  </select>
+                                    className="w-36"
+                                    options={[
+                                      { value: 'workspace', label: 'All studios' },
+                                      { value: 'sketch', label: 'Trace' },
+                                      { value: 'workshop', label: 'Huddle' },
+                                      { value: 'architect', label: 'Schema' },
+                                      { value: 'frame', label: 'Frame' },
+                                      { value: 'flow', label: 'Flow' },
+                                      { value: 'atlas', label: 'Atlas' },
+                                      { value: 'plan', label: 'Plan' },
+                                      { value: 'deck', label: 'Deck' },
+                                    ]}
+                                  />
                                   <CalqueCheckbox
                                     checked={step.approvalRequired}
                                     onChange={(next) =>
@@ -1540,61 +1563,69 @@ export function OutcomeCommandPanel({
               className="rounded-[9px] border border-[var(--velum-border)] bg-[var(--velum-bg)] p-3 space-y-2"
             >
               <div className="flex flex-wrap items-center gap-2">
-                <select
-                  aria-label="Memory type"
+                <Select
+                  compact
+                  ariaLabel="Memory type"
                   value={memKind}
-                  onChange={(e) => setMemKind(e.target.value as MemoryEntryKind)}
-                  className="h-8 px-2 rounded-[6px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-[12px] text-[var(--velum-ink)]"
-                >
-                  {(Object.keys(MEMORY_KIND_LABELS) as MemoryEntryKind[]).map((k) => (
-                    <option key={k} value={k}>
-                      {MEMORY_KIND_LABELS[k]}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  aria-label="Memory scope"
-                  value={memScope}
-                  onChange={(e) => setMemScope(e.target.value as 'global' | 'folder')}
-                  className="h-8 px-2 rounded-[6px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-[12px] text-[var(--velum-ink)]"
-                >
-                  <option value="folder">This workspace folder</option>
-                  <option value="global">All workspaces</option>
-                </select>
-                <input
-                  type="text"
-                  data-testid="memory-title-input"
-                  value={memTitle}
-                  onChange={(e) => setMemTitle(e.target.value)}
-                  placeholder="Short title (e.g., Auth uses JWT + refresh cookies)"
-                  className="flex-1 min-w-[200px] h-8 px-2.5 rounded-[6px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-[12px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent-brand)]"
+                  onChange={(val) => setMemKind(val as MemoryEntryKind)}
+                  className="w-36"
+                  options={(Object.keys(MEMORY_KIND_LABELS) as MemoryEntryKind[]).map((k) => ({
+                    value: k,
+                    label: MEMORY_KIND_LABELS[k],
+                  }))}
                 />
+                <Select
+                  compact
+                  ariaLabel="Memory scope"
+                  value={memScope}
+                  onChange={(val) => setMemScope(val as 'global' | 'folder')}
+                  className="w-44"
+                  options={[
+                    { value: 'folder', label: 'This workspace folder' },
+                    { value: 'global', label: 'All workspaces' },
+                  ]}
+                />
+                <Field label="Memory title" labelClassName="sr-only" className="flex-1 min-w-[200px]">
+                  <Input
+                    type="text"
+                    data-testid="memory-title-input"
+                    value={memTitle}
+                    onChange={(e) => setMemTitle(e.target.value)}
+                    placeholder="Short title (e.g., Auth uses JWT + refresh cookies)"
+                    className="h-8 sm:min-h-[32px] text-[12px]"
+                  />
+                </Field>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <input
-                  type="text"
-                  data-testid="memory-content-input"
-                  value={memContent}
-                  onChange={(e) => setMemContent(e.target.value)}
-                  placeholder="Details, rationale, or convention the AI should remember..."
-                  className="flex-1 min-w-[220px] h-8 px-2.5 rounded-[6px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-[12px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent-brand)]"
-                />
-                <button
+                <Field label="Memory details" labelClassName="sr-only" className="flex-1 min-w-[220px]">
+                  <Input
+                    type="text"
+                    data-testid="memory-content-input"
+                    value={memContent}
+                    onChange={(e) => setMemContent(e.target.value)}
+                    placeholder="Details, rationale, or convention the AI should remember..."
+                    className="h-8 sm:min-h-[32px] text-[12px]"
+                  />
+                </Field>
+                <Button
                   type="submit"
+                  variant="primary"
+                  size="sm"
                   data-testid="memory-add-btn"
                   disabled={!memTitle.trim() || !memContent.trim()}
-                  className="h-8 px-3 rounded-[6px] bg-[var(--velum-accent-brand)] hover:bg-[var(--velum-accent-brand-hover)] text-[var(--velum-on-accent-brand)] text-[12px] font-medium inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                 >
                   <IconPlus size={12} />
-                  Add Note
-                </button>
+                  <span>Add Note</span>
+                </Button>
               </div>
             </form>
 
             {memoryEntries.length === 0 ? (
-              <p className="text-[12px] text-[var(--velum-ink-muted)] py-2">
-                No project memory notes yet. Add an objective, decision, or convention above to stop repeating context.
-              </p>
+              <EmptyState
+                compact
+                title="No project memory notes yet"
+                description="Add an objective, decision, or convention above to stop repeating context."
+              />
             ) : (
               <ul className="space-y-1.5">
                 {memoryEntries.map((entry) => {
@@ -1606,18 +1637,22 @@ export function OutcomeCommandPanel({
                     >
                       {isEditing ? (
                         <div className="space-y-1.5">
-                          <input
-                            type="text"
-                            value={editingMemTitle}
-                            onChange={(e) => setEditingMemTitle(e.target.value)}
-                            className="w-full h-7 px-2 rounded-[5px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-[12px] text-[var(--velum-ink)]"
-                          />
-                          <input
-                            type="text"
-                            value={editingMemContent}
-                            onChange={(e) => setEditingMemContent(e.target.value)}
-                            className="w-full h-7 px-2 rounded-[5px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-[12px] text-[var(--velum-ink)]"
-                          />
+                          <Field label="Edit memory title" labelClassName="sr-only">
+                            <Input
+                              type="text"
+                              value={editingMemTitle}
+                              onChange={(e) => setEditingMemTitle(e.target.value)}
+                              className="h-7 sm:min-h-[28px] px-2 text-[12px]"
+                            />
+                          </Field>
+                          <Field label="Edit memory details" labelClassName="sr-only">
+                            <Input
+                              type="text"
+                              value={editingMemContent}
+                              onChange={(e) => setEditingMemContent(e.target.value)}
+                              className="h-7 sm:min-h-[28px] px-2 text-[12px]"
+                            />
+                          </Field>
                           <div className="flex justify-end gap-2">
                             <button
                               type="button"

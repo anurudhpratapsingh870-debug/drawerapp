@@ -26,6 +26,14 @@ import { SceneThumbnailSVG } from './SceneThumbnailSVG';
 import { VelumSelect } from './VelumSelect';
 import { CalqueGlidingTabs } from './ui/VelumPrimitives';
 import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  EmptyState,
+} from './ui';
+import {
   IconCheck,
   IconClose,
   IconCode,
@@ -255,20 +263,6 @@ export function TemplateStudioView({
   useEffect(() => {
     setFolderId(defaultFolderId || 'root');
   }, [defaultFolderId]);
-
-  // Escape closes lightbox first
-  useEffect(() => {
-    if (!lightboxTemplateId) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        setLightboxTemplateId(null);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [lightboxTemplateId]);
 
   const subcategories = useMemo(
     () => getSubcategoriesForCategory(allTemplates, category),
@@ -958,6 +952,7 @@ export function TemplateStudioView({
                     <input
                       ref={searchInputRef}
                       type="text"
+                      aria-label="Search templates"
                       data-testid="template-studio-search"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
@@ -1095,9 +1090,10 @@ export function TemplateStudioView({
 
                 {/* Template Cards or Thoughtful Empty State */}
                 {filteredTemplates.length === 0 ? (
-                  <div className="py-14 px-6 text-center rounded-2xl border border-dashed border-[var(--velum-border-strong)] bg-[var(--velum-surface-muted)]/30 space-y-3">
-                    <p className="text-[14px] font-semibold text-[var(--velum-ink)]">
-                      {searchQuery.trim()
+                  <EmptyState
+                    icon={<IconSearch size={18} />}
+                    title={
+                      searchQuery.trim()
                         ? `No templates match "${searchQuery.trim()}"`
                         : category === 'favorites'
                         ? 'No favorite templates yet'
@@ -1105,57 +1101,44 @@ export function TemplateStudioView({
                         ? 'No recently used templates yet'
                         : category === 'custom'
                         ? 'No saved custom templates yet'
-                        : 'No templates in this view'}
-                    </p>
-                    <p className="text-[12.5px] text-[var(--velum-ink-muted)] max-w-sm mx-auto">
-                      {searchQuery.trim()
+                        : 'No templates in this view'
+                    }
+                    description={
+                      searchQuery.trim()
                         ? 'Try searching by architecture pattern (C4, microservices, RAG, ERD) or generate a custom diagram directly from Mermaid.'
                         : category === 'favorites'
                         ? 'Star any blueprint card to keep your go-to templates one click away.'
                         : category === 'custom'
                         ? 'Save any active Calque canvas as a reusable team template from the editor or Template Studio.'
-                        : 'Templates you create or insert will appear here automatically.'}
-                    </p>
-                    <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-                      {searchQuery.trim() ? (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => setSearchQuery('')}
-                            className="px-3.5 py-2 rounded-xl border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[12.5px] font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
-                          >
-                            Clear Search
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setSubView('mermaid')}
-                            className="px-3.5 py-2 rounded-xl bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-[12.5px] font-medium hover:bg-[var(--velum-accent-hover)] cursor-pointer"
-                          >
-                            Build From Mermaid
-                          </button>
-                        </>
+                        : 'Templates you create or insert will appear here automatically.'
+                    }
+                    actionSlot={
+                      searchQuery.trim() ? (
+                        <Button variant="primary" size="sm" onClick={() => setSubView('mermaid')}>
+                          Build From Mermaid
+                        </Button>
+                      ) : category === 'custom' && canSaveActiveCanvas ? (
+                        <Button variant="primary" size="sm" onClick={() => setSubView('save-custom')}>
+                          Save Current Canvas
+                        </Button>
                       ) : (
-                        <>
-                          {category === 'custom' && canSaveActiveCanvas && (
-                            <button
-                              type="button"
-                              onClick={() => setSubView('save-custom')}
-                              className="px-3.5 py-2 rounded-xl bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-[12.5px] font-medium hover:bg-[var(--velum-accent-hover)] cursor-pointer"
-                            >
-                              Save Current Canvas
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => handleSelectCategory('all')}
-                            className="px-3.5 py-2 rounded-xl border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[12.5px] font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
-                          >
-                            Browse All Templates
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </div>
+                        <Button variant="primary" size="sm" onClick={() => handleSelectCategory('all')}>
+                          Browse All Templates
+                        </Button>
+                      )
+                    }
+                    secondaryActionSlot={
+                      searchQuery.trim() ? (
+                        <Button variant="secondary" size="sm" onClick={() => setSearchQuery('')}>
+                          Clear Search
+                        </Button>
+                      ) : category === 'custom' && canSaveActiveCanvas ? (
+                        <Button variant="secondary" size="sm" onClick={() => handleSelectCategory('all')}>
+                          Browse All Templates
+                        </Button>
+                      ) : undefined
+                    }
+                  />
                 ) : (
                   <div
                     role="listbox"
@@ -1639,28 +1622,29 @@ export function TemplateStudioView({
       </div>
 
       {/* FULL-SCREEN MAGNIFIED PREVIEW LIGHTBOX */}
-      {lightboxTemplate && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Magnified preview of ${lightboxTemplate.title}`}
-          data-testid="template-preview-lightbox"
-          onClick={() => setLightboxTemplateId(null)}
-          className="oc-command-overlay fixed inset-0 z-[95] bg-black/60 flex items-center justify-center p-4 sm:p-8"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="oc-command-dialog oc-floating-paper w-full max-w-[1040px] h-[min(760px,88dvh)] rounded-2xl shadow-[0_12px_32px_rgba(0,0,0,0.18)] flex flex-col overflow-hidden"
+      <Dialog
+        open={Boolean(lightboxTemplate)}
+        onOpenChange={(next) => {
+          if (!next) setLightboxTemplateId(null);
+        }}
+      >
+        {lightboxTemplate && (
+          <DialogContent
+            size="xl"
+            hideCloseButton
+            aria-label={`Magnified preview of ${lightboxTemplate.title}`}
+            data-testid="template-preview-lightbox"
+            className="p-0 max-w-[1040px] w-[calc(100vw-24px)] sm:w-[calc(100vw-64px)] h-[min(760px,88dvh)] rounded-2xl"
           >
             <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b border-[var(--velum-border)]">
               <div className="min-w-0">
-                <h3 className="text-[15px] font-semibold text-[var(--velum-ink)] truncate">
+                <DialogTitle className="text-[15px] font-semibold text-[var(--velum-ink)] truncate">
                   {lightboxTemplate.title}
-                </h3>
-                <p className="text-[12px] text-[var(--velum-ink-muted)] truncate">
+                </DialogTitle>
+                <DialogDescription className="text-[12px] text-[var(--velum-ink-muted)] truncate">
                   {lightboxTemplate.categoryLabel} · {lightboxTemplate.subcategory} ·{' '}
                   {variant === 'skeleton' ? 'Clean Skeleton' : 'Populated Example'}
-                </p>
+                </DialogDescription>
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <div className="inline-flex items-center p-0.5 rounded-lg bg-[var(--velum-surface-muted)] border border-[var(--velum-border)]">
@@ -1690,6 +1674,7 @@ export function TemplateStudioView({
 
                 <button
                   type="button"
+                  aria-label="Toggle light/dark preview"
                   onClick={() =>
                     setPreviewThemeOverride((prev) =>
                       (prev ?? theme) === 'dark' ? 'light' : 'dark'
@@ -1737,9 +1722,9 @@ export function TemplateStudioView({
                 />
               </div>
             </div>
-          </div>
-        </div>
-      )}
+          </DialogContent>
+        )}
+      </Dialog>
     </div>
   );
 }

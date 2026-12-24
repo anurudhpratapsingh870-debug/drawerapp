@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { AtlasAiPatchResult, AtlasQaResponse } from '../../utils/atlasEngine';
+import { ArrowUp, Loader2 } from 'lucide-react';
 import { IconCheck, IconClose, IconSpark } from '../icons/VelumIcons';
+import { DockGlyphAiOrb } from '../studio/TactileCanvasDock';
 
 interface AtlasAiCommandBarProps {
   selectedNodeTitle?: string | null;
@@ -219,21 +221,21 @@ export function AtlasAiCommandBar({
         </div>
       )}
 
-      <div className="rounded-[10px] border border-[var(--velum-border-strong)] focus-within:border-[var(--velum-accent-brand)]/60 focus-within:ring-2 focus-within:ring-[var(--velum-accent-brand)]/15 bg-[var(--velum-surface)]/95 backdrop-blur-md shadow-[var(--shadow-l3)] px-2.5 py-1.5 transition-shadow">
+      <div className="calque-ai-rainbow-frame !rounded-[14px]">
+        <div className="calque-ai-rainbow-inner !rounded-[12.5px] bg-[var(--velum-surface)]/98 backdrop-blur-md px-2.5 py-1.5">
         <form onSubmit={handleSubmit} className="flex items-center gap-2">
-          <IconSpark
-            size={14}
-            className={`shrink-0 text-[var(--velum-accent-brand)] ${loading ? 'animate-pulse' : ''}`}
+          <DockGlyphAiOrb
+            className={`w-5.5 h-5.5 shrink-0 ${loading ? 'animate-pulse' : ''}`}
           />
-          <div className="hidden sm:inline-flex items-center rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-0.5 shrink-0">
+          <div className="hidden sm:inline-flex items-center rounded-[7px] bg-[var(--velum-surface-muted)] p-0.5 shrink-0">
             <button
               type="button"
               data-testid="atlas-ai-mode-edit"
               onClick={() => setMode('edit')}
-              className={`h-5 px-1.5 rounded-[4px] font-mono text-[11px] cursor-pointer transition-colors ${
+              className={`h-6 px-2 rounded-[5px] text-[11.5px] cursor-pointer transition-colors ${
                 mode === 'edit'
-                  ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] font-semibold shadow-[0_1px_1px_rgba(0,0,0,0.06)]'
-                  : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
+                  ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] font-semibold shadow-[0_1px_2px_rgba(16,24,40,0.08)]'
+                  : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] font-medium'
               }`}
             >
               Edit
@@ -242,10 +244,10 @@ export function AtlasAiCommandBar({
               type="button"
               data-testid="atlas-ai-mode-qa"
               onClick={() => setMode('qa')}
-              className={`h-5 px-1.5 rounded-[4px] font-mono text-[11px] cursor-pointer transition-colors ${
+              className={`h-6 px-2 rounded-[5px] text-[11.5px] cursor-pointer transition-colors ${
                 mode === 'qa'
-                  ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] font-semibold shadow-[0_1px_1px_rgba(0,0,0,0.06)]'
-                  : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
+                  ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] font-semibold shadow-[0_1px_2px_rgba(16,24,40,0.08)]'
+                  : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] font-medium'
               }`}
             >
               Ask KB
@@ -261,28 +263,33 @@ export function AtlasAiCommandBar({
             disabled={loading}
             placeholder={
               mode === 'qa'
-                ? 'Ask a question grounded in this Atlas knowledge base… (⌘I)'
+                ? 'Ask a question grounded in this Atlas knowledge base…'
                 : selectedNodeTitle
-                ? `Edit "${selectedNodeTitle}" or map ${viewMode} changes… (⌘I)`
-                : 'Add branches, red-team ideas, break cycles, or fill SRE specs… (⌘I)'
+                ? `Edit "${selectedNodeTitle}" or map ${viewMode} changes…`
+                : 'Add branches, red-team ideas, break cycles, or SRE specs…'
             }
-            className="flex-1 min-w-0 bg-transparent border-0 !outline-none focus:!outline-none focus-visible:!outline-none focus:!ring-0 text-[12px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] py-1 disabled:opacity-60"
+            className="calque-seamless-input flex-1 min-w-0 bg-transparent border-0 text-[12.5px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] py-1 pr-2 disabled:opacity-60"
           />
           <button
             type="button"
             data-testid="atlas-ai-chips-toggle"
             onClick={() => setExpanded((v) => !v)}
-            className="hidden sm:inline-flex text-[11px] font-mono text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] px-1.5 py-0.5 rounded-[5px] hover:bg-[var(--velum-surface-muted)] cursor-pointer shrink-0"
+            className="hidden sm:inline-flex h-7 items-center text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] px-2 rounded-[7px] hover:bg-[var(--velum-surface-muted)] cursor-pointer shrink-0 transition-colors"
           >
-            {expanded ? 'Hide' : 'Autopilot'}
+            {expanded ? 'Hide' : 'Actions'}
           </button>
           <button
             type="submit"
             data-testid="atlas-ai-command-submit"
+            aria-label={loading ? 'Working' : mode === 'qa' ? 'Ask' : 'Run AI command'}
             disabled={loading || !prompt.trim()}
-            className="calque-btn-primary !h-6.5 !px-2.5 !text-[11px] disabled:opacity-40 shrink-0"
+            className={`size-7 rounded-full inline-flex items-center justify-center shrink-0 transition-all duration-150 cursor-pointer ${
+              loading || !prompt.trim()
+                ? 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)] cursor-not-allowed'
+                : 'bg-[#111827] text-white hover:bg-[#1f2937] dark:bg-[#f4f4f5] dark:text-[#111827] shadow-xs active:scale-[0.95]'
+            }`}
           >
-            {loading ? 'Working…' : mode === 'qa' ? 'Ask' : 'Run'}
+            {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ArrowUp className="w-3.5 h-3.5" />}
           </button>
         </form>
 
@@ -302,6 +309,7 @@ export function AtlasAiCommandBar({
             ))}
           </div>
         )}
+        </div>
       </div>
     </div>
   );

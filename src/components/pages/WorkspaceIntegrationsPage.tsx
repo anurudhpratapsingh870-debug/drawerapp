@@ -1,11 +1,25 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import type {
   WorkspaceRouterContext,
   WorkspaceSharedActions,
   WorkspaceSharedData,
 } from './workspacePageTypes';
 import { AppWorkspaceShell } from '../layout/AppWorkspaceShell';
+import { HdIntegrationBadge, HdNavBadge } from '../icons/HdUiIcons';
 import { authorizedFetch } from '../../services/clientAuth';
+import {
+  Badge,
+  Button,
+  EmptyState,
+  ErrorState,
+  Frame,
+  FrameDescription,
+  FrameHeader,
+  FramePanel,
+  FrameTitle,
+  SkeletonCardGrid,
+  emitCalqueToast,
+} from '../ui';
 import { Check, Cpu, Download, GitBranch, Plug, Server, Webhook } from 'lucide-react';
 
 interface WorkspaceIntegrationsPageProps {
@@ -28,24 +42,50 @@ export function WorkspaceIntegrationsPage({
 }: WorkspaceIntegrationsPageProps) {
   const [providers, setProviders] = useState<ProviderCap[]>([]);
   const [loadingCaps, setLoadingCaps] = useState(true);
+  const [capsError, setCapsError] = useState<string | null>(null);
+  const [exportingBackup, setExportingBackup] = useState(false);
+
+  const loadCapabilities = useCallback(async () => {
+    setLoadingCaps(true);
+    setCapsError(null);
+    try {
+      const r = await authorizedFetch('/api/ai/capabilities');
+      if (!r.ok) {
+        throw new Error(`Capabilities endpoint returned HTTP ${r.status}.`);
+      }
+      const res = (await r.json()) as { providers?: ProviderCap[] };
+      setProviders(Array.isArray(res?.providers) ? res.providers : []);
+    } catch (err) {
+      setCapsError(
+        err instanceof Error ? err.message : 'Unable to query server AI capabilities.'
+      );
+    } finally {
+      setLoadingCaps(false);
+    }
+  }, []);
 
   useEffect(() => {
-    let active = true;
-    authorizedFetch('/api/ai/capabilities')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((res) => {
-        if (active && res && Array.isArray(res.providers)) {
-          setProviders(res.providers);
-        }
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (active) setLoadingCaps(false);
+    void loadCapabilities();
+  }, [loadCapabilities]);
+
+  const handleExportBackup = async () => {
+    setExportingBackup(true);
+    try {
+      await actions.onDownloadFullVaultBackup();
+      emitCalqueToast({
+        title: 'Exported full vault backup',
+        tone: 'success',
       });
-    return () => {
-      active = false;
-    };
-  }, []);
+    } catch (err) {
+      emitCalqueToast({
+        title: 'Backup export failed',
+        description: err instanceof Error ? err.message : 'Could not export local vault.',
+        tone: 'danger',
+      });
+    } finally {
+      setExportingBackup(false);
+    }
+  };
 
   return (
     <AppWorkspaceShell
@@ -59,127 +99,194 @@ export function WorkspaceIntegrationsPage({
     >
       <div
         data-testid="page-app-integrations"
-        className="max-w-5xl mx-auto px-5 py-6 space-y-8"
+        className="max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-8"
       >
-        <div className="border-b border-[#e7e5df] dark:border-[#22252d] pb-5 space-y-1">
-          <h1 className="font-display text-[22px] font-semibold tracking-[-0.02em]">
+        <div className="border-b border-[var(--velum-border)] pb-4 space-y-1">
+          <h1 className="text-[22px] font-semibold tracking-[-0.025em] text-[var(--velum-ink)]">
             Integrations
           </h1>
-          <p className="text-[13px] text-[#666b75] dark:text-[#989fa9]">
-            Live server-side AI provider status, vault export portability, and external developer workflow adapters.
+          <p className="text-[13px] text-[var(--velum-ink-muted)]">
+            Server-side AI provider status, vault export, and external workflow adapters.
           </p>
         </div>
 
-        {/* Live AI Providers */}
-        <section className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-[13.5px] font-semibold inline-flex items-center gap-2">
-              <Cpu className="w-4 h-4 opacity-75" />
-              Server-Side AI Providers
-            </h2>
-            <span className="text-[11.5px] font-mono text-[#7c818c]">
-              Managed via server environment variables
-            </span>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-            {loadingCaps ? (
-              <div className="col-span-3 p-4 rounded-[10px] border border-[#e7e5df] dark:border-[#262a33] text-[12.5px] text-[#666b75]">
-                Checking server provider availability...
-              </div>
-            ) : providers.length === 0 ? (
-              <div className="col-span-3 p-4 rounded-[10px] border border-[#e7e5df] dark:border-[#262a33] bg-white dark:bg-[#15171c] text-[12.5px] text-[#666b75] dark:text-[#989fa9]">
-                No server AI providers responded. Ensure the Express backend is running and configure{' '}
-                <code className="font-mono">GEMINI_API_KEY</code>,{' '}
-                <code className="font-mono">OPENAI_API_KEY</code>, or{' '}
-                <code className="font-mono">ANTHROPIC_API_KEY</code> on the server.
-              </div>
-            ) : (
-              providers.map((p) => (
-                <div
-                  key={p.id}
-                  className="p-4 rounded-[11px] border border-[#e7e5df] dark:border-[#262a33] bg-white dark:bg-[#15171c] space-y-2"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[13.5px] font-semibold">{p.label}</span>
-                    {p.configured ? (
-                      <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300 inline-flex items-center gap-1">
-                        <Check className="w-3 h-3" /> Configured
-                      </span>
-                    ) : (
-                      <span className="text-[11px] text-[#7c818c]">Not configured</span>
-                    )}
+        {data.workspaceLoadError ? (
+          <ErrorState
+            title="Unable to load workspace integrations"
+            message={data.workspaceLoadError}
+            onRetry={actions.onRetryWorkspaceLoad}
+          />
+        ) : data.isWorkspaceHydrating ? (
+          <SkeletonCardGrid count={4} columnsClass="grid-cols-1 md:grid-cols-2" />
+        ) : (
+          <>
+            {/* Live AI Providers (ReUI Frame) */}
+            <Frame spacing="sm">
+              <FrameHeader className="flex-row flex-wrap items-center justify-between gap-2">
+                <div className="space-y-0.5 min-w-0">
+                  <FrameTitle className="inline-flex items-center gap-2">
+                    <HdIntegrationBadge kind="cpu" configured size={18} />
+                    <span>Server-Side AI Providers</span>
+                  </FrameTitle>
+                  <FrameDescription>
+                    Managed via server environment variables
+                  </FrameDescription>
+                </div>
+                <Badge variant={providers.some((p) => p.configured) ? 'success' : 'neutral'}>
+                  {providers.filter((p) => p.configured).length}/{providers.length} active
+                </Badge>
+              </FrameHeader>
+              <FramePanel className="p-0">
+                {loadingCaps ? (
+                  <div className="p-4">
+                    <SkeletonCardGrid count={3} columnsClass="grid-cols-1 md:grid-cols-3" />
                   </div>
-                  <div className="text-[11.5px] font-mono text-[#7c818c]">
-                    {p.model || (p.configured ? 'Ready' : 'Env key missing')}
+                ) : capsError ? (
+                  <div className="p-4">
+                    <ErrorState
+                      compact
+                      title="Unable to verify server AI providers"
+                      message={capsError}
+                      onRetry={() => void loadCapabilities()}
+                    />
+                  </div>
+                ) : providers.length === 0 ? (
+                  <div className="p-4">
+                    <EmptyState
+                      compact
+                      icon={<Cpu className="w-5 h-5" />}
+                      title="No server AI providers configured"
+                      description={
+                        <>
+                          Configure <code className="font-mono">GEMINI_API_KEY</code>,{' '}
+                          <code className="font-mono">OPENAI_API_KEY</code>, or{' '}
+                          <code className="font-mono">ANTHROPIC_API_KEY</code> on the Express backend to enable live AI generation.
+                        </>
+                      }
+                      actionLabel="Retry Check"
+                      onAction={() => void loadCapabilities()}
+                    />
+                  </div>
+                ) : (
+                  <div className="divide-y divide-[var(--velum-border)]">
+                    {providers.map((p) => (
+                      <div
+                        key={p.id}
+                        className="py-3 px-4 flex items-center justify-between gap-4 hover:bg-[var(--velum-surface-subtle)]/60 transition-colors"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <HdIntegrationBadge kind="cpu" configured={p.configured} size={22} />
+                          <div className="min-w-0">
+                            <div className="text-[13px] font-medium text-[var(--velum-ink)] truncate">
+                              {p.label}
+                            </div>
+                            <div className="text-[12px] text-[var(--velum-ink-muted)] truncate">
+                              {p.model || (p.configured ? 'Ready' : 'Environment key missing')}
+                            </div>
+                          </div>
+                        </div>
+                        <span className="inline-flex items-center gap-1.5 text-[12px] shrink-0 text-[var(--velum-ink-secondary)]">
+                          <span
+                            className="w-1.5 h-1.5 rounded-full"
+                            style={{
+                              backgroundColor: p.configured ? 'var(--velum-success)' : 'var(--velum-ink-muted)',
+                            }}
+                            aria-hidden="true"
+                          />
+                          {p.configured ? 'Configured' : 'Not configured'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </FramePanel>
+            </Frame>
+
+            {/* External Engineering Adapters (ReUI Frame) */}
+            <Frame spacing="sm">
+              <FrameHeader>
+                <FrameTitle className="inline-flex items-center gap-2">
+                  <HdNavBadge id="integrations" size={18} />
+                  <span>Engineering &amp; Storage Adapters</span>
+                </FrameTitle>
+                <FrameDescription>
+                  Vault backups, repository sync, MCP routes, and issue webhooks
+                </FrameDescription>
+              </FrameHeader>
+              <FramePanel className="p-0">
+                <div className="divide-y divide-[var(--velum-border)]">
+                  <div className="py-3 px-4 flex items-center justify-between gap-4 hover:bg-[var(--velum-surface-subtle)]/60 transition-colors">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <HdIntegrationBadge kind="backup" size={22} className="mt-0.5" />
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="text-[13px] font-medium text-[var(--velum-ink)] truncate">
+                          Local Vault Backup (.json)
+                        </div>
+                        <p className="text-[12px] text-[var(--velum-ink-muted)] leading-relaxed tabular-nums">
+                          Export all scenes, folders, libraries, and project metadata ({data.vaultSizeLabel}).
+                        </p>
+                      </div>
+                    </div>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      loading={exportingBackup}
+                      onClick={() => void handleExportBackup()}
+                      className="shrink-0"
+                    >
+                      Export
+                    </Button>
+                  </div>
+
+                  <div className="py-3 px-4 flex items-center justify-between gap-4 hover:bg-[var(--velum-surface-subtle)]/60 transition-colors">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <HdIntegrationBadge kind="github" size={22} className="mt-0.5" />
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="text-[13px] font-medium text-[var(--velum-ink)] truncate">
+                          GitHub Repository Sync
+                        </div>
+                        <p className="text-[12px] text-[var(--velum-ink-muted)] leading-relaxed">
+                          Requires GitHub OAuth app credentials configured on the server.
+                        </p>
+                      </div>
+                    </div>
+                    <span className="text-[12px] text-[var(--velum-ink-muted)] shrink-0">Setup required</span>
+                  </div>
+
+                  <div className="py-3 px-4 flex items-center justify-between gap-4 hover:bg-[var(--velum-surface-subtle)]/60 transition-colors">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <HdIntegrationBadge kind="mcp" size={22} className="mt-0.5" />
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="text-[13px] font-medium text-[var(--velum-ink)] truncate">
+                          Express MCP Endpoint
+                        </div>
+                        <p className="text-[12px] text-[var(--velum-ink-muted)] leading-relaxed">
+                          Built-in workspace API routes for listing scenes, inspecting topology, and AI sessions.
+                        </p>
+                      </div>
+                    </div>
+                    <code className="font-mono text-[11.5px] text-[var(--velum-ink-secondary)] shrink-0">/api/mcp</code>
+                  </div>
+
+                  <div className="py-3 px-4 flex items-center justify-between gap-4 hover:bg-[var(--velum-surface-subtle)]/60 transition-colors">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <HdIntegrationBadge kind="webhook" size={22} className="mt-0.5" />
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="text-[13px] font-medium text-[var(--velum-ink)] truncate">
+                          Issue Trackers &amp; Webhooks
+                        </div>
+                        <p className="text-[12px] text-[var(--velum-ink-muted)] leading-relaxed">
+                          Export structured tasks to Jira, Linear, or GitHub Issues from inside any editor file.
+                        </p>
+                      </div>
+                    </div>
+                    <span className="text-[12px] text-[var(--velum-ink-muted)] shrink-0">Not connected</span>
                   </div>
                 </div>
-              ))
-            )}
-          </div>
-        </section>
-
-        {/* External Engineering Adapters */}
-        <section className="space-y-3">
-          <h2 className="text-[13.5px] font-semibold inline-flex items-center gap-2">
-            <Plug className="w-4 h-4 opacity-75" />
-            Engineering &amp; Storage Adapters
-          </h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-            <div className="p-4 rounded-[11px] border border-[#e7e5df] dark:border-[#262a33] bg-white dark:bg-[#15171c] flex items-start justify-between gap-4">
-              <div className="space-y-1">
-                <div className="text-[13.5px] font-semibold inline-flex items-center gap-1.5">
-                  <Download className="w-3.5 h-3.5 opacity-75" /> Local Vault Backup (.json)
-                </div>
-                <p className="text-[12px] text-[#666b75] dark:text-[#989fa9] leading-relaxed">
-                  Export all scenes, folders, libraries, and project metadata as a portable archive ({data.vaultSizeLabel}).
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => void actions.onDownloadFullVaultBackup()}
-                className="h-8 px-3 rounded-[7px] border border-[#dfddd5] dark:border-[#2a2e38] text-[12px] font-medium hover:bg-[#f4f3ef] dark:hover:bg-[#23262f] shrink-0 cursor-pointer"
-              >
-                Export
-              </button>
-            </div>
-
-            <div className="p-4 rounded-[11px] border border-[#e7e5df] dark:border-[#262a33] bg-white dark:bg-[#15171c] space-y-1">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[13.5px] font-semibold inline-flex items-center gap-1.5">
-                  <GitBranch className="w-3.5 h-3.5 opacity-75" /> GitHub Repository Sync
-                </span>
-                <span className="text-[11px] text-[#7c818c]">Server setup required</span>
-              </div>
-              <p className="text-[12px] text-[#666b75] dark:text-[#989fa9] leading-relaxed">
-                Requires GitHub OAuth app credentials configured on the server before connecting live repositories or pull requests.
-              </p>
-            </div>
-
-            <div className="p-4 rounded-[11px] border border-[#e7e5df] dark:border-[#262a33] bg-white dark:bg-[#15171c] space-y-1">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[13.5px] font-semibold inline-flex items-center gap-1.5">
-                  <Server className="w-3.5 h-3.5 opacity-75" /> Express MCP Endpoint
-                </span>
-                <span className="text-[11px] font-mono text-[#7c818c]">/api/mcp</span>
-              </div>
-              <p className="text-[12px] text-[#666b75] dark:text-[#989fa9] leading-relaxed">
-                Built-in workspace API routes allow authenticated tools to list scenes, inspect topology, and persist AI sessions.
-              </p>
-            </div>
-
-            <div className="p-4 rounded-[11px] border border-[#e7e5df] dark:border-[#262a33] bg-white dark:bg-[#15171c] space-y-1">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[13.5px] font-semibold inline-flex items-center gap-1.5">
-                  <Webhook className="w-3.5 h-3.5 opacity-75" /> Issue Trackers &amp; Webhooks
-                </span>
-                <span className="text-[11px] text-[#7c818c]">Not connected</span>
-              </div>
-              <p className="text-[12px] text-[#666b75] dark:text-[#989fa9] leading-relaxed">
-                Use the Issue Sync action inside any editor file to export structured tasks for Jira, Linear, or GitHub Issues.
-              </p>
-            </div>
-          </div>
-        </section>
+              </FramePanel>
+            </Frame>
+          </>
+        )}
       </div>
     </AppWorkspaceShell>
   );

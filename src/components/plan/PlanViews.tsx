@@ -24,6 +24,7 @@ import {
 } from '../../utils/planEngine';
 import { IconArrowRight, IconCheck, IconPlus, IconSpark } from '../icons/VelumIcons';
 import { CalqueCheckbox } from '../ui/VelumPrimitives';
+import { Select } from '../ui';
 import { playTactileSound } from '../../utils/tactileSound';
 
 function formatSprintMonthLabel(
@@ -329,7 +330,7 @@ export function PlanRoadmapView({
               Squads · {state.quarterLabel}
             </span>
             <div className="flex items-center justify-between gap-1 min-w-0">
-              <div className="inline-flex items-center rounded-[5px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-0.5 shrink-0">
+              <div className="inline-flex items-center rounded-[7px] bg-[var(--velum-surface-muted)] p-0.5 shrink-0">
                 {[
                   { px: 52, label: 'S' },
                   { px: 72, label: 'M' },
@@ -341,10 +342,10 @@ export function PlanRoadmapView({
                     data-testid={`roadmap-zoom-${opt.label.toLowerCase()}`}
                     onClick={() => setWeekColPx(opt.px)}
                     title={`Timeline zoom: ${opt.label === 'S' ? 'Compact' : opt.label === 'M' ? 'Default' : 'Wide'}`}
-                    className={`h-8 min-w-[22px] sm:min-w-[28px] px-1.5 sm:px-2 rounded-[3px] font-mono text-[11px] leading-none cursor-pointer transition-colors ${
+                    className={`h-7 min-w-[24px] sm:min-w-[28px] px-1.5 sm:px-2 rounded-[5px] text-[11.5px] leading-none cursor-pointer transition-all ${
                       weekColPx === opt.px
-                        ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] font-bold'
-                        : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
+                        ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] font-semibold shadow-[0_1px_2px_rgba(16,24,40,0.08)]'
+                        : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] font-medium'
                     }`}
                   >
                     {opt.label}
@@ -359,7 +360,7 @@ export function PlanRoadmapView({
                     const targetX = Math.max(0, todayOffsetWeeks * weekColPx - 220);
                     scrollContainerRef.current?.scrollTo({ left: targetX, behavior: 'smooth' });
                   }}
-                  className="h-8 font-mono text-[11px] px-1.5 sm:px-2.5 rounded-[4px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] cursor-pointer shrink-0"
+                  className="h-7 text-[11.5px] font-medium px-2 sm:px-2.5 rounded-[7px] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] border border-[var(--velum-border)] cursor-pointer shrink-0 transition-colors"
                 >
                   Today
                 </button>
@@ -383,8 +384,8 @@ export function PlanRoadmapView({
                     style={{ width: (sp.endWeek - sp.startWeek) * weekColPx }}
                     className="px-3 py-1.5 border-r border-[var(--velum-border)] flex items-center justify-between text-[11.5px] font-medium whitespace-nowrap overflow-hidden"
                   >
-                    <span className="truncate text-[var(--velum-ink)]">{sp.name}</span>
-                    <span className="font-mono text-[11px] text-[var(--velum-ink-muted)] shrink-0">
+                    <span className="truncate text-[var(--velum-ink)] font-semibold">{sp.name}</span>
+                    <span className="text-[11px] font-medium text-[var(--velum-ink-muted)] shrink-0">
                       {dynamicMonth}
                     </span>
                   </div>
@@ -409,10 +410,10 @@ export function PlanRoadmapView({
                   style={{ width: weekColPx }}
                   className="px-1.5 pt-5 pb-1.5 border-r border-[var(--velum-border)] text-center"
                 >
-                  <div className="font-mono text-[11px] uppercase tracking-[0.04em] text-[var(--velum-ink-secondary)] leading-tight tabular-nums">
+                  <div className="text-[10.5px] font-semibold uppercase tracking-[0.04em] text-[var(--velum-ink-secondary)] leading-tight tabular-nums">
                     {formatWeekLabel(wIdx, state.quarterStartIso)}
                   </div>
-                  <div className="font-mono text-[11px] text-[var(--velum-ink-muted)] leading-tight tabular-nums">
+                  <div className="text-[11px] text-[var(--velum-ink-muted)] leading-tight tabular-nums">
                     {formatWeekCalendarDate(wIdx, state.quarterStartIso)}
                   </div>
                 </div>
@@ -446,15 +447,15 @@ export function PlanRoadmapView({
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
                     <span
-                      className="w-2.5 h-2.5 rounded-[3px] border border-[var(--velum-border-strong)] shrink-0"
+                      className="w-2.5 h-2.5 rounded-full shrink-0 ring-2 ring-black/5"
                       style={{ backgroundColor: lane.squad.color }}
                     />
                     <span className="text-[13px] font-semibold text-[var(--velum-ink)] truncate">
                       {lane.squad.name}
                     </span>
                   </div>
-                  <div className="font-mono text-[11px] text-[var(--velum-ink-muted)] tabular-nums">
-                    {lane.rows.length} items · Cap {lane.squad.capacityPerSprint}p
+                  <div className="text-[11.5px] text-[var(--velum-ink-muted)] tabular-nums">
+                    {lane.rows.length} {lane.rows.length === 1 ? 'item' : 'items'} · Cap {lane.squad.capacityPerSprint}p
                   </div>
                 </div>
                 <button
@@ -666,7 +667,7 @@ export function PlanRoadmapView({
                         }
                         onSelectItem(item.id);
                       }}
-                      className={`group absolute z-20 rounded-[7px] pl-3 pr-2 overflow-hidden flex items-center justify-between gap-1.5 text-[#111827] select-none cursor-grab active:cursor-grabbing transition-shadow ${
+                      className={`group absolute z-20 rounded-[9px] pl-3.5 pr-2 overflow-hidden flex items-center justify-between gap-1.5 text-[#111827] select-none cursor-grab active:cursor-grabbing shadow-[0_1px_2px_rgba(16,24,40,0.06),0_3px_10px_-3px_rgba(16,24,40,0.10)] hover:shadow-[0_6px_16px_-4px_rgba(16,24,40,0.16)] transition-shadow duration-150 ${
                         isWireTarget
                           ? wireDrag?.isCycleValid
                             ? 'ring-2 ring-[var(--velum-pine)] shadow-[var(--shadow-l2)]'
@@ -676,9 +677,9 @@ export function PlanRoadmapView({
                           : isConflict
                           ? 'border border-[var(--velum-danger)]'
                           : isCritical
-                          ? 'border border-[#111827]'
-                          : 'border border-[#111827]/12'
-                      } ${isDragging ? 'opacity-90 shadow-[var(--shadow-l3)]' : isDimmed ? 'opacity-25' : ''}`}
+                          ? 'border border-[#111827]/70'
+                          : 'border border-black/8'
+                      } ${isDragging ? 'opacity-92 shadow-[var(--shadow-l3)]' : isDimmed ? 'opacity-25' : ''}`}
                     >
                       {/* Left Accent Strip */}
                       <span
@@ -696,7 +697,7 @@ export function PlanRoadmapView({
                       {isDragging && dragPreview && dragPreview.itemId === item.id && (
                         <div
                           data-testid={`roadmap-duration-pill-${item.id}`}
-                          className="absolute -top-7 left-1/2 -translate-x-1/2 z-50 bg-[var(--velum-ink)] text-[var(--velum-surface)] text-[11px] font-mono font-semibold px-2 py-0.5 rounded-[5px] shadow-[var(--shadow-l2)] pointer-events-none whitespace-nowrap"
+                          className="absolute -top-7 left-1/2 -translate-x-1/2 z-50 bg-[var(--velum-ink)] text-[var(--velum-surface)] text-[11px] tabular-nums font-semibold px-2 py-0.5 rounded-full shadow-[var(--shadow-l2)] pointer-events-none whitespace-nowrap"
                         >
                           W{dragPreview.startWeek + 1} → W{dragPreview.startWeek + dragPreview.durationWeeks} · {dragPreview.durationWeeks}w
                         </div>
@@ -727,13 +728,13 @@ export function PlanRoadmapView({
                           </span>
                         )}
                         {(!isCompactBar || rect.w >= 76) && (
-                          <span className="font-mono text-[11px] opacity-80 shrink-0 whitespace-nowrap">
+                          <span className="text-[11px] font-medium tabular-nums opacity-78 shrink-0 whitespace-nowrap">
                             {item.key}
                           </span>
                         )}
                         {!isCompactBar && (
                           <>
-                            <span className="font-mono text-[10.5px] font-semibold uppercase px-1 rounded-[3px] bg-[#111827]/8 shrink-0">
+                            <span className="text-[10.5px] font-semibold uppercase tracking-[0.02em] px-1.5 py-px rounded-full bg-[#111827]/10 shrink-0">
                               {item.priority.toUpperCase()}
                             </span>
                             <span className="text-[12px] font-semibold truncate">{item.title}</span>
@@ -745,7 +746,7 @@ export function PlanRoadmapView({
                         <div className="flex items-center gap-1.5 shrink-0 pr-2">
                           <span
                             data-testid={`roadmap-milestone-countdown-${item.id}`}
-                            className={`font-mono text-[11px] font-semibold px-1.5 py-0.5 rounded-[4px] whitespace-nowrap tabular-nums ${
+                            className={`text-[11px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap tabular-nums ${
                               milestoneEval.status === 'overdue'
                                 ? 'bg-[var(--velum-danger)] text-white'
                                 : milestoneEval.status === 'soon'
@@ -764,7 +765,7 @@ export function PlanRoadmapView({
                             </span>
                           )}
                           {rect.w >= 210 && (
-                            <span className="font-mono text-[11px] opacity-75 tabular-nums">{item.points}p</span>
+                            <span className="text-[11px] font-medium opacity-75 tabular-nums">{item.points}p</span>
                           )}
                           {/* Right Edge Resize Handle (Duration) */}
                           <div
@@ -841,9 +842,9 @@ export function PlanRoadmapView({
                           }`}
                         >
                           {item.kind !== 'milestone' && (
-                            <span className="font-mono text-[11px] text-[var(--velum-ink-muted)]">{item.key}</span>
+                            <span className="text-[11px] font-medium tabular-nums text-[var(--velum-ink-muted)]">{item.key}</span>
                           )}
-                          <span className="font-mono text-[10.5px] font-semibold uppercase px-1 rounded-[3px] bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]">
+                          <span className="text-[10.5px] font-semibold uppercase tracking-[0.02em] px-1.5 py-px rounded-full bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]">
                             {item.priority.toUpperCase()}
                           </span>
                           <span className="text-[11.5px] font-medium text-[var(--velum-ink)] max-w-[220px] truncate">
@@ -1789,54 +1790,48 @@ export function PlanTableView({
             {selectedArray.length} item{selectedArray.length === 1 ? '' : 's'} selected
           </span>
           <div className="flex flex-wrap items-center gap-2">
-            <select
-              aria-label="Bulk set status"
-              defaultValue=""
-              onChange={(e) => {
-                if (e.target.value) applyBulkPatch({ status: e.target.value as PlanStatus });
-                e.target.value = '';
+            <Select
+              ariaLabel="Bulk set status"
+              compact
+              className="w-[132px]"
+              value=""
+              placeholder="Set Status…"
+              onChange={(val) => {
+                if (val) applyBulkPatch({ status: val as PlanStatus });
               }}
-              className="rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] px-2 py-1 text-[11.5px] font-medium"
-            >
-              <option value="">Set Status…</option>
-              {PLAN_STATUS_ORDER.map((st) => (
-                <option key={st} value={st}>
-                  {PLAN_STATUS_LABELS[st]}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label="Bulk set priority"
-              defaultValue=""
-              onChange={(e) => {
-                if (e.target.value) applyBulkPatch({ priority: e.target.value as PlanPriority });
-                e.target.value = '';
+              options={PLAN_STATUS_ORDER.map((st) => ({
+                value: st,
+                label: PLAN_STATUS_LABELS[st],
+              }))}
+            />
+            <Select
+              ariaLabel="Bulk set priority"
+              compact
+              className="w-[132px]"
+              value=""
+              placeholder="Set Priority…"
+              onChange={(val) => {
+                if (val) applyBulkPatch({ priority: val as PlanPriority });
               }}
-              className="rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] px-2 py-1 text-[11.5px] font-medium"
-            >
-              <option value="">Set Priority…</option>
-              {(['p0', 'p1', 'p2', 'p3'] as PlanPriority[]).map((p) => (
-                <option key={p} value={p}>
-                  {PLAN_PRIORITY_LABELS[p]}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label="Bulk set squad"
-              defaultValue=""
-              onChange={(e) => {
-                if (e.target.value) applyBulkPatch({ squadId: e.target.value });
-                e.target.value = '';
+              options={(['p0', 'p1', 'p2', 'p3'] as PlanPriority[]).map((p) => ({
+                value: p,
+                label: PLAN_PRIORITY_LABELS[p],
+              }))}
+            />
+            <Select
+              ariaLabel="Bulk set squad"
+              compact
+              className="w-[140px]"
+              value=""
+              placeholder="Move Squad…"
+              onChange={(val) => {
+                if (val) applyBulkPatch({ squadId: val });
               }}
-              className="rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] px-2 py-1 text-[11.5px] font-medium"
-            >
-              <option value="">Move Squad…</option>
-              {state.squads.map((sq) => (
-                <option key={sq.id} value={sq.id}>
-                  {sq.name}
-                </option>
-              ))}
-            </select>
+              options={state.squads.map((sq) => ({
+                value: sq.id,
+                label: sq.name,
+              }))}
+            />
             {onPromoteToDeck && (
               <button
                 type="button"
@@ -2029,51 +2024,48 @@ export function PlanTableView({
                     )}
                   </td>
                   <td className="px-2.5 py-2" onClick={(e) => e.stopPropagation()}>
-                    <select
-                      aria-label={`Squad for ${item.key}`}
+                    <Select
+                      ariaLabel={`Squad for ${item.key}`}
+                      compact
+                      className="min-w-[116px]"
                       value={item.squadId}
-                      onChange={(e) => onUpdateItem(item.id, { squadId: e.target.value })}
-                      className="bg-transparent border border-[var(--velum-border)] rounded-[6px] px-2 py-1 text-[12px] text-[var(--velum-ink)]"
-                    >
-                      {state.squads.map((sq) => (
-                        <option key={sq.id} value={sq.id} className="bg-[var(--velum-surface)] text-[var(--velum-ink)]">
-                          {sq.name}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(val) => onUpdateItem(item.id, { squadId: val })}
+                      options={state.squads.map((sq) => ({
+                        value: sq.id,
+                        label: sq.name,
+                      }))}
+                    />
                   </td>
                   <td className="px-2.5 py-2" onClick={(e) => e.stopPropagation()}>
-                    <select
-                      aria-label={`Status for ${item.key}`}
-                      data-testid={`table-status-${item.id}`}
+                    <Select
+                      ariaLabel={`Status for ${item.key}`}
+                      testId={`table-status-${item.id}`}
+                      compact
+                      className="min-w-[116px]"
                       value={item.status}
-                      onChange={(e) =>
-                        onUpdateItem(item.id, { status: e.target.value as PlanStatus })
+                      onChange={(val) =>
+                        onUpdateItem(item.id, { status: val as PlanStatus })
                       }
-                      className="bg-transparent border border-[var(--velum-border)] rounded-[6px] px-2 py-1 text-[12px] text-[var(--velum-ink)]"
-                    >
-                      {PLAN_STATUS_ORDER.map((st) => (
-                        <option key={st} value={st} className="bg-[var(--velum-surface)] text-[var(--velum-ink)]">
-                          {PLAN_STATUS_LABELS[st]}
-                        </option>
-                      ))}
-                    </select>
+                      options={PLAN_STATUS_ORDER.map((st) => ({
+                        value: st,
+                        label: PLAN_STATUS_LABELS[st],
+                      }))}
+                    />
                   </td>
                   <td className="px-2.5 py-2" onClick={(e) => e.stopPropagation()}>
-                    <select
-                      aria-label={`Priority for ${item.key}`}
+                    <Select
+                      ariaLabel={`Priority for ${item.key}`}
+                      compact
+                      className="min-w-[96px]"
                       value={item.priority}
-                      onChange={(e) =>
-                        onUpdateItem(item.id, { priority: e.target.value as PlanPriority })
+                      onChange={(val) =>
+                        onUpdateItem(item.id, { priority: val as PlanPriority })
                       }
-                      className="bg-transparent border border-[var(--velum-border)] rounded-[6px] px-2 py-1 text-[12px] text-[var(--velum-ink)]"
-                    >
-                      {(['p0', 'p1', 'p2', 'p3'] as PlanPriority[]).map((p) => (
-                        <option key={p} value={p} className="bg-[var(--velum-surface)] text-[var(--velum-ink)]">
-                          {PLAN_PRIORITY_LABELS[p]}
-                        </option>
-                      ))}
-                    </select>
+                      options={(['p0', 'p1', 'p2', 'p3'] as PlanPriority[]).map((p) => ({
+                        value: p,
+                        label: PLAN_PRIORITY_LABELS[p],
+                      }))}
+                    />
                   </td>
                   <td
                     className="px-2.5 py-2 font-mono text-[11.5px] whitespace-nowrap cursor-pointer hover:bg-[var(--velum-surface-muted)] rounded-[5px]"

@@ -447,45 +447,47 @@ export function SmartExportModal({
                   {tileCols}×{tileRows} ({tileCols * tileRows} sheets)
                 </span>
               </div>
-              <div className="grid grid-cols-4 gap-1.5">
-                <select
-                  aria-label="Print paper size"
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                <VelumSelect
+                  ariaLabel="Print paper size"
+                  compact
                   value={paperSize}
-                  onChange={(e) => setPaperSize(e.target.value as PrintPaperSize)}
-                  className="h-8 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11.5px] text-[var(--velum-ink)]"
-                >
-                  <option value="A4">A4</option>
-                  <option value="Letter">Letter</option>
-                </select>
-                <select
-                  aria-label="Print orientation"
+                  onChange={(val) => setPaperSize(val as PrintPaperSize)}
+                  options={[
+                    { value: 'A4', label: 'A4' },
+                    { value: 'Letter', label: 'Letter' },
+                  ]}
+                />
+                <VelumSelect
+                  ariaLabel="Print orientation"
+                  compact
                   value={orientation}
-                  onChange={(e) => setOrientation(e.target.value as PrintOrientation)}
-                  className="h-8 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11.5px] text-[var(--velum-ink)]"
-                >
-                  <option value="landscape">Landscape</option>
-                  <option value="portrait">Portrait</option>
-                </select>
-                <select
-                  aria-label="Poster columns"
-                  value={tileCols}
-                  onChange={(e) => setTileCols(Number(e.target.value))}
-                  className="h-8 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11.5px] text-[var(--velum-ink)]"
-                >
-                  {[1, 2, 3, 4].map((n) => (
-                    <option key={n} value={n}>{n} Col{n > 1 ? 's' : ''}</option>
-                  ))}
-                </select>
-                <select
-                  aria-label="Poster rows"
-                  value={tileRows}
-                  onChange={(e) => setTileRows(Number(e.target.value))}
-                  className="h-8 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11.5px] text-[var(--velum-ink)]"
-                >
-                  {[1, 2, 3, 4].map((n) => (
-                    <option key={n} value={n}>{n} Row{n > 1 ? 's' : ''}</option>
-                  ))}
-                </select>
+                  onChange={(val) => setOrientation(val as PrintOrientation)}
+                  options={[
+                    { value: 'landscape', label: 'Landscape' },
+                    { value: 'portrait', label: 'Portrait' },
+                  ]}
+                />
+                <VelumSelect
+                  ariaLabel="Poster columns"
+                  compact
+                  value={String(tileCols)}
+                  onChange={(val) => setTileCols(Number(val))}
+                  options={[1, 2, 3, 4].map((n) => ({
+                    value: String(n),
+                    label: `${n} Col${n > 1 ? 's' : ''}`,
+                  }))}
+                />
+                <VelumSelect
+                  ariaLabel="Poster rows"
+                  compact
+                  value={String(tileRows)}
+                  onChange={(val) => setTileRows(Number(val))}
+                  options={[1, 2, 3, 4].map((n) => ({
+                    value: String(n),
+                    label: `${n} Row${n > 1 ? 's' : ''}`,
+                  }))}
+                />
               </div>
               <div className="grid grid-cols-2 gap-2">
                 {onPrintTiledPoster && (

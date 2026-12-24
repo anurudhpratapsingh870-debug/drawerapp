@@ -2,6 +2,13 @@ import React, { useState } from 'react';
 import { authorizedFetch } from '../../../services/clientAuth';
 import { playTactileSound } from '../../../utils/tactileSound';
 import { emitCalqueToast } from '../../ui/CalqueToast';
+import { ErrorState } from '../../ui/ErrorState';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@/src/components/ui';
 
 export type SchemaExportFormat = 'svg' | 'drawio' | 'bpmn' | 'visio' | 'powerpoint' | 'html' | 'markdown';
 
@@ -45,21 +52,6 @@ export function SchemaExportModal({
     if (open) setExportTheme(theme);
   }, [open, theme]);
 
-  React.useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [open, onClose]);
-
-  if (!open) return null;
-
   const handleDownload = async () => {
     setError(null);
     setDoneMsg(null);
@@ -102,27 +94,25 @@ export function SchemaExportModal({
   };
 
   return (
-    <div
-      data-testid="schema-export-modal-backdrop"
-      onClick={onClose}
-      className="oc-command-overlay fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/45"
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
+    <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
+      <DialogContent
+        hideCloseButton
         aria-label="Export Diagram"
         data-testid="schema-export-modal"
-        onClick={(e) => e.stopPropagation()}
         style={{
-          width: 'min(560px, 100%)',
+          width: 'min(560px, calc(100vw - 24px))',
           boxShadow: 'var(--shadow-popover)',
         }}
-        className="oc-command-dialog oc-floating-paper !rounded-[20px] overflow-hidden text-[var(--text-primary)]"
+        className="schema-eraser-studio max-w-[560px] !rounded-[20px] p-0 overflow-hidden bg-[var(--bg-surface)] text-[var(--text-primary)] border-[var(--border-hairline)]"
       >
         <div className="px-5 py-4 border-b border-[var(--border-hairline)] flex items-center justify-between">
           <div>
-            <h2 className="text-[15px] font-semibold leading-tight">Export Diagram</h2>
-            <p className="text-[11.5px] text-[var(--text-muted)] mt-0.5">{boardTitle || 'Schema Diagram'}</p>
+            <DialogTitle className="text-[15px] font-semibold leading-tight text-[var(--text-primary)]">
+              Export Diagram
+            </DialogTitle>
+            <DialogDescription className="text-[11.5px] text-[var(--text-muted)] mt-0.5">
+              {boardTitle || 'Schema Diagram'}
+            </DialogDescription>
           </div>
           <button
             type="button"
@@ -133,34 +123,32 @@ export function SchemaExportModal({
           </button>
         </div>
 
-        <div className="p-5 space-y-4">
+        <div className="p-5 space-y-4 overflow-y-auto velum-thin-scroll">
           {/* Live Preview with Transparency Checkerboard */}
           <div
             className={`h-36 rounded-[14px] border border-[var(--border-hairline)] flex items-center justify-center relative overflow-hidden ${
               bgMode === 'transparent' ? 'er-checkerboard' : ''
-            }`}
+            } ${exportTheme === 'dark' ? 'dark' : ''}`}
             style={{
               backgroundColor:
                 bgMode === 'transparent'
                   ? undefined
-                  : exportTheme === 'dark'
-                  ? '#17191d'
-                  : '#f8f7f4',
+                  : 'var(--er-ground)',
               backgroundImage:
                 bgMode === 'grid'
-                  ? `radial-gradient(${exportTheme === 'dark' ? '#2A2F38' : '#E0DED9'} 1px, transparent 1px)`
+                  ? 'radial-gradient(var(--bg-canvas-dot) 1px, transparent 1px)'
                   : undefined,
               backgroundSize: bgMode === 'grid' ? '16px 16px' : undefined,
             }}
           >
             <div className="flex items-center gap-4">
-              <div className={`px-3.5 py-2 rounded-[10px] border text-[11.5px] font-medium ${exportTheme === 'dark' ? 'bg-[#20232b] border-[#3898EC] text-[#ECEEF2]' : 'bg-white border-[#2866DF] text-[#242424]'}`}>
+              <div className="px-3.5 py-2 rounded-[10px] border border-[var(--accent-blue)] bg-[var(--bg-surface)] text-[var(--text-primary)] text-[11.5px] font-medium">
                 API Gateway
               </div>
-              <span className={`text-[11px] font-mono ${exportTheme === 'dark' ? 'text-[#989DA8]' : 'text-[#666666]'}`}>
+              <span className="text-[11px] font-mono text-[var(--text-muted)]">
                 ──▶
               </span>
-              <div className={`px-3.5 py-2 rounded-[10px] border text-[11.5px] font-medium ${exportTheme === 'dark' ? 'bg-[#20232b] border-[#4A505E] text-[#ECEEF2]' : 'bg-white border-[#D0D0D0] text-[#242424]'}`}>
+              <div className="px-3.5 py-2 rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] text-[11.5px] font-medium">
                 Database
               </div>
             </div>
@@ -235,8 +223,20 @@ export function SchemaExportModal({
             </div>
           </div>
 
-          {error && <div className="text-[12px] text-[#EC2C40] bg-[#EC2C4012] px-3 py-2 rounded-[10px]">{error}</div>}
-          {doneMsg && <div className="text-[12px] text-[var(--accent-green)] bg-[var(--accent-green-soft)] px-3 py-2 rounded-[10px]">{doneMsg}</div>}
+          {error && (
+            <ErrorState
+              compact
+              title="Export failed"
+              message={error}
+              onRetry={() => void handleDownload()}
+              retrying={loading}
+            />
+          )}
+          {doneMsg && (
+            <div role="status" className="text-[12px] text-[var(--accent-green)] bg-[var(--accent-green-soft)] px-3 py-2 rounded-[10px]">
+              {doneMsg}
+            </div>
+          )}
         </div>
 
         <div className="px-5 py-3.5 border-t border-[var(--border-hairline)] bg-[var(--bg-surface-low)] flex items-center justify-end gap-2">
@@ -250,13 +250,14 @@ export function SchemaExportModal({
           <button
             type="button"
             disabled={loading}
+            aria-busy={loading}
             onClick={handleDownload}
             className="t-raise oc-btn-push h-8 px-4 rounded-full bg-[var(--bg-inverse)] text-[var(--text-on-inverse)] text-[12.5px] font-medium cursor-pointer disabled:opacity-50"
           >
             {loading ? 'Exporting...' : `Download .${FORMAT_OPTIONS.find((f) => f.id === format)?.ext}`}
           </button>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

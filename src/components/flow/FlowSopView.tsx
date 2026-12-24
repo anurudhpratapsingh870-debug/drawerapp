@@ -11,6 +11,15 @@ import {
 } from '../../utils/flowEngine';
 import { IconCheck, IconCopy, IconDownload, IconPlay } from '../icons/VelumIcons';
 import { CalqueCheckbox, CalqueGlidingTabs } from '../ui/VelumPrimitives';
+import {
+  Timeline,
+  TimelineContent,
+  TimelineHeader,
+  TimelineIndicator,
+  TimelineItem,
+  TimelineSeparator,
+  TimelineTitle,
+} from '../ui';
 import { playTactileSound } from '../../utils/tactileSound';
 
 interface FlowSopViewProps {
@@ -303,82 +312,97 @@ export function FlowSopView({
               </section>
             )}
 
-            <section className="space-y-3">
-              <h2 className="text-[12.5px] font-semibold text-[var(--velum-ink)]">
-                {subMode === 'portal' ? 'Step-by-step team playbook' : `02 · Ordered operating procedures (${orderedNodes.length} steps)`}
+            <section className="space-y-4">
+              <h2 className="text-[13px] font-semibold tracking-[-0.01em] text-[var(--velum-ink)]">
+                {subMode === 'portal' ? 'Step-by-step team playbook' : `Operating procedures (${orderedNodes.length} steps)`}
               </h2>
-              <div className="space-y-3">
+              <Timeline defaultValue={orderedNodes.length} className="pl-2">
                 {orderedNodes.map((node, idx) => {
                   const lane = laneMap.get(node.laneId);
                   const outs = state.edges.filter((e) => e.sourceId === node.id);
                   return (
-                    <article
-                      key={node.id}
-                      className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-4 space-y-2.5"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2.5">
-                          <span className="font-mono text-[11px] font-bold text-[var(--velum-ink-muted)] tabular-nums">
-                            {String(idx + 1).padStart(2, '0')}.
-                          </span>
-                          <h3 className="text-[14.5px] font-semibold">{node.label}</h3>
-                        </div>
-                        <div className="font-mono text-[11px] text-[var(--velum-ink-secondary)] tabular-nums">
-                          {lane?.name || 'Unassigned'} · {node.durationMinutes}m · ${node.costAmount}
-                          {node.itSystem ? ` · ${node.itSystem}` : ''}
-                          {node.regulationTag && node.regulationTag !== 'none'
-                            ? ` · ${node.regulationTag}`
-                            : ''}
-                        </div>
-                      </div>
-                      <p className="text-[13px] text-[var(--velum-ink-secondary)] leading-relaxed">
-                        {node.description || 'Execute this step according to team standard policy.'}
-                      </p>
-                      {(node.stepGuideCaption || node.stepGuideImageUrl || node.runbookUrl) && (
-                        <div className="rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] p-3 space-y-2 text-[12px]">
-                          {node.stepGuideCaption && (
-                            <div className="font-medium">Visual Guide: {node.stepGuideCaption}</div>
-                          )}
-                          {node.stepGuideImageUrl && (
-                            <img
-                              src={node.stepGuideImageUrl}
-                              alt={`Guide for ${node.label}`}
-                              className="max-h-40 rounded-[6px] border border-[var(--velum-border)] object-contain"
-                            />
-                          )}
-                          {node.runbookUrl && (
-                            <a
-                              href={node.runbookUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="font-mono text-[11px] underline text-[var(--velum-accent-ink)] hover:opacity-80 inline-block"
-                            >
-                              Open External Runbook →
-                            </a>
-                          )}
-                        </div>
-                      )}
-                      {outs.length > 0 && (
-                        <div className="pt-2 border-t border-[var(--velum-border)] flex flex-wrap gap-2 text-[11.5px] font-mono">
-                          {outs.map((edge) => {
-                            const target = nodeMap.get(edge.targetId);
-                            return (
-                              <span
-                                key={edge.id}
-                                className="px-2.5 py-1 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)]"
-                              >
-                                {edge.conditionLabel ? `${edge.conditionLabel} (${edge.probabilityPct}%) → ` : 'Next → '}
-                                <strong>{target?.label || edge.targetId}</strong>
-                                {edge.isFallback ? ' [Default]' : ''}
+                    <TimelineItem key={node.id} step={idx + 1} className="ms-7 not-last:pb-4">
+                      <TimelineSeparator className="-left-5" />
+                      <TimelineIndicator className="-left-5 size-6 bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] group-data-completed/timeline-item:bg-[var(--velum-surface)] group-data-completed/timeline-item:border-[var(--velum-accent-brand)]/45 flex items-center justify-center text-[10.5px] font-semibold tabular-nums text-[var(--velum-accent-brand)] shadow-[0_1px_2px_rgba(16,24,40,0.06)]">
+                        {idx + 1}
+                      </TimelineIndicator>
+                      <article className="calque-pillow-card p-4 space-y-2.5 transition-shadow duration-150 hover:shadow-[var(--shadow-l2)]">
+                        <TimelineHeader className="flex flex-wrap items-center justify-between gap-2">
+                          <TimelineTitle className="text-[14.5px] font-semibold tracking-[-0.015em] text-[var(--velum-ink)]">
+                            {node.label}
+                          </TimelineTitle>
+                          <div className="flex flex-wrap items-center gap-1.5 text-[11.5px] text-[var(--velum-ink-muted)] tabular-nums">
+                            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] font-medium">
+                              <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: lane?.color || '#3957a6' }} />
+                              {lane?.name || 'Unassigned'}
+                            </span>
+                            <span>{node.durationMinutes}m</span>
+                            <span>·</span>
+                            <span>${node.costAmount}</span>
+                            {node.itSystem && (
+                              <>
+                                <span>·</span>
+                                <span className="font-medium text-[var(--velum-ink-secondary)]">{node.itSystem}</span>
+                              </>
+                            )}
+                            {node.regulationTag && node.regulationTag !== 'none' && (
+                              <span className="px-1.5 py-0.5 rounded-[5px] bg-amber-500/10 text-amber-700 dark:text-amber-300 font-medium text-[10.5px]">
+                                {node.regulationTag}
                               </span>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </article>
+                            )}
+                          </div>
+                        </TimelineHeader>
+                        <TimelineContent className="text-[13px] text-[var(--velum-ink-secondary)] leading-relaxed">
+                          {node.description || 'Execute this step according to team standard policy.'}
+                        </TimelineContent>
+                        {(node.stepGuideCaption || node.stepGuideImageUrl || node.runbookUrl) && (
+                          <div className="rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] p-3 space-y-2 text-[12px]">
+                            {node.stepGuideCaption && (
+                              <div className="font-medium">Visual Guide: {node.stepGuideCaption}</div>
+                            )}
+                            {node.stepGuideImageUrl && (
+                              <img
+                                src={node.stepGuideImageUrl}
+                                alt={`Guide for ${node.label}`}
+                                className="max-h-40 rounded-[6px] border border-[var(--velum-border)] object-contain"
+                              />
+                            )}
+                            {node.runbookUrl && (
+                              <a
+                                href={node.runbookUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-[12px] font-medium underline text-[var(--velum-accent-ink)] hover:opacity-80 inline-block"
+                              >
+                                Open External Runbook →
+                              </a>
+                            )}
+                          </div>
+                        )}
+                        {outs.length > 0 && (
+                          <div className="pt-2 border-t border-[var(--velum-border)] flex flex-wrap gap-2 text-[11.5px]">
+                            {outs.map((edge) => {
+                              const target = nodeMap.get(edge.targetId);
+                              return (
+                                <span
+                                  key={edge.id}
+                                  className="px-2.5 py-1 rounded-[7px] bg-[var(--velum-surface-subtle)] text-[var(--velum-ink-secondary)] inline-flex items-center gap-1"
+                                >
+                                  <span className="text-[var(--velum-ink-muted)]">
+                                    {edge.conditionLabel ? `${edge.conditionLabel} (${edge.probabilityPct}%) →` : 'Next →'}
+                                  </span>
+                                  <strong className="font-semibold text-[var(--velum-ink)]">{target?.label || edge.targetId}</strong>
+                                  {edge.isFallback ? ' (Default)' : ''}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </article>
+                    </TimelineItem>
                   );
                 })}
-              </div>
+              </Timeline>
             </section>
           </div>
         )}

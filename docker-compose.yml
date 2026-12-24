@@ -1,0 +1,74 @@
+# One-command local full-stack enterprise environment for Calque
+# Usage: docker compose up --build
+services:
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      DATABASE_URL: postgres://calque:calque_dev_password@postgres:5432/calque
+      REDIS_URL: redis://redis:6379
+      S3_ENDPOINT: http://minio:9000
+      S3_BUCKET: calque-blobs
+      EMAIL_FROM: noreply@calque.local
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: calque
+      POSTGRES_PASSWORD: calque_dev_password
+      POSTGRES_DB: calque
+    ports:
+      - "5432:5432"
+    volumes:
+      - calque_pg_data:/var/lib/postgresql/data
+      - ./db/schema/001_initial.sql:/docker-entrypoint-initdb.d/001_initial.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U calque -d calque"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - calque_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: calque_minio
+      MINIO_ROOT_PASSWORD: calque_minio_password
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - calque_minio_data:/data
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "1025:1025" # SMTP
+      - "8025:8025" # Web UI inbox
+
+volumes:
+  calque_pg_data:
+  calque_redis_data:
+  calque_minio_data:

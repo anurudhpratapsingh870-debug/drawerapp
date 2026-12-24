@@ -4,14 +4,38 @@ import type {
   WorkspaceSharedActions,
   WorkspaceSharedData,
 } from './workspacePageTypes';
+import { getProjectStatusStyle } from '../../utils/studioIdentity';
 import { AppWorkspaceShell } from '../layout/AppWorkspaceShell';
+import { HdProjectBadge } from '../icons/HdUiIcons';
 import {
   computeSpaceHealthMetrics,
   createProjectSpace,
   toggleBoardInSpace,
 } from '../../utils/projectSpacesEngine';
 import {
+  Badge,
+  Button,
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  EmptyState,
+  ErrorState,
+  Field,
+  Input,
+  Select,
+  SkeletonCardGrid,
+  SkeletonDetail,
+  Textarea,
+  emitCalqueToast,
+} from '../ui';
+import { cn } from '../../utils/cn';
+import {
   ArrowLeft,
+  ArrowRight,
   FileText,
   FolderKanban,
   PenTool,
@@ -36,31 +60,66 @@ export function WorkspaceProjectsPage({
 }: WorkspaceProjectsPageProps) {
   const [createOpen, setCreateOpen] = useState(false);
   const [name, setName] = useState('');
+  const [nameError, setNameError] = useState<string | undefined>();
   const [description, setDescription] = useState('');
   const [targetQuarter, setTargetQuarter] = useState('Q1 2027');
   const [attachFileId, setAttachFileId] = useState('');
   const [projectNoteDraft, setProjectNoteDraft] = useState('');
+  const [projectNoteError, setProjectNoteError] = useState<string | undefined>();
 
   const selectedProject = useMemo(
     () => (projectId ? data.projectSpaces.find((p) => p.id === projectId) || null : null),
     [data.projectSpaces, projectId]
   );
 
+  const isHydrating = Boolean(data.isWorkspaceHydrating);
+  const loadError = data.workspaceLoadError;
+
   const handleCreateProject = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    const trimmed = name.trim();
+    if (!trimmed) {
+      setNameError('Enter a project name.');
+      return;
+    }
     const created = createProjectSpace({
-      name: name.trim(),
-      description: description.trim() || 'Technical architecture, specs, and collaborative diagrams.',
+      name: trimmed,
+      description:
+        description.trim() || 'Technical architecture, specs, and collaborative diagrams.',
       owner: data.user?.displayName || 'Workspace Lead',
-      targetQuarter,
+      targetQuarter: targetQuarter.trim() || 'Q1 2027',
     });
     actions.onUpdateProjectSpaces([created, ...data.projectSpaces]);
+    emitCalqueToast({
+      title: 'Project created',
+      description: created.name,
+      tone: 'success',
+    });
     setName('');
+    setNameError(undefined);
     setDescription('');
     setCreateOpen(false);
     router.navigate('app-project-detail', { resourceId: created.id });
   };
+
+  if (projectId && isHydrating && !selectedProject) {
+    return (
+      <AppWorkspaceShell
+        router={router}
+        data={data}
+        actions={actions}
+        breadcrumbs={[
+          { label: 'Workspace', onClick: () => router.navigate('app-home') },
+          { label: 'Projects', onClick: () => router.navigate('app-projects') },
+          { label: 'Loading…' },
+        ]}
+      >
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6">
+          <SkeletonDetail />
+        </div>
+      </AppWorkspaceShell>
+    );
+  }
 
   if (projectId && !selectedProject) {
     return (
@@ -74,18 +133,24 @@ export function WorkspaceProjectsPage({
           { label: 'Not Found' },
         ]}
       >
-        <div className="max-w-3xl mx-auto px-5 py-12 space-y-3">
-          <h1 className="font-display text-[18px] font-semibold">Project not found</h1>
-          <p className="text-[13px] text-[#737882]">
-            The requested project ID &ldquo;{projectId}&rdquo; could not be located in this workspace.
-          </p>
-          <button
-            type="button"
-            onClick={() => router.navigate('app-projects')}
-            className="h-8 px-3 rounded-[7px] bg-[#181b20] dark:bg-white text-white dark:text-[#111317] text-[12px] font-medium cursor-pointer"
-          >
-            Back to Projects
-          </button>
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-10 space-y-4">
+          {loadError ? (
+            <ErrorState
+              title="Unable to load project"
+              message={loadError}
+              onRetry={actions.onRetryWorkspaceLoad}
+              retrying={isHydrating}
+            />
+          ) : (
+            <EmptyState
+              icon={<FolderKanban className="w-5 h-5" />}
+              title="Project not found"
+              description={`The requested project ID "${projectId}" could not be located in this workspace.`}
+              actionLabel="Back to Projects"
+              onAction={() => router.navigate('app-projects')}
+              testId="project-not-found-empty"
+            />
+          )}
         </div>
       </AppWorkspaceShell>
     );
@@ -99,11 +164,18 @@ export function WorkspaceProjectsPage({
     const attachableFiles = data.scenes.filter(
       (s) => !s.isTrashed && !s.isArchived && !selectedProject.boardIds.includes(s.id)
     );
+    const attachableOptions = attachableFiles.map((f) => ({
+      value: f.id,
+      label: f.title,
+    }));
 
     const handleSaveMemoryRule = (e: React.FormEvent) => {
       e.preventDefault();
       const text = projectNoteDraft.trim();
-      if (!text) return;
+      if (!text) {
+        setProjectNoteError('Enter a convention or architecture constraint before saving.');
+        return;
+      }
       const nextEntry = {
         id: `mem_${Date.now()}`,
         scopeKey: selectedProject.id,
@@ -116,6 +188,12 @@ export function WorkspaceProjectsPage({
       };
       actions.onChangeMemoryEntries([nextEntry, ...data.memoryEntries]);
       setProjectNoteDraft('');
+      setProjectNoteError(undefined);
+      emitCalqueToast({
+        title: 'Project context rule saved',
+        description: selectedProject.name,
+        tone: 'success',
+      });
     };
 
     const projectMemories = data.memoryEntries.filter(
@@ -135,50 +213,61 @@ export function WorkspaceProjectsPage({
       >
         <div
           data-testid="page-app-project-detail"
-          className="max-w-6xl mx-auto px-5 py-6 space-y-6"
+          className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6"
         >
-          <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 border-b border-[#e7e5df] dark:border-[#22252d] pb-5">
-            <div className="space-y-1.5">
-              <button
-                type="button"
+          {loadError && (
+            <ErrorState
+              title="Unable to sync project data"
+              message={loadError}
+              onRetry={actions.onRetryWorkspaceLoad}
+              retrying={isHydrating}
+            />
+          )}
+
+          <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 border-b border-[var(--velum-border)] pb-5">
+            <div className="space-y-1.5 min-w-0 flex-1">
+              <Button
+                variant="ghost"
+                size="xs"
                 onClick={() => router.navigate('app-projects')}
-                className="text-[12px] text-[#737882] hover:text-[#111317] dark:hover:text-white inline-flex items-center gap-1 cursor-pointer"
+                className="-ml-2"
               >
-                <ArrowLeft className="w-3.5 h-3.5" />
+                <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>All Projects</span>
-              </button>
-              <h1 className="font-display text-[22px] font-semibold tracking-[-0.02em] flex items-center gap-2.5">
+              </Button>
+              <h1 className="font-display text-[22px] font-semibold tracking-[-0.02em] text-[var(--velum-ink)] flex items-center gap-2.5 min-w-0">
                 <FolderKanban
                   className="w-5 h-5 shrink-0"
-                  style={{ color: selectedProject.color || '#2563eb' }}
+                  style={{ color: selectedProject.color || 'var(--velum-accent-brand)' }}
                 />
-                <span>{selectedProject.name}</span>
+                <span className="truncate">{selectedProject.name}</span>
               </h1>
-              <p className="text-[13px] text-[#666b75] dark:text-[#989fa9] max-w-2xl">
+              <p className="text-[13.5px] text-[var(--velum-ink-secondary)] max-w-2xl">
                 {selectedProject.description}
               </p>
-              <div className="text-[12px] text-[#737882] font-mono-tabular pt-0.5">
+              <div className="text-[12px] text-[var(--velum-ink-muted)] font-mono-tabular tabular-nums pt-0.5">
                 Owner: {selectedProject.owner} · Target: {selectedProject.targetQuarter || 'Active'} ·{' '}
                 Health: {metrics.overallHealthScore}/100 ({metrics.riskLevel})
               </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="sm"
                 onClick={() =>
                   actions.onCreateDocumentFile({
                     projectId: selectedProject.id,
                     title: `${selectedProject.name} Spec`,
                   })
                 }
-                className="h-8 px-3 rounded-[7px] border border-[#dfddd5] dark:border-[#2a2e38] bg-white dark:bg-[#191b22] text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
               >
-                <FileText className="w-3.5 h-3.5 text-[#2563eb]" />
+                <FileText className="w-3.5 h-3.5 text-[var(--velum-accent-brand)]" aria-hidden="true" />
                 <span>New Project Doc</span>
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
                 onClick={() =>
                   actions.onCreateDiagramFile({
                     projectId: selectedProject.id,
@@ -186,49 +275,44 @@ export function WorkspaceProjectsPage({
                     title: `${selectedProject.name} Diagram`,
                   })
                 }
-                className="h-8 px-3 rounded-[7px] border border-[#dfddd5] dark:border-[#2a2e38] bg-white dark:bg-[#191b22] text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
               >
-                <PenTool className="w-3.5 h-3.5 text-[#0d9488]" />
+                <PenTool className="w-3.5 h-3.5 text-[var(--velum-pine)]" aria-hidden="true" />
                 <span>New Diagram</span>
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant={projectFiles.length === 0 ? 'secondary' : 'primary'}
+                size="sm"
                 onClick={() => router.navigate('app-ai')}
-                className="h-8 px-3 rounded-[7px] bg-[#181b20] dark:bg-white text-white dark:text-[#111317] text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
               >
-                <Sparkles className="w-3.5 h-3.5" />
                 <span>Ask AI on Project</span>
-              </button>
+              </Button>
             </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Project Files */}
-            <div className="lg:col-span-8 space-y-3">
+            <div className="lg:col-span-8 space-y-3 min-w-0">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-[13px] font-semibold">
+                <h2 className="text-[14px] font-semibold text-[var(--velum-ink)] tabular-nums">
                   Project Files &amp; Diagrams ({projectFiles.length})
                 </h2>
-                {attachableFiles.length > 0 && (
-                  <div className="flex items-center gap-1.5">
-                    <select
-                      aria-label="Link existing file to project"
+                {attachableOptions.length > 0 && (
+                  <div className="flex items-center gap-2 max-w-full">
+                    <Select
+                      ariaLabel="Link existing file to project"
                       value={attachFileId}
-                      onChange={(e) => setAttachFileId(e.target.value)}
-                      className="h-7.5 px-2 rounded-[6px] border border-[#e5e3dc] dark:border-[#262a33] bg-white dark:bg-[#191b22] text-[12px]"
-                    >
-                      <option value="">Link existing file...</option>
-                      {attachableFiles.map((f) => (
-                        <option key={f.id} value={f.id}>
-                          {f.title}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      type="button"
+                      placeholder="Link existing file…"
+                      options={attachableOptions}
+                      onChange={setAttachFileId}
+                      className="w-[200px] sm:w-[220px]"
+                    />
+                    <Button
+                      variant="secondary"
+                      size="sm"
                       disabled={!attachFileId}
                       onClick={() => {
                         if (!attachFileId) return;
+                        const attached = attachableFiles.find((f) => f.id === attachFileId);
                         actions.onUpdateProjectSpaces(
                           data.projectSpaces.map((p) =>
                             p.id === selectedProject.id
@@ -236,126 +320,179 @@ export function WorkspaceProjectsPage({
                               : p
                           )
                         );
+                        emitCalqueToast({
+                          title: 'File linked to project',
+                          description: attached?.title,
+                          tone: 'success',
+                        });
                         setAttachFileId('');
                       }}
-                      className="h-7.5 px-2.5 rounded-[6px] border border-[#dfddd5] dark:border-[#2a2e38] text-[12px] font-medium disabled:opacity-40 cursor-pointer"
                     >
                       Attach
-                    </button>
+                    </Button>
                   </div>
                 )}
               </div>
 
-              <div className="divide-y divide-[#eceae3] dark:divide-[#22252d] rounded-[10px] border border-[#e6e4dd] dark:border-[#242832] bg-white dark:bg-[#16181e]">
-                {projectFiles.length === 0 ? (
-                  <div className="p-6 text-[12.5px] text-[#737882]">
-                    No files linked to this project yet. Create a doc or diagram above, or link an existing workspace file.
-                  </div>
-                ) : (
-                  projectFiles.map((f) => (
+              {projectFiles.length === 0 ? (
+                <EmptyState
+                  compact
+                  icon={<FileText className="w-5 h-5" />}
+                  title="No files linked to this project"
+                  description="Create a project diagram or document, or attach an existing workspace file."
+                  actionLabel="New Diagram"
+                  onAction={() =>
+                    actions.onCreateDiagramFile({
+                      projectId: selectedProject.id,
+                      appType: 'architect',
+                      title: `${selectedProject.name} Diagram`,
+                    })
+                  }
+                  secondaryActionSlot={
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() =>
+                        actions.onCreateDocumentFile({
+                          projectId: selectedProject.id,
+                          title: `${selectedProject.name} Spec`,
+                        })
+                      }
+                    >
+                      New Project Doc
+                    </Button>
+                  }
+                  testId="project-files-empty"
+                />
+              ) : (
+                <div className="divide-y divide-[var(--velum-border)] rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface)] shadow-[var(--shadow-l1)] overflow-hidden">
+                  {projectFiles.map((f) => (
                     <div
                       key={f.id}
-                      className="px-3.5 py-2.5 flex items-center justify-between gap-3 hover:bg-[#faf9f6] dark:hover:bg-[#1c1f27]"
+                      className="px-3.5 py-3 flex items-center justify-between gap-3 hover:bg-[var(--velum-surface-muted)]/60 transition-colors min-w-0"
                     >
                       <button
                         type="button"
                         onClick={() => actions.onOpenFile(f.id, 'split')}
-                        className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
+                        className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer rounded-[4px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-brand)]"
                       >
-                        <FileText className="w-4 h-4 shrink-0 text-[#666b75]" />
-                        <div className="min-w-0">
-                          <div className="text-[13px] font-medium truncate">{f.title}</div>
-                          <div className="text-[11px] text-[#737882] font-mono-tabular">
-                            {f.updatedAt} · {(f.elements || []).filter((e) => !e.isDeleted).length} elements
+                        <FileText className="w-4 h-4 shrink-0 text-[var(--velum-ink-muted)]" />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[13px] font-medium text-[var(--velum-ink)] truncate">
+                            {f.title}
+                          </div>
+                          <div className="text-[11.5px] text-[var(--velum-ink-muted)] font-mono-tabular tabular-nums truncate">
+                            {f.updatedAt} · {(f.elements || []).filter((e) => !e.isDeleted).length}{' '}
+                            elements
                           </div>
                         </div>
                       </button>
                       <div className="flex items-center gap-1.5 shrink-0">
-                        <button
-                          type="button"
+                        <Button
+                          variant="secondary"
+                          size="xs"
                           onClick={() => actions.onOpenFile(f.id, 'split')}
-                          className="h-7 px-2.5 rounded-[6px] border border-[#e5e3dc] dark:border-[#262a33] text-[11.5px] font-medium cursor-pointer"
                         >
                           Open
-                        </button>
-                        <button
-                          type="button"
-                          title="Remove from project"
-                          onClick={() =>
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Remove ${f.title} from project`}
+                          onClick={() => {
                             actions.onUpdateProjectSpaces(
                               data.projectSpaces.map((p) =>
                                 p.id === selectedProject.id
                                   ? toggleBoardInSpace(p, f.id)
                                   : p
                               )
-                            )
-                          }
-                          className="w-7 h-7 rounded-[6px] flex items-center justify-center text-[#737882] hover:text-rose-500 cursor-pointer"
+                            );
+                            emitCalqueToast({
+                              title: 'Removed from project',
+                              description: f.title,
+                              tone: 'info',
+                            });
+                          }}
+                          className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] sm:h-7 sm:w-7 hover:text-[var(--velum-danger)]"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        </Button>
                       </div>
                     </div>
-                  ))
-                )}
-              </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Project AI Context & Members */}
-            <div className="lg:col-span-4 space-y-5">
-              <section className="rounded-[10px] border border-[#e6e4dd] dark:border-[#242832] bg-white dark:bg-[#16181e] p-4 space-y-3">
-                <div className="text-[12px] font-semibold">Project Architecture Context</div>
-                <form onSubmit={handleSaveMemoryRule} className="space-y-2">
-                  <textarea
-                    rows={2}
-                    value={projectNoteDraft}
-                    onChange={(e) => setProjectNoteDraft(e.target.value)}
-                    placeholder="Add stack constraints, SLA targets, or domain rules for AI..."
-                    className="w-full p-2 rounded-[7px] border border-[#e5e3dc] dark:border-[#262a33] bg-[#faf9f6] dark:bg-[#111317] text-[12px] resize-none focus:outline-none focus:border-[#2563eb]"
-                  />
-                  <button
-                    type="submit"
-                    className="h-7.5 px-3 rounded-[6px] bg-[#181b20] dark:bg-white text-white dark:text-[#111317] text-[11.5px] font-medium cursor-pointer"
+            <div className="lg:col-span-4 space-y-5 min-w-0">
+              <section className="rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface)] shadow-[var(--shadow-l1)] p-4 space-y-3">
+                <form onSubmit={handleSaveMemoryRule} className="space-y-2.5">
+                  <Field
+                    label="Project Architecture Context"
+                    error={projectNoteError}
                   >
+                    <Textarea
+                      rows={2}
+                      value={projectNoteDraft}
+                      onChange={(e) => {
+                        setProjectNoteDraft(e.target.value);
+                        if (projectNoteError) setProjectNoteError(undefined);
+                      }}
+                      placeholder="Add stack constraints, SLA targets, or domain rules for AI…"
+                      className="min-h-[68px]"
+                    />
+                  </Field>
+                  <Button type="submit" variant="secondary" size="sm">
                     Save Context Rule
-                  </button>
+                  </Button>
                 </form>
-                <div className="space-y-1.5 pt-1">
+
+                <div className="border-t border-[var(--velum-border)] pt-2">
                   {projectMemories.length === 0 ? (
-                    <div className="text-[11.5px] text-[#737882]">
+                    <div className="text-[12px] text-[var(--velum-ink-muted)] py-1">
                       No project-specific AI constraints yet.
                     </div>
                   ) : (
-                    projectMemories.map((m) => (
-                      <div
-                        key={m.id}
-                        className="p-2 rounded-[7px] border border-[#eceae3] dark:border-[#242832] text-[12px]"
-                      >
-                        {m.content}
-                      </div>
-                    ))
+                    <ul className="divide-y divide-[var(--velum-border)]">
+                      {projectMemories.map((m) => (
+                        <li
+                          key={m.id}
+                          className="py-2 text-[12.5px] text-[var(--velum-ink-secondary)] leading-5 break-words"
+                        >
+                          {m.content}
+                        </li>
+                      ))}
+                    </ul>
                   )}
                 </div>
               </section>
 
-              <section className="rounded-[10px] border border-[#e6e4dd] dark:border-[#242832] bg-white dark:bg-[#16181e] p-4 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[12px] font-semibold inline-flex items-center gap-1.5">
-                    <Users className="w-3.5 h-3.5" />
+              <section className="rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface)] shadow-[var(--shadow-l1)] p-4 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[13px] font-semibold text-[var(--velum-ink)] inline-flex items-center gap-1.5">
+                    <Users className="w-3.5 h-3.5 text-[var(--velum-ink-muted)]" />
                     <span>Project Contributors</span>
                   </span>
-                  <span className="font-mono-tabular text-[11px] text-[#737882]">
-                    {data.members.length}
-                  </span>
+                  <Badge variant="mono">{data.members.length}</Badge>
                 </div>
-                <div className="divide-y divide-[#eceae3] dark:divide-[#22252d]">
-                  {data.members.slice(0, 5).map((m) => (
-                    <div key={m.id} className="py-1.5 flex items-center justify-between text-[12px]">
-                      <span className="truncate">{m.name}</span>
-                      <span className="font-mono text-[11px] text-[#737882]">{m.role}</span>
-                    </div>
-                  ))}
-                </div>
+                {data.members.length === 0 ? (
+                  <div className="text-[12px] text-[var(--velum-ink-muted)] py-1">
+                    Local Vault Owner (invite collaborators in Settings).
+                  </div>
+                ) : (
+                  <div className="divide-y divide-[var(--velum-border)]">
+                    {data.members.slice(0, 5).map((m) => (
+                      <div
+                        key={m.id}
+                        className="py-2 flex items-center justify-between gap-2 text-[12.5px] min-w-0"
+                      >
+                        <span className="truncate text-[var(--velum-ink)]">{m.name}</span>
+                        <Badge variant="mono">{m.role}</Badge>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </section>
             </div>
           </div>
@@ -376,137 +513,189 @@ export function WorkspaceProjectsPage({
     >
       <div
         data-testid="page-app-projects"
-        className="max-w-6xl mx-auto px-5 py-6 space-y-6"
+        className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6"
       >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#e7e5df] dark:border-[#22252d] pb-4">
-          <div>
-            <h1 className="font-display text-[20px] font-semibold tracking-[-0.02em]">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--velum-border)] pb-4">
+          <div className="min-w-0 space-y-1">
+            <h1 className="font-display text-[22px] font-semibold tracking-[-0.02em] text-[var(--velum-ink)] truncate">
               Projects
             </h1>
-            <p className="text-[12.5px] text-[#666b75] dark:text-[#989fa9]">
-              Organize linked architecture diagrams, RFC specs, repositories, and AI context per initiative.
+            <p className="text-[13px] text-[var(--velum-ink-secondary)]">
+              Organize linked architecture diagrams, RFC specs, repositories, and AI context per
+              initiative.
             </p>
           </div>
-          <button
-            type="button"
+          <Button
+            variant={!isHydrating && data.projectSpaces.length === 0 ? 'secondary' : 'primary'}
+            size="sm"
             data-testid="projects-new-btn"
-            onClick={() => setCreateOpen((v) => !v)}
-            className="h-8 px-3 rounded-[7px] bg-[#181b20] dark:bg-white text-white dark:text-[#111317] text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
+            onClick={() => {
+              setName('');
+              setNameError(undefined);
+              setDescription('');
+              setCreateOpen(true);
+            }}
+            className="shrink-0 self-start sm:self-auto"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             <span>New Project</span>
-          </button>
+          </Button>
         </div>
 
-        {createOpen && (
-          <form
-            onSubmit={handleCreateProject}
-            className="p-4 rounded-[10px] border border-[#e6e4dd] dark:border-[#242832] bg-white dark:bg-[#16181e] space-y-3 max-w-xl"
-          >
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label className="block space-y-1 text-[12px]">
-                <span className="font-medium">Project Name</span>
-                <input
-                  type="text"
-                  required
-                  autoFocus
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Payments Ledger v3"
-                  className="w-full h-8 px-2.5 rounded-[7px] border border-[#dfddd5] dark:border-[#2e3340] bg-transparent text-[12.5px]"
-                />
-              </label>
-              <label className="block space-y-1 text-[12px]">
-                <span className="font-medium">Target Cycle</span>
-                <input
-                  type="text"
-                  value={targetQuarter}
-                  onChange={(e) => setTargetQuarter(e.target.value)}
-                  placeholder="Q1 2027"
-                  className="w-full h-8 px-2.5 rounded-[7px] border border-[#dfddd5] dark:border-[#2e3340] bg-transparent text-[12.5px]"
-                />
-              </label>
-            </div>
-            <label className="block space-y-1 text-[12px]">
-              <span className="font-medium">Scope &amp; Technical Focus</span>
-              <input
-                type="text"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Services, data models, and architecture deliverables..."
-                className="w-full h-8 px-2.5 rounded-[7px] border border-[#dfddd5] dark:border-[#2e3340] bg-transparent text-[12.5px]"
-              />
-            </label>
-            <div className="flex items-center gap-2">
-              <button
-                type="submit"
-                className="h-8 px-3 rounded-[7px] bg-[#181b20] dark:bg-white text-white dark:text-[#111317] text-[12px] font-medium cursor-pointer"
-              >
-                Create Project
-              </button>
-              <button
-                type="button"
-                onClick={() => setCreateOpen(false)}
-                className="h-8 px-2.5 text-[12px] text-[#737882] cursor-pointer"
-              >
-                Cancel
-              </button>
-            </div>
-          </form>
+        {loadError && (
+          <ErrorState
+            title="Unable to load projects"
+            message={loadError}
+            onRetry={actions.onRetryWorkspaceLoad}
+            retrying={isHydrating}
+            testId="projects-error-state"
+          />
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {data.projectSpaces.map((proj) => {
-            const metrics = computeSpaceHealthMetrics(proj, data.scenes);
-            return (
-              <div
-                key={proj.id}
-                data-testid={`project-card-${proj.id}`}
-                className="rounded-[10px] border border-[#e6e4dd] dark:border-[#242832] bg-white dark:bg-[#16181e] p-4 flex flex-col justify-between gap-4 hover:border-[#c8c4b9] dark:hover:border-[#383e4d] transition-colors"
-              >
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <button
-                      type="button"
+        {isHydrating && data.projectSpaces.length === 0 ? (
+          <SkeletonCardGrid count={6} columnsClass="grid-cols-1 md:grid-cols-2 lg:grid-cols-3" />
+        ) : data.projectSpaces.length === 0 ? (
+          <EmptyState
+            icon={<FolderKanban className="w-5 h-5" />}
+            title="No project spaces yet"
+            description="Group linked architecture diagrams, technical specs, and shared AI context into a project space."
+            actionLabel="New Project"
+            onAction={() => {
+              setName('');
+              setNameError(undefined);
+              setDescription('');
+              setCreateOpen(true);
+            }}
+            testId="projects-empty-state"
+          />
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {data.projectSpaces.map((proj) => {
+              const metrics = computeSpaceHealthMetrics(proj, data.scenes);
+              const statusStyle = getProjectStatusStyle(proj.status);
+              return (
+                <div
+                  key={proj.id}
+                  data-testid={`project-card-${proj.id}`}
+                  className={cn(
+                    'rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface)] shadow-[var(--shadow-l1)]',
+                    'p-4 flex flex-col justify-between gap-4 hover:border-[var(--velum-border-strong)] transition-colors duration-150 min-w-0'
+                  )}
+                >
+                  <div className="space-y-2 min-w-0">
+                    <div className="flex items-start justify-between gap-2 min-w-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          router.navigate('app-project-detail', { resourceId: proj.id })
+                        }
+                        className="flex items-start gap-2.5 min-w-0 flex-1 text-left cursor-pointer rounded-[4px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-brand)]"
+                      >
+                        <HdProjectBadge
+                          colorVar={proj.color || statusStyle.dotVar}
+                          size={18}
+                          className="mt-0.5"
+                        />
+                        <span className="text-[14px] leading-snug font-medium text-[var(--velum-ink)] truncate">
+                          {proj.name}
+                        </span>
+                      </button>
+                      <span className="inline-flex items-center gap-1.5 text-[11.5px] text-[var(--velum-ink-secondary)] capitalize shrink-0 mt-0.5">
+                        <span
+                          className="w-1.5 h-1.5 rounded-full"
+                          style={{ backgroundColor: statusStyle.dotVar }}
+                          aria-hidden="true"
+                        />
+                        {statusStyle.label}
+                      </span>
+                    </div>
+                    <p className="text-[12.5px] leading-5 text-[var(--velum-ink-secondary)] line-clamp-2">
+                      {proj.description}
+                    </p>
+                  </div>
+
+                  <div className="pt-3 border-t border-[var(--velum-border)] flex items-center justify-between gap-2 text-[12px] font-mono-tabular tabular-nums text-[var(--velum-ink-muted)]">
+                    <span className="truncate">
+                      {metrics.totalBoards} {metrics.totalBoards === 1 ? 'file' : 'files'} ·{' '}
+                      {metrics.totalElements} {metrics.totalElements === 1 ? 'item' : 'items'}
+                    </span>
+                    <Button
+                      variant="ghost"
+                      size="xs"
                       onClick={() =>
                         router.navigate('app-project-detail', { resourceId: proj.id })
                       }
-                      className="flex items-center gap-2 min-w-0 text-left cursor-pointer"
+                      className="text-[var(--velum-accent-brand)] hover:text-[var(--velum-accent-brand-hover)] shrink-0"
                     >
-                      <FolderKanban
-                        className="w-4 h-4 shrink-0"
-                        style={{ color: proj.color || '#2563eb' }}
-                      />
-                      <span className="text-[14px] font-semibold truncate">{proj.name}</span>
-                    </button>
-                    <span className="font-mono-tabular text-[11px] text-[#737882] uppercase shrink-0">
-                      {proj.status}
-                    </span>
+                      <span>Open</span>
+                      <ArrowRight className="w-3 h-3" aria-hidden="true" />
+                    </Button>
                   </div>
-                  <p className="text-[12.5px] text-[#666b75] dark:text-[#989fa9] line-clamp-2">
-                    {proj.description}
-                  </p>
                 </div>
-
-                <div className="pt-3 border-t border-[#eceae3] dark:border-[#22252d] flex items-center justify-between text-[11.5px] font-mono-tabular text-[#737882]">
-                  <span>
-                    {metrics.totalBoards} files · {metrics.totalElements} items
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      router.navigate('app-project-detail', { resourceId: proj.id })
-                    }
-                    className="font-sans font-medium text-[#2563eb] dark:text-[#60a5fa] hover:underline cursor-pointer"
-                  >
-                    Open →
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </div>
+
+      {/* Create Project Dialog */}
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <DialogContent size="md">
+          <DialogHeader>
+            <DialogTitle>Create Project Space</DialogTitle>
+            <DialogDescription>
+              Group linked diagrams, RFC documents, and AI architecture rules under one initiative.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleCreateProject}>
+            <DialogBody className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Field label="Project Name" required error={nameError}>
+                  <Input
+                    type="text"
+                    autoFocus
+                    value={name}
+                    onChange={(e) => {
+                      setName(e.target.value);
+                      if (nameError) setNameError(undefined);
+                    }}
+                    placeholder="e.g. Payments Ledger v3"
+                  />
+                </Field>
+                <Field label="Target Cycle">
+                  <Input
+                    type="text"
+                    value={targetQuarter}
+                    onChange={(e) => setTargetQuarter(e.target.value)}
+                    placeholder="Q1 2027"
+                  />
+                </Field>
+              </div>
+              <Field label="Scope & Technical Focus">
+                <Input
+                  type="text"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Services, data models, and architecture deliverables…"
+                />
+              </Field>
+            </DialogBody>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setCreateOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" size="sm">
+                Create Project
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </AppWorkspaceShell>
   );
 }

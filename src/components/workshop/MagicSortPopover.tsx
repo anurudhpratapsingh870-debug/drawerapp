@@ -92,9 +92,15 @@ export function MagicSortPopover({
 
   const handleCopyMarkdown = () => {
     const md = exportStickiesToMarkdown(validStickies, { title: 'Workshop Stickies' });
-    navigator.clipboard?.writeText(md).catch(() => {});
-    setCopiedMd(true);
-    window.setTimeout(() => setCopiedMd(false), 1800);
+    navigator.clipboard?.writeText(md).then(
+      () => {
+        setCopiedMd(true);
+        window.setTimeout(() => setCopiedMd(false), 1800);
+      },
+      (err) => {
+        console.warn('[MagicSortPopover] Clipboard write blocked:', err);
+      }
+    );
   };
 
   return (

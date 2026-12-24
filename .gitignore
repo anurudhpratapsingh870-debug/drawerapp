@@ -1,6 +1,11 @@
 node_modules/
 dist/
+dev-dist/
 .playwright-cli/
+.aistudio/
+.antigravity/
+artifacts/
+.velum-data/rooms/scene_diag_*
 .env
 .env.local
 .env.*

@@ -3,6 +3,13 @@ import { authorizedFetch } from '../../../services/clientAuth';
 import type { LinkAccessMode } from '../../../utils/eraserPhase1Core';
 import { playTactileSound } from '../../../utils/tactileSound';
 import { emitCalqueToast } from '../../ui/CalqueToast';
+import { ErrorState } from '../../ui/ErrorState';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@/src/components/ui';
 
 export interface SchemaShareModalProps {
   open: boolean;
@@ -38,21 +45,6 @@ export function SchemaShareModal({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  React.useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [open, onClose]);
-
-  if (!open) return null;
-
   const handleMintEmbed = async () => {
     setBusy(true);
     setError(null);
@@ -78,27 +70,25 @@ export function SchemaShareModal({
   };
 
   return (
-    <div
-      data-testid="schema-share-modal-backdrop"
-      onClick={onClose}
-      className="oc-command-overlay fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/45"
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
+    <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
+      <DialogContent
+        hideCloseButton
         aria-label="Share and Embed"
         data-testid="schema-share-modal"
-        onClick={(e) => e.stopPropagation()}
         style={{
-          width: 'min(460px, 100%)',
+          width: 'min(460px, calc(100vw - 24px))',
           boxShadow: 'var(--shadow-popover)',
         }}
-        className="oc-command-dialog oc-floating-paper !rounded-[20px] overflow-hidden text-[var(--text-primary)]"
+        className="schema-eraser-studio max-w-[460px] !rounded-[20px] p-0 overflow-hidden bg-[var(--bg-surface)] text-[var(--text-primary)] border-[var(--border-hairline)]"
       >
         <div className="px-5 py-4 border-b border-[var(--border-hairline)] flex items-center justify-between">
           <div>
-            <h2 className="text-[15px] font-semibold">Share &amp; Embed</h2>
-            <p className="text-[11.5px] text-[var(--text-muted)] truncate max-w-[320px]">{boardTitle}</p>
+            <DialogTitle className="text-[15px] font-semibold text-[var(--text-primary)]">
+              Share &amp; Embed
+            </DialogTitle>
+            <DialogDescription className="text-[11.5px] text-[var(--text-muted)] truncate max-w-[320px]">
+              {boardTitle}
+            </DialogDescription>
           </div>
           <button
             type="button"
@@ -109,12 +99,13 @@ export function SchemaShareModal({
           </button>
         </div>
 
-        <div className="p-5 space-y-4">
+        <div className="p-5 space-y-4 overflow-y-auto velum-thin-scroll">
           <div className="space-y-1.5">
-            <label className="text-[11.5px] font-medium text-[var(--text-variant)] block">
+            <label htmlFor="schema-share-link-access" className="text-[11.5px] font-medium text-[var(--text-variant)] block">
               Link access (6 canonical modes)
             </label>
             <select
+              id="schema-share-link-access"
               value={linkAccess}
               onChange={(e) => setLinkAccess(e.target.value as LinkAccessMode)}
               className="w-full h-9 px-3 rounded-[10px] bg-[var(--bg-subtle)] border border-[var(--border-default)] text-[12.5px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-blue)]"
@@ -134,6 +125,7 @@ export function SchemaShareModal({
             <div className="text-[12px] font-semibold">Signed Live Embed Token</div>
             <div className="grid grid-cols-2 gap-2">
               <select
+                aria-label="Embed theme"
                 value={embedTheme}
                 onChange={(e) => setEmbedTheme(e.target.value as 'light' | 'dark')}
                 className="h-8.5 px-2.5 rounded-[10px] bg-[var(--bg-subtle)] border border-[var(--border-default)] text-[12px]"
@@ -142,6 +134,7 @@ export function SchemaShareModal({
                 <option value="dark">Dark embed</option>
               </select>
               <select
+                aria-label="Embed expiration"
                 value={expiresIn}
                 onChange={(e) => setExpiresIn(e.target.value)}
                 className="h-8.5 px-2.5 rounded-[10px] bg-[var(--bg-subtle)] border border-[var(--border-default)] text-[12px]"
@@ -155,6 +148,7 @@ export function SchemaShareModal({
             <button
               type="button"
               disabled={busy}
+              aria-busy={busy}
               onClick={handleMintEmbed}
               className="t-raise oc-btn-push w-full h-8.5 rounded-full bg-[var(--bg-inverse)] text-[var(--text-on-inverse)] text-[12.5px] font-medium cursor-pointer disabled:opacity-50"
             >
@@ -166,28 +160,41 @@ export function SchemaShareModal({
             <div className="p-2.5 rounded-[12px] bg-[var(--bg-subtle)] border border-[var(--border-default)] flex items-center gap-2">
               <input
                 readOnly
+                aria-label="Signed embed URL"
                 value={embedUrl}
-                className="flex-1 bg-transparent font-mono text-[11px] text-[var(--text-primary)] focus:outline-none"
+                className="flex-1 min-w-0 bg-transparent font-mono text-[11px] text-[var(--text-primary)] focus:outline-none"
               />
               <button
                 type="button"
-                onClick={() => {
-                  navigator.clipboard?.writeText(embedUrl).catch(() => {});
-                  playTactileSound('copy');
-                  emitCalqueToast({ title: 'Embed URL copied', kind: 'success' });
-                  setStatusMsg('Copied embed URL.');
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard?.writeText(embedUrl);
+                    playTactileSound('copy');
+                    emitCalqueToast({ title: 'Embed URL copied', kind: 'success' });
+                    setStatusMsg('Copied embed URL.');
+                  } catch {
+                    emitCalqueToast({ title: 'Clipboard unavailable', description: 'Copy the URL manually from the input field.', kind: 'error' });
+                  }
                 }}
-                className="px-3 h-6.5 rounded-full border border-[var(--border-default)] bg-[var(--bg-surface)] text-[11px] font-medium cursor-pointer"
+                className="px-3 h-6.5 rounded-full border border-[var(--border-default)] bg-[var(--bg-surface)] text-[11px] font-medium cursor-pointer shrink-0"
               >
                 Copy
               </button>
             </div>
           )}
 
-          {error && <div className="text-[11.5px] text-[#EC2C40]">{error}</div>}
-          {statusMsg && !error && <div className="text-[11.5px] text-[var(--accent-green)]">{statusMsg}</div>}
+          {error && (
+            <ErrorState
+              compact
+              title="Could not generate embed link"
+              message={error}
+              onRetry={() => void handleMintEmbed()}
+              retrying={busy}
+            />
+          )}
+          {statusMsg && !error && <div role="status" className="text-[11.5px] text-[var(--accent-green)]">{statusMsg}</div>}
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

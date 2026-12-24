@@ -9,7 +9,18 @@ import {
 import { canvasAudio } from '../../utils/canvasAudioEngine';
 import { CalqueGlidingTabs } from '../ui/VelumPrimitives';
 import { playTactileSound } from '../../utils/tactileSound';
-import { emitCalqueToast } from '../ui/CalqueToast';
+import {
+  Button,
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  EmptyState,
+  emitCalqueToast,
+} from '../ui';
 
 interface WireframeCodeExportModalProps {
   compiled: CompiledReactComponent;
@@ -58,12 +69,16 @@ export function WireframeCodeExportModal({
   );
 
   const handleCopy = () => {
-    navigator.clipboard?.writeText(activeCompiled.code);
+    try {
+      void navigator.clipboard?.writeText(activeCompiled.code);
+    } catch {
+      // ignore
+    }
     setCopied(true);
     canvasAudio.play('pop');
     playTactileSound('copy');
     emitCalqueToast({ title: 'React + Tailwind component copied', tone: 'success' });
-    setTimeout(() => setCopied(false), 2000);
+    window.setTimeout(() => setCopied(false), 2000);
   };
 
   const handleDownload = () => {
@@ -80,29 +95,23 @@ export function WireframeCodeExportModal({
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      data-testid="wireframe-code-modal"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 oc-command-overlay"
-      onClick={onClose}
-    >
-      <div
-        className="w-full max-w-6xl rounded-[14px] oc-command-dialog oc-floating-paper p-6 shadow-2xl text-[#000000] dark:text-[#ffffff] space-y-4"
-        onClick={(e) => e.stopPropagation()}
+    <Dialog open onOpenChange={(next) => !next && onClose()}>
+      <DialogContent
+        size="xl"
+        data-testid="wireframe-code-modal"
+        className="max-w-6xl"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-[#e6e6e6] dark:border-[#2a2a2e]">
-          <div>
-            <h2 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#ffffff]">
+        <DialogHeader className="flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="min-w-0">
+            <DialogTitle className="font-display text-[17px]">
               React + Tailwind Code Export
-            </h2>
-            <p className="text-xs text-[#000000]/65 dark:text-white/65">
+            </DialogTitle>
+            <DialogDescription className="text-xs tabular-nums">
               Compiled from {activeCompiled.elementCount} wireframe element
               {activeCompiled.elementCount === 1 ? '' : 's'} · Deterministic live preview
-            </p>
+            </DialogDescription>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Responsive Preview Width Toggles */}
+          <div className="flex flex-wrap items-center gap-2 pr-4">
             <CalqueGlidingTabs<WireframePreviewWidthMode>
               ariaLabel="Preview viewport width"
               value={widthMode}
@@ -117,113 +126,104 @@ export function WireframeCodeExportModal({
               }))}
             />
 
-            {/* Preview Theme Toggle */}
-            <div
-              role="group"
-              aria-label="Preview theme"
-              className="inline-flex items-center p-0.5 rounded-[8px] bg-[#f4f4f5] dark:bg-[#1f1f23] border border-[#e4e4e7] dark:border-[#2a2a2e]"
-            >
-              {(['light', 'dark'] as const).map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  data-testid={`wireframe-theme-${t}`}
-                  onClick={() => setPreviewTheme(t)}
-                  className={`px-2.5 py-1 rounded-[6px] text-[11px] font-medium capitalize cursor-pointer transition-colors ${
-                    previewTheme === t
-                      ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                      : 'text-[#52525b] dark:text-[#a1a1aa] hover:text-[#000000] dark:hover:text-[#ffffff]'
-                  }`}
+            <CalqueGlidingTabs<'light' | 'dark'>
+              ariaLabel="Preview theme"
+              size="xs"
+              value={previewTheme}
+              onChange={(t) => setPreviewTheme(t)}
+              items={[
+                { id: 'light', label: 'Light', testId: 'wireframe-theme-light' },
+                { id: 'dark', label: 'Dark', testId: 'wireframe-theme-dark' },
+              ]}
+            />
+          </div>
+        </DialogHeader>
+
+        <DialogBody className="space-y-4">
+          {activeCompiled.elementCount === 0 ? (
+            <EmptyState
+              compact
+              title="No wireframe elements to export"
+              description="Draw frames, inputs, cards, or buttons on the canvas first to generate React + Tailwind TSX."
+              actionLabel="Back to canvas"
+              onAction={onClose}
+            />
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+              {/* Left: Generated React + Tailwind TSX */}
+              <div className="flex flex-col rounded-[10px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface-muted)] overflow-hidden">
+                <div className="flex items-center justify-between px-3.5 py-2 border-b border-[var(--velum-border)] text-[11px] font-mono text-[var(--velum-ink-muted)] bg-[var(--velum-surface-subtle)]">
+                  <span>{activeCompiled.componentName}.tsx</span>
+                  <span>React + Tailwind CSS</span>
+                </div>
+                <pre
+                  data-testid="compiled-code-block"
+                  className="flex-1 h-[54vh] min-h-[340px] overflow-auto velum-thin-scroll p-4 text-[var(--velum-ink)] font-mono text-xs leading-relaxed"
                 >
-                  {t}
-                </button>
-              ))}
-            </div>
+                  {activeCompiled.code}
+                </pre>
+              </div>
 
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close wireframe code modal"
-              className="w-7 h-7 rounded-[6px] bg-[#f7f7f5] dark:bg-[#1f1f23] flex items-center justify-center text-[#000000] dark:text-[#ffffff] hover:bg-[#e6e6e6] dark:hover:bg-[#2a2a2e] cursor-pointer"
-            >
-              ✕
-            </button>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
-          {/* Left: Generated React + Tailwind TSX */}
-          <div className="flex flex-col rounded-[10px] border border-[#2a2a2e] bg-[#0a0a0b] overflow-hidden">
-            <div className="flex items-center justify-between px-3.5 py-2 border-b border-[#242429] text-[11px] font-mono text-[#a1a1aa]">
-              <span>{activeCompiled.componentName}.tsx</span>
-              <span>React + Tailwind CSS</span>
+              {/* Right: CSP-Safe Offline Deterministic Live Preview */}
+              <div className="flex flex-col rounded-[10px] border border-[var(--velum-border-strong)] bg-[var(--velum-canvas-bg)] overflow-hidden">
+                <div className="flex items-center justify-between px-3.5 py-2 border-b border-[var(--velum-border)] text-[11px] text-[var(--velum-ink-muted)] bg-[var(--velum-surface-subtle)]">
+                  <span className="font-semibold text-[var(--velum-ink)]">
+                    Live Interactive Preview
+                  </span>
+                  <span className="font-mono-tabular tabular-nums">
+                    {WIDTH_PRESETS.find((w) => w.id === widthMode)?.px} · {previewTheme}
+                  </span>
+                </div>
+                <div className="flex-1 h-[54vh] min-h-[340px] overflow-auto velum-thin-scroll p-3 flex justify-center items-start">
+                  <iframe
+                    data-testid="wireframe-live-preview-iframe"
+                    title="Wireframe React Tailwind Live Preview"
+                    srcDoc={previewSrcDoc}
+                    sandbox="allow-scripts"
+                    style={{
+                      width:
+                        widthMode === 'mobile'
+                          ? '390px'
+                          : widthMode === 'tablet'
+                          ? '768px'
+                          : '100%',
+                      maxWidth: '100%',
+                    }}
+                    className="h-full min-h-[310px] rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] shadow-[var(--shadow-l1)] transition-all duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]"
+                  />
+                </div>
+              </div>
             </div>
-            <pre
-              data-testid="compiled-code-block"
-              className="flex-1 h-[54vh] min-h-[340px] overflow-auto p-4 text-[#f5f5f7] font-mono text-xs leading-relaxed"
-            >
-              {activeCompiled.code}
-            </pre>
-          </div>
+          )}
+        </DialogBody>
 
-          {/* Right: CSP-Safe Offline Deterministic Live Preview */}
-          <div className="flex flex-col rounded-[10px] border border-[#e4e4e7] dark:border-[#2a2a2e] bg-[#f4f4f5] dark:bg-[#0b0d12] overflow-hidden">
-            <div className="flex items-center justify-between px-3.5 py-2 border-b border-[#e4e4e7] dark:border-[#2a2a2e] text-[11px] text-[#52525b] dark:text-[#a1a1aa]">
-              <span className="font-semibold text-[#18181b] dark:text-[#f4f4f5]">
-                Live Interactive Preview
-              </span>
-              <span className="font-mono">
-                {WIDTH_PRESETS.find((w) => w.id === widthMode)?.px} · {previewTheme}
-              </span>
-            </div>
-            <div className="flex-1 h-[54vh] min-h-[340px] overflow-auto p-3 flex justify-center items-start">
-              <iframe
-                data-testid="wireframe-live-preview-iframe"
-                title="Wireframe React Tailwind Live Preview"
-                srcDoc={previewSrcDoc}
-                sandbox="allow-scripts"
-                style={{
-                  width:
-                    widthMode === 'mobile'
-                      ? '390px'
-                      : widthMode === 'tablet'
-                      ? '768px'
-                      : '100%',
-                  maxWidth: '100%',
-                }}
-                className="h-full min-h-[310px] rounded-[6px] border border-[#e4e4e7] dark:border-[#2a2a2e] bg-white shadow-sm transition-all duration-200"
-              />
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center justify-between pt-2">
-          <span className="text-[11px] text-[#000000]/65 dark:text-white/65">
+        <DialogFooter className="justify-between">
+          <span className="text-[11.5px] text-[var(--velum-ink-muted)]">
             Component:{' '}
-            <code className="font-bold text-[#000000] dark:text-[#ffffff]">
+            <code className="font-mono font-semibold text-[var(--velum-ink)]">
               {activeCompiled.componentName}.tsx
             </code>
           </span>
           <div className="flex gap-2">
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
               data-testid="download-wireframe-code-btn"
               onClick={handleDownload}
-              className="h-8 px-3.5 rounded-[6px] border border-[#000000] dark:border-[#ffffff]/35 text-xs font-semibold hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] cursor-pointer transition-colors"
             >
               Download .tsx
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
               data-testid="copy-wireframe-code-btn"
               onClick={handleCopy}
-              className="h-8 px-4 rounded-[6px] bg-[#000000] hover:bg-[#1a1a1a] dark:bg-[#ffffff] dark:hover:bg-[#e6e6e6] text-[#ffffff] dark:text-[#000000] text-xs font-semibold cursor-pointer transition-all active:scale-[0.97]"
             >
               {copied ? 'Copied to Clipboard!' : 'Copy Code'}
-            </button>
+            </Button>
           </div>
-        </div>
-      </div>
-    </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

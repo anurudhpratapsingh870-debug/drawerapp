@@ -14,6 +14,7 @@ import {
   IconFlowGraph,
   IconShield,
 } from '../icons/VelumIcons';
+import { EmptyState } from '../ui/EmptyState';
 
 interface ArchitectReviewsViewProps {
   elements: ExcalidrawElement[];
@@ -231,7 +232,19 @@ export function ArchitectReviewsView({
           </div>
 
           <div className="space-y-2.5">
-            {filteredRules.map((rule) => {
+            {filteredRules.length === 0 ? (
+              <EmptyState
+                compact
+                title={ruleFilter === 'open' ? 'All governance checks passing' : 'No rules in this view'}
+                description={
+                  ruleFilter === 'open'
+                    ? 'Every automated architecture check passed with zero open warnings or failures.'
+                    : 'Switch back to All rules to inspect the complete governance checklist.'
+                }
+                actionLabel="Show All Rules"
+                onAction={() => setRuleFilter('all')}
+              />
+            ) : filteredRules.map((rule) => {
               const badge = ruleStatusLabel(rule.status);
               return (
                 <div
@@ -315,24 +328,28 @@ export function ArchitectReviewsView({
               </span>
             </div>
 
-            <label className="block space-y-1">
+            <label htmlFor="architect-reviewer-name" className="block space-y-1">
               <span className="text-[11px] font-medium text-[var(--velum-ink-secondary)]">
                 Reviewer
               </span>
               <input
+                id="architect-reviewer-name"
                 type="text"
+                aria-label="Reviewer name"
                 value={reviewerName}
                 onChange={(e) => setReviewerName(e.target.value)}
                 className="w-full h-8 px-2.5 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[12px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
               />
             </label>
 
-            <label className="block space-y-1">
+            <label htmlFor="architect-review-notes" className="block space-y-1">
               <span className="text-[11px] font-medium text-[var(--velum-ink-secondary)]">
                 Review Notes &amp; Conditions
               </span>
               <textarea
+                id="architect-review-notes"
                 rows={4}
+                aria-label="Review notes and conditions"
                 value={notesDraft}
                 onChange={(e) => setNotesDraft(e.target.value)}
                 placeholder="Document threat-model notes, capacity targets, or required changes..."

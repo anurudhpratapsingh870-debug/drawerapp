@@ -141,7 +141,9 @@ export const TalktrackModal: React.FC<TalktrackModalProps> = ({
           if (activeTrack.audioDataUrl && audioPlayerRef.current) {
             audioPlayerRef.current.currentTime = startSec;
             audioPlayerRef.current.playbackRate = playbackRate;
-            void audioPlayerRef.current.play().catch(() => {});
+            void audioPlayerRef.current.play().catch((err) => {
+        console.warn('[TalktrackModal] Audio playback blocked:', err);
+      });
           }
           setIsPlaying(true);
         }
@@ -311,7 +313,9 @@ export const TalktrackModal: React.FC<TalktrackModalProps> = ({
     if (activeTrack.audioDataUrl && audioPlayerRef.current) {
       audioPlayerRef.current.currentTime = startSec;
       audioPlayerRef.current.playbackRate = playbackRate;
-      void audioPlayerRef.current.play().catch(() => {});
+      void audioPlayerRef.current.play().catch((err) => {
+        console.warn('[TalktrackModal] Audio playback blocked:', err);
+      });
     }
     setIsPlaying(true);
   };

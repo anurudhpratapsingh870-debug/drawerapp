@@ -175,10 +175,13 @@ export function resolveRouteFromLocation(
     Boolean(params.get('share')) ||
     params.get('autostart') === '1'
   ) {
+    const firstSeg = cleanPath.replace(/^\/+/, '').split('/')[0] || '';
+    const pathSubApp = normalizeAppAlias(firstSeg);
+    const resolvedSubApp = validAppParam || pathSubApp;
     return withEditorMeta({
       view: 'editor',
-      workspaceLens: validAppParam || 'all',
-      subApp: validAppParam,
+      workspaceLens: resolvedSubApp || 'all',
+      subApp: resolvedSubApp,
     });
   }
 

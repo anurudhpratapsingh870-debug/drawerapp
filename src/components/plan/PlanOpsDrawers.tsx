@@ -10,7 +10,6 @@ import {
   Inbox,
   Plus,
   Send,
-  Sparkles,
   Tag,
   Trash2,
   X,
@@ -338,7 +337,7 @@ export const PlanTriageDrawer: React.FC<PlanTriageDrawerProps> = ({
                       <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-3 space-y-2 text-xs">
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-semibold text-[var(--velum-ink)] inline-flex items-center gap-1">
-                            <Sparkles className="w-3.5 h-3.5 text-[var(--velum-accent-brand)]" /> Gemini Triage Recommendation
+                            <Zap className="w-3.5 h-3.5 text-[var(--velum-accent-brand)]" aria-hidden="true" /> Gemini Triage Recommendation
                           </span>
                           <button
                             type="button"
@@ -383,7 +382,7 @@ export const PlanTriageDrawer: React.FC<PlanTriageDrawerProps> = ({
                           onClick={() => handleRequestAiTriage(item)}
                           className="calque-btn-secondary h-7 disabled:opacity-50"
                         >
-                          <Sparkles className="w-3.5 h-3.5" />
+                          <Zap className="w-3.5 h-3.5" aria-hidden="true" />
                           {isAiLoading ? 'Analyzing…' : 'AI Suggest'}
                         </button>
                       </div>

@@ -1,6 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { authorizedFetch } from '../../../services/clientAuth';
 import type { AiPresetRecord } from '../../../utils/eraserAiPlatformEngine';
+import { EmptyState } from '../../ui/EmptyState';
+import { ErrorState } from '../../ui/ErrorState';
+import { Skeleton } from '../../ui/Skeleton';
+import { emitCalqueToast } from '../../ui/CalqueToast';
 
 export interface SchemaPresetsDrawerProps {
   open: boolean;
@@ -16,19 +20,44 @@ export function SchemaPresetsDrawer({ open, onClose }: SchemaPresetsDrawerProps)
   const [presets, setPresets] = useState<AiPresetRecord[]>([]);
   const [newRule, setNewRule] = useState('');
   const [newPresetName, setNewPresetName] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const load = async () => {
-    const res = await authorizedFetch('/api/presets').catch(() => null);
-    if (res?.ok) {
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await authorizedFetch('/api/presets');
+      if (!res.ok) {
+        setError(`Failed to load presets (${res.status})`);
+        return;
+      }
       const j = await res.json();
       setPresets(Array.isArray(j.presets) ? j.presets : []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to reach presets endpoint.');
+    } finally {
+      setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     if (open) void load();
-  }, [open]);
+  }, [open, load]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -37,8 +66,9 @@ export function SchemaPresetsDrawer({ open, onClose }: SchemaPresetsDrawerProps)
   const handleCreatePreset = async () => {
     if (!newPresetName.trim()) return;
     setBusy(true);
+    setError(null);
     try {
-      await authorizedFetch('/api/presets', {
+      const res = await authorizedFetch('/api/presets', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -47,9 +77,13 @@ export function SchemaPresetsDrawer({ open, onClose }: SchemaPresetsDrawerProps)
           isDefault: presets.length === 0,
         }),
       });
+      if (!res.ok) throw new Error(`Create preset failed (${res.status})`);
       setNewPresetName('');
       setNewRule('');
+      emitCalqueToast({ title: 'Preset created', kind: 'success' });
       await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not create preset.');
     } finally {
       setBusy(false);
     }
@@ -58,28 +92,31 @@ export function SchemaPresetsDrawer({ open, onClose }: SchemaPresetsDrawerProps)
   const handleAddRule = async () => {
     if (!newRule.trim()) return;
     setBusy(true);
+    setError(null);
     try {
-      if (!activePreset) {
-        await authorizedFetch('/api/presets', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            name: 'Default Engineering Preset',
-            isDefault: true,
-            rules: [{ statement: newRule.trim() }],
-          }),
-        });
-      } else {
-        await authorizedFetch(`/api/presets/${activePreset.id}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            rules: [...activePreset.rules, { statement: newRule.trim() }],
-          }),
-        });
-      }
+      const res = !activePreset
+        ? await authorizedFetch('/api/presets', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              name: 'Default Engineering Preset',
+              isDefault: true,
+              rules: [{ statement: newRule.trim() }],
+            }),
+          })
+        : await authorizedFetch(`/api/presets/${activePreset.id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              rules: [...activePreset.rules, { statement: newRule.trim() }],
+            }),
+          });
+      if (!res.ok) throw new Error(`Save rule failed (${res.status})`);
       setNewRule('');
+      emitCalqueToast({ title: 'Added preset rule', kind: 'success' });
       await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save rule.');
     } finally {
       setBusy(false);
     }
@@ -87,14 +124,23 @@ export function SchemaPresetsDrawer({ open, onClose }: SchemaPresetsDrawerProps)
 
   const handleRemoveRule = async (ruleId: string) => {
     if (!activePreset) return;
-    await authorizedFetch(`/api/presets/${activePreset.id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        rules: activePreset.rules.filter((r) => r.id !== ruleId),
-      }),
-    });
-    await load();
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await authorizedFetch(`/api/presets/${activePreset.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          rules: activePreset.rules.filter((r) => r.id !== ruleId),
+        }),
+      });
+      if (!res.ok) throw new Error(`Remove rule failed (${res.status})`);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not remove rule.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -140,31 +186,52 @@ export function SchemaPresetsDrawer({ open, onClose }: SchemaPresetsDrawerProps)
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 space-y-3 velum-thin-scroll">
-        {tab === 'rules' && (
+        {error && (
+          <ErrorState
+            compact
+            title="Could not sync presets"
+            message={error}
+            onRetry={() => void load()}
+            retrying={loading}
+          />
+        )}
+        {loading && presets.length === 0 ? (
+          <div className="space-y-2.5" aria-busy="true">
+            <Skeleton className="h-9 w-full rounded-[10px]" />
+            <Skeleton className="h-14 w-full rounded-[14px]" />
+            <Skeleton className="h-14 w-full rounded-[14px]" />
+          </div>
+        ) : tab === 'rules' && (
           <>
             <div className="flex gap-1.5">
               <input
                 type="text"
+                aria-label="New preset rule"
                 value={newRule}
                 onChange={(e) => setNewRule(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && void handleAddRule()}
                 placeholder="Add single-statement rule..."
-                className="flex-1 h-8 px-3 rounded-[10px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[12px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)]"
+                className="flex-1 min-w-0 h-8 px-3 rounded-[10px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[12px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)]"
               />
               <button
                 type="button"
                 disabled={busy}
+                aria-busy={busy}
                 onClick={handleAddRule}
-                className="h-8 px-3.5 rounded-full bg-[var(--bg-inverse)] text-[var(--text-on-inverse)] text-[11.5px] font-medium cursor-pointer hover:opacity-90 transition-opacity"
+                className="h-8 px-3.5 rounded-full bg-[var(--bg-inverse)] text-[var(--text-on-inverse)] text-[11.5px] font-medium cursor-pointer hover:opacity-90 transition-opacity disabled:opacity-50"
               >
                 Add
               </button>
             </div>
 
             {(!activePreset || activePreset.rules.length === 0) ? (
-              <div className="text-[12px] text-[var(--velum-ink-muted)] py-6 text-center">
-                No preset rules yet. Example: &ldquo;All edges must specify TLS or gRPC.&rdquo;
-              </div>
+              <EmptyState
+                compact
+                title="No preset rules yet"
+                description="Enforce architecture conventions like 'All edges must specify TLS or gRPC.'"
+                actionLabel="Add Starter Rule"
+                onAction={() => setNewRule('All edges must specify TLS or gRPC')}
+              />
             ) : (
               <div className="space-y-2">
                 {activePreset.rules.map((r) => (
@@ -190,6 +257,7 @@ export function SchemaPresetsDrawer({ open, onClose }: SchemaPresetsDrawerProps)
               <div className="flex gap-1.5">
                 <input
                   type="text"
+                  aria-label="New preset name"
                   value={newPresetName}
                   onChange={(e) => setNewPresetName(e.target.value)}
                   placeholder="Preset name..."
@@ -218,7 +286,13 @@ export function SchemaPresetsDrawer({ open, onClose }: SchemaPresetsDrawerProps)
                 </div>
               ))
             ) : (
-              <div className="py-8 text-center">No template files linked to this preset yet.</div>
+              <EmptyState
+                compact
+                title="No templates linked yet"
+                description="No template files are linked to this preset yet. Switch to Rules to configure defaults."
+                actionLabel="Manage Rules"
+                onAction={() => setTab('rules')}
+              />
             )}
           </div>
         )}
@@ -233,7 +307,13 @@ export function SchemaPresetsDrawer({ open, onClose }: SchemaPresetsDrawerProps)
                 </div>
               ))
             ) : (
-              <div className="py-8 text-center">No reference architecture files linked yet.</div>
+              <EmptyState
+                compact
+                title="No references linked yet"
+                description="No reference architecture files are linked to this preset yet."
+                actionLabel="Manage Rules"
+                onAction={() => setTab('rules')}
+              />
             )}
           </div>
         )}

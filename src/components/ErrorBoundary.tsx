@@ -1,6 +1,6 @@
 import React from 'react';
+import { Button, ErrorState } from '@/src/components/ui';
 import { VelumBrandMark } from './icons/VelumIcons';
-import { VelumButton } from './ui/VelumPrimitives';
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -27,34 +27,51 @@ export class ErrorBoundary extends React.Component<
     console.error('Calque Studio ErrorBoundary caught:', error);
   }
 
+  private handleTryAgain = () => {
+    this.setState({ hasError: false, errorMessage: '' });
+  };
+
+  private handleReloadApp = () => {
+    this.setState({ hasError: false, errorMessage: '' });
+    window.location.reload();
+  };
+
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen flex items-center justify-center bg-[var(--velum-bg)] p-6">
-          <div className="max-w-md w-full bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] rounded-[16px] p-7 shadow-[var(--velum-shadow-lg)] text-center space-y-4">
-            <div className="flex justify-center">
-              <VelumBrandMark size={36} />
+        <main
+          data-testid="calque-error-boundary"
+          className="min-h-screen w-full flex items-center justify-center bg-[var(--velum-bg)] text-[var(--velum-ink)] p-4 sm:p-6 overflow-x-hidden"
+        >
+          <div className="max-w-lg w-full min-w-0 space-y-4">
+            <div className="flex items-center gap-2.5 px-1">
+              <VelumBrandMark size={24} />
+              <span className="font-display text-[15px] font-semibold tracking-[-0.015em] text-[var(--velum-ink)]">
+                Calque Studio
+              </span>
             </div>
-            <div className="font-display text-lg font-bold text-[var(--velum-ink)]">
-              Studio canvas hit an unexpected state
-            </div>
-            <p className="text-xs text-[var(--velum-ink-secondary)] break-words leading-relaxed">
-              {this.state.errorMessage.slice(0, 260)}
-            </p>
-            <div className="pt-1">
-              <VelumButton
-                variant="primary"
-                size="md"
-                onClick={() => {
-                  this.setState({ hasError: false, errorMessage: '' });
-                  window.location.reload();
-                }}
-              >
-                Reload Calque Studio
-              </VelumButton>
-            </div>
+
+            <ErrorState
+              testId="error-boundary-fallback"
+              title="Studio canvas hit an unexpected state"
+              message={
+                this.state.errorMessage.slice(0, 260) ||
+                'Your local vault changes are preserved. Try recovering this view or reload the app.'
+              }
+              retryLabel="Try again"
+              onRetry={this.handleTryAgain}
+              secondarySlot={
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={this.handleReloadApp}
+                >
+                  Reload app
+                </Button>
+              }
+            />
           </div>
-        </div>
+        </main>
       );
     }
     return this.props.children;

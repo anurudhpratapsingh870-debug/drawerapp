@@ -64,6 +64,15 @@ import { StudioSegmentedControl } from '../ui/StudioSegmentedControl';
 import { StudioSyncIndicator } from '../ui/StudioSyncIndicator';
 import { LinkedSuiteSwitcher } from '../ui/LinkedSuiteSwitcher';
 import { StudioTopBar } from '../ui/StudioTopBar';
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/src/components/ui';
 import { DeckSlideStage } from './DeckSlideStage';
 import { DeckInspectorPanel } from './DeckInspectorPanel';
 import { DeckPresenterModal } from './DeckPresenterModal';
@@ -78,6 +87,8 @@ import { DeckAiCommandBar } from './DeckAiCommandBar';
 import { StudioBrandGraphButton } from '../studio/StudioBrandGraphButton';
 import { authorizedFetch } from '../../services/clientAuth';
 import { CalqueAiDots, CalqueAiOrb } from '../ui/VelumPrimitives';
+import { EmptyState } from '../ui/EmptyState';
+import { ErrorState } from '../ui/ErrorState';
 
 export interface DeckStudioAppProps {
   scene: SceneDocument;
@@ -753,7 +764,8 @@ export function DeckStudioApp({
             <button
               type="button"
               onClick={onBackToWorkspace}
-              className="calque-btn-secondary !px-2.5"
+              aria-label="Back to Workspace"
+              className="calque-btn-secondary !px-2.5 shrink-0"
             >
               <IconArrowLeft size={14} />
               <span className="hidden md:inline">Workspace</span>
@@ -771,11 +783,12 @@ export function DeckStudioApp({
                   type="button"
                   onClick={() => setBoardMenuOpen((v) => !v)}
                   aria-expanded={boardMenuOpen}
-                  className="h-7 px-2 rounded-[7px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface-hover)] border border-[var(--velum-border)] flex items-center gap-1.5 text-[11.5px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  aria-label="Switch Calque Deck"
+                  className="h-7 px-2 rounded-[7px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface-hover)] border border-[var(--velum-border)] flex items-center gap-1.5 text-[11.5px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors min-w-0"
                 >
                   <VelumStudioEmblem size={14} app="deck" />
-                  <span className="font-mono text-[11px] uppercase tracking-[0.06em]">Deck</span>
-                  <IconChevronDown size={12} className="opacity-60" />
+                  <span className="hidden sm:inline font-mono text-[11px] uppercase tracking-[0.06em] truncate">Deck</span>
+                  <IconChevronDown size={12} className="opacity-60 shrink-0" />
                 </button>
               }
             >
@@ -860,7 +873,7 @@ export function DeckStudioApp({
               }}
               aria-label="Deck title"
               title={titleDraft}
-              className="hidden sm:block w-24 xl:w-32 2xl:w-52 min-w-0 h-7 px-2 rounded-[7px] bg-transparent hover:bg-[var(--velum-surface-muted)] focus:bg-[var(--velum-surface-muted)] text-[13px] font-semibold border border-transparent focus:border-[var(--velum-accent-brand)] focus:outline-none transition-colors truncate"
+              className="hidden sm:block w-36 lg:w-44 xl:w-48 2xl:w-60 min-w-[120px] h-7 px-2 rounded-[7px] bg-transparent hover:bg-[var(--velum-surface-muted)] focus:bg-[var(--velum-surface-muted)] text-[13px] font-semibold border border-transparent focus:border-[var(--velum-accent-brand)] focus:outline-none transition-colors truncate"
             />
           </>
         }
@@ -907,19 +920,23 @@ export function DeckStudioApp({
               localSaveStatus={localSaveStatus}
               cloudSyncStatus={cloudSyncStatus}
             />
-            <StudioBrandGraphButton
-              allScenes={allScenes}
-              currentStudio="deck"
-              onJumpToScene={onSwitchScene}
-              compact
-            />
-            <LinkedSuiteSwitcher scene={scene} allScenes={allScenes} onSwitchScene={onSwitchScene} />
+            <div className="hidden sm:inline-flex">
+              <StudioBrandGraphButton
+                allScenes={allScenes}
+                currentStudio="deck"
+                onJumpToScene={onSwitchScene}
+                compact
+              />
+            </div>
+            <div className="hidden sm:inline-flex">
+              <LinkedSuiteSwitcher scene={scene} allScenes={allScenes} onSwitchScene={onSwitchScene} />
+            </div>
 
             <button
               type="button"
               data-testid="deck-slash-open-btn"
               onClick={() => setSlashModalOpen(true)}
-              className="hidden sm:inline-flex calque-btn-secondary font-mono !text-[11px] !px-2"
+              className="hidden 2xl:inline-flex calque-btn-secondary font-mono !text-[11px] !px-2"
               title="Quick insert slide (/)"
             >
               / Insert
@@ -952,35 +969,29 @@ export function DeckStudioApp({
               onClick={() => setExportModalOpen(true)}
               data-testid="deck-export-open-btn"
               aria-label="Export PPTX, HTML, PDF or Markdown"
-              className="calque-btn-secondary !px-2.5"
+              className="hidden sm:inline-flex calque-btn-secondary !px-2.5"
             >
               <IconDownload size={12} />
-              <span className="hidden lg:inline">Export</span>
+              <span className="hidden 2xl:inline">Export</span>
             </button>
 
             <button
               type="button"
               data-testid="deck-present-btn"
+              aria-label="Present"
               onClick={() => setPresenterOpen(true)}
-              className="calque-btn-primary"
+              className="calque-btn-primary !px-2.5 sm:!px-3.5"
             >
               <IconPlay size={11} />
-              <span>Present</span>
+              <span className="hidden sm:inline">Present</span>
             </button>
 
-            <StudioPopover
-              open={moreMenuOpen}
-              onOpenChange={setMoreMenuOpen}
-              align="right"
-              widthClass="w-52 p-1.5"
-              testId="deck-more-menu"
-              ariaLabel="Deck Tools"
-              trigger={
+            <DropdownMenu open={moreMenuOpen} onOpenChange={setMoreMenuOpen}>
+              <DropdownMenuTrigger asChild>
                 <button
                   type="button"
                   data-testid="deck-more-menu-btn"
-                  aria-expanded={moreMenuOpen}
-                  onClick={() => setMoreMenuOpen((v) => !v)}
+                  aria-label="Deck Tools"
                   className={`calque-btn-secondary !px-2 ${
                     isRecording ? '!border-[var(--velum-danger)] !text-[var(--velum-danger)]' : ''
                   }`}
@@ -988,28 +999,40 @@ export function DeckStudioApp({
                   <span>{isRecording ? `Rec ${formatClock(recordSeconds)}` : 'More'}</span>
                   <IconChevronDown size={11} className="opacity-60" />
                 </button>
-              }
-            >
-              <div role="menu" className="text-[12px] space-y-0.5">
-                <button
-                  type="button"
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="end"
+                data-testid="deck-more-menu"
+                aria-label="Deck Tools"
+                className="w-52 p-1.5 text-[12px] space-y-0.5"
+              >
+                <DropdownMenuItem
+                  data-testid="deck-more-export-btn"
+                  onSelect={() => {
+                    setMoreMenuOpen(false);
+                    setExportModalOpen(true);
+                  }}
+                  className="px-2.5 py-2 text-[12px]"
+                >
+                  Export Deck
+                </DropdownMenuItem>
+                <DropdownMenuItem
                   data-testid="deck-brand-open-btn"
-                  onClick={() => {
+                  onSelect={() => {
                     setMoreMenuOpen(false);
                     setBrandModalOpen(true);
                   }}
-                  className="w-full text-left px-2.5 py-2 rounded-[7px] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
+                  className="px-2.5 py-2 text-[12px]"
                 >
                   Brand Kit · Masters
-                </button>
-                <button
-                  type="button"
+                </DropdownMenuItem>
+                <DropdownMenuItem
                   data-testid="deck-audit-open-btn"
-                  onClick={() => {
+                  onSelect={() => {
                     setMoreMenuOpen(false);
                     setAuditModalOpen(true);
                   }}
-                  className="w-full text-left px-2.5 py-2 rounded-[7px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between cursor-pointer transition-colors"
+                  className="justify-between px-2.5 py-2 text-[12px]"
                 >
                   <span>Readability Audit</span>
                   {readabilityIssues.length > 0 && (
@@ -1017,24 +1040,23 @@ export function DeckStudioApp({
                       ({readabilityIssues.length})
                     </span>
                   )}
-                </button>
-                <button
-                  type="button"
+                </DropdownMenuItem>
+                <DropdownMenuItem
                   data-testid="deck-record-btn"
-                  onClick={() => {
+                  onSelect={() => {
                     setMoreMenuOpen(false);
                     handleToggleWalkthroughRecord();
                   }}
-                  className={`w-full text-left px-2.5 py-2 rounded-[7px] cursor-pointer transition-colors ${
+                  className={`px-2.5 py-2 text-[12px] ${
                     isRecording
-                      ? 'bg-[var(--velum-danger)] text-white font-semibold'
-                      : 'hover:bg-[var(--velum-surface-muted)]'
+                      ? 'bg-[var(--velum-danger)] text-white font-semibold focus:bg-[var(--velum-danger)] focus:text-white'
+                      : ''
                   }`}
                 >
                   {isRecording ? `Stop Recording (${formatClock(recordSeconds)})` : 'Record Walkthrough'}
-                </button>
-              </div>
-            </StudioPopover>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
 
             <button
               type="button"
@@ -1129,6 +1151,14 @@ export function DeckStudioApp({
                 </div>
               </div>
 
+              {filteredGridSlides.length === 0 ? (
+                <EmptyState
+                  title="No slides match this status filter"
+                  description="Reset the workflow status filter or add a new slide to this deck."
+                  actionLabel="Show All Slides"
+                  onAction={() => setGridStatusFilter('all')}
+                />
+              ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
                 {filteredGridSlides.map((slide) => {
                   const idx = deckState.slides.findIndex((s) => s.id === slide.id);
@@ -1186,13 +1216,13 @@ export function DeckStudioApp({
                       <div
                         className={`aspect-[16/9] rounded-[8px] border p-3.5 flex flex-col justify-between overflow-hidden ${
                           slide.surface === 'ink'
-                            ? 'bg-[#0a0a0b] text-[#ffffff] border-[#2a2a2e]'
+                            ? 'bg-[var(--velum-ink)] text-[var(--velum-surface)] border-[var(--velum-border-strong)]'
                             : slide.surface === 'cream'
-                            ? 'bg-[#f7f7f5] text-[#000000] border-[#e6e6e6]'
-                            : 'bg-[#ffffff] text-[#000000] border-[#e6e6e6]'
+                            ? 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] border-[var(--velum-border)]'
+                            : 'bg-[var(--velum-surface)] text-[var(--velum-ink)] border-[var(--velum-border)]'
                         }`}
                       >
-                        <div className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-60 flex justify-between">
+                        <div className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-60 flex justify-between tabular-nums">
                           <span className="truncate">{slide.layout}</span>
                           <span>#{idx + 1}</span>
                         </div>
@@ -1214,11 +1244,11 @@ export function DeckStudioApp({
                         className="flex items-center justify-between gap-2 text-[11px]"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <span className={`font-mono capitalize ${statusColor}`}>
+                        <span className={`font-mono capitalize ${statusColor} min-w-0 truncate`}>
                           {slide.status || 'draft'} · {slide.owner || 'Team'}
                           {slide.hidden ? ' · Hidden' : ''}
                         </span>
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center gap-1 shrink-0">
                           <button
                             type="button"
                             disabled={idx === 0}
@@ -1254,6 +1284,7 @@ export function DeckStudioApp({
                   );
                 })}
               </div>
+              )}
             </div>
           </div>
         ) : (
@@ -1436,10 +1467,10 @@ export function DeckStudioApp({
                         <div
                           className={`rounded-[7px] border px-2.5 py-2 text-[11px] font-semibold leading-[1.3] overflow-hidden ${
                             slide.surface === 'ink'
-                              ? 'bg-[#0c0d10] text-[#ffffff] border-[#27272a]'
+                              ? 'bg-[var(--velum-ink)] text-[var(--velum-surface)] border-[var(--velum-border-strong)]'
                               : slide.surface === 'cream'
-                              ? 'bg-[#f6f7f9] text-[#101828] border-[var(--velum-border)]'
-                              : 'bg-[#ffffff] text-[#101828] border-[var(--velum-border)]'
+                              ? 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] border-[var(--velum-border)]'
+                              : 'bg-[var(--velum-surface)] text-[var(--velum-ink)] border-[var(--velum-border)]'
                           }`}
                         >
                           <div className="line-clamp-2 overflow-hidden">{slide.title}</div>
@@ -1751,37 +1782,39 @@ export function DeckStudioApp({
       )}
 
       {/* INSERT LIVE CALQUE PORTAL MODAL */}
-      {portalModalOpen && (
-        <div
-          className="fixed inset-0 z-50 oc-command-overlay flex items-center justify-center p-4"
-          onClick={() => setPortalModalOpen(false)}
+      <Dialog open={portalModalOpen} onOpenChange={setPortalModalOpen}>
+        <DialogContent
+          hideCloseButton
+          size="md"
+          aria-labelledby="deck-portal-modal-title"
+          data-testid="deck-portal-modal"
+          className="max-w-lg rounded-[10px] p-0 oc-floating-paper"
         >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="deck-portal-modal-title"
-            data-testid="deck-portal-modal"
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg rounded-[10px] oc-command-dialog oc-floating-paper text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden"
-          >
-            <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between">
-              <h2 id="deck-portal-modal-title" className="text-[14px] font-semibold">
-                Insert Live Calque Portal
-              </h2>
-              <button
-                type="button"
-                onClick={() => setPortalModalOpen(false)}
-                aria-label="Close portal picker"
-                className="calque-icon-btn"
-              >
-                <IconClose size={14} />
-              </button>
-            </div>
-            <div className="p-5 space-y-2.5 max-h-[60vh] overflow-y-auto velum-thin-scroll text-[13px]">
+          <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between shrink-0">
+            <DialogTitle id="deck-portal-modal-title" className="text-[14px] font-semibold">
+              Insert Live Calque Portal
+            </DialogTitle>
+            <button
+              type="button"
+              onClick={() => setPortalModalOpen(false)}
+              aria-label="Close portal picker"
+              className="calque-icon-btn"
+            >
+              <IconClose size={14} />
+            </button>
+          </div>
+          <div className="p-5 space-y-2.5 max-h-[60vh] overflow-y-auto velum-thin-scroll text-[13px]">
               {portalBoards.length === 0 ? (
-                <p className="text-[var(--velum-ink-muted)]">
-                  Create a Trace, Huddle, Schema, Plan, Frame, Flow, or Atlas board first to embed it live.
-                </p>
+                <EmptyState
+                  compact
+                  title="No workspace boards to embed yet"
+                  description="Create a Trace, Huddle, Schema, Plan, Frame, Flow, or Atlas board first to embed a live interactive portal."
+                  actionLabel="Back to Workspace"
+                  onAction={() => {
+                    setPortalModalOpen(false);
+                    onBackToWorkspace();
+                  }}
+                />
               ) : (
                 portalBoards.map((board) => {
                   const appName = SUB_APP_DEFINITIONS[resolveSceneSubApp(board)].name;
@@ -1817,41 +1850,35 @@ export function DeckStudioApp({
                 })
               )}
             </div>
-          </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
 
       {/* AI STORYTELLER MODAL */}
-      {aiModalOpen && (
-        <div
-          className="fixed inset-0 z-50 oc-command-overlay flex items-center justify-center p-4"
-          onClick={() => setAiModalOpen(false)}
+      <Dialog open={aiModalOpen} onOpenChange={setAiModalOpen}>
+        <DialogContent
+          hideCloseButton
+          size="md"
+          aria-labelledby="deck-ai-title"
+          data-testid="deck-ai-modal"
+          className="max-w-lg rounded-[10px] p-0 oc-floating-paper"
         >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="deck-ai-title"
-            data-testid="deck-ai-modal"
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg rounded-[10px] oc-command-dialog oc-floating-paper text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden"
-          >
-            <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <CalqueAiOrb stirring={aiGenerating} size={22} />
-                <h2 id="deck-ai-title" className="text-[14px] font-semibold">
-                  AI Workspace Storyteller
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setAiModalOpen(false)}
-                aria-label="Close AI storyteller"
-                className="calque-icon-btn"
-              >
-                <IconClose size={14} />
-              </button>
+          <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between shrink-0">
+            <div className="flex items-center gap-2">
+              <CalqueAiOrb stirring={aiGenerating} size={22} />
+              <DialogTitle id="deck-ai-title" className="text-[14px] font-semibold">
+                AI Workspace Storyteller
+              </DialogTitle>
             </div>
-            <div className="p-5 space-y-4 text-[13px] max-h-[75vh] overflow-y-auto velum-thin-scroll">
+            <button
+              type="button"
+              onClick={() => setAiModalOpen(false)}
+              aria-label="Close AI storyteller"
+              className="calque-icon-btn"
+            >
+              <IconClose size={14} />
+            </button>
+          </div>
+          <div className="p-5 space-y-4 text-[13px] max-h-[75vh] overflow-y-auto velum-thin-scroll">
               <label className="block space-y-1.5">
                 <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                   Executive Brief / PRD / Meeting Notes
@@ -1899,9 +1926,13 @@ export function DeckStudioApp({
               )}
 
               {aiError && (
-                <div className="rounded-[8px] border border-[var(--velum-danger)] bg-[var(--velum-danger-soft)] text-[var(--velum-danger)] px-3 py-2 text-[12px]">
-                  {aiError}
-                </div>
+                <ErrorState
+                  compact
+                  title="AI Storyteller failed"
+                  message={aiError}
+                  onRetry={() => void handleRunGeminiStoryteller()}
+                  retrying={aiGenerating}
+                />
               )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1909,6 +1940,7 @@ export function DeckStudioApp({
                   type="button"
                   data-testid="deck-ai-gemini-btn"
                   disabled={aiGenerating}
+                  aria-busy={aiGenerating}
                   onClick={() => void handleRunGeminiStoryteller()}
                   className="calque-btn-primary !h-9 justify-center disabled:opacity-45"
                 >
@@ -1930,37 +1962,31 @@ export function DeckStudioApp({
                 </button>
               </div>
             </div>
-          </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
 
       {/* EXPORT & IMPORT MODAL (.PPTX, HTML, PDF, MARKDOWN) */}
-      {exportModalOpen && (
-        <div
-          className="fixed inset-0 z-50 oc-command-overlay flex items-center justify-center p-4"
-          onClick={() => setExportModalOpen(false)}
+      <Dialog open={exportModalOpen} onOpenChange={setExportModalOpen}>
+        <DialogContent
+          hideCloseButton
+          size="md"
+          aria-labelledby="deck-export-title"
+          data-testid="deck-export-modal"
+          className="max-w-lg rounded-[10px] p-0 max-h-[85vh] oc-floating-paper"
         >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="deck-export-title"
-            data-testid="deck-export-modal"
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg rounded-[10px] oc-command-dialog oc-floating-paper text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden flex flex-col max-h-[85vh]"
-          >
-            <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between">
-              <h2 id="deck-export-title" className="text-[14px] font-semibold">
-                Export &amp; Import Deck Formats
-              </h2>
-              <button
-                type="button"
-                onClick={() => setExportModalOpen(false)}
-                aria-label="Close export modal"
-                className="calque-icon-btn"
-              >
-                <IconClose size={14} />
-              </button>
-            </div>
+          <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between shrink-0">
+            <DialogTitle id="deck-export-title" className="text-[14px] font-semibold">
+              Export &amp; Import Deck Formats
+            </DialogTitle>
+            <button
+              type="button"
+              onClick={() => setExportModalOpen(false)}
+              aria-label="Close export modal"
+              className="calque-icon-btn"
+            >
+              <IconClose size={14} />
+            </button>
+          </div>
 
             <div className="p-5 space-y-2.5 text-[13px] overflow-y-auto velum-thin-scroll">
               <button
@@ -2094,9 +2120,8 @@ export function DeckStudioApp({
                 </button>
               </div>
             </div>
-          </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
 
       {/* DEDICATED 16:9 MULTI-PAGE PRINT CONTAINER (@media print) */}
       <div data-testid="deck-print-container" className="deck-print-only">

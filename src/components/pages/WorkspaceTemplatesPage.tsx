@@ -5,11 +5,28 @@ import type {
   WorkspaceSharedData,
 } from './workspacePageTypes';
 import { AppWorkspaceShell } from '../layout/AppWorkspaceShell';
+import { HdStudioBadge } from '../icons/HdUiIcons';
+import { SceneThumbnailSVG } from '../SceneThumbnailSVG';
+import { StudioIdentityBadge, getStudioIdentity } from '../../utils/studioIdentity';
 import {
   CANVAS_TEMPLATES,
   type CanvasTemplateDefinition,
 } from '../../utils/canvasTemplates';
-import { Search, Sparkles, Trash2 } from 'lucide-react';
+import {
+  Badge,
+  Button,
+  EmptyState,
+  ErrorState,
+  Field,
+  Input,
+  Skeleton,
+  SkeletonCardGrid,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  emitCalqueToast,
+} from '../ui';
+import { LayoutTemplate, Plus, Search, Trash2 } from 'lucide-react';
 
 interface WorkspaceTemplatesPageProps {
   router: WorkspaceRouterContext;
@@ -63,7 +80,23 @@ export function WorkspaceTemplatesPage({
       templateId: tpl.id,
       variant: 'populated',
     });
+    emitCalqueToast({
+      title: `Created board from "${tpl.title}"`,
+      tone: 'success',
+    });
   };
+
+  const handleDeleteTemplate = (tpl: CanvasTemplateDefinition) => {
+    actions.onDeleteCustomTemplate(tpl.id);
+    emitCalqueToast({
+      title: `Deleted custom template "${tpl.title}"`,
+      tone: 'info',
+    });
+  };
+
+  const hasFilter = Boolean(query.trim()) || category !== 'all';
+  const hasTemplates =
+    !data.workspaceLoadError && !data.isWorkspaceHydrating && filtered.length > 0;
 
   return (
     <AppWorkspaceShell
@@ -74,113 +107,192 @@ export function WorkspaceTemplatesPage({
         { label: 'Workspace', onClick: () => router.navigate('app-home') },
         { label: 'Templates' },
       ]}
-      topActions={
-        <button
-          type="button"
-          onClick={() => router.navigate('app-ai')}
-          className="h-7.5 px-2.5 rounded-[7px] border border-[#dfddd5] dark:border-[#2a2e38] text-[12px] font-medium inline-flex items-center gap-1.5 hover:bg-[#f4f3ef] dark:hover:bg-[#23262f] cursor-pointer"
-        >
-          <Sparkles className="w-3.5 h-3.5 text-[#2563eb] dark:text-[#60a5fa]" />
-          <span>Generate Custom</span>
-        </button>
-      }
     >
       <div
         data-testid="page-app-templates"
-        className="max-w-6xl mx-auto px-5 py-6 space-y-6"
+        className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6"
       >
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#e7e5df] dark:border-[#22252d] pb-5">
-          <div className="space-y-1">
-            <h1 className="font-display text-[22px] font-semibold tracking-[-0.02em]">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-2">
+          <div className="space-y-1 min-w-0">
+            <h1 className="text-[22px] font-semibold tracking-[-0.025em] text-[var(--velum-ink)]">
               Templates
             </h1>
-            <p className="text-[13px] text-[#666b75] dark:text-[#989fa9]">
-              Start a new document or architecture board from reusable blueprints and custom workspace templates.
+            <p className="text-[13px] text-[var(--velum-ink-muted)]">
+              Start a document or diagram from a reusable blueprint.
             </p>
           </div>
-          <div className="relative w-full md:w-72">
-            <Search className="w-3.5 h-3.5 text-[#8a8f99] absolute left-2.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              data-testid="templates-search-input"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search templates..."
-              className="w-full h-8.5 pl-8 pr-3 rounded-[8px] border border-[#dfddd5] dark:border-[#2a2e38] bg-white dark:bg-[#191b22] text-[12.5px] focus:outline-none focus:border-[#2563eb]"
-            />
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+            <div className="w-full sm:w-64 md:w-72">
+              <Field label="Search templates" labelClassName="sr-only">
+                <div className="relative">
+                  <Search
+                    className="w-3.5 h-3.5 text-[var(--velum-ink-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                    aria-hidden="true"
+                  />
+                  <Input
+                    type="text"
+                    data-testid="templates-search-input"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="Search templates..."
+                    className="pl-8"
+                  />
+                </div>
+              </Field>
+            </div>
+            <Button
+              variant={hasTemplates ? 'primary' : 'secondary'}
+              size="sm"
+              onClick={() => router.navigate('app-ai')}
+              className="shrink-0"
+            >
+              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Generate Custom</span>
+            </Button>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
-          {TEMPLATE_CATEGORIES.map((cat) => (
-            <button
-              key={cat.id}
-              type="button"
-              onClick={() => setCategory(cat.id)}
-              className={`h-7.5 px-3 rounded-[7px] text-[12px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
-                category === cat.id
-                  ? 'bg-[#181b20] dark:bg-white text-white dark:text-[#111317]'
-                  : 'border border-[#e7e5df] dark:border-[#262a33] bg-white dark:bg-[#15171c] text-[#525760] dark:text-[#a1a7b3] hover:text-[#111317] dark:hover:text-white'
-              }`}
-            >
-              {cat.label}
-              {cat.id === 'custom' && data.customTemplates.length > 0
-                ? ` (${data.customTemplates.length})`
-                : ''}
-            </button>
-          ))}
-        </div>
-
-        {filtered.length === 0 ? (
-          <div className="py-12 text-center border border-dashed border-[#d9d6ce] dark:border-[#2a2e38] rounded-[12px] text-[13px] text-[#666b75] dark:text-[#989fa9]">
-            No templates match your filter.
+        {data.workspaceLoadError ? (
+          <ErrorState
+            title="Unable to load templates"
+            message={data.workspaceLoadError}
+            onRetry={actions.onRetryWorkspaceLoad}
+          />
+        ) : data.isWorkspaceHydrating ? (
+          <div aria-busy="true" aria-label="Loading templates" className="space-y-5">
+            <div className="flex items-center gap-2 overflow-hidden">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <Skeleton key={i} className="h-8 w-24 rounded-[8px] shrink-0" />
+              ))}
+            </div>
+            <SkeletonCardGrid count={6} />
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filtered.map((tpl) => (
-              <article
-                key={tpl.id}
-                data-testid={`template-card-${tpl.id}`}
-                className="rounded-[11px] border border-[#e7e5df] dark:border-[#262a33] bg-white dark:bg-[#15171c] p-4 flex flex-col justify-between gap-3 hover:border-[#b7b4aa] dark:hover:border-[#3c4250] transition-colors"
-              >
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-[#7c818c]">
-                    <span>{tpl.categoryLabel || tpl.category}</span>
-                    {tpl.isCustom && (
-                      <button
-                        type="button"
-                        aria-label={`Delete custom template ${tpl.title}`}
-                        onClick={() => actions.onDeleteCustomTemplate(tpl.id)}
-                        className="text-[#7c818c] hover:text-red-500 cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                  <h2 className="text-[14px] font-semibold text-[#111317] dark:text-white leading-snug">
-                    {tpl.title}
-                  </h2>
-                  <p className="text-[12.5px] text-[#666b75] dark:text-[#989fa9] leading-relaxed line-clamp-2">
-                    {tpl.description}
-                  </p>
-                </div>
+          <>
+            <Tabs value={category} onValueChange={setCategory}>
+              <TabsList variant="underline" aria-label="Template categories">
+                {TEMPLATE_CATEGORIES.map((cat) => (
+                  <TabsTrigger key={cat.id} value={cat.id} className="tabular-nums">
+                    {cat.label}
+                    {cat.id === 'custom' && data.customTemplates.length > 0
+                      ? ` (${data.customTemplates.length})`
+                      : ''}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
 
-                <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#efede7] dark:border-[#22252d]">
-                  <span className="text-[11px] text-[#7c818c] truncate">
-                    {tpl.subcategory}
-                  </span>
-                  <button
-                    type="button"
-                    data-testid={`use-template-btn-${tpl.id}`}
-                    onClick={() => handleUseTemplate(tpl)}
-                    className="h-7.5 px-3 rounded-[7px] bg-[#181b20] dark:bg-white text-white dark:text-[#111317] text-[12px] font-medium cursor-pointer hover:opacity-90 shrink-0"
+            {filtered.length === 0 ? (
+              <EmptyState
+                icon={<LayoutTemplate className="w-5 h-5" />}
+                title={
+                  category === 'custom' && !query.trim()
+                    ? 'No custom templates yet'
+                    : 'No templates match your filter'
+                }
+                description={
+                  category === 'custom' && !query.trim()
+                    ? 'Save any diagram from a studio canvas as a reusable team template, or generate a custom blueprint with AI.'
+                    : 'Reset your active search or category filter to view all workspace blueprints.'
+                }
+                actionLabel={hasFilter ? 'Reset filters' : 'Generate with AI'}
+                onAction={
+                  hasFilter
+                    ? () => {
+                        setQuery('');
+                        setCategory('all');
+                      }
+                    : () => router.navigate('app-ai')
+                }
+              />
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-5 gap-y-7 pt-1">
+                {filtered.map((tpl) => {
+                  const previewApp =
+                    tpl.category === 'workshop'
+                      ? 'workshop'
+                      : tpl.category === 'planning'
+                        ? 'plan'
+                        : tpl.category === 'flowchart'
+                          ? 'flow'
+                          : tpl.category === 'sketch'
+                            ? 'sketch'
+                            : 'architect';
+                  const studioMeta = getStudioIdentity(previewApp);
+                  const StudioIcon = studioMeta.icon;
+                  const tplEls = (tpl.previewElements || []).filter((e) => !e.isDeleted);
+                  return (
+                  <article
+                    key={tpl.id}
+                    data-testid={`template-card-${tpl.id}`}
+                    className="group flex flex-col gap-2.5 min-w-0"
                   >
-                    Use template
-                  </button>
-                </div>
-              </article>
-            ))}
-          </div>
+                    <button
+                      type="button"
+                      onClick={() => handleUseTemplate(tpl)}
+                      aria-label={`Use template ${tpl.title}`}
+                      className="aspect-[16/10] w-full rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-subtle)] group-hover:border-[var(--velum-border-strong)] group-hover:shadow-[var(--velum-shadow-md)] p-1.5 flex items-center justify-center cursor-pointer overflow-hidden transition-[border-color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-brand)]"
+                    >
+                      {tplEls.length > 0 ? (
+                        <div className="w-full h-full rounded-[7px] overflow-hidden bg-[var(--velum-surface)] border border-[var(--velum-border)]/70">
+                          <SceneThumbnailSVG
+                            elements={tplEls}
+                            backgroundColor="var(--velum-surface)"
+                            theme={data.theme}
+                          />
+                        </div>
+                      ) : (
+                        <div className="flex flex-col items-center justify-center gap-1.5 w-full h-full rounded-[7px] bg-[radial-gradient(var(--velum-border-strong)_1px,transparent_1px)] [background-size:14px_14px]">
+                          <span className="inline-flex items-center justify-center w-8 h-8 rounded-[8px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-[var(--velum-ink-secondary)]">
+                            <Plus className="w-4 h-4" strokeWidth={2.2} aria-hidden="true" />
+                          </span>
+                          <span className="text-[11.5px] font-medium text-[var(--velum-ink-muted)]">
+                            Blank canvas
+                          </span>
+                        </div>
+                      )}
+                    </button>
+
+                    <div className="flex items-start justify-between gap-2 min-w-0 px-0.5">
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <h2 className="text-[13.5px] font-medium text-[var(--velum-ink)] leading-snug truncate group-hover:text-[var(--velum-accent-brand)] transition-colors">
+                          {tpl.title}
+                        </h2>
+                        <div className="flex items-center gap-1.5 text-[12px] text-[var(--velum-ink-muted)] truncate">
+                          <HdStudioBadge appType={previewApp} size={15} />
+                          <span className="font-medium text-[var(--velum-ink-secondary)]">{studioMeta.label}</span>
+                          <span>· {tpl.subcategory}</span>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        {tpl.isCustom && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Delete custom template ${tpl.title}`}
+                            onClick={() => handleDeleteTemplate(tpl)}
+                            className="!h-7 !w-7 !min-h-[28px] !min-w-[28px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-danger)]"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          </Button>
+                        )}
+                        <Button
+                          variant="ghost"
+                          size="xs"
+                          data-testid={`use-template-btn-${tpl.id}`}
+                          onClick={() => handleUseTemplate(tpl)}
+                          className="text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]"
+                        >
+                          Use
+                        </Button>
+                      </div>
+                    </div>
+                  </article>
+                  );
+                })}
+              </div>
+            )}
+          </>
         )}
       </div>
     </AppWorkspaceShell>

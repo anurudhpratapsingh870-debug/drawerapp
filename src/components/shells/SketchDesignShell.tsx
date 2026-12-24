@@ -105,6 +105,21 @@ import {
 import { SketchAssetGlyph } from './ShellAssetGlyphs';
 import { StudioSyncIndicator } from '../ui/StudioSyncIndicator';
 import { ProCreativeInspectorTabs } from '../studio/ProCreativeInspectorTabs';
+import {
+  DockGlyphArrow,
+  DockGlyphDiamond,
+  DockGlyphEllipse,
+  DockGlyphEraser,
+  DockGlyphHand,
+  DockGlyphImage,
+  DockGlyphLine,
+  DockGlyphPencil,
+  DockGlyphSelect,
+  DockGlyphShape,
+  DockGlyphSticky,
+  DockGlyphText,
+  DockGlyphZone,
+} from '../studio/TactileCanvasDock';
 
 export interface SketchDesignShellProps {
   theme: 'light' | 'dark';
@@ -1337,13 +1352,13 @@ export function SketchDesignShell({
     shortcut: string;
     icon: React.ComponentType<{ className?: string }>;
   }> = [
-    { id: 'selection', label: 'Select', shortcut: '1', icon: IconSelect },
-    { id: 'hand', label: 'Hand (Pan)', shortcut: 'H', icon: IconHand },
-    { id: 'rectangle', label: 'Rectangle', shortcut: '2', icon: IconRect },
-    { id: 'diamond', label: 'Diamond', shortcut: '3', icon: IconDiamond },
-    { id: 'ellipse', label: 'Ellipse', shortcut: '4', icon: IconEllipse },
-    { id: 'arrow', label: 'Arrow', shortcut: '5', icon: IconArrow },
-    { id: 'line', label: 'Line', shortcut: '6', icon: IconLine },
+    { id: 'selection', label: 'Select', shortcut: '1', icon: DockGlyphSelect },
+    { id: 'hand', label: 'Hand (Pan)', shortcut: 'H', icon: DockGlyphHand },
+    { id: 'rectangle', label: 'Rectangle', shortcut: '2', icon: DockGlyphShape },
+    { id: 'diamond', label: 'Diamond', shortcut: '3', icon: DockGlyphDiamond },
+    { id: 'ellipse', label: 'Ellipse', shortcut: '4', icon: DockGlyphEllipse },
+    { id: 'arrow', label: 'Arrow', shortcut: '5', icon: DockGlyphArrow },
+    { id: 'line', label: 'Line', shortcut: '6', icon: DockGlyphLine },
   ];
 
   return (
@@ -1498,7 +1513,7 @@ export function SketchDesignShell({
                   }}
                   className="calque-tool-btn !rounded-full"
                 >
-                  <Icon className="w-4 h-4" />
+                  <Icon className="w-[21px] h-[21px]" />
                 </button>
               );
             })}
@@ -1519,7 +1534,7 @@ export function SketchDesignShell({
                 }}
                 className="calque-tool-btn !rounded-full"
               >
-                <IconPen className="w-4 h-4" />
+                <DockGlyphPencil className="w-[21px] h-[21px]" />
               </button>
               {showBrushPop && (
                 <div
@@ -1623,7 +1638,7 @@ export function SketchDesignShell({
               }}
               className="calque-tool-btn !rounded-full"
             >
-              <IconText className="w-4 h-4" />
+              <DockGlyphText className="w-[21px] h-[21px]" />
             </button>
 
             {/* Image (9) */}
@@ -1637,7 +1652,7 @@ export function SketchDesignShell({
               }}
               className="calque-tool-btn !rounded-full"
             >
-              <IconImage className="w-4 h-4" />
+              <DockGlyphImage className="w-[21px] h-[21px]" />
             </button>
 
             {/* Eyedropper (I) */}
@@ -1671,7 +1686,7 @@ export function SketchDesignShell({
                 }}
                 className="calque-tool-btn !rounded-full"
               >
-                <IconEraser className="w-4 h-4" />
+                <DockGlyphEraser className="w-[21px] h-[21px]" />
               </button>
               {showEraserPop && onChangeEraserMode && (
                 <div
@@ -1743,7 +1758,7 @@ export function SketchDesignShell({
                       }}
                       className="h-8 px-2.5 rounded-[10px] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-accent-brand-soft)] hover:text-[var(--velum-accent-brand)] flex items-center gap-2 text-[11.5px] font-medium text-[var(--velum-ink)] cursor-pointer transition-colors"
                     >
-                      <IconFrame className="w-3.5 h-3.5" />
+                      <DockGlyphZone className="w-4 h-4 shrink-0" />
                       <span>Frame (F)</span>
                     </button>
                     {onInsertPresetFrame && (
@@ -1795,7 +1810,7 @@ export function SketchDesignShell({
                       }}
                       className="h-8 px-2.5 rounded-[10px] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-accent-brand-soft)] hover:text-[var(--velum-accent-brand)] flex items-center gap-2 text-[11.5px] font-medium text-[var(--velum-ink)] cursor-pointer transition-colors"
                     >
-                      <IconSticky className="w-3.5 h-3.5" />
+                      <DockGlyphSticky className="w-4 h-4 shrink-0" />
                       <span>Sticky (S)</span>
                     </button>
                     <button

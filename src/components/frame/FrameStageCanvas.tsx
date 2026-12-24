@@ -664,7 +664,7 @@ export function FrameStageCanvas({
           style={{
             width: stageBounds.width,
             height: stageBounds.height,
-            transform: `scale(${state.zoom})`,
+            transform: Math.abs(state.zoom - 1) < 0.001 ? undefined : `scale(${state.zoom})`,
           }}
         >
           {/* USER GUIDES (Placed from Rulers) */}

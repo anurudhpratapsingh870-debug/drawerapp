@@ -5,8 +5,29 @@ import type {
   WorkspaceSharedData,
 } from './workspacePageTypes';
 import { AppWorkspaceShell } from '../layout/AppWorkspaceShell';
+import { HdStudioBadge } from '../icons/HdUiIcons';
 import { COMMUNITY_LIBRARY_CATALOG } from '../../utils/workspaceHubEngine';
-import { Check, Layers, Plus, Search, Trash2 } from 'lucide-react';
+import {
+  Badge,
+  Button,
+  CalqueGlidingTabs,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  EmptyState,
+  ErrorState,
+  Field,
+  Input,
+  Skeleton,
+  SkeletonCardGrid,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  emitCalqueToast,
+} from '../ui';
+import { Check, Layers, MoreHorizontal, Plus, Search, Trash2 } from 'lucide-react';
 
 interface WorkspaceLibraryPageProps {
   router: WorkspaceRouterContext;
@@ -60,151 +81,235 @@ export function WorkspaceLibraryPage({
     >
       <div
         data-testid="page-app-library"
-        className="max-w-6xl mx-auto px-5 py-6 space-y-6"
+        className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6"
       >
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#e7e5df] dark:border-[#22252d] pb-5">
-          <div className="space-y-1">
-            <h1 className="font-display text-[22px] font-semibold tracking-[-0.02em]">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[var(--velum-border)] pb-4">
+          <div className="space-y-1 min-w-0">
+            <h1 className="text-[22px] font-semibold tracking-[-0.025em] text-[var(--velum-ink)]">
               Reference Library
             </h1>
-            <p className="text-[13px] text-[#666b75] dark:text-[#989fa9]">
-              Reusable diagram component packs, wireframe kits, and engineering reference blocks.
+            <p className="text-[13px] text-[var(--velum-ink-muted)]">
+              Reusable diagram component packs, wireframe kits, and engineering blocks.
             </p>
           </div>
-          <div className="relative w-full md:w-72">
-            <Search className="w-3.5 h-3.5 text-[#8a8f99] absolute left-2.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search component packs..."
-              className="w-full h-8.5 pl-8 pr-3 rounded-[8px] border border-[#dfddd5] dark:border-[#2a2e38] bg-white dark:bg-[#191b22] text-[12.5px] focus:outline-none focus:border-[#2563eb]"
-            />
+          <div className="w-full md:w-72">
+            <Field label="Search component packs" labelClassName="sr-only">
+              <div className="relative">
+                <Search
+                  className="w-3.5 h-3.5 text-[var(--velum-ink-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  aria-hidden="true"
+                />
+                <Input
+                  type="text"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search component packs..."
+                  className="pl-8"
+                />
+              </div>
+            </Field>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 border-b border-[#e7e5df] dark:border-[#22252d]">
-          <button
-            type="button"
-            onClick={() => setTab('installed')}
-            className={`pb-2.5 px-1 text-[13px] font-medium border-b-2 cursor-pointer transition-colors ${
-              tab === 'installed'
-                ? 'border-[#181b20] dark:border-white text-[#111317] dark:text-white'
-                : 'border-transparent text-[#666b75] dark:text-[#989fa9] hover:text-[#111317] dark:hover:text-white'
-            }`}
-          >
-            Workspace Packs ({data.libraries.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('catalog')}
-            className={`pb-2.5 px-1 text-[13px] font-medium border-b-2 cursor-pointer transition-colors ${
-              tab === 'catalog'
-                ? 'border-[#181b20] dark:border-white text-[#111317] dark:text-white'
-                : 'border-transparent text-[#666b75] dark:text-[#989fa9] hover:text-[#111317] dark:hover:text-white'
-            }`}
-          >
-            Community Catalog ({COMMUNITY_LIBRARY_CATALOG.length})
-          </button>
-        </div>
-
-        {tab === 'installed' ? (
-          filteredInstalled.length === 0 ? (
-            <div className="py-12 text-center border border-dashed border-[#d9d6ce] dark:border-[#2a2e38] rounded-[12px] text-[13px] text-[#666b75] dark:text-[#989fa9] space-y-2">
-              <p>No installed packs match your search.</p>
-              <button
-                type="button"
-                onClick={() => setTab('catalog')}
-                className="text-[#2563eb] dark:text-[#60a5fa] font-medium hover:underline cursor-pointer"
-              >
-                Browse Community Catalog →
-              </button>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filteredInstalled.map((lib) => (
-                <article
-                  key={lib.id}
-                  className="rounded-[11px] border border-[#e7e5df] dark:border-[#262a33] bg-white dark:bg-[#15171c] p-4 flex flex-col justify-between gap-3"
-                >
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between text-[11px] font-mono text-[#7c818c]">
-                      <span className="inline-flex items-center gap-1">
-                        <Layers className="w-3 h-3" /> {lib.category}
-                      </span>
-                      <span>{lib.elements.length} items</span>
-                    </div>
-                    <h2 className="text-[14px] font-semibold">{lib.name}</h2>
-                  </div>
-                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#efede7] dark:border-[#22252d]">
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => actions.onInsertLibraryToScene(lib, 'active')}
-                        className="h-7.5 px-2.5 rounded-[7px] bg-[#181b20] dark:bg-white text-white dark:text-[#111317] text-[12px] font-medium cursor-pointer"
-                      >
-                        Insert to active
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => actions.onInsertLibraryToScene(lib, 'new')}
-                        className="h-7.5 px-2.5 rounded-[7px] border border-[#dfddd5] dark:border-[#2a2e38] text-[12px] font-medium cursor-pointer"
-                      >
-                        New board
-                      </button>
-                    </div>
-                    <button
-                      type="button"
-                      aria-label={`Remove ${lib.name}`}
-                      onClick={() => actions.onRemoveCommunityPack(lib.id)}
-                      className="w-7 h-7 rounded-[6px] flex items-center justify-center text-[#7c818c] hover:text-red-500 cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </article>
-              ))}
-            </div>
-          )
+        {data.workspaceLoadError ? (
+          <ErrorState
+            title="Unable to load reference library"
+            message={data.workspaceLoadError}
+            onRetry={actions.onRetryWorkspaceLoad}
+          />
+        ) : data.isWorkspaceHydrating ? (
+          <div aria-busy="true" aria-label="Loading reference library" className="space-y-5">
+            <Skeleton className="h-9 w-72 rounded-full" />
+            <SkeletonCardGrid count={6} />
+          </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredCatalog.map((pack) => {
-              const isInstalled = installedIds.has(pack.id);
-              return (
-                <article
-                  key={pack.id}
-                  className="rounded-[11px] border border-[#e7e5df] dark:border-[#262a33] bg-white dark:bg-[#15171c] p-4 flex flex-col justify-between gap-3"
-                >
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between text-[11px] font-mono text-[#7c818c]">
-                      <span>{pack.category}</span>
-                      <span>{pack.elements.length} items</span>
-                    </div>
-                    <h2 className="text-[14px] font-semibold">{pack.name}</h2>
-                    <p className="text-[12.5px] text-[#666b75] dark:text-[#989fa9] leading-relaxed">
-                      {pack.description}
-                    </p>
-                  </div>
-                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#efede7] dark:border-[#22252d]">
-                    <span className="text-[11px] text-[#7c818c] truncate">{pack.author}</span>
-                    {isInstalled ? (
-                      <span className="h-7.5 px-2.5 rounded-[7px] bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 text-[12px] font-medium inline-flex items-center gap-1">
-                        <Check className="w-3.5 h-3.5" /> Installed
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => actions.onInstallCommunityPack(pack.id)}
-                        className="h-7.5 px-3 rounded-[7px] bg-[#181b20] dark:bg-white text-white dark:text-[#111317] text-[12px] font-medium inline-flex items-center gap-1 cursor-pointer"
-                      >
-                        <Plus className="w-3.5 h-3.5" /> Install
-                      </button>
-                    )}
-                  </div>
-                </article>
-              );
-            })}
-          </div>
+          <>
+            <Tabs value={tab} onValueChange={(v) => setTab(v as 'installed' | 'catalog')}>
+              <TabsList variant="underline" aria-label="Library views">
+                <TabsTrigger value="installed">
+                  <span>Workspace Packs</span>
+                  <span className="tabular-nums text-[12px] text-[var(--velum-ink-muted)]">
+                    {data.libraries.length}
+                  </span>
+                </TabsTrigger>
+                <TabsTrigger value="catalog">
+                  <span>Community Catalog</span>
+                  <span className="tabular-nums text-[12px] text-[var(--velum-ink-muted)]">
+                    {COMMUNITY_LIBRARY_CATALOG.length}
+                  </span>
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+
+            {tab === 'installed' ? (
+              filteredInstalled.length === 0 ? (
+                <EmptyState
+                  icon={<Layers className="w-5 h-5" />}
+                  title={
+                    query.trim()
+                      ? 'No installed packs match your search'
+                      : 'No component packs installed yet'
+                  }
+                  description={
+                    query.trim()
+                      ? 'Clear your search query or explore the community catalog for more stencils.'
+                      : 'Install engineering, cloud, or wireframe stencil packs from the community catalog.'
+                  }
+                  actionLabel={query.trim() ? 'Reset search' : 'Browse Community Catalog'}
+                  onAction={() => {
+                    if (query.trim()) setQuery('');
+                    else setTab('catalog');
+                  }}
+                />
+              ) : (
+                <div className="divide-y divide-[var(--velum-border)] border-t border-b border-[var(--velum-border)]">
+                  {filteredInstalled.map((lib) => (
+                    <article
+                      key={lib.id}
+                      className="py-3.5 px-1 flex items-center justify-between gap-4 hover:bg-[var(--velum-surface-subtle)]/70 transition-colors"
+                    >
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <HdStudioBadge
+                          appType={
+                            lib.category.toLowerCase().includes('arch')
+                              ? 'architect'
+                              : lib.category.toLowerCase().includes('wire')
+                                ? 'frame'
+                                : lib.category.toLowerCase().includes('flow')
+                                  ? 'flow'
+                                  : 'sketch'
+                          }
+                          size={20}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <h2 className="text-[13.5px] font-medium text-[var(--velum-ink)] truncate">
+                            {lib.name}
+                          </h2>
+                          <div className="text-[12px] text-[var(--velum-ink-muted)] tabular-nums truncate">
+                            {lib.category} · {lib.elements.length} {lib.elements.length === 1 ? 'item' : 'items'}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <Button
+                          variant="ghost"
+                          size="xs"
+                          onClick={() => {
+                            actions.onInsertLibraryToScene(lib, 'active');
+                            emitCalqueToast({
+                              title: `Inserted "${lib.name}" into active board`,
+                              tone: 'success',
+                            });
+                          }}
+                        >
+                          Insert
+                        </Button>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`More actions for ${lib.name}`}
+                            >
+                              <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem
+                              onSelect={() => {
+                                actions.onInsertLibraryToScene(lib, 'new');
+                                emitCalqueToast({
+                                  title: `Created board with "${lib.name}"`,
+                                  tone: 'success',
+                                });
+                              }}
+                            >
+                              Open in new board
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              variant="destructive"
+                              onSelect={() => {
+                                actions.onRemoveCommunityPack(lib.id);
+                                emitCalqueToast({
+                                  title: `Removed "${lib.name}" pack`,
+                                  tone: 'info',
+                                });
+                              }}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>Remove pack</span>
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )
+            ) : filteredCatalog.length === 0 ? (
+              <EmptyState
+                icon={<Search className="w-5 h-5" />}
+                title="No catalog packs match your search"
+                description="Try another keyword or clear the search filter."
+                actionLabel="Reset search"
+                onAction={() => setQuery('')}
+              />
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {filteredCatalog.map((pack) => {
+                  const isInstalled = installedIds.has(pack.id);
+                  return (
+                    <article
+                      key={pack.id}
+                      className="rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-4 flex flex-col justify-between gap-3 hover:border-[var(--velum-border-strong)] transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]"
+                    >
+                      <div className="space-y-1.5 min-w-0">
+                        <div className="flex items-center justify-between gap-2 text-[11px] font-mono-tabular text-[var(--velum-ink-muted)]">
+                          <Badge variant="neutral">{pack.category}</Badge>
+                          <span className="tabular-nums">
+                            {pack.elements.length} {pack.elements.length === 1 ? 'item' : 'items'}
+                          </span>
+                        </div>
+                        <h2 className="text-[14px] font-semibold text-[var(--velum-ink)] truncate">
+                          {pack.name}
+                        </h2>
+                        <p className="text-[12.5px] text-[var(--velum-ink-secondary)] leading-relaxed line-clamp-2">
+                          {pack.description}
+                        </p>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-[var(--velum-border)]">
+                        <span className="text-[11.5px] text-[var(--velum-ink-muted)] truncate min-w-0">
+                          {pack.author}
+                        </span>
+                        {isInstalled ? (
+                          <Badge variant="success">
+                            <Check className="w-3 h-3" aria-hidden="true" />
+                            <span>Installed</span>
+                          </Badge>
+                        ) : (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => {
+                              actions.onInstallCommunityPack(pack.id);
+                              emitCalqueToast({
+                                title: `Installed "${pack.name}"`,
+                                tone: 'success',
+                              });
+                            }}
+                          >
+                            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Install</span>
+                          </Button>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </>
         )}
       </div>
     </AppWorkspaceShell>

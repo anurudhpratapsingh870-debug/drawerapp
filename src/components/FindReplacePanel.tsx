@@ -3,6 +3,7 @@ import { ExcalidrawElement } from '../types/excalidraw';
 import { findMatchingElements } from '../utils/canvasProEngine';
 import { IconClose } from './icons/VelumIcons';
 import { CalqueGlidingTabs } from './ui/VelumPrimitives';
+import { EmptyState } from './ui/EmptyState';
 import { playTactileSound } from '../utils/tactileSound';
 
 type FindFieldFilter = 'all' | 'text' | 'frameName' | 'table';
@@ -120,6 +121,7 @@ export function FindReplacePanel({
           <input
             type="text"
             autoFocus
+            aria-label="Find text on canvas"
             value={query}
             onChange={(e) => {
               const nextVal = e.target.value;
@@ -157,6 +159,7 @@ export function FindReplacePanel({
 
         <input
           type="text"
+          aria-label="Replace with text"
           value={replaceWith}
           onChange={(e) => setReplaceWith(e.target.value)}
           placeholder="Replace with..."
@@ -233,12 +236,20 @@ export function FindReplacePanel({
         </div>
       </div>
 
-      {currentMatch && (
+      {currentMatch ? (
         <div className="text-[11px] text-[var(--velum-ink-secondary)] bg-[var(--velum-surface-muted)]/75 px-2.5 py-1.5 rounded-[8px] truncate">
           <span className="text-[var(--velum-ink-muted)] mr-1">{currentMatch.field}:</span>
           {currentMatch.snippet}
         </div>
-      )}
+      ) : query.trim() ? (
+        <EmptyState
+          compact
+          title="No matching text"
+          description="Try another keyword or widen the search scope above."
+          actionLabel="Clear Search"
+          onAction={() => setQuery('')}
+        />
+      ) : null}
     </div>
   );
 }

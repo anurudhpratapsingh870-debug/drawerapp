@@ -115,6 +115,26 @@ import { SchemaPresetsDrawer } from '../architect/eraser/SchemaPresetsDrawer';
 import { SchemaShortcutsModal } from '../architect/eraser/SchemaShortcutsModal';
 import type { DeviceFrameKind } from '../architect/eraser/SchemaDeviceFrames';
 import { ProCreativeInspectorTabs } from '../studio/ProCreativeInspectorTabs';
+import {
+  DockGlyphAiOrb,
+  DockGlyphArrow,
+  DockGlyphComment,
+  DockGlyphDatabase,
+  DockGlyphEllipse,
+  DockGlyphHand,
+  DockGlyphInsert,
+  DockGlyphLayout,
+  DockGlyphLine,
+  DockGlyphPencil,
+  DockGlyphSelect,
+  DockGlyphShape,
+  DockGlyphSticky,
+  DockGlyphText,
+  DockGlyphZone,
+  TactileCanvasDock,
+  TactileDockButton,
+  TactileDockDivider,
+} from '../studio/TactileCanvasDock';
 
 export type ArchitectRightTab = 'dsl' | 'studio' | 'inspector';
 
@@ -449,6 +469,7 @@ export function ArchitectWorkbenchShell({
   const [shortcutsModalOpen, setShortcutsModalOpen] = useState(false);
   const [showExtendedNodeSpecs, setShowExtendedNodeSpecs] = useState(false);
   const [customIcons, setCustomIcons] = useState<CustomUploadedIcon[]>([]);
+  const [customIconsError, setCustomIconsError] = useState<string | null>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const dragStateRef = useRef<{ startX: number; startW: number } | null>(null);
   const overrideCount = Object.keys(dslOverrides || {}).length;
@@ -460,11 +481,16 @@ export function ArchitectWorkbenchShell({
     authorizedFetch('/api/icons')
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
-        if (active && Array.isArray(j?.custom)) {
+        if (!active) return;
+        if (Array.isArray(j?.custom)) {
           setCustomIcons(j.custom);
+          setCustomIconsError(null);
         }
       })
-      .catch(() => {});
+      .catch((err) => {
+        if (!active) return;
+        setCustomIconsError(err instanceof Error ? err.message : 'Unable to load custom team icons');
+      });
     return () => {
       active = false;
     };
@@ -776,6 +802,7 @@ export function ArchitectWorkbenchShell({
       <input
         ref={imageInputRef}
         type="file"
+        aria-label="Upload diagram image"
         accept="image/png,image/jpeg,image/gif,image/svg+xml,image/webp"
         className="hidden"
         onChange={handleImageFilePicked}
@@ -839,6 +866,7 @@ export function ArchitectWorkbenchShell({
                   <input
                     type="text"
                     data-testid="architect-stencil-search"
+                    aria-label="Filter architecture components"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Filter components..."
@@ -1069,6 +1097,7 @@ export function ArchitectWorkbenchShell({
                   <input
                     type="text"
                     data-testid="sidebar-icon-search"
+                    aria-label="Search architecture icons"
                     value={sidebarIconQuery}
                     onChange={(e) => setSidebarIconQuery(e.target.value)}
                     placeholder="Search AWS, K8s, GCP..."
@@ -1117,6 +1146,14 @@ export function ArchitectWorkbenchShell({
                 </div>
               </div>
               <div className="flex-1 overflow-y-auto velum-thin-scroll p-2.5">
+                {customIconsError && (
+                  <div
+                    role="alert"
+                    className="mb-2 px-2.5 py-1.5 rounded-[8px] border border-[var(--accent-red)]/30 bg-[var(--bg-subtle)] text-[11px] text-[var(--accent-red)]"
+                  >
+                    {customIconsError}
+                  </div>
+                )}
                 <div className="grid grid-cols-4 gap-1.5">
                   {filterSchemaIcons(sidebarIconQuery, sidebarIconPack, customIcons).builtin.map((icon) => (
                     <button
@@ -1381,14 +1418,14 @@ export function ArchitectWorkbenchShell({
             <div className="w-5 h-px bg-[var(--velum-border)] my-0.5" />
             {(
               [
-                { id: 'selection' as ElementType, label: 'Select (V)', icon: IconSelect, shortcut: 'V' },
-                { id: 'rectangle' as ElementType, label: 'Rectangle (R)', icon: IconRect, shortcut: 'R' },
-                { id: 'ellipse' as ElementType, label: 'Ellipse (O)', icon: IconEllipse, shortcut: 'O' },
-                { id: 'arrow' as ElementType, label: 'Arrow (A)', icon: IconArrow, shortcut: 'A' },
-                { id: 'line' as ElementType, label: 'Line (L)', icon: IconLine, shortcut: 'L' },
-                { id: 'freedraw' as ElementType, label: 'Draw (D)', icon: IconPen, shortcut: 'D' },
-                { id: 'text' as ElementType, label: 'Text (T)', icon: IconText, shortcut: 'T' },
-                { id: 'comment' as ElementType, label: 'Comment (C)', icon: IconComment, shortcut: 'C' },
+                { id: 'selection' as ElementType, label: 'Select (V)', icon: DockGlyphSelect, shortcut: 'V' },
+                { id: 'rectangle' as ElementType, label: 'Rectangle (R)', icon: DockGlyphShape, shortcut: 'R' },
+                { id: 'ellipse' as ElementType, label: 'Ellipse (O)', icon: DockGlyphEllipse, shortcut: 'O' },
+                { id: 'arrow' as ElementType, label: 'Arrow (A)', icon: DockGlyphArrow, shortcut: 'A' },
+                { id: 'line' as ElementType, label: 'Line (L)', icon: DockGlyphLine, shortcut: 'L' },
+                { id: 'freedraw' as ElementType, label: 'Draw (D)', icon: DockGlyphPencil, shortcut: 'D' },
+                { id: 'text' as ElementType, label: 'Text (T)', icon: DockGlyphText, shortcut: 'T' },
+                { id: 'comment' as ElementType, label: 'Comment (C)', icon: DockGlyphComment, shortcut: 'C' },
               ] as const
             ).map((item) => {
               const IconComp = item.icon;
@@ -1400,13 +1437,13 @@ export function ArchitectWorkbenchShell({
                   data-testid={`rail-tool-${item.id}`}
                   title={item.label}
                   onClick={() => onSelectTool(item.id)}
-                  className={`relative w-8 h-8 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors ${
+                  className={`relative w-8 h-8 rounded-[8px] flex items-center justify-center cursor-pointer transition-all duration-150 ease-out active:scale-[0.94] ${
                     active
-                      ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
-                      : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+                      ? 'bg-[var(--velum-accent-soft)] ring-1 ring-[color-mix(in_srgb,var(--velum-accent-brand)_28%,transparent)] shadow-[0_1px_2px_rgba(16,24,40,0.06)]'
+                      : 'hover:bg-[var(--velum-surface-muted)]'
                   }`}
                 >
-                  <IconComp className="w-4 h-4" />
+                  <IconComp className="w-[20px] h-[20px]" />
                 </button>
               );
             })}
@@ -1422,9 +1459,9 @@ export function ArchitectWorkbenchShell({
                 });
                 onInsertElement(fig, 'Insert Figure Container');
               }}
-              className="w-8 h-8 rounded-[8px] flex items-center justify-center text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] cursor-pointer transition-colors"
+              className="w-8 h-8 rounded-[8px] flex items-center justify-center hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-all duration-150 ease-out active:scale-[0.94]"
             >
-              <IconFrameCard className="w-4 h-4" />
+              <DockGlyphZone className="w-[20px] h-[20px]" />
             </button>
           </div>
         )}
@@ -1505,7 +1542,7 @@ export function ArchitectWorkbenchShell({
             {/* Top-right Canvas HUD: Single quiet Inspect popover housing Edit/Explore, Styles, Export & Verification */}
             <div
               onPointerDown={(e) => e.stopPropagation()}
-              className="pointer-events-auto flex items-center gap-1.5 shrink-0"
+              className="pointer-events-auto hidden sm:flex items-center gap-1.5 shrink-0"
             >
               <StudioPopover
                 open={viewMenuOpen}
@@ -1826,7 +1863,7 @@ export function ArchitectWorkbenchShell({
 
         {/* BOTTOM HUD ROW: COMPACT ENGINEERING ACTION PILL + INLINE OVERRIDE CHIP + ZOOM STRIP */}
         {!zenMode && !presentMode && (
-          <div className="pointer-events-none absolute bottom-3 left-3 right-3 z-30 flex flex-wrap xl:flex-nowrap items-center justify-center xl:justify-between gap-1.5 sm:gap-2">
+          <div className="pointer-events-none absolute bottom-3 left-3 right-3 z-30 hidden sm:flex flex-wrap xl:flex-nowrap items-center justify-center xl:justify-between gap-1.5 sm:gap-2">
             <div className="hidden xl:block shrink-0 w-1" />
 
             <div className="relative pointer-events-auto mx-auto flex items-center gap-1.5 min-w-0 max-w-full">
@@ -1863,70 +1900,79 @@ export function ArchitectWorkbenchShell({
                 </div>
               )}
 
-            <div
-              role="toolbar"
-              aria-label="Architect Engineering Actions"
-              data-testid="architect-bottom-action-pill"
-              onPointerDown={(e) => e.stopPropagation()}
-              className="oc-floating-paper pointer-events-auto flex items-center gap-0.5 p-1 !rounded-[11px] select-none min-w-0 max-w-full overflow-x-auto no-scrollbar"
+            <TactileCanvasDock
+              ariaLabel="Architect Engineering Actions"
+              testId="architect-bottom-action-pill"
             >
-              <button
-                type="button"
-                data-testid="arch-tool-selection"
-                title="Select (V)"
+              <TactileDockButton
+                testId="arch-tool-selection"
+                shortcut="V"
+                label="Select"
+                active={tool === 'selection'}
                 onClick={() => onSelectTool('selection')}
-                className={`h-8 px-2.5 rounded-full inline-flex items-center gap-1.5 text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                  tool === 'selection'
-                    ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] font-semibold'
-                    : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
-                }`}
-              >
-                <IconSelect className="w-3.5 h-3.5" />
-                <span className="hidden lg:inline">Select</span>
-              </button>
-
-              <button
-                type="button"
-                data-testid="arch-tool-arrow"
-                title="Connect Services (A)"
+                icon={<DockGlyphSelect />}
+              />
+              <TactileDockButton
+                testId="arch-tool-hand"
+                shortcut="H"
+                label="Pan Canvas"
+                active={tool === 'hand'}
+                onClick={() => onSelectTool('hand')}
+                icon={<DockGlyphHand />}
+              />
+              <TactileDockButton
+                testId="arch-tool-shape"
+                shortcut="R"
+                label="Service / Shape"
+                active={tool === 'rectangle'}
+                onClick={() => onSelectTool('rectangle')}
+                icon={<DockGlyphShape />}
+              />
+              <TactileDockButton
+                testId="arch-tool-arrow"
+                shortcut="A"
+                label="Connect Services"
+                active={tool === 'arrow'}
                 onClick={() => onSelectTool('arrow')}
-                className={`h-8 px-2.5 rounded-full inline-flex items-center gap-1.5 text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                  tool === 'arrow'
-                    ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] font-semibold'
-                    : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
-                }`}
-              >
-                <IconArrow className="w-3.5 h-3.5" />
-                <span className="hidden lg:inline">Connect</span>
-              </button>
+                icon={<DockGlyphArrow />}
+              />
+              <TactileDockButton
+                testId="arch-tool-sticky"
+                shortcut="S"
+                label="Sticky Note"
+                active={tool === 'sticky'}
+                onClick={() => onSelectTool('sticky')}
+                icon={<DockGlyphSticky />}
+              />
+              <TactileDockButton
+                testId="arch-tool-text"
+                shortcut="T"
+                label="Text"
+                active={tool === 'text'}
+                onClick={() => onSelectTool('text')}
+                icon={<DockGlyphText />}
+              />
 
-              <button
-                type="button"
-                data-testid="arch-tool-zone"
-                title="Insert VPC / Zone Frame (F)"
+              <TactileDockDivider />
+
+              <TactileDockButton
+                testId="arch-tool-zone"
+                shortcut="F"
+                label="Insert VPC / Zone Frame"
                 onClick={() =>
                   onInsertElement(createVpcBoundaryElement(viewportCenter, theme), 'Insert VPC Zone Frame')
                 }
-                className="h-8 px-2.5 rounded-full inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-              >
-                <IconFrame className="w-3.5 h-3.5" />
-                <span className="hidden lg:inline">Zone</span>
-              </button>
-
-              <button
-                type="button"
-                data-testid="arch-tool-erd"
-                title="Insert Editable ERD Table"
+                icon={<DockGlyphZone />}
+              />
+              <TactileDockButton
+                testId="arch-tool-erd"
+                shortcut="E"
+                label="Insert Editable ERD Table"
                 onClick={() =>
                   onInsertElement(createErdTableElement(viewportCenter, theme, 'orders'), 'Insert ERD Table')
                 }
-                className="h-8 px-2.5 rounded-full inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-              >
-                <IconDatabase className="w-3.5 h-3.5" />
-                <span className="hidden lg:inline">ERD</span>
-              </button>
-
-              <div className="w-px h-4 bg-[var(--velum-border)] mx-0.5 shrink-0" />
+                icon={<DockGlyphDatabase />}
+              />
 
               <StudioPopover
                 open={layoutMenuOpen}
@@ -1943,26 +1989,19 @@ export function ArchitectWorkbenchShell({
                 ariaLabel="Diagram Layout Actions"
                 testId="architect-layout-menu-popover"
                 trigger={
-                  <button
-                    type="button"
-                    data-testid="architect-layout-menu-btn"
+                  <TactileDockButton
+                    testId="architect-layout-menu-btn"
                     aria-expanded={layoutMenuOpen}
-                    title="Auto-Layout & Legend"
+                    shortcut="L"
+                    label="Auto-Layout & Legend"
+                    active={layoutMenuOpen}
                     onClick={() => {
                       setLayoutMenuOpen((v) => !v);
                       setInsertMenuOpen(false);
                       setIconPickerOpen(false);
                     }}
-                    className={`h-8 px-2.5 rounded-full inline-flex items-center gap-1.5 text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                      layoutMenuOpen
-                        ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] font-semibold'
-                        : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
-                    }`}
-                  >
-                    <IconUntangle className="w-3.5 h-3.5" />
-                    <span className="hidden sm:inline">Layout</span>
-                    <IconChevronDown className="w-3 h-3 opacity-60" />
-                  </button>
+                    icon={<DockGlyphLayout />}
+                  />
                 }
               >
                 <div className="p-0.5 space-y-0.5 text-[12px]">
@@ -2020,40 +2059,32 @@ export function ArchitectWorkbenchShell({
                 </div>
               </StudioPopover>
 
-              <div className="w-px h-4 bg-[var(--velum-border)] mx-0.5 shrink-0" />
+              <TactileDockDivider />
 
-              <button
-                type="button"
-                data-testid="schema-insert-trigger"
-                title="Insert Diagram, Icon, Frame, or Image (/)"
+              <TactileDockButton
+                testId="schema-insert-trigger"
+                shortcut="/"
+                label="Insert Diagram, Icon, Frame, or Image"
+                active={insertMenuOpen}
                 onClick={() => {
                   setInsertMenuOpen((v) => !v);
                   setIconPickerOpen(false);
                   setLayoutMenuOpen(false);
                 }}
-                className={`h-8 px-3 rounded-full inline-flex items-center gap-1 text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                  insertMenuOpen
-                    ? 'bg-[var(--velum-ink)] text-[var(--velum-surface)]'
-                    : 'text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
-                }`}
-              >
-                <span className="font-mono opacity-60">/</span>
-                <span>Insert</span>
-              </button>
-
-              <button
-                type="button"
-                data-testid="schema-ai-trigger"
-                title="AI Diagram Generator (⌘J)"
+                icon={<DockGlyphInsert />}
+              />
+              <TactileDockButton
+                testId="schema-ai-trigger"
+                shortcut="AI"
+                label="AI Diagram Copilot (⌘J)"
+                active={rightOpen && rightTab === 'studio'}
                 onClick={() => {
                   onChangeRightTab('studio');
                   if (!rightOpen) onToggleRight();
                 }}
-                className="h-8 px-3 rounded-full inline-flex items-center gap-1 text-[12px] font-semibold bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] whitespace-nowrap shrink-0 cursor-pointer hover:opacity-90 transition-opacity"
-              >
-                <span>✦ AI</span>
-              </button>
-            </div>
+                icon={<DockGlyphAiOrb />}
+              />
+            </TactileCanvasDock>
             </div>
 
             {/* BOTTOM-RIGHT: INLINE OVERRIDE CHIP + MINIMAL ZOOM STRIP */}
@@ -2281,10 +2312,7 @@ export function ArchitectWorkbenchShell({
           />
 
           {/* Top Underline Tabs: Code | AI Copilot | Properties + Collapse */}
-          <div
-            style={{ color: '#3957a6' }}
-            className="h-[42px] px-2.5 border-b border-[var(--velum-border)] flex items-center justify-between gap-1 shrink-0 bg-[var(--velum-surface)]"
-          >
+          <div className="h-[42px] px-2.5 border-b border-[var(--border-hairline)] flex items-center justify-between gap-1 shrink-0 bg-[var(--bg-surface)] text-[var(--accent-blue)]">
             <div className="flex items-center h-full gap-0.5 min-w-0">
               {([
                 { id: 'dsl' as ArchitectRightTab, label: 'Code & Schema', testId: 'architect-right-tab-dsl' },
@@ -2300,19 +2328,19 @@ export function ArchitectWorkbenchShell({
                     onClick={() => onChangeRightTab(t.id)}
                     className={`relative h-full px-2.5 inline-flex items-center gap-1.5 text-[12px] whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                       active
-                        ? 'font-semibold text-[#3957a6] dark:text-[#93aef5]'
-                        : 'font-medium text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
+                        ? 'font-semibold text-[var(--accent-blue)]'
+                        : 'font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     {t.id === 'studio' && (
-                      <IconSpark className="w-3.5 h-3.5 text-[#3957a6] dark:text-[#93aef5] shrink-0" />
+                      <IconSpark className="w-3.5 h-3.5 text-[var(--accent-blue)] shrink-0" />
                     )}
                     {t.id === 'inspector' && (
                       <IconSliders className="w-3.5 h-3.5 opacity-80 shrink-0" />
                     )}
                     <span>{t.label}</span>
                     {active && (
-                      <span className="absolute bottom-0 left-2 right-2 h-[2px] bg-[#3957a6] dark:bg-[#93aef5] rounded-t-sm" />
+                      <span className="absolute bottom-0 left-2 right-2 h-[2px] bg-[var(--accent-blue)] rounded-t-sm" />
                     )}
                   </button>
                 );
@@ -2406,8 +2434,8 @@ export function ArchitectWorkbenchShell({
                         }
                         className={`h-6.5 px-2 rounded-[6px] text-[11px] font-medium cursor-pointer transition-colors ${
                           primary.isLocked
-                            ? 'bg-[#3957a6]/12 text-[#3957a6] dark:text-[#93aef5]'
-                            : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
+                            ? 'bg-[var(--accent-blue-soft)] text-[var(--accent-blue)]'
+                            : 'text-[var(--text-variant)] hover:bg-[var(--bg-subtle)]'
                         }`}
                       >
                         {primary.isLocked ? 'Locked' : 'Lock'}
@@ -2468,14 +2496,14 @@ export function ArchitectWorkbenchShell({
                           data-testid="arch-spec-name"
                           value={primary.text || ''}
                           onChange={(e) => onPatchSelected({ text: e.target.value }, 'Rename Node')}
-                          className="w-full h-8 px-2.5 rounded-[7px] bg-[var(--velum-surface-muted)]/60 border border-[var(--velum-border)] text-[12px] text-[var(--velum-ink)] focus:outline-none focus:border-[#3957a6]"
+                          className="w-full h-8 px-2.5 rounded-[7px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] text-[12px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-blue)]"
                         />
                       </label>
 
                       {!isConnector && (
                         <>
                           <label className="block space-y-1">
-                            <span className="text-[11px] text-[var(--velum-ink-muted)]">
+                            <span className="text-[11px] text-[var(--text-muted)]">
                               Tech stack subtitle
                             </span>
                             <input
@@ -2484,14 +2512,14 @@ export function ArchitectWorkbenchShell({
                               value={primary.subtitle || ''}
                               placeholder="e.g. Go · gRPC · PostgreSQL 16"
                               onChange={(e) => onPatchSelected({ subtitle: e.target.value }, 'Update Tech Stack')}
-                              className="w-full h-8 px-2.5 rounded-[7px] bg-[var(--velum-surface-muted)]/60 border border-[var(--velum-border)] font-mono text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[#3957a6]"
+                              className="w-full h-8 px-2.5 rounded-[7px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] font-mono text-[11.5px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-blue)]"
                             />
                           </label>
 
                           {/* Basic Fill & Stroke Quick Colors */}
                           <div className="grid grid-cols-2 gap-3 pt-0.5">
                             <div className="space-y-1">
-                              <span className="text-[11px] text-[var(--velum-ink-muted)] block">Fill</span>
+                              <span className="text-[11px] text-[var(--text-muted)] block">Fill</span>
                               <div className="flex items-center gap-1.5">
                                 {['#eff6ff', '#ecfdf5', '#fffbeb', '#f5f3ff', '#fef2f2', 'transparent'].map((hex) => (
                                   <button
@@ -2501,7 +2529,7 @@ export function ArchitectWorkbenchShell({
                                     onClick={() => onPatchSelected({ backgroundColor: hex }, 'Change Fill')}
                                     className={`w-4.5 h-4.5 rounded-[4px] border cursor-pointer transition-transform hover:scale-110 ${
                                       primary.backgroundColor?.toLowerCase() === hex
-                                        ? 'border-[#3957a6] ring-1 ring-[#3957a6]'
+                                        ? 'border-[var(--accent-blue)] ring-1 ring-[var(--accent-blue)]'
                                         : 'border-black/15 dark:border-white/20'
                                     }`}
                                     style={{
@@ -2515,7 +2543,7 @@ export function ArchitectWorkbenchShell({
                               </div>
                             </div>
                             <div className="space-y-1">
-                              <span className="text-[11px] text-[var(--velum-ink-muted)] block">Border</span>
+                              <span className="text-[11px] text-[var(--text-muted)] block">Border</span>
                               <div className="flex items-center gap-1.5">
                                 {['#2563eb', '#059669', '#d97706', '#7c3aed', '#dc2626', '#475569'].map((hex) => (
                                   <button
@@ -2525,7 +2553,7 @@ export function ArchitectWorkbenchShell({
                                     onClick={() => onPatchSelected({ strokeColor: hex }, 'Change Stroke')}
                                     className={`w-4.5 h-4.5 rounded-[4px] border cursor-pointer transition-transform hover:scale-110 ${
                                       primary.strokeColor?.toLowerCase() === hex
-                                        ? 'border-[var(--velum-ink)] ring-1 ring-[#3957a6]'
+                                        ? 'border-[var(--text-primary)] ring-1 ring-[var(--accent-blue)]'
                                         : 'border-black/15 dark:border-white/20'
                                     }`}
                                     style={{ backgroundColor: hex }}
@@ -2541,20 +2569,20 @@ export function ArchitectWorkbenchShell({
                               data-testid="arch-spec-metadata-toggle"
                               aria-expanded={showExtendedNodeSpecs}
                               onClick={() => setShowExtendedNodeSpecs((v) => !v)}
-                              className="w-full h-8 px-2.5 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40 hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] flex items-center justify-between cursor-pointer transition-colors"
+                              className="w-full h-8 px-2.5 rounded-[7px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:bg-[var(--bg-hover)] text-[11.5px] font-medium text-[var(--text-variant)] flex items-center justify-between cursor-pointer transition-colors"
                             >
                               <span>Metadata, SLA &amp; drill-down</span>
                               <IconChevronDown
-                                className={`w-3.5 h-3.5 text-[var(--velum-ink-muted)] transition-transform ${
+                                className={`w-3.5 h-3.5 text-[var(--text-muted)] transition-transform ${
                                   showExtendedNodeSpecs ? 'rotate-180' : ''
                                 }`}
                               />
                             </button>
 
                             {showExtendedNodeSpecs && (
-                              <div className="mt-2 pt-2 border-t border-[var(--velum-border)] space-y-2">
+                              <div className="mt-2 pt-2 border-t border-[var(--border-hairline)] space-y-2">
                                 <label className="block space-y-1">
-                                  <span className="text-[11px] text-[var(--velum-ink-muted)]">
+                                  <span className="text-[11px] text-[var(--text-muted)]">
                                     Role / CIDR layer
                                   </span>
                                   <input
@@ -2563,37 +2591,37 @@ export function ArchitectWorkbenchShell({
                                     value={primary.roleLayer || ''}
                                     placeholder="e.g. Compute · 10.0.1.0/24"
                                     onChange={(e) => onPatchSelected({ roleLayer: e.target.value }, 'Update Role Layer')}
-                                    className="w-full h-8 px-2.5 rounded-[7px] bg-[var(--velum-surface-muted)]/60 border border-[var(--velum-border)] font-mono text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[#3957a6]"
+                                    className="w-full h-8 px-2.5 rounded-[7px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] font-mono text-[11.5px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-blue)]"
                                   />
                                 </label>
 
                                 <div className="grid grid-cols-2 gap-1.5">
                                   <label className="block space-y-1">
-                                    <span className="text-[11px] text-[var(--velum-ink-muted)]">Owner team</span>
+                                    <span className="text-[11px] text-[var(--text-muted)]">Owner team</span>
                                     <input
                                       type="text"
                                       data-testid="arch-spec-owner"
                                       value={primary.ownerName || ''}
                                       placeholder="Platform"
                                       onChange={(e) => onPatchSelected({ ownerName: e.target.value }, 'Update Owner Team')}
-                                      className="w-full h-8 px-2.5 rounded-[7px] bg-[var(--velum-surface-muted)]/60 border border-[var(--velum-border)] text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[#3957a6]"
+                                      className="w-full h-8 px-2.5 rounded-[7px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] text-[11.5px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-blue)]"
                                     />
                                   </label>
                                   <label className="block space-y-1">
-                                    <span className="text-[11px] text-[var(--velum-ink-muted)]">SLA target</span>
+                                    <span className="text-[11px] text-[var(--text-muted)]">SLA target</span>
                                     <input
                                       type="text"
                                       data-testid="arch-spec-sla"
                                       value={primary.slaMetric || ''}
                                       placeholder="99.99%"
                                       onChange={(e) => onPatchSelected({ slaMetric: e.target.value }, 'Update SLA Target')}
-                                      className="w-full h-8 px-2.5 rounded-[7px] bg-[var(--velum-surface-muted)]/60 border border-[var(--velum-border)] font-mono text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[#3957a6]"
+                                      className="w-full h-8 px-2.5 rounded-[7px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] font-mono text-[11.5px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-blue)]"
                                     />
                                   </label>
                                 </div>
 
                                 <label className="block space-y-1">
-                                  <span className="text-[11px] text-[var(--velum-ink-muted)]">
+                                  <span className="text-[11px] text-[var(--text-muted)]">
                                     Drill-down linked view
                                   </span>
                                   <select
@@ -2617,7 +2645,7 @@ export function ArchitectWorkbenchShell({
                                         'Bind Drill-Down View'
                                       );
                                     }}
-                                    className="w-full h-8 px-2.5 rounded-[7px] bg-[var(--velum-surface-muted)]/60 border border-[var(--velum-border)] text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[#3957a6]"
+                                    className="w-full h-8 px-2.5 rounded-[7px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] text-[11.5px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-blue)]"
                                   >
                                     <option value="">None (inspect record only)</option>
                                     {pages
@@ -2631,7 +2659,7 @@ export function ArchitectWorkbenchShell({
                                 </label>
 
                                 <label className="block space-y-1">
-                                  <span className="text-[11px] text-[var(--velum-ink-muted)]">
+                                  <span className="text-[11px] text-[var(--text-muted)]">
                                     Tags (comma-separated)
                                   </span>
                                   <input
@@ -2646,7 +2674,7 @@ export function ArchitectWorkbenchShell({
                                         .filter(Boolean);
                                       onPatchSelected({ tags }, 'Update Node Tags');
                                     }}
-                                    className="w-full h-8 px-2.5 rounded-[7px] bg-[var(--velum-surface-muted)]/60 border border-[var(--velum-border)] font-mono text-[11px] text-[var(--velum-ink)] focus:outline-none focus:border-[#3957a6]"
+                                    className="w-full h-8 px-2.5 rounded-[7px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] font-mono text-[11px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-blue)]"
                                   />
                                 </label>
                               </div>
@@ -2658,7 +2686,7 @@ export function ArchitectWorkbenchShell({
                               type="button"
                               data-testid="arch-spec-blast-radius-btn"
                               onClick={() => onRunBlastRadius(primary.id)}
-                              className="h-8 px-2.5 rounded-[7px] border border-[#3957a6]/35 bg-[#3957a6]/8 hover:bg-[#3957a6]/14 text-[#3957a6] dark:text-[#93aef5] text-[11.5px] font-medium flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
+                              className="h-8 px-2.5 rounded-[7px] border border-[var(--accent-blue)]/35 bg-[var(--accent-blue-soft)] hover:opacity-90 text-[var(--accent-blue)] text-[11.5px] font-medium flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-opacity"
                             >
                               <IconFlowGraph className="w-3.5 h-3.5 shrink-0" />
                               <span>Blast radius</span>
@@ -2666,7 +2694,7 @@ export function ArchitectWorkbenchShell({
                             <button
                               type="button"
                               onClick={onToggleAdrDrawer}
-                              className="h-8 px-2.5 rounded-[7px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] text-[11.5px] font-medium flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
+                              className="h-8 px-2.5 rounded-[7px] border border-[var(--border-default)] hover:bg-[var(--bg-subtle)] text-[var(--text-variant)] hover:text-[var(--text-primary)] text-[11.5px] font-medium flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
                             >
                               <span>Link ADR</span>
                             </button>
@@ -2680,7 +2708,7 @@ export function ArchitectWorkbenchShell({
                         type="button"
                         data-testid="arch-spec-edit-erd-btn"
                         onClick={() => onEditErdTable(primary)}
-                        className="w-full h-8 px-3 rounded-[7px] bg-[#3957a6] hover:opacity-90 text-white text-[12px] font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-opacity"
+                        className="w-full h-8 px-3 rounded-[7px] bg-[var(--accent-blue)] hover:bg-[var(--accent-blue-hover)] text-white text-[12px] font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                       >
                         <IconDatabase className="w-3.5 h-3.5" />
                         <span>Edit ERD columns (PK / FK)</span>
@@ -2691,7 +2719,7 @@ export function ArchitectWorkbenchShell({
                   {/* Colored Icon Badge Picker */}
                   {!isConnector && !isErdTable && (
                     <section className="p-3.5 space-y-2">
-                      <div className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
+                      <div className="text-[11.5px] font-medium text-[var(--text-variant)]">
                         Service icon
                       </div>
                       <div className="grid grid-cols-4 gap-1.5">
@@ -2702,12 +2730,12 @@ export function ArchitectWorkbenchShell({
                             onClick={() => onPatchSelected({ iconKey: ic.key }, 'Change Service Icon')}
                             className={`p-1.5 rounded-[7px] border flex flex-col items-center gap-1 cursor-pointer transition-colors ${
                               primary.iconKey === ic.key
-                                ? 'border-[#3957a6] bg-[#3957a6]/10'
-                                : 'border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/30 hover:bg-[var(--velum-surface-muted)]'
+                                ? 'border-[var(--accent-blue)] bg-[var(--accent-blue-soft)]'
+                                : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:bg-[var(--bg-hover)]'
                             }`}
                           >
                             <ArchitectStencilBadge iconKey={ic.key} id={ic.key} theme={theme} />
-                            <span className="text-[11px] font-medium text-[var(--velum-ink-secondary)]">
+                            <span className="text-[11px] font-medium text-[var(--text-variant)]">
                               {ic.label}
                             </span>
                           </button>
@@ -2720,7 +2748,7 @@ export function ArchitectWorkbenchShell({
                   {isConnector && (
                     <section className="p-3.5 space-y-3">
                       <div className="space-y-1.5">
-                        <div className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
+                        <div className="text-[11.5px] font-medium text-[var(--text-variant)]">
                           ERD cardinality
                         </div>
                         <div className="grid grid-cols-4 gap-1">
@@ -2752,8 +2780,8 @@ export function ArchitectWorkbenchShell({
                                 }
                                 className={`h-7 rounded-[6px] border font-mono text-[11px] font-medium cursor-pointer transition-colors ${
                                   isActive
-                                    ? 'border-[#3957a6]/50 bg-[#3957a6]/10 text-[#3957a6] dark:text-[#93aef5]'
-                                    : 'border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                                    ? 'border-[var(--accent-blue)]/50 bg-[var(--accent-blue-soft)] text-[var(--accent-blue)]'
+                                    : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--text-variant)] hover:text-[var(--text-primary)]'
                                 }`}
                               >
                                 {preset.id}
@@ -2785,8 +2813,8 @@ export function ArchitectWorkbenchShell({
                           }}
                           className={`w-full h-7.5 px-2.5 rounded-[7px] border text-[11.5px] font-medium flex items-center justify-between cursor-pointer transition-colors ${
                             primary.endArrowhead === 'many-optional' || primary.endArrowhead === 'one-optional'
-                              ? 'border-[#3957a6]/50 bg-[#3957a6]/10 text-[#3957a6] dark:text-[#93aef5]'
-                              : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
+                              ? 'border-[var(--accent-blue)]/50 bg-[var(--accent-blue-soft)] text-[var(--accent-blue)]'
+                              : 'border-[var(--border-hairline)] text-[var(--text-variant)] hover:bg-[var(--bg-subtle)]'
                           }`}
                         >
                           <span>Nullable (0..N)</span>
@@ -2797,7 +2825,7 @@ export function ArchitectWorkbenchShell({
                       </div>
 
                       <div className="space-y-1.5">
-                        <div className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
+                        <div className="text-[11.5px] font-medium text-[var(--text-variant)]">
                           Routing
                         </div>
                         <div className="grid grid-cols-3 gap-1">
@@ -2815,8 +2843,8 @@ export function ArchitectWorkbenchShell({
                               onClick={() => onPatchSelected({ arrowRouting: rt.id }, 'Connector Routing')}
                               className={`h-7 rounded-[6px] border text-[11px] font-medium cursor-pointer transition-colors ${
                                 (primary.arrowRouting || 'elbow') === rt.id
-                                  ? 'border-[#3957a6]/50 bg-[#3957a6]/10 text-[#3957a6] dark:text-[#93aef5]'
-                                  : 'border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                                  ? 'border-[var(--accent-blue)]/50 bg-[var(--accent-blue-soft)] text-[var(--accent-blue)]'
+                                  : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--text-variant)] hover:text-[var(--text-primary)]'
                               }`}
                             >
                               {rt.label}
@@ -2825,14 +2853,14 @@ export function ArchitectWorkbenchShell({
                         </div>
                       </div>
                       <label className="block space-y-1">
-                        <span className="text-[11px] text-[var(--velum-ink-muted)]">Protocol label</span>
+                        <span className="text-[11px] text-[var(--text-muted)]">Protocol label</span>
                         <input
                           type="text"
                           data-testid="arch-connector-label-input"
                           value={primary.text || ''}
                           placeholder="HTTPS · gRPC · SQL · Kafka"
                           onChange={(e) => onPatchSelected({ text: e.target.value }, 'Protocol Label')}
-                          className="w-full h-8 px-2.5 rounded-[7px] bg-[var(--velum-surface-muted)]/60 border border-[var(--velum-border)] font-mono text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[#3957a6]"
+                          className="w-full h-8 px-2.5 rounded-[7px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] font-mono text-[11.5px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-blue)]"
                         />
                       </label>
                     </section>
@@ -2856,7 +2884,7 @@ export function ArchitectWorkbenchShell({
                         type="button"
                         data-testid="arch-enable-pro-stack-btn"
                         onClick={onToggleCreativeProMode}
-                        className="w-full h-8 px-2.5 rounded-[7px] border border-dashed border-[var(--velum-border-strong)] hover:border-[#3957a6] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[#3957a6] cursor-pointer transition-colors"
+                        className="w-full h-8 px-2.5 rounded-[7px] border border-dashed border-[var(--border-strong)] hover:border-[var(--accent-blue)] text-[11.5px] font-medium text-[var(--text-variant)] hover:text-[var(--accent-blue)] cursor-pointer transition-colors"
                       >
                         Pro stack (vectors, blend, LUTs, masks)
                       </button>
@@ -2868,7 +2896,7 @@ export function ArchitectWorkbenchShell({
                     <button
                       type="button"
                       onClick={onOpenHistory}
-                      className="h-7.5 px-2.5 rounded-[7px] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                      className="h-7.5 px-2.5 rounded-[7px] hover:bg-[var(--bg-subtle)] text-[11.5px] font-medium text-[var(--text-variant)] hover:text-[var(--text-primary)] flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                     >
                       <IconHistory className="w-3.5 h-3.5 opacity-75" />
                       <span>History</span>
@@ -2876,7 +2904,7 @@ export function ArchitectWorkbenchShell({
                     <button
                       type="button"
                       onClick={onOpenExport}
-                      className="h-7.5 px-2.5 rounded-[7px] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                      className="h-7.5 px-2.5 rounded-[7px] hover:bg-[var(--bg-subtle)] text-[11.5px] font-medium text-[var(--text-variant)] hover:text-[var(--text-primary)] flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                     >
                       <IconDownload className="w-3.5 h-3.5 opacity-75" />
                       <span>Export</span>
@@ -2887,19 +2915,19 @@ export function ArchitectWorkbenchShell({
                 /* Nothing Selected: Clean Canvas Controls + Quick Access to Basic & Recent Features */
                 <>
                   <section className="p-3.5 space-y-2.5">
-                    <div className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
+                    <div className="text-[11.5px] font-medium text-[var(--text-variant)]">
                       Canvas
                     </div>
                     <button
                       type="button"
                       onClick={onToggleSnapToPort}
                       aria-pressed={snapToPort}
-                      className="w-full h-8 px-2 rounded-[7px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between text-[12px] text-[var(--velum-ink)] cursor-pointer transition-colors"
+                      className="w-full h-8 px-2 rounded-[7px] hover:bg-[var(--bg-subtle)] flex items-center justify-between text-[12px] text-[var(--text-primary)] cursor-pointer transition-colors"
                     >
                       <span>Snap connectors to ports</span>
                       <span
                         className={`w-7.5 h-4 rounded-full p-0.5 flex items-center transition-colors ${
-                          snapToPort ? 'bg-[#3957a6] justify-end' : 'bg-[var(--velum-border-strong)] justify-start'
+                          snapToPort ? 'bg-[var(--accent-blue)] justify-end' : 'bg-[var(--border-strong)] justify-start'
                         }`}
                       >
                         <span className="w-3 h-3 rounded-full bg-white" />
@@ -2907,8 +2935,8 @@ export function ArchitectWorkbenchShell({
                     </button>
 
                     <div className="space-y-1">
-                      <span className="text-[11px] text-[var(--velum-ink-muted)] block px-1">Grid style</span>
-                      <div className="grid grid-cols-4 gap-1 p-0.5 rounded-[7px] bg-[var(--velum-surface-muted)]/70">
+                      <span className="text-[11px] text-[var(--text-muted)] block px-1">Grid style</span>
+                      <div className="grid grid-cols-4 gap-1 p-0.5 rounded-[7px] bg-[var(--bg-subtle)]">
                         {(
                           [
                             { id: 'grid' as CanvasGridStyle, label: 'Grid' },
@@ -2923,8 +2951,8 @@ export function ArchitectWorkbenchShell({
                             onClick={() => onSetGridStyle(g.id)}
                             className={`h-6.5 rounded-[5px] text-[11px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
                               gridStyle === g.id
-                                ? 'bg-[var(--velum-surface)] text-[#3957a6] dark:text-[#93aef5] shadow-xs'
-                                : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
+                                ? 'bg-[var(--bg-surface)] text-[var(--accent-blue)] shadow-xs'
+                                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                             }`}
                           >
                             {g.label}

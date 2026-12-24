@@ -1,6 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { authorizedFetch } from '../../../services/clientAuth';
 import type { CustomStyleRecord, SemanticPaletteRole } from '../../../utils/eraserAiPlatformEngine';
+import { ErrorState } from '../../ui/ErrorState';
+import { Skeleton } from '../../ui/Skeleton';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@/src/components/ui';
 
 export interface SchemaCustomStyleModalProps {
   open: boolean;
@@ -28,35 +36,35 @@ export function SchemaCustomStyleModal({ open, onClose }: SchemaCustomStyleModal
   );
   const [palette, setPalette] = useState<SemanticPaletteRole[]>(DEFAULT_PALETTE);
   const [previewTheme, setPreviewTheme] = useState<'light' | 'dark'>('light');
+  const [loadingStyles, setLoadingStyles] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    authorizedFetch('/api/styles')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j) => {
-        if (j?.styles && Array.isArray(j.styles)) {
-          setStyles(j.styles);
-        }
-      })
-      .catch(() => {});
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        onClose();
+  const loadStyles = useCallback(async () => {
+    setLoadingStyles(true);
+    setLoadError(null);
+    try {
+      const r = await authorizedFetch('/api/styles');
+      if (!r.ok) {
+        setLoadError(`Unable to load saved styles (${r.status}).`);
+        return;
       }
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [open, onClose]);
+      const j = await r.json();
+      if (j?.styles && Array.isArray(j.styles)) {
+        setStyles(j.styles);
+      }
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Network error loading styles.');
+    } finally {
+      setLoadingStyles(false);
+    }
+  }, []);
 
-  if (!open) return null;
+  useEffect(() => {
+    if (!open) return;
+    void loadStyles();
+  }, [open, loadStyles]);
 
   const wordCount = brief.trim().split(/\s+/).filter(Boolean).length;
 
@@ -84,28 +92,25 @@ export function SchemaCustomStyleModal({ open, onClose }: SchemaCustomStyleModal
   };
 
   return (
-    <div
-      onClick={onClose}
-      className="oc-command-overlay fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/45"
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
+    <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
+      <DialogContent
+        hideCloseButton
         aria-label="Custom Diagram Styles"
         data-testid="schema-custom-style-modal"
-        onClick={(e) => e.stopPropagation()}
         style={{
-          width: 'min(780px, 100%)',
+          width: 'min(780px, calc(100vw - 24px))',
           boxShadow: 'var(--shadow-popover)',
         }}
-        className="oc-command-dialog oc-floating-paper !rounded-[20px] overflow-hidden text-[var(--text-primary)]"
+        className="schema-eraser-studio max-w-[780px] !rounded-[20px] p-0 overflow-hidden bg-[var(--bg-surface)] text-[var(--text-primary)] border-[var(--border-hairline)]"
       >
         <div className="px-5 py-4 border-b border-[var(--border-hairline)] flex items-center justify-between">
           <div>
-            <h2 className="text-[15px] font-semibold">Custom Diagram Styles</h2>
-            <p className="text-[11.5px] text-[var(--text-muted)]">
+            <DialogTitle className="text-[15px] font-semibold text-[var(--text-primary)]">
+              Custom Diagram Styles
+            </DialogTitle>
+            <DialogDescription className="text-[11.5px] text-[var(--text-muted)]">
               Define reusable brief, 3-role palette triplets, and live preview defaults.
-            </p>
+            </DialogDescription>
           </div>
           <button
             type="button"
@@ -116,7 +121,7 @@ export function SchemaCustomStyleModal({ open, onClose }: SchemaCustomStyleModal
           </button>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-[var(--border-hairline)]">
+        <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-[var(--border-hairline)] overflow-y-auto velum-thin-scroll">
           {/* Editor Column */}
           <div className="p-5 space-y-4">
             <label className="block space-y-1">
@@ -132,7 +137,7 @@ export function SchemaCustomStyleModal({ open, onClose }: SchemaCustomStyleModal
             <label className="block space-y-1">
               <div className="flex items-center justify-between">
                 <span className="text-[11.5px] font-medium text-[var(--text-variant)]">AI Style Brief</span>
-                <span className={`font-mono text-[10.5px] tabular-nums ${wordCount > 300 ? 'text-[#EC2C40]' : 'text-[var(--text-muted)]'}`}>
+                <span className={`font-mono text-[10.5px] tabular-nums ${wordCount > 300 ? 'text-[var(--accent-red)]' : 'text-[var(--text-muted)]'}`}>
                   {wordCount} / 300 words
                 </span>
               </div>
@@ -164,6 +169,7 @@ export function SchemaCustomStyleModal({ open, onClose }: SchemaCustomStyleModal
                     <div className="flex items-center gap-1.5">
                       <input
                         type="color"
+                        aria-label={`${role.name} accent color`}
                         value={role.borderOrIcon}
                         onChange={(e) => {
                           const hex = e.target.value;
@@ -186,15 +192,29 @@ export function SchemaCustomStyleModal({ open, onClose }: SchemaCustomStyleModal
               </div>
             </div>
 
-            {message && <div className="text-[11.5px] text-[var(--accent-green)]">{message}</div>}
+            {loadError && (
+              <ErrorState
+                compact
+                title="Could not load workspace styles"
+                message={loadError}
+                onRetry={() => void loadStyles()}
+                retrying={loadingStyles}
+              />
+            )}
+            {message && <div role="status" className="text-[11.5px] text-[var(--accent-green)]">{message}</div>}
 
             <div className="flex items-center justify-between pt-2">
-              <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
-                {styles.length} saved style(s)
-              </span>
+              {loadingStyles ? (
+                <Skeleton className="h-3.5 w-24" />
+              ) : (
+                <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                  {styles.length} saved style(s)
+                </span>
+              )}
               <button
                 type="button"
                 disabled={saving}
+                aria-busy={saving}
                 onClick={handleSave}
                 className="t-raise oc-btn-push h-8 px-4 rounded-full bg-[var(--bg-inverse)] text-[var(--text-on-inverse)] text-[12.5px] font-medium cursor-pointer disabled:opacity-50"
               >
@@ -224,10 +244,9 @@ export function SchemaCustomStyleModal({ open, onClose }: SchemaCustomStyleModal
             </div>
 
             <div
-              className="flex-1 min-h-[240px] rounded-[14px] border border-[var(--border-hairline)] p-5 flex items-center justify-center"
-              style={{
-                backgroundColor: previewTheme === 'dark' ? '#17191d' : '#f8f7f4',
-              }}
+              className={`schema-eraser-studio flex-1 min-h-[240px] rounded-[14px] border border-[var(--border-hairline)] p-5 flex items-center justify-center bg-[var(--bg-page)] ${
+                previewTheme === 'dark' ? 'dark' : ''
+              }`}
             >
               <div
                 className="w-full rounded-[12px] p-4 space-y-4 border border-dashed"
@@ -236,35 +255,27 @@ export function SchemaCustomStyleModal({ open, onClose }: SchemaCustomStyleModal
                   borderColor: palette[2]?.borderOrIcon,
                 }}
               >
-                <div
-                  className="text-[11px] font-semibold"
-                  style={{ color: previewTheme === 'dark' ? '#ECEEF2' : '#242424' }}
-                >
+                <div className="text-[11px] font-semibold text-[var(--text-primary)]">
                   Production Security Boundary
                 </div>
                 <div className="flex items-center justify-between gap-3">
                   <div
-                    className="flex-1 p-3 rounded-[10px] border text-center text-[12px] font-medium"
+                    className="flex-1 p-3 rounded-[10px] border text-center text-[12px] font-medium text-[var(--text-primary)]"
                     style={{
                       backgroundColor: palette[0]?.shapeFill,
                       borderColor: palette[0]?.borderOrIcon,
-                      color: previewTheme === 'dark' ? '#ECEEF2' : '#242424',
                     }}
                   >
                     API Service
                   </div>
-                  <span
-                    className="font-mono text-[11px]"
-                    style={{ color: previewTheme === 'dark' ? '#989DA8' : '#666666' }}
-                  >
+                  <span className="font-mono text-[11px] text-[var(--text-muted)]">
                     →
                   </span>
                   <div
-                    className="flex-1 p-3 rounded-[10px] border text-center text-[12px] font-medium"
+                    className="flex-1 p-3 rounded-[10px] border text-center text-[12px] font-medium text-[var(--text-primary)]"
                     style={{
                       backgroundColor: palette[1]?.shapeFill,
                       borderColor: palette[1]?.borderOrIcon,
-                      color: previewTheme === 'dark' ? '#ECEEF2' : '#242424',
                     }}
                   >
                     Primary DB
@@ -274,7 +285,7 @@ export function SchemaCustomStyleModal({ open, onClose }: SchemaCustomStyleModal
             </div>
           </div>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

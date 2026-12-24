@@ -10,13 +10,27 @@ import {
 } from '../../utils/workspaceHubEngine';
 import {
   IconCheck,
-  IconClose,
   IconCopy,
   IconShield,
   IconUsers,
 } from '../icons/VelumIcons';
-import { VelumButton, CalqueSwitch } from '../ui/VelumPrimitives';
-import { emitCalqueToast } from '../ui/CalqueToast';
+import { CalqueSwitch } from '../ui/VelumPrimitives';
+import {
+  Badge,
+  Button,
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  ErrorState,
+  Field,
+  Input,
+  Select,
+  emitCalqueToast,
+} from '../ui';
 import { playTactileSound } from '../../utils/tactileSound';
 import { authorizedFetch } from '../../services/clientAuth';
 
@@ -54,6 +68,12 @@ const SHARE_MODES: Array<{
   },
 ];
 
+const EXPIRATION_OPTIONS = [
+  { value: 'none', label: 'No expiry' },
+  { value: '24h', label: 'Expires in 24h' },
+  { value: '7d', label: 'Expires in 7d' },
+];
+
 export function WorkspaceShareModal({
   scene,
   allowOpenSessions = true,
@@ -69,10 +89,40 @@ export function WorkspaceShareModal({
   const [passcodeInput, setPasscodeInput] = useState('');
   const [hasPasscode, setHasPasscode] = useState(false);
   const [expirationWindow, setExpirationWindow] = useState<'none' | '24h' | '7d'>('none');
-  const [protectionNote, setProtectionNote] = useState<string | null>(null);
+  const [protectionNote, setProtectionNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [savingProtection, setSavingProtection] = useState(false);
+  const [statusError, setStatusError] = useState<string | null>(null);
 
   const shareProtectionKey = scene ? scene.shareId || scene.id : '';
+
+  const loadShareStatus = React.useCallback(async (targetKey: string) => {
+    setStatusError(null);
+    try {
+      const r = await fetch(`/api/share/status/${encodeURIComponent(targetKey)}`);
+      if (!r.ok) {
+        if (r.status >= 500) {
+          throw new Error(`Share policy status check failed (HTTP ${r.status}).`);
+        }
+        return;
+      }
+      const st = (await r.json()) as {
+        hasPasscode?: boolean;
+        expiresAt?: string | null;
+      } | null;
+      if (!st) return;
+      setHasPasscode(Boolean(st.hasPasscode));
+      if (st.expiresAt) {
+        const hrs = (Date.parse(st.expiresAt) - Date.now()) / 3600000;
+        setExpirationWindow(hrs > 36 ? '7d' : '24h');
+      } else {
+        setExpirationWindow('none');
+      }
+    } catch (err) {
+      setStatusError(
+        err instanceof Error ? err.message : 'Unable to check server share protection status.'
+      );
+    }
+  }, []);
 
   useEffect(() => {
     if (!scene) return;
@@ -82,35 +132,8 @@ export function WorkspaceShareModal({
     setPasscodeInput('');
     setCopiedTarget(null);
     setProtectionNote(null);
-    let cancelled = false;
-    void fetch(`/api/share/status/${encodeURIComponent(scene.shareId || scene.id)}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((st: { hasPasscode?: boolean; expiresAt?: string | null; expired?: boolean } | null) => {
-        if (cancelled || !st) return;
-        setHasPasscode(Boolean(st.hasPasscode));
-        if (st.expiresAt) {
-          const hrs = (Date.parse(st.expiresAt) - Date.now()) / 3600000;
-          setExpirationWindow(hrs > 36 ? '7d' : '24h');
-        } else {
-          setExpirationWindow('none');
-        }
-      })
-      .catch(() => {
-        // ignore offline protection check
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [scene]);
-
-  useEffect(() => {
-    if (!scene) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [scene, onClose]);
+    void loadShareStatus(scene.shareId || scene.id);
+  }, [scene, loadShareStatus]);
 
   if (!scene) return null;
 
@@ -152,10 +175,16 @@ export function WorkspaceShareModal({
       });
       if (!resp.ok) {
         const body = (await resp.json().catch(() => ({}))) as { error?: string };
-        setProtectionNote(body.error || 'Could not sync share policy with server.');
+        setProtectionNote({
+          ok: false,
+          text: body.error || 'Could not sync share policy with server.',
+        });
       }
     } catch {
-      // ignore offline
+      setProtectionNote({
+        ok: false,
+        text: 'Offline: share preference saved locally, server sync deferred.',
+      });
     }
   };
 
@@ -165,6 +194,7 @@ export function WorkspaceShareModal({
       const revoked = revokeBoardShareConfig();
       onUpdateShare(scene.id, revoked);
       void syncShareToServer(revoked);
+      emitCalqueToast({ title: 'Board link revoked (Private)', tone: 'info' });
       return;
     }
     const patch = createBoardShareConfig(scene, mode, {
@@ -173,6 +203,10 @@ export function WorkspaceShareModal({
     });
     onUpdateShare(scene.id, patch);
     void syncShareToServer(patch);
+    emitCalqueToast({
+      title: `Share access set to ${SHARE_MODES.find((m) => m.id === mode)?.title}`,
+      tone: 'success',
+    });
   };
 
   const handleToggleEmbed = () => {
@@ -185,6 +219,10 @@ export function WorkspaceShareModal({
       });
       onUpdateShare(scene.id, patch);
       void syncShareToServer(patch);
+      emitCalqueToast({
+        title: next ? 'Embed iframe enabled' : 'Embed iframe disabled',
+        tone: 'info',
+      });
     }
   };
 
@@ -236,18 +274,24 @@ export function WorkspaceShareModal({
         if (opts?.clearPasscode || passcodeInput.trim()) {
           setPasscodeInput('');
         }
-        setProtectionNote(
-          opts?.clearPasscode
-            ? 'Passcode cleared.'
-            : data.hasPasscode
-            ? 'Server passcode & expiry active.'
-            : 'Link expiry policy saved.'
-        );
+        const msg = opts?.clearPasscode
+          ? 'Passcode cleared.'
+          : data.hasPasscode
+          ? 'Server passcode & expiry active.'
+          : 'Link expiry policy saved.';
+        setProtectionNote({ ok: true, text: msg });
+        emitCalqueToast({ title: msg, tone: 'success' });
       } else {
-        setProtectionNote(data.error || 'Failed to save link protection.');
+        setProtectionNote({
+          ok: false,
+          text: data.error || 'Failed to save link protection.',
+        });
       }
     } catch {
-      setProtectionNote('Offline: could not reach server policy store.');
+      setProtectionNote({
+        ok: false,
+        text: 'Offline: could not reach server policy store.',
+      });
     } finally {
       setSavingProtection(false);
     }
@@ -257,7 +301,11 @@ export function WorkspaceShareModal({
     try {
       await navigator.clipboard.writeText(text);
     } catch {
-      // ignore clipboard fallback in restricted contexts
+      emitCalqueToast({
+        title: 'Clipboard access blocked',
+        description: 'Copy the text manually from the field.',
+        tone: 'warning',
+      });
     }
     playTactileSound('copy');
     emitCalqueToast({
@@ -269,38 +317,35 @@ export function WorkspaceShareModal({
   };
 
   return (
-    <div
-      className="oc-command-overlay fixed inset-0 z-50 flex items-center justify-center bg-[var(--overlay-scrim)] p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Share ${scene.title}`}
-      onClick={onClose}
-    >
-      <div
-        className="oc-command-dialog oc-floating-paper w-full max-w-xl rounded-[14px] text-[var(--velum-ink)] overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
+    <Dialog open={Boolean(scene)} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent
+        size="lg"
+        aria-label={`Share ${scene.title}`}
+        className="max-w-xl"
       >
-        <div className="flex items-start justify-between gap-4 px-6 py-5 border-b border-[var(--velum-border)]">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.06em] font-medium text-[var(--velum-ink-muted)]">
-              <IconUsers size={13} />
-              <span>Share, Embed &amp; Open Session</span>
-            </div>
-            <h2 className="font-display text-xl font-semibold tracking-[-0.02em] truncate mt-1">
-              {scene.title}
-            </h2>
+        <DialogHeader>
+          <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.06em] font-medium text-[var(--velum-ink-muted)]">
+            <IconUsers size={13} />
+            <span>Share, Embed &amp; Open Session</span>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close share dialog"
-            className="calque-icon-btn shrink-0"
-          >
-            <IconClose size={14} />
-          </button>
-        </div>
+          <DialogTitle className="font-display text-xl truncate mt-0.5">
+            {scene.title}
+          </DialogTitle>
+          <DialogDescription className="sr-only">
+            Configure access level, iframe embed, passcode, and link expiration.
+          </DialogDescription>
+        </DialogHeader>
 
-        <div className="p-6 space-y-5 max-h-[78vh] overflow-y-auto velum-thin-scroll">
+        <DialogBody className="space-y-5">
+          {statusError && (
+            <ErrorState
+              compact
+              title="Could not verify server share policy"
+              message={statusError}
+              onRetry={() => void loadShareStatus(shareProtectionKey)}
+            />
+          )}
+
           <div>
             <div className="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] mb-2.5">
               Access Level
@@ -315,9 +360,9 @@ export function WorkspaceShareModal({
                     type="button"
                     disabled={disabled}
                     onClick={() => applyMode(mode.id)}
-                    className={`text-left p-3.5 rounded-[8px] transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                    className={`text-left p-3.5 rounded-[10px] transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)] ${
                       active
-                        ? 'border-2 border-[var(--velum-accent-brand)] bg-[var(--velum-surface-muted)]'
+                        ? 'border-2 border-[var(--velum-accent-brand)] bg-[var(--velum-accent-brand-soft)]'
                         : 'border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-border-strong)]'
                     }`}
                   >
@@ -326,7 +371,7 @@ export function WorkspaceShareModal({
                         {mode.title}
                       </span>
                       {active && (
-                        <span className="w-4 h-4 rounded-full bg-[var(--velum-pine)] text-white inline-flex items-center justify-center shrink-0">
+                        <span className="w-4 h-4 rounded-full bg-[var(--velum-pine)] text-[var(--velum-on-accent-brand)] inline-flex items-center justify-center shrink-0">
                           <IconCheck size={10} />
                         </span>
                       )}
@@ -343,41 +388,38 @@ export function WorkspaceShareModal({
           {isShared && (
             <>
               <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <label
-                    htmlFor="velum-share-url-input"
-                    className="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]"
-                  >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                     Shareable URL
-                  </label>
+                  </span>
                   {openSessionRemaining && (
-                    <span className="font-mono-tabular text-[11px] font-semibold text-[var(--velum-pine)]">
-                      {openSessionRemaining}
-                    </span>
+                    <Badge variant="success">{openSessionRemaining}</Badge>
                   )}
                 </div>
                 <div className="flex items-center gap-2">
-                  <input
-                    id="velum-share-url-input"
-                    type="text"
-                    readOnly
-                    value={shareUrl}
-                    className="flex-1 h-9 px-3 rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-xs font-mono-tabular text-[var(--velum-ink)] outline-none focus:border-[var(--velum-border-strong)]"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => handleCopy('url', shareUrl)}
-                    className="calque-btn-primary !h-9 !px-3.5"
+                  <Field label="Shareable URL" labelClassName="sr-only" className="flex-1">
+                    <Input
+                      id="velum-share-url-input"
+                      type="text"
+                      readOnly
+                      value={shareUrl}
+                      className="font-mono-tabular text-xs bg-[var(--velum-surface-muted)]"
+                    />
+                  </Field>
+                  <Button
+                    variant="primary"
+                    size="md"
+                    onClick={() => void handleCopy('url', shareUrl)}
                   >
                     {copiedTarget === 'url' ? <IconCheck size={13} /> : <IconCopy size={13} />}
-                    {copiedTarget === 'url' ? 'Copied' : 'Copy Link'}
-                  </button>
+                    <span>{copiedTarget === 'url' ? 'Copied' : 'Copy Link'}</span>
+                  </Button>
                 </div>
               </div>
 
               <div className="pt-4 border-t border-[var(--velum-border)] space-y-3.5">
                 <div className="flex items-center justify-between gap-3">
-                  <div>
+                  <div className="min-w-0">
                     <div className="text-[13px] font-semibold text-[var(--velum-ink)]">
                       Allow interactive &lt;iframe&gt; embed
                     </div>
@@ -398,14 +440,14 @@ export function WorkspaceShareModal({
                       <span className="font-mono text-[11px] uppercase tracking-[0.06em] font-medium text-[var(--velum-ink-muted)]">
                         Embed HTML Snippet
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => handleCopy('embed', embedCode)}
-                        className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[var(--velum-ink)] hover:underline cursor-pointer"
+                      <Button
+                        variant="ghost"
+                        size="xs"
+                        onClick={() => void handleCopy('embed', embedCode)}
                       >
                         {copiedTarget === 'embed' ? <IconCheck size={12} /> : <IconCopy size={12} />}
-                        {copiedTarget === 'embed' ? 'Copied Embed' : 'Copy Embed Code'}
-                      </button>
+                        <span>{copiedTarget === 'embed' ? 'Copied Embed' : 'Copy Embed Code'}</span>
+                      </Button>
                     </div>
                     <pre className="p-3 rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[11px] font-mono-tabular text-[var(--velum-ink-secondary)] overflow-x-auto whitespace-pre-wrap break-all">
                       {embedCode}
@@ -413,107 +455,104 @@ export function WorkspaceShareModal({
                   </div>
                 )}
 
-                <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-1">
-                  <div className="flex items-center gap-1.5 text-[11.5px] text-[var(--velum-ink-secondary)] shrink-0">
-                    <IconShield size={13} />
-                    <label htmlFor="velum-share-pass-hint">Access Note / Hint</label>
-                  </div>
-                  <div className="flex-1 flex items-center gap-2">
-                    <input
-                      id="velum-share-pass-hint"
-                      type="text"
-                      value={passwordHint}
-                      onChange={(e) => setPasswordHint(e.target.value)}
-                      onBlur={handleSaveHint}
-                      placeholder="Optional note for guests (e.g., Q4 Review)"
-                      className="flex-1 h-9 px-3 rounded-[8px] bg-[var(--velum-canvas-bg)] border border-[var(--velum-border)] text-xs text-[var(--velum-ink)] outline-none focus:border-[var(--velum-border-strong)] focus:ring-2 focus:ring-[var(--velum-accent-ring)]"
-                    />
-                  </div>
-                </div>
+                <Field
+                  label={
+                    <span className="inline-flex items-center gap-1.5 text-[12px] text-[var(--velum-ink-secondary)]">
+                      <IconShield size={13} />
+                      <span>Access Note / Hint</span>
+                    </span>
+                  }
+                >
+                  <Input
+                    id="velum-share-pass-hint"
+                    type="text"
+                    value={passwordHint}
+                    onChange={(e) => setPasswordHint(e.target.value)}
+                    onBlur={handleSaveHint}
+                    placeholder="Optional note for guests (e.g., Q4 Review)"
+                    className="bg-[var(--velum-canvas-bg)]"
+                  />
+                </Field>
 
                 {/* Server-Enforced Passcode & Link Expiration */}
-                <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-3.5 space-y-2.5">
+                <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-3.5 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[12px] font-semibold text-[var(--velum-ink)]">
                       Server Passcode &amp; Expiration
                     </span>
-                    {hasPasscode && (
-                      <span className="text-[11px] font-mono-tabular font-semibold text-[var(--velum-pine)]">
-                        Passcode Active
-                      </span>
-                    )}
+                    {hasPasscode && <Badge variant="success">Passcode Active</Badge>}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <input
-                      type="password"
-                      value={passcodeInput}
-                      onChange={(e) => setPasscodeInput(e.target.value)}
-                      placeholder={hasPasscode ? 'Enter new passcode to replace' : 'Set required passcode…'}
-                      aria-label="Share link passcode"
-                      className="flex-1 min-w-[160px] h-9 px-3 rounded-[8px] bg-[var(--velum-canvas-bg)] border border-[var(--velum-border)] text-xs text-[var(--velum-ink)] outline-none focus:border-[var(--velum-border-strong)] focus:ring-2 focus:ring-[var(--velum-accent-ring)]"
-                    />
-                    <select
-                      aria-label="Share link expiration"
+                    <Field label="Share link passcode" labelClassName="sr-only" className="flex-1 min-w-[160px]">
+                      <Input
+                        type="password"
+                        value={passcodeInput}
+                        onChange={(e) => setPasscodeInput(e.target.value)}
+                        placeholder={hasPasscode ? 'Enter new passcode to replace' : 'Set required passcode…'}
+                        className="bg-[var(--velum-surface)] text-xs"
+                      />
+                    </Field>
+                    <Select
+                      ariaLabel="Share link expiration"
                       value={expirationWindow}
-                      onChange={(e) => {
-                        const nextExp = e.target.value as 'none' | '24h' | '7d';
+                      onChange={(next) => {
+                        const nextExp = next as 'none' | '24h' | '7d';
                         setExpirationWindow(nextExp);
                         void handleSaveProtection({ nextExp });
                       }}
-                      className="h-9 px-2.5 rounded-[8px] bg-[var(--velum-canvas-bg)] border border-[var(--velum-border)] text-xs text-[var(--velum-ink)] cursor-pointer focus:border-[var(--velum-border-strong)] outline-none"
-                    >
-                      <option value="none">No expiry</option>
-                      <option value="24h">Expires in 24h</option>
-                      <option value="7d">Expires in 7d</option>
-                    </select>
-                    <VelumButton
+                      options={EXPIRATION_OPTIONS}
+                      className="w-40"
+                    />
+                    <Button
                       variant="secondary"
-                      size="xs"
-                      disabled={savingProtection}
+                      size="sm"
+                      loading={savingProtection}
                       onClick={() => void handleSaveProtection()}
                     >
                       {savingProtection ? 'Saving…' : 'Apply'}
-                    </VelumButton>
+                    </Button>
                     {hasPasscode && (
-                      <button
-                        type="button"
+                      <Button
+                        variant="ghost"
+                        size="xs"
                         onClick={() => void handleSaveProtection({ clearPasscode: true })}
-                        className="text-[11px] font-semibold text-[var(--velum-danger)] hover:underline cursor-pointer"
+                        className="text-[var(--velum-danger)]"
                       >
                         Clear
-                      </button>
+                      </Button>
                     )}
                   </div>
                   {protectionNote && (
-                    <div className="text-[11px] text-[var(--velum-ink)] font-medium">
-                      {protectionNote}
+                    <div
+                      role={protectionNote.ok ? 'status' : 'alert'}
+                      className={`text-[11.5px] font-medium ${
+                        protectionNote.ok ? 'text-[var(--velum-success)]' : 'text-[var(--velum-danger)]'
+                      }`}
+                    >
+                      {protectionNote.text}
                     </div>
                   )}
                 </div>
               </div>
             </>
           )}
-        </div>
+        </DialogBody>
 
-        <div className="flex items-center justify-between gap-3 px-6 py-4 border-t border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60">
+        <DialogFooter className="justify-between">
           {isShared ? (
-            <VelumButton
-              variant="danger"
-              size="sm"
-              onClick={() => applyMode('private')}
-            >
+            <Button variant="danger" size="sm" onClick={() => applyMode('private')}>
               Revoke Public Link
-            </VelumButton>
+            </Button>
           ) : (
             <span className="text-[11.5px] text-[var(--velum-ink-secondary)]">
               Board is currently private to your workspace.
             </span>
           )}
-          <VelumButton variant="secondary" size="sm" onClick={onClose}>
+          <Button variant="secondary" size="sm" onClick={onClose}>
             Done
-          </VelumButton>
-        </div>
-      </div>
-    </div>
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

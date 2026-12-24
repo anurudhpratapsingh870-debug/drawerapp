@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ExcalidrawElement } from '../../types/excalidraw';
 import {
   OAuthConnectionSummary,
@@ -15,7 +15,16 @@ import type { OAuthProviderId } from '../../utils/serverOAuthHelpers';
 import type { ObservabilitySnapshot } from '../../utils/serverObservability';
 import { authorizedFetch } from '../../services/clientAuth';
 import { IconCheck, IconCopy, IconDownload, IconLink } from '../icons/VelumIcons';
-import { VelumButton } from '../ui/VelumPrimitives';
+import {
+  Badge,
+  Button,
+  ErrorState,
+  Field,
+  Input,
+  Select,
+  SkeletonCardGrid,
+  emitCalqueToast,
+} from '../ui';
 
 export interface WorkspaceConnectorSceneSummary {
   id: string;
@@ -40,12 +49,15 @@ const PROVIDER_CARDS: Array<{
 
 export function WorkspaceConnectorsPanel({ scenes = [] }: WorkspaceConnectorsPanelProps) {
   const [oauthStatus, setOauthStatus] = useState<OAuthConnectionSummary | null>(null);
+  const [loadingStatus, setLoadingStatus] = useState(true);
+  const [statusError, setStatusError] = useState<string | null>(null);
   const [oauthFeedback, setOauthFeedback] = useState<string | null>(null);
   const popupRef = useRef<Window | null>(null);
 
   const [selectedSceneId, setSelectedSceneId] = useState<string>(scenes[0]?.id || '');
   const [channelType, setChannelType] = useState<'slack' | 'teams'>('slack');
   const [webhookUrl, setWebhookUrl] = useState<string>('');
+  const [webhookError, setWebhookError] = useState<string | null>(null);
   const [dispatchBusy, setDispatchBusy] = useState(false);
   const [dispatchFeedback, setDispatchFeedback] = useState<string | null>(null);
 
@@ -59,10 +71,12 @@ export function WorkspaceConnectorsPanel({ scenes = [] }: WorkspaceConnectorsPan
     }
   }, [scenes, selectedSceneId]);
 
-  const loadOAuthAndMetrics = async () => {
-    const status = await fetchOAuthStatus();
-    if (status) setOauthStatus(status);
+  const loadOAuthAndMetrics = useCallback(async () => {
+    setLoadingStatus(true);
+    setStatusError(null);
     try {
+      const status = await fetchOAuthStatus();
+      if (status) setOauthStatus(status);
       const resp = await authorizedFetch('/api/observability/metrics');
       if (resp.ok) {
         const data = (await resp.json()) as {
@@ -72,15 +86,21 @@ export function WorkspaceConnectorsPanel({ scenes = [] }: WorkspaceConnectorsPan
         };
         if (data.metrics) setMetrics(data.metrics);
         if (data.storage) setStorageSummary(data.storage);
+      } else if (resp.status >= 500) {
+        throw new Error(`Observability metrics endpoint returned HTTP ${resp.status}.`);
       }
-    } catch {
-      // metrics optional if server restarting
+    } catch (err) {
+      setStatusError(
+        err instanceof Error ? err.message : 'Unable to refresh connector and telemetry status.'
+      );
+    } finally {
+      setLoadingStatus(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     void loadOAuthAndMetrics();
-  }, []);
+  }, [loadOAuthAndMetrics]);
 
   useEffect(() => {
     const handleMsg = (event: MessageEvent) => {
@@ -89,15 +109,19 @@ export function WorkspaceConnectorsPanel({ scenes = [] }: WorkspaceConnectorsPan
       const data = event.data as { type?: string; provider?: string; error?: string } | null;
       if (!data?.type) return;
       if (data.type === 'OAUTH_AUTH_SUCCESS') {
-        setOauthFeedback(`Connected ${String(data.provider || '').toUpperCase()} via OAuth.`);
+        const msg = `Connected ${String(data.provider || '').toUpperCase()} via OAuth.`;
+        setOauthFeedback(msg);
+        emitCalqueToast({ title: msg, tone: 'success' });
         void loadOAuthAndMetrics();
       } else if (data.type === 'OAUTH_AUTH_ERROR') {
-        setOauthFeedback(data.error || 'OAuth authorization failed.');
+        const errMsg = data.error || 'OAuth authorization failed.';
+        setOauthFeedback(errMsg);
+        emitCalqueToast({ title: errMsg, tone: 'danger' });
       }
     };
     window.addEventListener('message', handleMsg);
     return () => window.removeEventListener('message', handleMsg);
-  }, []);
+  }, [loadOAuthAndMetrics]);
 
   const selectedScene = scenes.find((s) => s.id === selectedSceneId) || scenes[0];
 
@@ -116,21 +140,34 @@ export function WorkspaceConnectorsPanel({ scenes = [] }: WorkspaceConnectorsPan
       }
       popupRef.current = popup;
     } catch (err: unknown) {
-      setOauthFeedback(err instanceof Error ? err.message : 'Unable to start OAuth flow.');
+      const msg = err instanceof Error ? err.message : 'Unable to start OAuth flow.';
+      setOauthFeedback(msg);
+      emitCalqueToast({ title: msg, tone: 'danger' });
     }
   };
 
   const handleDisconnectOAuth = async (provider: OAuthProviderId) => {
-    await disconnectOAuthProvider(provider);
-    setOauthFeedback(`Disconnected ${provider} OAuth.`);
-    await loadOAuthAndMetrics();
+    try {
+      await disconnectOAuthProvider(provider);
+      const msg = `Disconnected ${provider} OAuth.`;
+      setOauthFeedback(msg);
+      emitCalqueToast({ title: msg, tone: 'info' });
+      await loadOAuthAndMetrics();
+    } catch (err) {
+      emitCalqueToast({
+        title: `Failed to disconnect ${provider}`,
+        description: err instanceof Error ? err.message : undefined,
+        tone: 'danger',
+      });
+    }
   };
 
   const handleDispatchDigest = async (e: React.FormEvent) => {
     e.preventDefault();
     setDispatchFeedback(null);
+    setWebhookError(null);
     if (!webhookUrl.trim()) {
-      setDispatchFeedback('Enter a Slack Incoming Webhook or Microsoft Teams Webhook URL.');
+      setWebhookError('Enter a Slack Incoming Webhook or Microsoft Teams Webhook URL.');
       return;
     }
     setDispatchBusy(true);
@@ -148,9 +185,13 @@ export function WorkspaceConnectorsPanel({ scenes = [] }: WorkspaceConnectorsPan
         boardUrl: `${window.location.origin}/?board=${encodeURIComponent(selectedScene?.id || 'default')}`,
         actionItems,
       });
-      setDispatchFeedback(result.message || 'Digest sent.');
+      const msg = result.message || 'Digest sent.';
+      setDispatchFeedback(msg);
+      emitCalqueToast({ title: msg, tone: 'success' });
     } catch (err: unknown) {
-      setDispatchFeedback(err instanceof Error ? err.message : 'Failed to send board digest.');
+      const msg = err instanceof Error ? err.message : 'Failed to send board digest.';
+      setDispatchFeedback(msg);
+      emitCalqueToast({ title: msg, tone: 'danger' });
     } finally {
       setDispatchBusy(false);
     }
@@ -164,9 +205,13 @@ export function WorkspaceConnectorsPanel({ scenes = [] }: WorkspaceConnectorsPan
     try {
       await navigator.clipboard.writeText(md);
     } catch {
-      // ignore clipboard restrictions
+      emitCalqueToast({
+        title: 'Clipboard access blocked',
+        tone: 'warning',
+      });
     }
     setDocCopied(true);
+    emitCalqueToast({ title: 'Copied Google Docs Markdown outline', tone: 'success' });
     window.setTimeout(() => setDocCopied(false), 1800);
   };
 
@@ -182,17 +227,34 @@ export function WorkspaceConnectorsPanel({ scenes = [] }: WorkspaceConnectorsPan
     a.download = `${(selectedScene?.title || 'velum-board').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-sheets.csv`;
     a.click();
     URL.revokeObjectURL(url);
+    emitCalqueToast({ title: 'Exported Google Sheets CSV', tone: 'success' });
   };
+
+  const sceneOptions = useMemo(
+    () =>
+      scenes.length === 0
+        ? [{ value: '', label: 'Default Board' }]
+        : scenes.map((s) => ({ value: s.id, label: s.title })),
+    [scenes]
+  );
+
+  const platformOptions = useMemo(
+    () => [
+      { value: 'slack', label: 'Slack (Block Kit)' },
+      { value: 'teams', label: 'Microsoft Teams (Adaptive Card)' },
+    ],
+    []
+  );
 
   return (
     <div className="space-y-6" data-testid="workspace-connectors-panel">
       {/* Connected Apps & 3P OAuth + Channel Digest */}
       <section
         aria-label="Connected Apps and Messaging Bridges"
-        className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-6 space-y-5"
+        className="rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-5 sm:p-6 space-y-5"
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
+          <div className="min-w-0">
             <h2 className="text-[15px] font-semibold text-[var(--velum-ink)]">
               Connected Apps, Slack / Teams &amp; Google Workspace Interop
             </h2>
@@ -200,132 +262,144 @@ export function WorkspaceConnectorsPanel({ scenes = [] }: WorkspaceConnectorsPan
               Connect issue trackers via OAuth 2.0, post Block Kit / Adaptive Card board digests, or export boards for Google Docs &amp; Sheets.
             </p>
           </div>
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="xs"
+            loading={loadingStatus}
             onClick={() => void loadOAuthAndMetrics()}
-            className="text-xs font-semibold text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] underline underline-offset-4 cursor-pointer self-start sm:self-auto"
+            className="self-start sm:self-auto"
           >
             Refresh Status
-          </button>
+          </Button>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-          {PROVIDER_CARDS.map((card) => {
-            const state = oauthStatus?.[card.id];
-            return (
-              <div
-                key={card.id}
-                data-testid={`connector-card-${card.id}`}
-                className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-4 flex flex-col justify-between gap-3"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[13px] font-semibold text-[var(--velum-ink)]">
-                      {card.name}
-                    </span>
-                    <span
-                      className={`text-[11px] font-mono uppercase tracking-[0.06em] px-1.5 py-0.5 rounded-[4px] ${
-                        state?.connected
-                          ? 'bg-[var(--velum-pine)]/15 text-[var(--velum-pine)] font-semibold'
-                          : 'bg-[var(--velum-surface-hover)] text-[var(--velum-ink-secondary)]'
-                      }`}
-                    >
-                      {state?.connected ? 'Connected' : state?.configured ? 'Ready' : 'Token'}
-                    </span>
-                  </div>
-                  <p className="text-[11.5px] text-[var(--velum-ink-secondary)] mt-1">
-                    {card.role}
-                  </p>
-                  {state?.accountLabel && (
-                    <div className="text-[11px] font-mono-tabular text-[var(--velum-ink)] mt-1.5">
-                      {state.accountLabel}
+        {statusError && (
+          <ErrorState
+            compact
+            title="Unable to reach connector status endpoint"
+            message={statusError}
+            onRetry={() => void loadOAuthAndMetrics()}
+          />
+        )}
+
+        {loadingStatus && !oauthStatus ? (
+          <SkeletonCardGrid count={4} columnsClass="grid-cols-1 md:grid-cols-2 lg:grid-cols-4" />
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+            {PROVIDER_CARDS.map((card) => {
+              const state = oauthStatus?.[card.id];
+              return (
+                <div
+                  key={card.id}
+                  data-testid={`connector-card-${card.id}`}
+                  className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-subtle)] p-4 flex flex-col justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[13px] font-semibold text-[var(--velum-ink)] truncate">
+                        {card.name}
+                      </span>
+                      <Badge variant={state?.connected ? 'success' : 'neutral'}>
+                        {state?.connected ? 'Connected' : state?.configured ? 'Ready' : 'Token'}
+                      </Badge>
                     </div>
+                    <p className="text-[11.5px] text-[var(--velum-ink-secondary)] mt-1">
+                      {card.role}
+                    </p>
+                    {state?.accountLabel && (
+                      <div className="text-[11px] font-mono-tabular text-[var(--velum-ink)] mt-1.5 truncate">
+                        {state.accountLabel}
+                      </div>
+                    )}
+                  </div>
+                  {state?.connected ? (
+                    <Button
+                      variant="secondary"
+                      size="xs"
+                      onClick={() => void handleDisconnectOAuth(card.id)}
+                    >
+                      Disconnect
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="secondary"
+                      size="xs"
+                      onClick={() => void handleConnectOAuth(card.id)}
+                    >
+                      <IconLink size={12} />
+                      <span>Connect OAuth</span>
+                    </Button>
                   )}
                 </div>
-                {state?.connected ? (
-                  <VelumButton
-                    variant="secondary"
-                    size="xs"
-                    onClick={() => void handleDisconnectOAuth(card.id)}
-                  >
-                    Disconnect
-                  </VelumButton>
-                ) : (
-                  <VelumButton
-                    variant="secondary"
-                    size="xs"
-                    onClick={() => void handleConnectOAuth(card.id)}
-                  >
-                    <IconLink size={12} />
-                    Connect OAuth
-                  </VelumButton>
-                )}
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )}
 
         {oauthFeedback && (
-          <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-3.5 py-2 text-xs font-medium text-[var(--velum-ink)]">
+          <div
+            role="status"
+            className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-3.5 py-2 text-xs font-medium text-[var(--velum-ink)]"
+          >
             {oauthFeedback}
           </div>
         )}
 
         {/* Channel Digest Relay + Google Docs / Sheets Bridge */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-3 border-t border-[var(--velum-border)]">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-4 border-t border-[var(--velum-border)]">
           <form onSubmit={handleDispatchDigest} className="space-y-2.5">
             <div className="text-xs font-semibold text-[var(--velum-ink)]">
               Send Slack / Microsoft Teams Board Digest
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <select
-                aria-label="Target board for digest"
-                value={selectedScene?.id || ''}
-                onChange={(e) => setSelectedSceneId(e.target.value)}
-                className="h-9 px-2.5 rounded-[8px] bg-[var(--velum-canvas-bg)] border border-[var(--velum-border)] text-xs text-[var(--velum-ink)] outline-none focus:border-[var(--velum-border-strong)]"
-              >
-                {scenes.length === 0 ? (
-                  <option value="">Default Board</option>
-                ) : (
-                  scenes.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.title}
-                    </option>
-                  ))
-                )}
-              </select>
-              <select
-                aria-label="Channel connector platform"
-                value={channelType}
-                onChange={(e) => setChannelType(e.target.value as 'slack' | 'teams')}
-                className="h-9 px-2.5 rounded-[8px] bg-[var(--velum-canvas-bg)] border border-[var(--velum-border)] text-xs text-[var(--velum-ink)] outline-none focus:border-[var(--velum-border-strong)]"
-              >
-                <option value="slack">Slack (Block Kit)</option>
-                <option value="teams">Microsoft Teams (Adaptive Card)</option>
-              </select>
+              <Field label="Target board for digest" labelClassName="sr-only">
+                <Select
+                  ariaLabel="Target board for digest"
+                  value={selectedScene?.id || ''}
+                  onChange={setSelectedSceneId}
+                  options={sceneOptions}
+                />
+              </Field>
+              <Field label="Channel connector platform" labelClassName="sr-only">
+                <Select
+                  ariaLabel="Channel connector platform"
+                  value={channelType}
+                  onChange={(v) => setChannelType(v as 'slack' | 'teams')}
+                  options={platformOptions}
+                />
+              </Field>
             </div>
-            <div className="flex items-center gap-2">
-              <input
-                type="url"
-                value={webhookUrl}
-                onChange={(e) => setWebhookUrl(e.target.value)}
-                placeholder="https://hooks.slack.com/services/... or Teams webhook URL"
-                aria-label="Channel incoming webhook URL"
-                data-testid="connector-webhook-url-input"
-                className="flex-1 h-9 px-3 rounded-[8px] bg-[var(--velum-canvas-bg)] border border-[var(--velum-border)] text-xs text-[var(--velum-ink)] outline-none focus:border-[var(--velum-border-strong)]"
-              />
-              <VelumButton
+            <div className="flex flex-col sm:flex-row sm:items-start gap-2">
+              <Field
+                label="Channel incoming webhook URL"
+                labelClassName="sr-only"
+                error={webhookError}
+                className="flex-1 min-w-0"
+              >
+                <Input
+                  type="url"
+                  value={webhookUrl}
+                  onChange={(e) => {
+                    setWebhookUrl(e.target.value);
+                    if (webhookError) setWebhookError(null);
+                  }}
+                  placeholder="https://hooks.slack.com/services/... or Teams webhook URL"
+                  data-testid="connector-webhook-url-input"
+                  className="text-xs bg-[var(--velum-canvas-bg)]"
+                />
+              </Field>
+              <Button
                 type="submit"
                 variant="secondary"
-                size="xs"
-                disabled={dispatchBusy}
+                size="sm"
+                loading={dispatchBusy}
                 data-testid="send-connector-digest-btn"
               >
                 {dispatchBusy ? 'Sending...' : 'Send Digest'}
-              </VelumButton>
+              </Button>
             </div>
             {dispatchFeedback && (
-              <div className="text-[11.5px] font-medium text-[var(--velum-ink)]">
+              <div role="status" className="text-[11.5px] font-medium text-[var(--velum-ink)]">
                 {dispatchFeedback}
               </div>
             )}
@@ -339,24 +413,24 @@ export function WorkspaceConnectorsPanel({ scenes = [] }: WorkspaceConnectorsPan
               Convert <strong>{selectedScene?.title || 'selected board'}</strong> into a structured Markdown outline for Google Docs or a structured spreadsheet CSV for Google Sheets.
             </p>
             <div className="flex flex-wrap items-center gap-2 pt-1">
-              <VelumButton
+              <Button
                 variant="secondary"
                 size="xs"
                 onClick={() => void handleCopyGoogleDocsMarkdown()}
                 data-testid="copy-gdoc-markdown-btn"
               >
                 {docCopied ? <IconCheck size={12} /> : <IconCopy size={12} />}
-                {docCopied ? 'Copied Markdown' : 'Copy Google Docs Outline'}
-              </VelumButton>
-              <VelumButton
+                <span>{docCopied ? 'Copied Markdown' : 'Copy Google Docs Outline'}</span>
+              </Button>
+              <Button
                 variant="secondary"
                 size="xs"
                 onClick={handleDownloadGoogleSheetsCsv}
                 data-testid="download-gsheets-csv-btn"
               >
                 <IconDownload size={12} />
-                Export Google Sheets CSV
-              </VelumButton>
+                <span>Export Google Sheets CSV</span>
+              </Button>
             </div>
           </div>
         </div>
@@ -367,9 +441,9 @@ export function WorkspaceConnectorsPanel({ scenes = [] }: WorkspaceConnectorsPan
         <section
           aria-label="Workspace Server Observability"
           data-testid="observability-metrics-section"
-          className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-6 space-y-4"
+          className="rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-5 sm:p-6 space-y-4"
         >
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-[15px] font-semibold text-[var(--velum-ink)]">
                 Server Observability &amp; Realtime Telemetry
@@ -378,53 +452,53 @@ export function WorkspaceConnectorsPanel({ scenes = [] }: WorkspaceConnectorsPan
                 Live API latency percentiles, HTTP status distribution, Yjs collaboration rooms, and integration activity.
               </p>
             </div>
-            <span className="font-mono-tabular text-[11px] text-[var(--velum-ink-muted)]">
+            <span className="font-mono-tabular tabular-nums text-[11px] text-[var(--velum-ink-muted)]">
               Uptime {metrics.uptimeSeconds}s
             </span>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-3.5">
+            <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-subtle)] p-3.5">
               <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 API Requests
               </div>
-              <div className="font-mono-tabular text-lg font-semibold mt-1 text-[var(--velum-ink)]">
+              <div className="font-mono-tabular tabular-nums text-lg font-semibold mt-1 text-[var(--velum-ink)]">
                 {metrics.requests.total}
               </div>
-              <div className="text-[11px] font-mono-tabular text-[var(--velum-ink-muted)]">
+              <div className="text-[11px] font-mono-tabular tabular-nums text-[var(--velum-ink-muted)]">
                 {metrics.requests.status4xx + metrics.requests.status5xx} errors
               </div>
             </div>
-            <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-3.5">
+            <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-subtle)] p-3.5">
               <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 p50 / p95 Latency
               </div>
-              <div className="font-mono-tabular text-lg font-semibold mt-1 text-[var(--velum-ink)]">
+              <div className="font-mono-tabular tabular-nums text-lg font-semibold mt-1 text-[var(--velum-ink)]">
                 {metrics.requests.p50LatencyMs} / {metrics.requests.p95LatencyMs} ms
               </div>
-              <div className="text-[11px] font-mono-tabular text-[var(--velum-ink-muted)]">
+              <div className="text-[11px] font-mono-tabular tabular-nums text-[var(--velum-ink-muted)]">
                 Avg {metrics.requests.avgLatencyMs} ms
               </div>
             </div>
-            <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-3.5">
+            <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-subtle)] p-3.5">
               <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 Realtime WS
               </div>
-              <div className="font-mono-tabular text-lg font-semibold mt-1 text-[var(--velum-ink)]">
+              <div className="font-mono-tabular tabular-nums text-lg font-semibold mt-1 text-[var(--velum-ink)]">
                 {metrics.realtime.activeRooms} rooms · {metrics.realtime.activePeers} peers
               </div>
-              <div className="text-[11px] font-mono-tabular text-[var(--velum-ink-muted)]">
+              <div className="text-[11px] font-mono-tabular tabular-nums text-[var(--velum-ink-muted)]">
                 {metrics.realtime.wsMessagesProcessed} msgs
               </div>
             </div>
-            <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-3.5">
+            <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-subtle)] p-3.5">
               <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 Sync &amp; Blobs
               </div>
-              <div className="font-mono-tabular text-lg font-semibold mt-1 text-[var(--velum-ink)]">
+              <div className="font-mono-tabular tabular-nums text-lg font-semibold mt-1 text-[var(--velum-ink)]">
                 {metrics.integrations.issueSyncOps + metrics.integrations.connectorPosts} ops
               </div>
-              <div className="text-[11px] font-mono-tabular text-[var(--velum-ink-muted)]">
+              <div className="text-[11px] font-mono-tabular tabular-nums text-[var(--velum-ink-muted)]">
                 {storageSummary?.blobCount ?? 0} blobs · {Math.round((storageSummary?.totalBytes ?? 0) / 1024)} KB
               </div>
             </div>

@@ -16,6 +16,9 @@ import {
 import { ServerGovernanceStore } from './src/utils/serverGovernanceStore.ts';
 import { ServerYjsRoomStore } from './src/utils/serverYjsRoomStore.ts';
 import { ServerBlobStore } from './src/utils/serverBlobStore.ts';
+import { createSecurityHeadersMiddleware } from './server/security/securityHeaders.ts';
+import { verifyStripeWebhookSignature } from './server/services/billingService.ts';
+import { isEmailConfigured } from './server/services/emailService.ts';
 import { safeAtomicWriteFile } from './src/utils/serverAtomicWrite.ts';
 import { registerStudioAiRoutes } from './server/routes/studioAiRoutes.ts';
 import { registerCreativeAiRoutes } from './server/routes/creativeAiRoutes.ts';
@@ -245,14 +248,28 @@ async function startServer() {
 
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
-  app.use((_req, res, next) => {
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-    res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=(), payment=(), usb=()');
-    next();
-  });
+  app.use(createSecurityHeadersMiddleware());
   app.use(cookieParser());
   app.use(express.json({ limit: '16mb' }));
+
+  // Stripe billing webhook stub (honest 503 until STRIPE_WEBHOOK_SECRET is configured)
+  app.post('/api/webhooks/stripe', (req, res) => {
+    const secret = (process.env.STRIPE_WEBHOOK_SECRET || '').trim();
+    if (!secret) {
+      res.status(503).json({
+        ok: false,
+        error: 'Stripe billing webhook is not configured. Set STRIPE_WEBHOOK_SECRET on the server.',
+      });
+      return;
+    }
+    const rawBody = typeof req.body === 'string' ? req.body : JSON.stringify(req.body || {});
+    const sig = req.header('stripe-signature');
+    if (!verifyStripeWebhookSignature(rawBody, sig, secret)) {
+      res.status(400).json({ ok: false, error: 'Invalid Stripe webhook signature.' });
+      return;
+    }
+    res.json({ ok: true, received: true, emailConfigured: isEmailConfigured() });
+  });
 
   // Bounded sliding-window rate limiter with periodic expiry cleanup
   const MAX_RATE_LIMIT_BUCKETS = 10_000;
@@ -565,6 +582,7 @@ async function startServer() {
     }
     const mem = process.memoryUsage();
     res.status(storageReady ? 200 : 503).json({
+      ok: storageReady,
       status: storageReady ? 'ok' : 'degraded',
       storageReady,
       activeRooms: collabRooms.size,

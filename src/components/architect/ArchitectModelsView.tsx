@@ -25,6 +25,16 @@ import {
   IconUpload,
 } from '../icons/VelumIcons';
 import { CalqueCheckbox } from '../ui/VelumPrimitives';
+import { EmptyState } from '../ui/EmptyState';
+import { ErrorState } from '../ui/ErrorState';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/src/components/ui';
 
 interface ArchitectModelsViewProps {
   boardTitle?: string;
@@ -443,16 +453,21 @@ export function ArchitectModelsView({
               </div>
             </div>
 
+            {dataLinkStatus && dataLinkStatus.tone === 'error' && (
+              <ErrorState
+                compact
+                title="Telemetry bind issue"
+                message={dataLinkStatus.message}
+                onRetry={handleApplyDataLink}
+              />
+            )}
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--velum-border)]">
               <div className="text-[11.5px] min-h-[18px]">
-                {dataLinkStatus && (
+                {dataLinkStatus && dataLinkStatus.tone === 'ok' && (
                   <span
+                    role="status"
                     data-testid="architect-datalink-status"
-                    className={
-                      dataLinkStatus.tone === 'error'
-                        ? 'text-rose-600 dark:text-rose-400 font-medium'
-                        : 'text-emerald-700 dark:text-emerald-400 font-semibold'
-                    }
+                    className="text-emerald-700 dark:text-emerald-400 font-semibold"
                   >
                     {dataLinkStatus.message}
                   </span>
@@ -520,6 +535,7 @@ export function ArchitectModelsView({
                 <input
                   type="text"
                   data-testid="architect-dictionary-search"
+                  aria-label="Filter data dictionary columns and tables"
                   value={dictSearchQuery}
                   onChange={(e) => setDictSearchQuery(e.target.value)}
                   placeholder="Filter column, table, PII/PCI, or FK..."
@@ -528,51 +544,57 @@ export function ArchitectModelsView({
               </div>
             </div>
 
-            <div
-              data-testid="architect-dictionary-table"
-              className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] overflow-x-auto"
-            >
+            <div data-testid="architect-dictionary-table">
               {filteredDictionaryRows.length === 0 ? (
-                <div className="py-12 px-6 text-center space-y-2">
-                  <p className="text-[13px] font-semibold text-[var(--velum-ink)]">
-                    No ERD columns indexed yet
-                  </p>
-                  <p className="text-[12px] text-[var(--velum-ink-muted)] max-w-md mx-auto">
-                    Place an ERD Table stencil or compile SQL DDL / Prisma from Code &amp; Schema to inspect columns, constraints, and foreign-key targets here.
-                  </p>
+                <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-4">
+                  <EmptyState
+                    compact
+                    title={dictionaryRows.length === 0 ? 'No ERD columns indexed yet' : 'No matching columns'}
+                    description={
+                      dictionaryRows.length === 0
+                        ? 'Place an ERD Table stencil or compile SQL DDL / Prisma from Code & Schema to inspect columns, constraints, and foreign-key targets here.'
+                        : 'Adjust or clear your column/sensitivity filter to view indexed table fields.'
+                    }
+                    actionLabel={dictionaryRows.length > 0 ? 'Reset Filters' : undefined}
+                    onAction={
+                      dictionaryRows.length > 0
+                        ? () => {
+                            setDictSearchQuery('');
+                            setOnlySensitiveCols(false);
+                          }
+                        : undefined
+                    }
+                  />
                 </div>
               ) : (
-                <table className="w-full text-left border-collapse text-[12px]">
-                  <thead>
-                    <tr className="border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-                      <th className="py-2.5 px-3.5">Table</th>
-                      <th className="py-2.5 px-3">Column</th>
-                      <th className="py-2.5 px-3">Data Type</th>
-                      <th className="py-2.5 px-3">Constraints</th>
-                      <th className="py-2.5 px-3">Sensitivity</th>
-                      <th className="py-2.5 px-3">References</th>
-                      <th className="py-2.5 px-3.5 text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[var(--velum-border)]">
+                <Table wrapperClassName="rounded-[8px]" className="text-[12px]">
+                  <TableHeader className="bg-[var(--velum-surface-muted)]/60 text-[11px] tracking-[0.06em]">
+                    <TableRow>
+                      <TableHead className="py-2.5 px-3.5 h-auto">Table</TableHead>
+                      <TableHead className="py-2.5 px-3 h-auto">Column</TableHead>
+                      <TableHead className="py-2.5 px-3 h-auto">Data Type</TableHead>
+                      <TableHead className="py-2.5 px-3 h-auto">Constraints</TableHead>
+                      <TableHead className="py-2.5 px-3 h-auto">Sensitivity</TableHead>
+                      <TableHead className="py-2.5 px-3 h-auto">References</TableHead>
+                      <TableHead numeric className="py-2.5 px-3.5 h-auto">Action</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {filteredDictionaryRows.map((row, idx) => (
-                      <tr
-                        key={`${row.tableId}-${row.columnName}-${idx}`}
-                        className="hover:bg-[var(--velum-surface-muted)]/40 transition-colors"
-                      >
-                        <td className="py-2.5 px-3.5 font-semibold text-[var(--velum-ink)]">
+                      <TableRow key={`${row.tableId}-${row.columnName}-${idx}`}>
+                        <TableCell className="py-2.5 px-3.5 min-h-0 font-semibold text-[var(--velum-ink)]">
                           {row.tableName}
-                        </td>
-                        <td className="py-2.5 px-3 font-mono text-[11.5px] text-[var(--velum-ink)]">
+                        </TableCell>
+                        <TableCell className="py-2.5 px-3 min-h-0 font-mono text-[11.5px] text-[var(--velum-ink)]">
                           {row.columnName}
-                        </td>
-                        <td className="py-2.5 px-3 font-mono text-[11.5px] text-[var(--velum-ink-secondary)]">
+                        </TableCell>
+                        <TableCell className="py-2.5 px-3 min-h-0 font-mono text-[11.5px] text-[var(--velum-ink-secondary)]">
                           {row.dataType}
-                        </td>
-                        <td className="py-2.5 px-3 font-mono text-[11px] font-semibold text-[var(--velum-accent)]">
+                        </TableCell>
+                        <TableCell className="py-2.5 px-3 min-h-0 font-mono text-[11px] font-semibold text-[var(--velum-accent)]">
                           {row.constraint}
-                        </td>
-                        <td className="py-2.5 px-3 whitespace-nowrap">
+                        </TableCell>
+                        <TableCell className="py-2.5 px-3 min-h-0 whitespace-nowrap">
                           {row.sensitivity ? (
                             <span
                               className={`inline-block px-1.5 py-0.5 rounded-[4px] font-mono text-[11px] font-bold border ${
@@ -588,11 +610,11 @@ export function ArchitectModelsView({
                           ) : (
                             <span className="text-[11px] text-[var(--velum-ink-muted)]">—</span>
                           )}
-                        </td>
-                        <td className="py-2.5 px-3 font-mono text-[11px] text-[var(--velum-ink-muted)]">
+                        </TableCell>
+                        <TableCell className="py-2.5 px-3 min-h-0 font-mono text-[11px] text-[var(--velum-ink-muted)]">
                           {row.referencesTarget || '—'}
-                        </td>
-                        <td className="py-2 px-3.5 text-right whitespace-nowrap">
+                        </TableCell>
+                        <TableCell numeric className="py-2 px-3.5 min-h-0 whitespace-nowrap">
                           <button
                             type="button"
                             onClick={() => onJumpToMap(row.tableId)}
@@ -601,11 +623,11 @@ export function ArchitectModelsView({
                             <IconFlowGraph className="w-3 h-3" />
                             <span>Open on Map</span>
                           </button>
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ))}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               )}
             </div>
           </div>
@@ -646,6 +668,7 @@ export function ArchitectModelsView({
             <input
               type="text"
               data-testid="architect-models-search"
+              aria-label="Filter services, tech, or owners"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Filter services, tech, or owners..."
@@ -665,6 +688,7 @@ export function ArchitectModelsView({
             </span>
             <input
               type="text"
+              aria-label="Batch assign owner team"
               value={batchOwner}
               onChange={(e) => setBatchOwner(e.target.value)}
               placeholder="Assign owner team..."
@@ -672,6 +696,7 @@ export function ArchitectModelsView({
             />
             <input
               type="text"
+              aria-label="Batch set SLA target"
               value={batchSla}
               onChange={(e) => setBatchSla(e.target.value)}
               placeholder="SLA (e.g. 99.95%)"
@@ -723,24 +748,39 @@ export function ArchitectModelsView({
         )}
 
         {/* Registry Table */}
-        <div
-          data-testid="architect-models-table"
-          className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] overflow-x-auto"
-        >
+        <div data-testid="architect-models-table">
           {filteredModels.length === 0 ? (
-            <div className="py-12 px-6 text-center space-y-2">
-              <p className="text-[13px] font-semibold text-[var(--velum-ink)]">
-                No architecture components found
-              </p>
-              <p className="text-[12px] text-[var(--velum-ink-muted)] max-w-md mx-auto">
-                Switch to Maps to place C4 containers, Cloud services, Datastores, or ERD tables onto the canvas—they automatically register here.
-              </p>
+            <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-4">
+              <EmptyState
+                compact
+                title={models.length === 0 ? 'No architecture components found' : 'No components match filter'}
+                description={
+                  models.length === 0
+                    ? 'Switch to Maps to place C4 containers, Cloud services, Datastores, or ERD tables onto the canvas—they automatically register here.'
+                    : 'Reset your search or category filter to view all registered architecture components.'
+                }
+                actionLabel={
+                  models.length > 0
+                    ? 'Reset Filters'
+                    : onLoadSample
+                    ? 'Load Sample Topology'
+                    : undefined
+                }
+                onAction={
+                  models.length > 0
+                    ? () => {
+                        setSearchQuery('');
+                        setKindFilter('all');
+                      }
+                    : onLoadSample
+                }
+              />
             </div>
           ) : (
-            <table className="w-full text-left border-collapse text-[12px]">
-              <thead>
-                <tr className="border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-                  <th className="py-2.5 pl-3.5 pr-1 w-8">
+            <Table wrapperClassName="rounded-[8px]" className="text-[12px]">
+              <TableHeader className="bg-[var(--velum-surface-muted)]/60 text-[11px] tracking-[0.06em]">
+                <TableRow>
+                  <TableHead className="py-2.5 pl-3.5 pr-1 w-8 h-auto">
                     <CalqueCheckbox
                       ariaLabel="Select all components"
                       checked={
@@ -753,31 +793,29 @@ export function ArchitectModelsView({
                         )
                       }
                     />
-                  </th>
-                  <th className="py-2.5 px-3">Component</th>
-                  <th className="py-2.5 px-3">Type</th>
-                  <th className="py-2.5 px-3">Technology / Runtime</th>
-                  <th className="py-2.5 px-3">Team Owner</th>
-                  <th className="py-2.5 px-3">Status</th>
-                  <th className="py-2.5 px-3 text-right">Fan In / Out</th>
-                  <th className="py-2.5 px-3.5 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--velum-border)]">
+                  </TableHead>
+                  <TableHead className="py-2.5 px-3 h-auto">Component</TableHead>
+                  <TableHead className="py-2.5 px-3 h-auto">Type</TableHead>
+                  <TableHead className="py-2.5 px-3 h-auto">Technology / Runtime</TableHead>
+                  <TableHead className="py-2.5 px-3 h-auto">Team Owner</TableHead>
+                  <TableHead className="py-2.5 px-3 h-auto">Status</TableHead>
+                  <TableHead numeric className="py-2.5 px-3 h-auto">Fan In / Out</TableHead>
+                  <TableHead numeric className="py-2.5 px-3.5 h-auto">Action</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {filteredModels.map((model) => {
                   const statusTone =
                     STATUS_OPTIONS.find((o) => o.value === model.status)?.toneClass ||
                     'text-[var(--velum-ink-secondary)]';
                   const isSelected = selectedModelIds.includes(model.elementId);
                   return (
-                    <tr
+                    <TableRow
                       key={model.id}
                       data-testid={`architect-model-row-${model.elementId}`}
-                      className={`hover:bg-[var(--velum-surface-muted)]/40 transition-colors ${
-                        isSelected ? 'bg-[var(--velum-accent-soft)]/20' : ''
-                      }`}
+                      data-state={isSelected ? 'selected' : undefined}
                     >
-                      <td className="py-2.5 pl-3.5 pr-1 w-8">
+                      <TableCell className="py-2.5 pl-3.5 pr-1 w-8 min-h-0">
                         <CalqueCheckbox
                           ariaLabel={`Select ${model.name}`}
                           checked={isSelected}
@@ -789,43 +827,43 @@ export function ArchitectModelsView({
                             )
                           }
                         />
-                      </td>
-                      <td className="py-2.5 px-3 font-semibold text-[var(--velum-ink)] max-w-[220px]">
+                      </TableCell>
+                      <TableCell className="py-2.5 px-3 min-h-0 font-semibold text-[var(--velum-ink)] max-w-[220px]">
                         <div className="truncate">{model.name}</div>
                         {(() => {
                           const rawEl = elementById.get(model.elementId);
                           const metrics = rawEl?.dataMetrics;
                           if (!metrics || Object.keys(metrics).length === 0) return null;
                           return (
-                            <div className="flex flex-wrap items-center gap-1 mt-1">
+                            <div className="flex flex-wrap items-center gap-1 mt-1 tabular-nums">
                               {metrics.latencyMs !== undefined && (
-                                <span className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-surface-muted)] font-mono text-[11px] font-medium text-[var(--velum-ink-secondary)]">
+                                <span className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-surface-muted)] font-mono text-[11px] font-medium text-[var(--velum-ink-secondary)] tabular-nums">
                                   p99 {metrics.latencyMs}ms
                                 </span>
                               )}
                               {metrics.costMonthly !== undefined && (
-                                <span className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-surface-muted)] font-mono text-[11px] font-medium text-[var(--velum-ink-secondary)]">
+                                <span className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-surface-muted)] font-mono text-[11px] font-medium text-[var(--velum-ink-secondary)] tabular-nums">
                                   ${metrics.costMonthly}/mo
                                 </span>
                               )}
                               {metrics.sla !== undefined && (
-                                <span className="px-1.5 py-0.5 rounded-[4px] bg-emerald-500/10 font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                                <span className="px-1.5 py-0.5 rounded-[4px] bg-emerald-500/10 font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 tabular-nums">
                                   SLA {metrics.sla}
                                 </span>
                               )}
                             </div>
                           );
                         })()}
-                      </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap">
+                      </TableCell>
+                      <TableCell className="py-2.5 px-3 min-h-0 whitespace-nowrap">
                         <span className="font-mono text-[11px] text-[var(--velum-ink-secondary)]">
                           {model.kind}
                         </span>
                         <span className="ml-1.5 text-[11px] font-mono text-[var(--velum-ink-muted)]">
                           · {model.criticality}
                         </span>
-                      </td>
-                      <td className="py-2 px-3">
+                      </TableCell>
+                      <TableCell className="py-2 px-3 min-h-0">
                         <input
                           type="text"
                           aria-label={`Technology for ${model.name}`}
@@ -840,8 +878,8 @@ export function ArchitectModelsView({
                           }
                           className="w-full min-w-[140px] h-7 px-2 rounded-[6px] bg-[var(--velum-surface-muted)]/60 border border-transparent hover:border-[var(--velum-border)] focus:border-[var(--velum-accent)] focus:bg-[var(--velum-surface)] font-mono text-[11.5px] text-[var(--velum-ink)] focus:outline-none"
                         />
-                      </td>
-                      <td className="py-2 px-3">
+                      </TableCell>
+                      <TableCell className="py-2 px-3 min-h-0">
                         <input
                           type="text"
                           aria-label={`Owner for ${model.name}`}
@@ -856,8 +894,8 @@ export function ArchitectModelsView({
                           }
                           className="w-full min-w-[120px] h-7 px-2 rounded-[6px] bg-[var(--velum-surface-muted)]/60 border border-transparent hover:border-[var(--velum-border)] focus:border-[var(--velum-accent)] focus:bg-[var(--velum-surface)] text-[12px] text-[var(--velum-ink)] focus:outline-none"
                         />
-                      </td>
-                      <td className="py-2 px-3 whitespace-nowrap">
+                      </TableCell>
+                      <TableCell className="py-2 px-3 min-h-0 whitespace-nowrap">
                         <select
                           aria-label={`Status for ${model.name}`}
                           value={model.status}
@@ -878,8 +916,8 @@ export function ArchitectModelsView({
                             </option>
                           ))}
                         </select>
-                      </td>
-                      <td className="py-2.5 px-3 text-right font-mono-tabular text-[11px] whitespace-nowrap">
+                      </TableCell>
+                      <TableCell numeric className="py-2.5 px-3 min-h-0 text-[11px]">
                         <span className="text-[var(--velum-ink-secondary)]" title="Incoming dependencies">
                           ↓{model.fanIn}
                         </span>
@@ -887,8 +925,8 @@ export function ArchitectModelsView({
                         <span className="text-[var(--velum-ink-secondary)]" title="Outgoing dependencies">
                           ↑{model.fanOut}
                         </span>
-                      </td>
-                      <td className="py-2 px-3.5 text-right whitespace-nowrap">
+                      </TableCell>
+                      <TableCell numeric className="py-2 px-3.5 min-h-0 whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() => onJumpToMap(model.elementId)}
@@ -897,12 +935,12 @@ export function ArchitectModelsView({
                           <IconFlowGraph className="w-3 h-3" />
                           <span>Open on Map</span>
                         </button>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   );
                 })}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           )}
         </div>
         </>

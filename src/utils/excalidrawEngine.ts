@@ -837,7 +837,7 @@ export function exportElementsToSVGString(
 
       if (el.type === 'frame') {
         const label = el.frameName
-          ? `<text x="${b.minX + 4}" y="${b.minY - 8}" font-family="'Plus Jakarta Sans', sans-serif" font-size="13" font-weight="600" fill="#535f75">${escapeXml(el.frameName)}</text>`
+          ? `<text x="${b.minX + 4}" y="${b.minY - 8}" font-family="'IBM Plex Sans', system-ui, -apple-system, sans-serif" font-size="13" font-weight="600" fill="#535f75">${escapeXml(el.frameName)}</text>`
           : '';
         return `<g opacity="${op}"${rot}><rect x="${b.minX}" y="${b.minY}" width="${b.width}" height="${b.height}" rx="10" fill="none" stroke="#9aa0a6" stroke-width="1.5" stroke-dasharray="8 6" />${label}</g>`;
       }
@@ -1188,7 +1188,7 @@ export function exportFramesToPresentationDeck(
   <title>${escapeXml(sceneTitle)} — Velum Studio Presentation Deck</title>
   <style>
     @page { size: landscape; margin: 0; }
-    body { font-family: 'Plus Jakarta Sans', sans-serif; background: #0b0d13; color: #0b0f19; margin: 0; padding: 24px; }
+    body { font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif; background: #0b0d13; color: #0b0f19; margin: 0; padding: 24px; }
     .slide { background: ${viewBackgroundColor}; border-radius: 16px; padding: 32px; margin: 0 auto 32px auto; max-width: 1120px; box-shadow: 0 12px 32px rgba(0,0,0,0.35); page-break-after: always; }
     .slide-header { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #e1e6f0; padding-bottom: 12px; margin-bottom: 20px; }
     .slide-badge { background: #254edb; color: #fff; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px; }

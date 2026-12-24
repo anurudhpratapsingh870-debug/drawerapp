@@ -150,10 +150,10 @@
     --block-coral: #f3c9b6;
     --block-navy: #1f1d3d;
 
-    /* Loaded Typography Families — Bricolage Grotesque display + Plus Jakarta Sans UI + JetBrains Mono */
-    --sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    /* Loaded Typography Families — Unified IBM Plex Sans UI + JetBrains Mono (code/shortcuts only) */
+    --sans: 'IBM Plex Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
-    --font-display: 'Bricolage Grotesque', var(--sans);
+    --font-display: 'IBM Plex Sans', var(--sans);
     --font-sans: var(--sans);
     --font-mono: var(--mono);
     --font-cursive: 'Caveat', 'Dancing Script', cursive;
@@ -181,37 +181,74 @@
 
     /* Elevation Levels (L0 Flat -> L3 Modal) */
     --shadow-l0: none;
-    --shadow-l1: 0 1px 2px rgba(15, 23, 42, 0.04), 0 0 0 1px var(--velum-border);
-    --shadow-l2: 0 4px 16px -2px rgba(15, 23, 42, 0.07), 0 0 0 1px var(--velum-border);
-    --shadow-l3: 0 18px 40px -8px rgba(15, 23, 42, 0.14), 0 0 0 1px var(--velum-border);
+    --shadow-l1: 0 1px 2px rgba(15, 23, 42, 0.03), 0 4px 12px -4px rgba(15, 23, 42, 0.04), 0 0 0 1px var(--velum-border);
+    --shadow-l2: 0 10px 28px -6px rgba(15, 23, 42, 0.09), 0 2px 6px rgba(15, 23, 42, 0.04), 0 0 0 1px var(--velum-border);
+    --shadow-l3: 0 24px 56px -12px rgba(15, 23, 42, 0.16), 0 0 0 1px var(--velum-border);
 
     /* Typographic Scale Tokens */
     --text-ui: 13px;
     --text-label: 11px;
     --text-inspector-title: 18px;
 
-    /* Unified Calque Light Tokens — Calm Warm Studio Canvas (zero harsh glare) */
-    --velum-bg: #f3f3ef;
-    --velum-canvas-bg: #f9f9f6;
-    --velum-canvas: #f9f9f6;
-    --velum-surface: #fdfdfc;
-    --velum-surface-muted: #ecebe5;
-    --velum-surface-hover: #e4e3dc;
-    --velum-surface-elevated: rgba(253, 253, 252, 0.90);
-    --velum-surface-rail: rgba(253, 253, 252, 0.90);
-    --velum-surface-glass: rgba(253, 253, 252, 0.86);
-    --velum-border: rgba(20, 24, 31, 0.068);
-    --velum-border-strong: rgba(20, 24, 31, 0.115);
-    --velum-ink-frame: #525967;
-    --velum-ink: #181a1f;
-    --velum-ink-secondary: #434853;
-    --velum-ink-muted: #6e7482;
+    /* Unified Calque Light Tokens — Crisp Linear / Figma Surfaces */
+    --velum-bg: #f6f7f9;
+    --velum-canvas-bg: #f2f4f7;
+    --velum-canvas: #f2f4f7;
+    --velum-surface: #ffffff;
+    --velum-surface-subtle: #f2f4f7;
+    --velum-surface-muted: #ebeef2;
+    --velum-surface-hover: #e4e7ec;
+    --velum-surface-elevated: #ffffff;
+    --velum-surface-rail: #ffffff;
+    --velum-surface-glass: #ffffff;
+    --velum-border: #e5e7eb;
+    --velum-border-strong: #d0d5dd;
+    --velum-ink-frame: #344054;
+    --velum-ink: #111827;
+    --velum-ink-secondary: #475467;
+    --velum-ink-muted: #667085;
 
-    /* Unified Brand Accent (High-Contrast Precision Cobalt-Indigo) */
-    --velum-accent-brand: #3b4be0;
-    --velum-accent-brand-hover: #2f3ec7;
-    --velum-accent-brand-soft: rgba(59, 75, 224, 0.09);
+    /* Refined Linear Indigo Accent */
+    --velum-accent-brand: #4f46e5;
+    --velum-accent-brand-hover: #4338ca;
+    --velum-accent-brand-soft: rgba(79, 70, 229, 0.08);
     --velum-on-accent-brand: #ffffff;
+    /* ClickUp-clarity slim icon rail (always dark anchor) */
+    --velum-rail-bg: #14161c;
+    --velum-rail-border: rgba(255, 255, 255, 0.08);
+    --velum-rail-ink: #9ca3af;
+    --velum-rail-ink-active: #ffffff;
+    --velum-rail-active-bg: rgba(99, 118, 255, 0.24);
+    --velum-rail-hover-bg: rgba(255, 255, 255, 0.08);
+    /* Semantic Studio Identity Colors (used for colored icon badges, pills & tabs) */
+    --studio-trace: #d97706;
+    --studio-trace-soft: rgba(217, 119, 6, 0.12);
+    --studio-huddle: #e11d48;
+    --studio-huddle-soft: rgba(225, 29, 72, 0.11);
+    --studio-schema: #3b4be0;
+    --studio-schema-soft: rgba(59, 75, 224, 0.11);
+    --studio-plan: #059669;
+    --studio-plan-soft: rgba(5, 150, 105, 0.12);
+    --studio-frame: #7c3aed;
+    --studio-frame-soft: rgba(124, 58, 237, 0.11);
+    --studio-flow: #0891b2;
+    --studio-flow-soft: rgba(8, 145, 178, 0.12);
+    --studio-atlas: #ea580c;
+    --studio-atlas-soft: rgba(234, 88, 12, 0.12);
+    --studio-deck: #db2777;
+    --studio-deck-soft: rgba(219, 39, 119, 0.11);
+    /* Crisp saturated solid icon-badge tokens (always high contrast under #ffffff glyphs) */
+    --badge-cobalt: #3b4be0;
+    --badge-blue: #2563eb;
+    --badge-violet: #7c3aed;
+    --badge-cyan: #0891b2;
+    --badge-sky: #0284c7;
+    --badge-emerald: #059669;
+    --badge-amber: #d97706;
+    --badge-orange: #ea580c;
+    --badge-rose: #e11d48;
+    --badge-pink: #db2777;
+    --badge-slate: #475569;
     --velum-accent: #181a1f;
     --velum-accent-hover: #2a2e38;
     --velum-accent-soft: #ecebe5;
@@ -223,7 +260,11 @@
     --velum-nib: #e11d48;
     --velum-brass: #b45309;
     --velum-brass-soft: #fef3c7;
+    --velum-warning: #b45309;
+    --velum-warning-soft: rgba(180, 83, 9, 0.11);
     --velum-pine: #15803d;
+    --velum-success: #15803d;
+    --velum-success-soft: rgba(21, 128, 61, 0.11);
     --velum-danger: #b91c1c;
     --velum-danger-soft: rgba(220, 38, 38, 0.08);
 
@@ -240,9 +281,9 @@
     --velum-scroll-thumb-hover: rgba(20, 24, 31, 0.25);
 
     /* Segmented Control Tokens */
-    --velum-segment-track: #ecebe6;
+    --velum-segment-track: #eef1f5;
     --velum-segment-active: #ffffff;
-    --velum-segment-active-ink: #181a1f;
+    --velum-segment-active-ink: #101828;
 
     /* Motion Tokens */
     --velum-ease: cubic-bezier(0.16, 1, 0.3, 1);
@@ -261,27 +302,62 @@
     --inverse-ink: #111215;
     --on-inverse-soft: rgba(255, 255, 255, 0.14);
 
-    /* Calm Velvet Slate Layering */
-    --velum-bg: #111215;
-    --velum-canvas-bg: #16171b;
-    --velum-canvas: #16171b;
-    --velum-surface: #1b1c21;
-    --velum-surface-muted: #24262d;
-    --velum-surface-hover: #2d3038;
-    --velum-surface-elevated: rgba(27, 28, 33, 0.90);
-    --velum-surface-rail: rgba(27, 28, 33, 0.90);
-    --velum-surface-glass: rgba(27, 28, 33, 0.88);
-    --velum-border: rgba(255, 255, 255, 0.075);
-    --velum-border-strong: rgba(255, 255, 255, 0.14);
-    --velum-ink-frame: #a0a6b4;
-    --velum-ink: #eceef2;
-    --velum-ink-secondary: #c5c9d3;
-    --velum-ink-muted: #8e94a4;
+    /* Ultra-Crisp HD Dark Mode Surfaces (solid borders, zero haze) */
+    --velum-bg: #0f1115;
+    --velum-canvas-bg: #14171c;
+    --velum-canvas: #14171c;
+    --velum-surface: #161920;
+    --velum-surface-subtle: #1c2029;
+    --velum-surface-muted: #222732;
+    --velum-surface-hover: #2b313f;
+    --velum-surface-elevated: #161920;
+    --velum-surface-rail: #161920;
+    --velum-surface-glass: #161920;
+    --velum-border: #2a2f3a;
+    --velum-border-strong: #3b4252;
+    --velum-ink-frame: #cbd5e1;
+    --velum-ink: #f8fafc;
+    --velum-ink-secondary: #cbd5e1;
+    --velum-ink-muted: #94a3b8;
 
     --velum-accent-brand: #8090ff;
     --velum-accent-brand-hover: #99a6ff;
     --velum-accent-brand-soft: rgba(128, 144, 255, 0.14);
     --velum-on-accent-brand: #111215;
+    --velum-rail-bg: #0c0d11;
+    --velum-rail-border: rgba(255, 255, 255, 0.07);
+    --velum-rail-ink: #8e94a4;
+    --velum-rail-ink-active: #ffffff;
+    --velum-rail-active-bg: rgba(128, 144, 255, 0.22);
+    --velum-rail-hover-bg: rgba(255, 255, 255, 0.07);
+    --studio-trace: #f59e0b;
+    --studio-trace-soft: rgba(245, 158, 11, 0.16);
+    --studio-huddle: #fb7185;
+    --studio-huddle-soft: rgba(251, 113, 133, 0.16);
+    --studio-schema: #8090ff;
+    --studio-schema-soft: rgba(128, 144, 255, 0.18);
+    --studio-plan: #34d399;
+    --studio-plan-soft: rgba(52, 211, 153, 0.16);
+    --studio-frame: #a78bfa;
+    --studio-frame-soft: rgba(167, 139, 250, 0.17);
+    --studio-flow: #22d3ee;
+    --studio-flow-soft: rgba(34, 211, 238, 0.15);
+    --studio-atlas: #fb923c;
+    --studio-atlas-soft: rgba(251, 146, 60, 0.16);
+    --studio-deck: #f472b6;
+    --studio-deck-soft: rgba(244, 114, 182, 0.16);
+    /* Crisp saturated solid icon-badge tokens for dark mode (AA contrast under #ffffff glyphs) */
+    --badge-cobalt: #4f5ce8;
+    --badge-blue: #3b82f6;
+    --badge-violet: #7c3aed;
+    --badge-cyan: #0891b2;
+    --badge-sky: #0284c7;
+    --badge-emerald: #059669;
+    --badge-amber: #d97706;
+    --badge-orange: #ea580c;
+    --badge-rose: #e11d48;
+    --badge-pink: #db2777;
+    --badge-slate: #475569;
     --velum-accent: #eceef2;
     --velum-accent-hover: #ffffff;
     --velum-accent-soft: #24262d;
@@ -293,10 +369,16 @@
     --velum-nib: #ff3d8b;
     --velum-brass: #fbbf24;
     --velum-brass-soft: rgba(251, 191, 36, 0.14);
+    --velum-warning: #fbbf24;
+    --velum-warning-soft: rgba(251, 191, 36, 0.14);
     --velum-pine: #22c55e;
+    --velum-success: #22c55e;
+    --velum-success-soft: rgba(34, 197, 94, 0.14);
     --velum-danger: #f87171;
     --velum-danger-soft: rgba(248, 113, 113, 0.14);
+    --overlay-scrim: rgba(0, 0, 0, 0.64);
 
+    --shadow-l0: none;
     --shadow-l1: 0 1px 2px rgba(0, 0, 0, 0.30), 0 0 0 1px var(--velum-border);
     --shadow-l2: 0 8px 24px rgba(0, 0, 0, 0.40), 0 0 0 1px var(--velum-border);
     --shadow-l3: 0 18px 42px rgba(0, 0, 0, 0.58), 0 0 0 1px var(--velum-border);
@@ -459,28 +541,28 @@
     --velum-accent-ring: rgba(242, 90, 64, 0.32);
   }
 
-  /* Curated Display Font Pairings (data-display-font & legacy data-typography) */
+  /* Curated Display Font Pairings locked strictly to loaded webfonts (Bricolage Grotesque, IBM Plex Sans, JetBrains Mono) */
   :root[data-display-font="bricolage"] {
-    --font-display: 'Bricolage Grotesque', 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-display: 'Bricolage Grotesque', 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   }
   :root[data-display-font="playfair"],
   :root[data-typography="editorial"] {
-    --font-display: 'Playfair Display', 'Cormorant Garamond', Georgia, serif;
+    --font-display: 'Bricolage Grotesque', Georgia, 'Times New Roman', serif;
   }
   :root[data-display-font="cormorant"] {
-    --font-display: 'Cormorant Garamond', 'Playfair Display', Georgia, serif;
+    --font-display: 'Bricolage Grotesque', Georgia, serif;
   }
   :root[data-display-font="outfit"],
   :root[data-typography="geometric"] {
-    --font-display: 'Outfit', 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-display: 'Bricolage Grotesque', 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   }
   :root[data-display-font="jakarta"],
   :root[data-typography="neo-grotesque"] {
-    --font-display: 'Plus Jakarta Sans', 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-display: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   }
   :root[data-typography="technical"] {
-    --font-display: 'Bricolage Grotesque', -apple-system, BlinkMacSystemFont, sans-serif;
-    --font-sans: 'IBM Plex Mono', 'DM Sans', monospace;
+    --font-display: 'Bricolage Grotesque', 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   }
 
   /* Curated Cursive & Calligraphic Scripts (data-cursive-font) */
@@ -606,8 +688,21 @@
   font-family: var(--font-hand);
 }
 
+/* Lock workspace SaaS UI strictly to crisp IBM Plex Sans + razor-sharp HD SVG icons */
+[data-testid="app-workspace-shell"] {
+  --font-display: var(--sans);
+  font-family: var(--sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+[data-testid="app-workspace-shell"] svg {
+  shape-rendering: geometricPrecision;
+}
+
 .font-mono-tabular {
-  font-family: var(--font-mono);
+  font-family: var(--sans);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1062,7 +1157,7 @@
   }
 
   .calque-segment-track {
-    height: 32px;
+    min-height: 32px;
     padding: 3px;
     border-radius: 9999px;
     background-color: var(--velum-segment-track);
@@ -1071,6 +1166,13 @@
     align-items: center;
     gap: 2px;
     flex-shrink: 0;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .calque-segment-track::-webkit-scrollbar {
+    display: none;
   }
 
   .calque-segment-btn {
@@ -2106,52 +2208,56 @@
 
 /* Hand-Cut Pastel & Deep Color-Block Sections (Zero Shadow, L0 Flat) */
 .figma-color-block {
-  border-radius: 14px;
+  border-radius: 24px;
   padding: 48px;
-  box-shadow: none;
+  border: 1px solid rgba(16, 24, 40, 0.05);
+  box-shadow: 0 4px 24px -8px rgba(16, 24, 40, 0.05);
 }
 
 .figma-block-lime {
-  background-color: var(--block-lime);
-  color: #000000;
+  background: linear-gradient(135deg, #f3fae6 0%, #eaf6da 55%, #e3f5ef 100%);
+  color: #111827;
 }
 
 .figma-block-lilac {
-  background-color: var(--block-lilac);
-  color: #000000;
+  background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 55%, #fae8ff 100%);
+  color: #111827;
 }
 
 .figma-block-cream {
-  background-color: var(--block-cream);
-  color: #000000;
+  background: linear-gradient(135deg, #faf8f2 0%, #f5f2ea 60%, #f0f4ff 100%);
+  color: #111827;
 }
 
 .figma-block-mint {
-  background-color: var(--block-mint);
-  color: #000000;
+  background: linear-gradient(135deg, #ecfdf5 0%, #e6f7f0 60%, #eef2ff 100%);
+  color: #111827;
 }
 
 .figma-block-pink {
-  background-color: var(--block-pink);
-  color: #000000;
+  background: linear-gradient(135deg, #fff1f2 0%, #fce7f3 60%, #f5f3ff 100%);
+  color: #111827;
 }
 
 .figma-block-coral {
-  background-color: var(--block-coral);
-  color: #000000;
+  background: linear-gradient(135deg, #fff5f0 0%, #feebe3 55%, #f5f3ff 100%);
+  color: #111827;
 }
 
 .figma-block-navy {
-  background-color: var(--block-navy);
+  background: linear-gradient(135deg, #141625 0%, #1e1b4b 55%, #312e81 100%);
   color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 20px 50px -16px rgba(30, 27, 75, 0.35);
 }
 
-/* Inline Release Notes Lilac Promo Banner (8px radius) */
+/* Soft Luminous Inline Release Notes Banner */
 .figma-promo-banner {
-  background-color: var(--block-lilac);
-  color: #000000;
-  border-radius: 8px;
-  padding: 16px 24px;
+  background: linear-gradient(135deg, #f5f3ff 0%, #eef2ff 50%, #fdf2f8 100%);
+  color: #111827;
+  border: 1px solid rgba(79, 70, 229, 0.12);
+  border-radius: 14px;
+  padding: 16px 22px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -2235,12 +2341,13 @@
 
 /* Single-Shot Magenta Promo CTA — >= 5.1:1 contrast with white ink */
 .figma-btn-magenta {
-  background-color: #c81e68;
+  background-color: #111827;
   color: #ffffff;
   border: 1px solid transparent;
+  border-radius: 10px;
 }
 .figma-btn-magenta:hover {
-  background-color: #ad1457;
+  background-color: #1f2937;
 }
 
 /* Flat Icon Buttons */
@@ -2356,46 +2463,33 @@
   color: #22c55e;
 }
 
-/* 36px Black Marquee Strip */
-@keyframes figma-marquee-scroll {
-  0% {
-    transform: translate3d(0, 0, 0);
-  }
-  100% {
-    transform: translate3d(-50%, 0, 0);
-  }
+/* Calm Static Ecosystem Strip */
+.figma-ecosystem-strip {
+  background-color: #fafbfc;
+  color: #475467;
+  border-block: 1px solid #eef0f4;
+  padding-block: 14px;
+}
+.dark .figma-ecosystem-strip {
+  background-color: #111318;
+  color: #94a3b8;
+  border-color: #222631;
 }
 
-.figma-marquee-strip {
-  height: 36px;
-  background-color: #000000;
-  color: #ffffff;
-  overflow: hidden;
+.figma-ecosystem-list {
+  max-width: 1280px;
+  margin-inline: auto;
+  padding-inline: 20px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  border-block: 1px solid #000000;
-}
-.dark .figma-marquee-strip {
-  background-color: #141416;
-  border-color: #27272a;
-}
-
-.figma-marquee-track {
-  display: flex;
-  align-items: center;
-  gap: 32px;
-  white-space: nowrap;
-  width: max-content;
+  justify-content: center;
+  gap: 8px 22px;
   font-family: var(--mono);
   font-size: 11px;
   font-weight: 500;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  animation: figma-marquee-scroll 34s linear infinite;
-}
-
-.figma-marquee-strip:hover .figma-marquee-track {
-  animation-play-state: paused;
 }
 
 /* Responsive Breakpoints per Exact Figma Spec (1280 / 960 / 768 / 560) */
@@ -2435,10 +2529,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .figma-marquee-track {
-    animation: none;
-  }
-
   *,
   *::before,
   *::after {
@@ -2697,9 +2787,20 @@
   }
 
   .calque-btn-primary,
-  .calque-btn-secondary,
-  .calque-segment-btn {
+  .calque-btn-secondary {
     min-height: 44px;
+  }
+
+  .calque-segment-track {
+    min-height: 36px;
+    height: auto;
+    padding: 3px;
+  }
+
+  .calque-segment-btn {
+    min-height: 30px;
+    height: 30px;
+    padding: 0 10px;
   }
 
   .calque-icon-btn,
@@ -2727,7 +2828,7 @@
   --oc-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --oc-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --oc-ease-exit: cubic-bezier(0.4, 0, 0.6, 1);
-  --oc-push-spring: cubic-bezier(0.22, 1.32, 0.36, 1);
+  --oc-push-spring: cubic-bezier(0.23, 1, 0.32, 1);
   --oc-tabs-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --oc-tabs-duration: 240ms;
   --oc-toggle-ease: cubic-bezier(0.23, 1, 0.32, 1);
@@ -3176,14 +3277,14 @@
   }
 }
 
-/* 3-Dot AI / Thinking Bounce */
-@keyframes oc-dot-bounce {
+/* 3-Dot AI / Thinking Pulse */
+@keyframes oc-dot-pulse {
   0%, 80%, 100% {
-    transform: translateY(0) scale(0.85);
+    transform: scale(0.85);
     opacity: 0.45;
   }
   40% {
-    transform: translateY(-3.5px) scale(1);
+    transform: scale(1);
     opacity: 1;
   }
 }
@@ -3197,7 +3298,7 @@
   height: 4.5px;
   border-radius: 999px;
   background-color: currentColor;
-  animation: oc-dot-bounce 0.85s ease-in-out infinite;
+  animation: oc-dot-pulse 0.85s cubic-bezier(0.23, 1, 0.32, 1) infinite;
 }
 .oc-msg-dot:nth-child(2) { animation-delay: 0.14s; }
 .oc-msg-dot:nth-child(3) { animation-delay: 0.28s; }
@@ -3223,7 +3324,7 @@
   animation: oc-orb-spin 2.4s linear infinite;
   box-shadow:
     inset 0 1px 2px rgba(255, 255, 255, 0.7),
-    0 0 12px color-mix(in srgb, var(--velum-accent-brand) 42%, transparent);
+    0 2px 6px rgba(15, 23, 42, 0.14);
 }
 
 /* Validation Input Shake */
@@ -3570,6 +3671,167 @@
 .atlas-studio-precision .atlas-opaque-dialog {
   background-color: var(--velum-surface);
   opacity: 1;
+}
+
+/* Standardized Accessible Focus Ring */
+.focus-ring-velum:focus-visible,
+:where(button, a, input, textarea, select, summary, [role="button"], [role="menuitem"], [role="option"], [role="tab"]):focus-visible {
+  outline: 2px solid var(--velum-accent-brand);
+  outline-offset: 2px;
+}
+
+/* Seamless inner inputs whose parent container owns the crisp focus-within ring */
+.calque-seamless-input:focus,
+.calque-seamless-input:focus-visible {
+  outline: none;
+  outline-offset: 0;
+}
+
+/* Luminous Soft Gradient Presentation Frames for Real Product Showcase Screenshots */
+.calque-aura-frame {
+  position: relative;
+  border-radius: 20px;
+  padding: 18px;
+  overflow: hidden;
+  border: 1px solid rgba(16, 24, 40, 0.06);
+}
+.dark .calque-aura-frame {
+  border-color: rgba(255, 255, 255, 0.08);
+}
+.calque-aura-indigo {
+  background: linear-gradient(135deg, #eef2ff 0%, #f5f3ff 48%, #fdf2f8 100%);
+}
+.dark .calque-aura-indigo {
+  background: linear-gradient(135deg, #16182c 0%, #1e1b3a 55%, #24172b 100%);
+}
+.calque-aura-lime {
+  background: linear-gradient(135deg, #f2fbe6 0%, #e7f6ea 52%, #eef2ff 100%);
+}
+.dark .calque-aura-lime {
+  background: linear-gradient(135deg, #132018 0%, #142225 55%, #191a2e 100%);
+}
+.calque-aura-coral {
+  background: linear-gradient(135deg, #fff3ed 0%, #fceef3 55%, #eef2ff 100%);
+}
+.dark .calque-aura-coral {
+  background: linear-gradient(135deg, #271918 0%, #241624 55%, #171a2d 100%);
+}
+.calque-aura-sky {
+  background: linear-gradient(135deg, #ecfeff 0%, #eff6ff 55%, #f5f3ff 100%);
+}
+.dark .calque-aura-sky {
+  background: linear-gradient(135deg, #11212a 0%, #151e31 55%, #1f1933 100%);
+}
+.calque-aura-aurora {
+  background: linear-gradient(135deg, #1e1b4b 0%, #4c1d95 45%, #831843 85%, #ea580c 100%);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+@keyframes calque-aurora-glow {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.75;
+  }
+  50% {
+    transform: translate3d(3%, -2%, 0) scale(1.06);
+    opacity: 1;
+  }
+}
+.calque-aurora-orb {
+  animation: calque-aurora-glow 9s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+@media (prefers-reduced-motion: reduce) {
+  .calque-aurora-orb {
+    animation: none;
+  }
+}
+
+/* ClickUp Whiteboard 4.0 style luminous 1px AI Copilot frame */
+.calque-ai-rainbow-frame {
+  position: relative;
+  border-radius: 16px;
+  padding: 1.5px;
+  background: linear-gradient(
+    135deg,
+    rgba(99, 102, 241, 0.72) 0%,
+    rgba(139, 92, 246, 0.66) 42%,
+    rgba(236, 72, 153, 0.56) 76%,
+    rgba(59, 130, 246, 0.62) 100%
+  );
+  box-shadow:
+    0 12px 32px -10px rgba(79, 70, 229, 0.16),
+    0 4px 14px -4px rgba(16, 24, 40, 0.08);
+}
+.dark .calque-ai-rainbow-frame {
+  background: linear-gradient(
+    135deg,
+    rgba(129, 140, 248, 0.68) 0%,
+    rgba(167, 139, 250, 0.62) 45%,
+    rgba(244, 114, 182, 0.5) 80%,
+    rgba(96, 165, 250, 0.58) 100%
+  );
+  box-shadow:
+    0 16px 38px -12px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(255, 255, 255, 0.04);
+}
+.calque-ai-rainbow-inner {
+  border-radius: 14.5px;
+  background: var(--velum-surface);
+  overflow: hidden;
+}
+
+/* Tactile White Bottom Canvas Dock (soft pillow elevation, razor hairline) */
+.calque-canvas-dock {
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(16, 24, 40, 0.09);
+  border-radius: 14px;
+  box-shadow:
+    0 1px 2px rgba(16, 24, 40, 0.04),
+    0 8px 24px -6px rgba(16, 24, 40, 0.10),
+    0 2px 6px rgba(16, 24, 40, 0.04);
+  backdrop-filter: blur(12px);
+}
+.dark .calque-canvas-dock {
+  background: rgba(24, 24, 27, 0.94);
+  border-color: rgba(255, 255, 255, 0.11);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.35),
+    0 12px 30px -8px rgba(0, 0, 0, 0.62);
+}
+
+/* Crisp embedded rich card shadow for board nodes & studio widgets */
+.calque-pillow-card {
+  background: var(--velum-surface);
+  border: 1px solid var(--velum-border);
+  border-radius: 12px;
+  box-shadow:
+    0 1px 2px rgba(16, 24, 40, 0.03),
+    0 4px 16px -4px rgba(16, 24, 40, 0.06);
+}
+.dark .calque-pillow-card {
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.32),
+    0 8px 24px -6px rgba(0, 0, 0, 0.45);
+}
+
+/* Silky composite-only entrance transition for lazy routes & studios */
+@keyframes calque-view-enter {
+  from {
+    opacity: 0.01;
+    transform: translate3d(0, 4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+.calque-view-enter {
+  animation: calque-view-enter 180ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .calque-view-enter {
+    animation: none;
+  }
 }
 
 

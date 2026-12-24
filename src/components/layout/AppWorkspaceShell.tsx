@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type {
   WorkspaceRouterContext,
   WorkspaceSharedActions,
@@ -6,9 +6,42 @@ import type {
 } from '../pages/workspacePageTypes';
 import { VelumBrandMark } from '../icons/VelumIcons';
 import {
+  HdFolderGlyph,
+  HdNavBadge,
+  HdStudioBadge,
+  HdThemeGlyph,
+  type HdNavIconId,
+} from '../icons/HdUiIcons';
+import {
+  Button,
+  Drawer,
+  DrawerContent,
+  DrawerTitle,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  Input,
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+  VelumKbd,
+} from '../ui';
+import { cn } from '../../utils/cn';
+import {
+  ROUTE_PREFETCHERS,
+  prefetchRouteChunk,
+  scheduleIdlePrefetch,
+} from '../../utils/moduleLoader';
+import {
   ChevronLeft,
   ChevronRight,
+  Cloud,
+  FileText,
   Folder,
+  FolderKanban,
   FolderOpen,
   FolderPlus,
   Home,
@@ -17,16 +50,17 @@ import {
   Menu,
   Moon,
   Palette,
+  PenTool,
   Plug,
   Plus,
   Search,
   Settings,
-  Sparkles,
   Sun,
+  Wand2,
   X,
-  FolderKanban,
-  FileText,
 } from 'lucide-react';
+
+const SIDEBAR_COLLAPSED_STORAGE_KEY = 'calque_workspace_sidebar_collapsed_v1';
 
 export interface BreadcrumbItem {
   label: string;
@@ -42,6 +76,14 @@ interface AppWorkspaceShellProps {
   children: React.ReactNode;
 }
 
+function readPersistedSidebarCollapsed(): boolean {
+  try {
+    return localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 export function AppWorkspaceShell({
   router,
   data,
@@ -50,11 +92,28 @@ export function AppWorkspaceShell({
   topActions,
   children,
 }: AppWorkspaceShellProps) {
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(readPersistedSidebarCollapsed);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [createFolderOpen, setCreateFolderOpen] = useState(false);
   const [newFolderName, setNewFolderName] = useState('');
-  const [createMenuOpen, setCreateMenuOpen] = useState(false);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, sidebarCollapsed ? '1' : '0');
+    } catch {
+      // ignore storage errors
+    }
+  }, [sidebarCollapsed]);
+
+  // Idle-prefetch core workspace routes & command palette without blocking first paint
+  useEffect(() => {
+    return scheduleIdlePrefetch([
+      { key: 'app-home', factory: ROUTE_PREFETCHERS['app-home'] },
+      { key: 'app-files', factory: ROUTE_PREFETCHERS['app-files'] },
+      { key: 'app-ai', factory: ROUTE_PREFETCHERS['app-ai'] },
+      { key: 'command-palette', factory: ROUTE_PREFETCHERS['command-palette'] },
+    ]);
+  }, []);
 
   const rootFolders = useMemo(
     () => data.folders.filter((f) => !f.parentId),
@@ -86,21 +145,28 @@ export function AppWorkspaceShell({
     setCreateFolderOpen(false);
   };
 
-  const navItems = [
+  const navItems: Array<{
+    id: HdNavIconId;
+    testId: string;
+    label: string;
+    meta?: string;
+    active: boolean;
+    onClick: () => void;
+  }> = [
     {
-      id: 'app-home' as const,
+      id: 'home',
+      testId: 'app-home',
       label: 'Home',
-      icon: Home,
-      active: router.activeView === 'app-home',
+      active: router.activeView === 'app-home' || router.activeView === 'workspace',
       onClick: () => {
         router.navigate('app-home');
         setMobileMenuOpen(false);
       },
     },
     {
-      id: 'app-ai' as const,
+      id: 'ai',
+      testId: 'app-ai',
       label: 'AI Workspace',
-      icon: Sparkles,
       active: router.activeView === 'app-ai',
       onClick: () => {
         router.navigate('app-ai');
@@ -108,9 +174,9 @@ export function AppWorkspaceShell({
       },
     },
     {
-      id: 'app-files' as const,
+      id: 'files',
+      testId: 'app-files',
       label: 'Files',
-      icon: FileText,
       meta: String(activeFileCount),
       active: router.activeView === 'app-files',
       onClick: () => {
@@ -119,9 +185,9 @@ export function AppWorkspaceShell({
       },
     },
     {
-      id: 'app-projects' as const,
+      id: 'projects',
+      testId: 'app-projects',
       label: 'Projects',
-      icon: FolderKanban,
       meta: String(data.projectSpaces.length),
       active:
         router.activeView === 'app-projects' || router.activeView === 'app-project-detail',
@@ -132,11 +198,17 @@ export function AppWorkspaceShell({
     },
   ];
 
-  const knowledgeItems = [
+  const knowledgeItems: Array<{
+    id: HdNavIconId;
+    testId: string;
+    label: string;
+    active: boolean;
+    onClick: () => void;
+  }> = [
     {
-      id: 'app-templates' as const,
+      id: 'templates',
+      testId: 'app-templates',
       label: 'Templates',
-      icon: LayoutTemplate,
       active: router.activeView === 'app-templates',
       onClick: () => {
         router.navigate('app-templates');
@@ -144,9 +216,9 @@ export function AppWorkspaceShell({
       },
     },
     {
-      id: 'app-library' as const,
+      id: 'library',
+      testId: 'app-library',
       label: 'Reference Library',
-      icon: Layers,
       active: router.activeView === 'app-library',
       onClick: () => {
         router.navigate('app-library');
@@ -154,9 +226,9 @@ export function AppWorkspaceShell({
       },
     },
     {
-      id: 'app-styles' as const,
+      id: 'styles',
+      testId: 'app-styles',
       label: 'Visual Styles',
-      icon: Palette,
       active: router.activeView === 'app-styles',
       onClick: () => {
         router.navigate('app-styles');
@@ -165,11 +237,17 @@ export function AppWorkspaceShell({
     },
   ];
 
-  const footerItems = [
+  const footerItems: Array<{
+    id: HdNavIconId;
+    testId: string;
+    label: string;
+    active: boolean;
+    onClick: () => void;
+  }> = [
     {
-      id: 'app-integrations' as const,
+      id: 'integrations',
+      testId: 'app-integrations',
       label: 'Integrations',
-      icon: Plug,
       active: router.activeView === 'app-integrations',
       onClick: () => {
         router.navigate('app-integrations');
@@ -177,9 +255,9 @@ export function AppWorkspaceShell({
       },
     },
     {
-      id: 'app-settings' as const,
+      id: 'settings',
+      testId: 'app-settings',
       label: 'Settings',
-      icon: Settings,
       active: router.activeView === 'app-settings',
       onClick: () => {
         router.navigate('app-settings', { settingsTab: 'workspace' });
@@ -188,98 +266,138 @@ export function AppWorkspaceShell({
     },
   ];
 
-  const renderSidebarContent = (compact: boolean) => (
-    <div className="h-full flex flex-col bg-[#f8f7f4] dark:bg-[#131418] text-[#1f2328] dark:text-[#eceff4] select-none">
+  const navButtonClass = (active: boolean, compact: boolean) =>
+    cn(
+      'w-full h-9 sm:h-[30px] px-2 rounded-[6px] flex items-center text-[13px] cursor-pointer',
+      'transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]',
+      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-brand)]',
+      compact ? 'justify-center px-0' : 'justify-between',
+      active
+        ? 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] font-medium'
+        : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-subtle)] hover:text-[var(--velum-ink)] font-normal'
+    );
+
+  const renderSidebarNavItem = (
+    item: {
+      id: HdNavIconId;
+      testId: string;
+      label: string;
+      meta?: string;
+      active: boolean;
+      onClick: () => void;
+    },
+    compact: boolean
+  ) => {
+    const button = (
+      <button
+        key={item.testId}
+        type="button"
+        data-testid={`nav-${item.testId}`}
+        aria-label={compact ? item.label : undefined}
+        aria-current={item.active ? 'page' : undefined}
+        onClick={item.onClick}
+        onPointerEnter={() => prefetchRouteChunk(item.testId)}
+        onFocus={() => prefetchRouteChunk(item.testId)}
+        className={navButtonClass(item.active, compact)}
+      >
+        <span className={cn('inline-flex items-center min-w-0', compact ? '' : 'gap-2.5')}>
+          <HdNavBadge id={item.id} size={18} />
+          {!compact && <span className="truncate">{item.label}</span>}
+        </span>
+        {!compact && item.meta && (
+          <span className="tabular-nums text-[11.5px] font-medium text-[var(--velum-ink-muted)] shrink-0">
+            {item.meta}
+          </span>
+        )}
+      </button>
+    );
+
+    if (!compact) return button;
+    return (
+      <Tooltip key={item.testId}>
+        <TooltipTrigger asChild>{button}</TooltipTrigger>
+        <TooltipContent side="right">{item.label}</TooltipContent>
+      </Tooltip>
+    );
+  };
+
+  const renderSidebarContent = (compact: boolean, showMobileClose = false) => (
+    <div className="h-full flex flex-col bg-[var(--velum-surface)] text-[var(--velum-ink)] select-none">
       {/* Workspace Brand & Collapse Header */}
-      <div className="h-11 px-3 border-b border-[#e7e5df] dark:border-[#22252d] flex items-center justify-between gap-2 shrink-0">
+      <div
+        className={cn(
+          'h-12 px-3 border-b border-[var(--velum-border)] flex items-center gap-2 shrink-0',
+          compact ? 'justify-center px-2' : 'justify-between'
+        )}
+      >
         <button
           type="button"
-          onClick={() => router.navigate('app-home')}
-          className="flex items-center gap-2 min-w-0 cursor-pointer text-left"
+          onClick={() => {
+            router.navigate('app-home');
+            setMobileMenuOpen(false);
+          }}
+          aria-label="Calque Studio Home"
+          className={cn(
+            'flex items-center gap-2 min-w-0 cursor-pointer text-left rounded-[8px] py-1 px-1',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-brand)]'
+          )}
         >
           <VelumBrandMark size={20} />
           {!compact && (
             <div className="min-w-0">
-              <div className="text-[12.5px] font-semibold tracking-[-0.01em] truncate leading-tight">
+              <div className="text-[13px] font-semibold tracking-[-0.01em] truncate leading-tight text-[var(--velum-ink)]">
                 Calque Studio
               </div>
-              <div className="text-[10.5px] text-[#6e737c] dark:text-[#8f95a0] truncate leading-tight">
+              <div className="text-[11px] text-[var(--velum-ink-muted)] truncate leading-tight capitalize">
                 {data.workspacePlan.replace('_', ' ')} workspace
               </div>
             </div>
           )}
         </button>
-        {!compact && (
-          <button
-            type="button"
-            title="Collapse sidebar"
-            aria-label="Collapse workspace sidebar"
-            onClick={() => setSidebarCollapsed(true)}
-            className="hidden lg:flex w-6 h-6 rounded-[6px] items-center justify-center text-[#6e737c] hover:text-[#1f2328] dark:text-[#8f95a0] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.06] cursor-pointer transition-colors"
+
+        {showMobileClose ? (
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Close navigation menu"
+            onClick={() => setMobileMenuOpen(false)}
+            className="min-h-[44px] min-w-[44px] shrink-0"
           >
-            <ChevronLeft className="w-3.5 h-3.5" />
-          </button>
+            <X className="w-4 h-4" />
+          </Button>
+        ) : (
+          !compact && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Collapse workspace sidebar"
+                  data-testid="sidebar-collapse-btn"
+                  onClick={() => setSidebarCollapsed(true)}
+                  className="hidden lg:inline-flex h-7 w-7 min-h-[28px] min-w-[28px] shrink-0"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="right">Collapse sidebar</TooltipContent>
+            </Tooltip>
+          )
         )}
       </div>
 
-      {/* Quick Search Trigger */}
-      {!compact && (
-        <div className="px-2.5 pt-2.5 pb-1 shrink-0">
-          <button
-            type="button"
-            data-testid="workspace-shell-search-btn"
-            onClick={actions.onOpenCommandPalette}
-            className="w-full h-8 px-2.5 rounded-[8px] border border-[#e5e3dc] dark:border-[#262a33] bg-white dark:bg-[#191b21] hover:border-[#cfcdc4] dark:hover:border-[#343946] flex items-center justify-between text-[12px] text-[#6e737c] dark:text-[#8f95a0] cursor-pointer transition-colors"
-          >
-            <span className="inline-flex items-center gap-2 truncate">
-              <Search className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">Search workspace...</span>
-            </span>
-            <kbd className="font-mono text-[10px] text-[#8a8f99]">⌘K</kbd>
-          </button>
-        </div>
-      )}
-
-      {/* Scrollable Navigation */}
-      <div className="flex-1 overflow-y-auto velum-thin-scroll px-2 py-2 space-y-4">
+      {/* Scrollable Navigation (Single Search Bar lives cleanly in Top Header) */}
+      <div className="flex-1 overflow-y-auto velum-thin-scroll px-2.5 py-3 space-y-5">
         {/* Core Destinations */}
         <nav aria-label="Workspace Navigation" className="space-y-0.5">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                data-testid={`nav-${item.id}`}
-                onClick={item.onClick}
-                title={item.label}
-                className={`w-full h-8 px-2.5 rounded-[7px] flex items-center ${
-                  compact ? 'justify-center' : 'justify-between'
-                } text-[12.5px] cursor-pointer transition-colors ${
-                  item.active
-                    ? 'bg-[#eae8e1] dark:bg-[#23262f] text-[#111317] dark:text-white font-semibold'
-                    : 'text-[#525760] dark:text-[#a1a7b3] hover:bg-black/[0.04] dark:hover:bg-white/[0.05] hover:text-[#111317] dark:hover:text-white font-medium'
-                }`}
-              >
-                <span className="inline-flex items-center gap-2.5 min-w-0">
-                  <Icon className="w-4 h-4 shrink-0" />
-                  {!compact && <span className="truncate">{item.label}</span>}
-                </span>
-                {!compact && item.meta && (
-                  <span className="font-mono-tabular text-[11px] text-[#7c818c] dark:text-[#7c8290]">
-                    {item.meta}
-                  </span>
-                )}
-              </button>
-            );
-          })}
+          {navItems.map((item) => renderSidebarNavItem(item, compact))}
         </nav>
 
         {/* Folders Hierarchy */}
         {!compact && (
           <div className="space-y-1">
             <div className="px-2.5 flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#7c818c] dark:text-[#7b818e]">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 Folders
               </span>
               <button
@@ -288,28 +406,30 @@ export function AppWorkspaceShell({
                 title="New folder"
                 aria-label="Create new folder"
                 onClick={() => setCreateFolderOpen((v) => !v)}
-                className="w-5 h-5 rounded-[5px] flex items-center justify-center text-[#7c818c] hover:text-[#111317] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.06] cursor-pointer"
+                className={cn(
+                  'w-6 h-6 rounded-[6px] flex items-center justify-center text-[var(--velum-ink-muted)]',
+                  'hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors',
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-brand)]'
+                )}
               >
                 <FolderPlus className="w-3.5 h-3.5" />
               </button>
             </div>
 
             {createFolderOpen && (
-              <form onSubmit={handleSubmitFolder} className="px-2 py-1 flex items-center gap-1">
-                <input
+              <form onSubmit={handleSubmitFolder} className="px-2 py-1 flex items-center gap-1.5">
+                <Input
                   type="text"
                   autoFocus
+                  aria-label="New folder name"
                   value={newFolderName}
                   onChange={(e) => setNewFolderName(e.target.value)}
                   placeholder="Folder name"
-                  className="flex-1 min-w-0 h-7 px-2 rounded-[6px] border border-[#d6d3cb] dark:border-[#2e3340] bg-white dark:bg-[#191b21] text-[12px] focus:outline-none focus:border-[#2563eb]"
+                  className="h-7 min-h-[28px] sm:min-h-[28px] px-2 text-[12px] flex-1 min-w-0"
                 />
-                <button
-                  type="submit"
-                  className="h-7 px-2 rounded-[6px] bg-[#1f2328] dark:bg-white text-white dark:text-[#111317] text-[11px] font-semibold cursor-pointer"
-                >
+                <Button type="submit" variant="secondary" size="xs">
                   Add
-                </button>
+                </Button>
               </form>
             )}
 
@@ -322,6 +442,12 @@ export function AppWorkspaceShell({
                 const folderFileCount = data.scenes.filter(
                   (s) => !s.isTrashed && !s.isArchived && s.folderId === folder.id
                 ).length;
+                const folderHue =
+                  folder.name.toLowerCase().includes('arch')
+                    ? 'var(--badge-cobalt)'
+                    : folder.name.toLowerCase().includes('prod')
+                      ? 'var(--badge-emerald)'
+                      : 'var(--badge-violet)';
 
                 return (
                   <div key={folder.id} className="space-y-0.5">
@@ -332,21 +458,19 @@ export function AppWorkspaceShell({
                         router.navigate('app-folder-detail', { resourceId: folder.id });
                         setMobileMenuOpen(false);
                       }}
-                      className={`w-full h-7.5 px-2.5 rounded-[7px] flex items-center justify-between text-[12px] cursor-pointer transition-colors ${
+                      className={cn(
+                        'w-full h-[30px] px-2 rounded-[6px] flex items-center justify-between gap-2 text-[13px] cursor-pointer transition-colors duration-150',
+                        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-brand)]',
                         isSelected
-                          ? 'bg-[#eae8e1] dark:bg-[#23262f] text-[#111317] dark:text-white font-semibold'
-                          : 'text-[#525760] dark:text-[#a1a7b3] hover:bg-black/[0.04] dark:hover:bg-white/[0.05] hover:text-[#111317] dark:hover:text-white'
-                      }`}
+                          ? 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] font-medium'
+                          : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-subtle)] hover:text-[var(--velum-ink)] font-normal'
+                      )}
                     >
-                      <span className="inline-flex items-center gap-2 min-w-0">
-                        {isSelected ? (
-                          <FolderOpen className="w-3.5 h-3.5 shrink-0 text-[#2563eb] dark:text-[#60a5fa]" />
-                        ) : (
-                          <Folder className="w-3.5 h-3.5 shrink-0 opacity-75" />
-                        )}
+                      <span className="inline-flex items-center gap-2.5 min-w-0">
+                        <HdFolderGlyph colorVar={folderHue} size={16} open={isSelected} />
                         <span className="truncate">{folder.name}</span>
                       </span>
-                      <span className="font-mono-tabular text-[10.5px] text-[#8a8f99]">
+                      <span className="tabular-nums text-[11.5px] font-medium text-[var(--velum-ink-muted)] shrink-0">
                         {folderFileCount}
                       </span>
                     </button>
@@ -363,14 +487,16 @@ export function AppWorkspaceShell({
                             router.navigate('app-folder-detail', { resourceId: sub.id });
                             setMobileMenuOpen(false);
                           }}
-                          className={`w-full h-7 pl-7 pr-2.5 rounded-[7px] flex items-center justify-between text-[11.5px] cursor-pointer transition-colors ${
+                          className={cn(
+                            'w-full h-7 pl-7 pr-2 rounded-[6px] flex items-center justify-between gap-2 text-[12.5px] cursor-pointer transition-colors duration-150',
+                            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-brand)]',
                             subSelected
-                              ? 'bg-[#eae8e1] dark:bg-[#23262f] text-[#111317] dark:text-white font-semibold'
-                              : 'text-[#666b75] dark:text-[#9197a4] hover:bg-black/[0.04] dark:hover:bg-white/[0.05]'
-                          }`}
+                              ? 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] font-medium'
+                              : 'text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-subtle)] hover:text-[var(--velum-ink)]'
+                          )}
                         >
-                          <span className="inline-flex items-center gap-1.5 min-w-0">
-                            <Folder className="w-3 h-3 shrink-0 opacity-70" />
+                          <span className="inline-flex items-center gap-2 min-w-0">
+                            <HdFolderGlyph colorVar="var(--badge-slate)" size={13} open={subSelected} />
                             <span className="truncate">{sub.name}</span>
                           </span>
                         </button>
@@ -386,271 +512,276 @@ export function AppWorkspaceShell({
         {/* Knowledge & Design System */}
         <div className="space-y-1">
           {!compact && (
-            <div className="px-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#7c818c] dark:text-[#7b818e]">
+            <div className="px-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
               Knowledge &amp; System
             </div>
           )}
           <nav aria-label="Knowledge and Design System" className="space-y-0.5">
-            {knowledgeItems.map((item) => {
-              const Icon = item.icon;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  data-testid={`nav-${item.id}`}
-                  onClick={item.onClick}
-                  title={item.label}
-                  className={`w-full h-8 px-2.5 rounded-[7px] flex items-center ${
-                    compact ? 'justify-center' : 'gap-2.5'
-                  } text-[12.5px] cursor-pointer transition-colors ${
-                    item.active
-                      ? 'bg-[#eae8e1] dark:bg-[#23262f] text-[#111317] dark:text-white font-semibold'
-                      : 'text-[#525760] dark:text-[#a1a7b3] hover:bg-black/[0.04] dark:hover:bg-white/[0.05] hover:text-[#111317] dark:hover:text-white font-medium'
-                  }`}
-                >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  {!compact && <span className="truncate">{item.label}</span>}
-                </button>
-              );
-            })}
+            {knowledgeItems.map((item) => renderSidebarNavItem(item, compact))}
           </nav>
         </div>
       </div>
 
-      {/* Footer Links: Integrations & Settings */}
-      <div className="px-2 py-2 border-t border-[#e7e5df] dark:border-[#22252d] space-y-0.5 shrink-0">
-        {footerItems.map((item) => {
-          const Icon = item.icon;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              data-testid={`nav-${item.id}`}
-              onClick={item.onClick}
-              title={item.label}
-              className={`w-full h-8 px-2.5 rounded-[7px] flex items-center ${
-                compact ? 'justify-center' : 'gap-2.5'
-              } text-[12.5px] cursor-pointer transition-colors ${
-                item.active
-                  ? 'bg-[#eae8e1] dark:bg-[#23262f] text-[#111317] dark:text-white font-semibold'
-                  : 'text-[#525760] dark:text-[#a1a7b3] hover:bg-black/[0.04] dark:hover:bg-white/[0.05] hover:text-[#111317] dark:hover:text-white font-medium'
-              }`}
-            >
-              <Icon className="w-4 h-4 shrink-0" />
-              {!compact && <span className="truncate">{item.label}</span>}
-            </button>
-          );
-        })}
+      {/* Footer Links: Integrations, Settings & Cloud Account */}
+      <div className="px-2 py-2 border-t border-[var(--velum-border)] space-y-0.5 shrink-0">
+        {footerItems.map((item) => renderSidebarNavItem(item, compact))}
 
-        {compact && (
+        {!compact && !data.user && (
           <button
             type="button"
-            title="Expand sidebar"
-            aria-label="Expand workspace sidebar"
-            onClick={() => setSidebarCollapsed(false)}
-            className="w-full h-8 rounded-[7px] flex items-center justify-center text-[#6e737c] hover:text-[#1f2328] dark:text-[#8f95a0] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.06] cursor-pointer"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              void actions.onSignInGoogle();
+            }}
+            className="w-full h-8 px-2 mt-1 rounded-[6px] flex items-center gap-2.5 text-[12.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-subtle)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-brand)]"
           >
-            <ChevronRight className="w-4 h-4" />
+            <Cloud className="size-[15px] text-[var(--velum-ink-muted)] shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span className="truncate">Sign in to sync</span>
           </button>
+        )}
+
+        {compact && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                aria-label="Expand workspace sidebar"
+                data-testid="sidebar-expand-btn"
+                onClick={() => setSidebarCollapsed(false)}
+                className={cn(
+                  'w-full h-8 rounded-[8px] flex items-center justify-center',
+                  'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]',
+                  'cursor-pointer transition-colors duration-150',
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-brand)]'
+                )}
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="right">Expand sidebar</TooltipContent>
+          </Tooltip>
         )}
       </div>
     </div>
   );
 
   return (
-    <div
-      data-testid="app-workspace-shell"
-      className="min-h-screen h-screen w-full flex overflow-hidden bg-[#fcfbf9] dark:bg-[#0f1013] text-[#1f2328] dark:text-[#eceff4]"
-    >
-      {/* Desktop Left Sidebar */}
-      <aside
-        data-testid="workspace-left-sidebar"
-        className={`hidden lg:block shrink-0 h-full border-r border-[#e7e5df] dark:border-[#22252d] transition-[width] duration-150 ${
-          sidebarCollapsed ? 'w-[56px]' : 'w-[240px]'
-        }`}
+    <TooltipProvider delayDuration={150}>
+      <div
+        data-testid="app-workspace-shell"
+        className="min-h-screen h-screen w-full flex overflow-hidden bg-[var(--velum-bg)] text-[var(--velum-ink)]"
       >
-        {renderSidebarContent(sidebarCollapsed)}
-      </aside>
-
-      {/* Mobile Drawer */}
-      {mobileMenuOpen && (
-        <div
-          className="fixed inset-0 z-50 lg:hidden flex"
-          onClick={() => setMobileMenuOpen(false)}
+        {/* Single Calm Collapsible Sidebar (Figma / Linear Option A) */}
+        <aside
+          data-testid="workspace-left-sidebar"
+          className={cn(
+            'hidden lg:block shrink-0 h-full border-r border-[var(--velum-border)]',
+            'transition-[width] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]',
+            sidebarCollapsed ? 'w-[56px]' : 'w-[228px]'
+          )}
         >
-          <div className="fixed inset-0 bg-black/50 backdrop-blur-[1px]" />
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="relative w-[264px] max-w-[85vw] h-full border-r border-[#e7e5df] dark:border-[#22252d] shadow-2xl z-10"
-          >
-            <button
-              type="button"
-              aria-label="Close navigation menu"
-              onClick={() => setMobileMenuOpen(false)}
-              className="absolute right-2.5 top-2.5 z-20 w-7 h-7 rounded-[6px] flex items-center justify-center text-[#6e737c] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-            {renderSidebarContent(false)}
-          </div>
-        </div>
-      )}
+          {renderSidebarContent(sidebarCollapsed, false)}
+        </aside>
 
-      {/* Main Content Area */}
-      <div className="flex-1 min-w-0 h-full flex flex-col overflow-hidden">
-        {/* Top Utility & Breadcrumbs Header */}
-        <header className="h-11 px-4 border-b border-[#e7e5df] dark:border-[#22252d] bg-[#ffffff] dark:bg-[#15171c] flex items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-2 min-w-0">
-            <button
-              type="button"
-              aria-label="Open navigation menu"
-              onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden w-7 h-7 rounded-[6px] flex items-center justify-center text-[#525760] dark:text-[#a1a7b3] hover:bg-black/[0.05] dark:hover:bg-white/[0.06] cursor-pointer"
-            >
-              <Menu className="w-4 h-4" />
-            </button>
+        {/* Mobile Drawer */}
+        <Drawer open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+          <DrawerContent side="left" hideCloseButton className="p-0 lg:hidden">
+            <DrawerTitle className="sr-only">Workspace navigation</DrawerTitle>
+            {renderSidebarContent(false, true)}
+          </DrawerContent>
+        </Drawer>
 
-            <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 min-w-0 text-[12.5px]">
-              {breadcrumbs.map((crumb, idx) => (
-                <React.Fragment key={`${crumb.label}_${idx}`}>
-                  {idx > 0 && (
-                    <span className="text-[#a0a5af] dark:text-[#555b68] select-none">/</span>
-                  )}
-                  {crumb.onClick ? (
-                    <button
-                      type="button"
-                      onClick={crumb.onClick}
-                      className="text-[#6e737c] dark:text-[#8f95a0] hover:text-[#111317] dark:hover:text-white truncate cursor-pointer transition-colors"
-                    >
-                      {crumb.label}
-                    </button>
-                  ) : (
-                    <span className="font-semibold text-[#111317] dark:text-white truncate">
-                      {crumb.label}
-                    </span>
-                  )}
-                </React.Fragment>
-              ))}
-            </nav>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            {topActions}
-
-            <div className="relative">
-              <button
-                type="button"
-                data-testid="topbar-new-file-btn"
-                onClick={() => setCreateMenuOpen((v) => !v)}
-                className="h-7.5 px-2.5 rounded-[7px] bg-[#181b20] dark:bg-white text-white dark:text-[#111317] text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer hover:opacity-90 transition-opacity"
+        {/* Main Content Area */}
+        <div className="flex-1 min-w-0 h-full flex flex-col overflow-hidden">
+          {/* Top Utility & Breadcrumbs Header (52px, ClickUp-style centered Cmd+K) */}
+          <header className="h-[52px] px-3 sm:px-4 border-b border-[var(--velum-border)] bg-[var(--velum-surface)] flex items-center justify-between gap-2 sm:gap-3 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Open navigation menu"
+                data-testid="mobile-nav-open-btn"
+                onClick={() => setMobileMenuOpen(true)}
+                className="lg:hidden min-h-[44px] min-w-[44px] shrink-0"
               >
-                <Plus className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">New</span>
-              </button>
-              {createMenuOpen && (
-                <>
-                  <div
-                    className="fixed inset-0 z-30"
-                    onClick={() => setCreateMenuOpen(false)}
-                  />
-                  <div
-                    data-testid="topbar-new-file-menu"
-                    className="absolute right-0 top-9 z-40 w-52 rounded-[10px] border border-[#e5e3dc] dark:border-[#2a2e38] bg-white dark:bg-[#191b22] shadow-xl p-1 text-[12px]"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCreateMenuOpen(false);
-                        actions.onCreateDocumentFile();
-                      }}
-                      className="w-full px-2.5 py-2 rounded-[7px] text-left hover:bg-[#f4f3ef] dark:hover:bg-[#23262f] flex items-center justify-between cursor-pointer"
-                    >
-                      <span className="font-medium">New Technical Doc</span>
-                      <span className="text-[10.5px] text-[#7c818c]">Doc + Canvas</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCreateMenuOpen(false);
-                        actions.onCreateDiagramFile({ appType: 'architect' });
-                      }}
-                      className="w-full px-2.5 py-2 rounded-[7px] text-left hover:bg-[#f4f3ef] dark:hover:bg-[#23262f] flex items-center justify-between cursor-pointer"
-                    >
-                      <span className="font-medium">New Diagram Canvas</span>
-                      <span className="text-[10.5px] text-[#7c818c]">Canvas</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCreateMenuOpen(false);
-                        router.navigate('app-ai');
-                      }}
-                      className="w-full px-2.5 py-2 rounded-[7px] text-left hover:bg-[#f4f3ef] dark:hover:bg-[#23262f] flex items-center justify-between cursor-pointer"
-                    >
-                      <span className="font-medium">Generate with AI</span>
-                      <span className="text-[10.5px] text-[#2563eb] dark:text-[#60a5fa]">AI</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCreateMenuOpen(false);
-                        actions.onOpenNewCanvasModal();
-                      }}
-                      className="w-full px-2.5 py-2 rounded-[7px] text-left hover:bg-[#f4f3ef] dark:hover:bg-[#23262f] flex items-center justify-between cursor-pointer"
-                    >
-                      <span className="font-medium">From Template...</span>
-                      <span className="text-[10.5px] text-[#7c818c]">Gallery</span>
-                    </button>
-                  </div>
-                </>
-              )}
+                <Menu className="w-4 h-4" />
+              </Button>
+
+              <nav
+                aria-label="Breadcrumb"
+                className="flex items-center gap-1.5 min-w-0 text-[13px] overflow-hidden"
+              >
+                {breadcrumbs.map((crumb, idx) => (
+                  <React.Fragment key={`${crumb.label}_${idx}`}>
+                    {idx > 0 && (
+                      <span
+                        className="text-[var(--velum-ink-muted)] select-none shrink-0"
+                        aria-hidden="true"
+                      >
+                        /
+                      </span>
+                    )}
+                    {crumb.onClick ? (
+                      <button
+                        type="button"
+                        onClick={crumb.onClick}
+                        className={cn(
+                          'min-w-0 truncate text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer transition-colors rounded-[4px] px-1 py-0.5',
+                          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-brand)]'
+                        )}
+                      >
+                        {crumb.label}
+                      </button>
+                    ) : (
+                      <span className="min-w-0 truncate font-semibold text-[var(--velum-ink)]">
+                        {crumb.label}
+                      </span>
+                    )}
+                  </React.Fragment>
+                ))}
+              </nav>
             </div>
 
-            <button
-              type="button"
-              data-testid="topbar-theme-toggle"
-              aria-label={data.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-              onClick={actions.onToggleTheme}
-              className="w-7.5 h-7.5 rounded-[7px] border border-[#e5e3dc] dark:border-[#262a33] flex items-center justify-center text-[#525760] dark:text-[#a1a7b3] hover:text-[#111317] dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.05] cursor-pointer transition-colors"
-            >
-              {data.theme === 'dark' ? (
-                <Sun className="w-3.5 h-3.5" />
+            {/* Single Centered Command Search Bar (Desktop >= 768px) */}
+            <div className="hidden md:flex items-center flex-1 max-w-[340px] mx-2">
+              <button
+                type="button"
+                data-testid="workspace-shell-search-btn"
+                onClick={actions.onOpenCommandPalette}
+                className="w-full h-8 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-bg)] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between px-2.5 gap-2 text-[12.5px] text-[var(--velum-ink-muted)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-brand)]"
+              >
+                <span className="inline-flex items-center gap-2 min-w-0">
+                  <Search strokeWidth={2} className="w-4 h-4 shrink-0 text-[var(--velum-ink-secondary)]" aria-hidden="true" />
+                  <span className="truncate">Search or jump to…</span>
+                </span>
+                <VelumKbd>⌘K</VelumKbd>
+              </button>
+            </div>
+
+            <div className="flex items-center justify-end gap-1.5 sm:gap-2 shrink-0">
+              {topActions}
+
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    data-testid="topbar-new-file-btn"
+                    className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] sm:h-8 px-2 sm:px-3"
+                  >
+                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span className="sr-only sm:not-sr-only">New</span>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  data-testid="topbar-new-file-menu"
+                  className="w-56"
+                >
+                  <DropdownMenuItem
+                    onSelect={() => actions.onCreateDocumentFile()}
+                    className="justify-between"
+                  >
+                    <span className="inline-flex items-center gap-2 min-w-0">
+                      <HdNavBadge id="files" size={16} />
+                      <span className="truncate">New Technical Doc</span>
+                    </span>
+                    <span className="text-[11px] text-[var(--velum-ink-muted)] shrink-0">
+                      Doc + Canvas
+                    </span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => actions.onCreateDiagramFile({ appType: 'architect' })}
+                    className="justify-between"
+                  >
+                    <span className="inline-flex items-center gap-2 min-w-0">
+                      <HdStudioBadge appType="architect" size={16} />
+                      <span className="truncate">New Diagram Canvas</span>
+                    </span>
+                    <span className="text-[11px] text-[var(--velum-ink-muted)] shrink-0">
+                      Canvas
+                    </span>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onSelect={() => router.navigate('app-ai')}
+                    className="justify-between"
+                  >
+                    <span className="inline-flex items-center gap-2 min-w-0">
+                      <HdNavBadge id="ai" size={16} />
+                      <span className="truncate">Generate with AI</span>
+                    </span>
+                    <span className="text-[11px] text-[var(--velum-accent-brand)] font-medium shrink-0">
+                      AI
+                    </span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => actions.onOpenNewCanvasModal()}
+                    className="justify-between"
+                  >
+                    <span className="inline-flex items-center gap-2 min-w-0">
+                      <HdNavBadge id="templates" size={16} />
+                      <span className="truncate">From Template…</span>
+                    </span>
+                    <span className="text-[11px] text-[var(--velum-ink-muted)] shrink-0">
+                      Gallery
+                    </span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="secondary"
+                    size="icon"
+                    data-testid="topbar-theme-toggle"
+                    aria-label={
+                      data.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'
+                    }
+                    onClick={actions.onToggleTheme}
+                    className="min-h-[44px] min-w-[44px] sm:h-8 sm:w-8 sm:min-h-[32px] sm:min-w-[32px]"
+                  >
+                    <HdThemeGlyph theme={data.theme === 'dark' ? 'dark' : 'light'} size={15} />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  {data.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+                </TooltipContent>
+              </Tooltip>
+
+              {data.user ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => router.navigate('app-settings', { settingsTab: 'account' })}
+                  title={data.user.email || data.user.displayName}
+                  className="min-h-[44px] min-w-[44px] sm:h-8 sm:min-h-[32px] sm:min-w-[32px] px-2 gap-1.5"
+                >
+                  <span className="w-4 h-4 rounded-[4px] bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] text-[10px] font-bold flex items-center justify-center shrink-0">
+                    {(data.user.displayName || 'U').slice(0, 1).toUpperCase()}
+                  </span>
+                  <span className="hidden md:inline max-w-[96px] truncate">
+                    {data.user.displayName}
+                  </span>
+                </Button>
               ) : (
-                <Moon className="w-3.5 h-3.5" />
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => router.navigate('app-settings', { settingsTab: 'account' })}
+                  className="h-8 min-h-[32px] hidden sm:inline-flex"
+                >
+                  Local Vault
+                </Button>
               )}
-            </button>
+            </div>
+          </header>
 
-            {data.user ? (
-              <button
-                type="button"
-                onClick={() => router.navigate('app-settings', { settingsTab: 'account' })}
-                title={data.user.email || data.user.displayName}
-                className="h-7.5 px-2 rounded-[7px] border border-[#e5e3dc] dark:border-[#262a33] flex items-center gap-1.5 text-[11.5px] font-medium hover:bg-black/[0.04] dark:hover:bg-white/[0.05] cursor-pointer"
-              >
-                <span className="w-4 h-4 rounded-[4px] bg-[#2563eb] text-white text-[10px] font-bold flex items-center justify-center">
-                  {(data.user.displayName || 'U').slice(0, 1).toUpperCase()}
-                </span>
-                <span className="hidden md:inline max-w-[96px] truncate">
-                  {data.user.displayName}
-                </span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => router.navigate('app-settings', { settingsTab: 'account' })}
-                className="h-7.5 px-2.5 rounded-[7px] border border-[#e5e3dc] dark:border-[#262a33] text-[11.5px] font-medium text-[#525760] dark:text-[#a1a7b3] hover:text-[#111317] dark:hover:text-white cursor-pointer"
-              >
-                Local Vault
-              </button>
-            )}
-          </div>
-        </header>
-
-        {/* Dedicated Page Content */}
-        <main className="flex-1 min-h-0 overflow-y-auto velum-thin-scroll">
-          {children}
-        </main>
+          {/* Dedicated Page Content */}
+          <main className="flex-1 min-h-0 overflow-y-auto velum-thin-scroll">{children}</main>
+        </div>
       </div>
-    </div>
+    </TooltipProvider>
   );
 }

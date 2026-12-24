@@ -45,7 +45,10 @@ function getAudioContext(): AudioContext | null {
     }
   }
   if (sharedAudioCtx.state === 'suspended') {
-    void sharedAudioCtx.resume().catch(() => {});
+    void sharedAudioCtx.resume().catch((err) => {
+      // Browser autoplay policy may reject AudioContext resume before user gesture
+      console.debug?.('[tactileSound] AudioContext resume deferred:', err);
+    });
   }
   return sharedAudioCtx;
 }

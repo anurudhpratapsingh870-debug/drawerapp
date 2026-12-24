@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Search,
-  Sparkles,
   Layers,
   LayoutTemplate,
   Code2,
@@ -18,6 +17,7 @@ import {
   CornerDownLeft,
   X,
 } from 'lucide-react';
+import { HdNavBadge } from '../icons/HdUiIcons';
 
 export interface FrameQuickAction {
   id: string;
@@ -38,7 +38,7 @@ interface FrameCommandPaletteProps {
 function renderActionIcon(kind: FrameQuickAction['icon']) {
   const cls = 'h-3.5 w-3.5 shrink-0 opacity-75';
   switch (kind) {
-    case 'ai': return <Sparkles className={cls} />;
+    case 'ai': return <HdNavBadge id="ai" size={14} />;
     case 'layers': return <Layers className={cls} />;
     case 'template': return <LayoutTemplate className={cls} />;
     case 'code': return <Code2 className={cls} />;

@@ -11,6 +11,13 @@ import {
   VelumStudioEmblem,
 } from '../icons/VelumIcons';
 import { CalqueGlareCard, CalqueGlidingTabs } from '../ui/VelumPrimitives';
+import { HdStudioBadge } from '../icons/HdUiIcons';
+import {
+  FloatingCollaboratorPill,
+  ProductWindowFrame,
+  REAL_STUDIO_SCREENSHOTS,
+  RevealSection,
+} from './MotionShowcase';
 import { playTactileSound } from '../../utils/tactileSound';
 
 interface CatalogAppLandingViewProps {
@@ -478,63 +485,85 @@ export function CatalogAppLandingView({
       className="bg-[#ffffff] dark:bg-[#0a0a0b] text-[#000000] dark:text-[#ffffff]"
     >
       {/* -------------------------------------------------------------------
-       * 1. HERO + INTERACTIVE STUDIO NAVBAR MODE PREVIEW STAGE
+       * 1. HERO + REAL STUDIO PRODUCT SHOWCASE
        * ------------------------------------------------------------------- */}
-      <section className="pt-14 pb-20 lg:pt-20 lg:pb-24">
+      <section className="pt-12 pb-16 lg:pt-16 lg:pb-20">
         <div className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-12 space-y-12">
-          <div className="max-w-4xl space-y-6">
-            <div className="inline-flex items-center gap-2.5">
-              <span
-                className="w-8 h-8 rounded-[8px] flex items-center justify-center text-[#000000] shrink-0"
-                style={{ backgroundColor: spec.blockBg }}
-              >
-                <VelumStudioEmblem app={app} size={20} />
-              </span>
-              <p className="figma-eyebrow">{spec.eyebrow}</p>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            <div className="lg:col-span-5 space-y-5">
+              <div className="inline-flex items-center gap-2.5">
+                <HdStudioBadge appType={app} size={28} />
+                <p className="text-[12.5px] font-medium text-[var(--velum-ink-secondary)]">
+                  {spec.eyebrow}
+                </p>
+              </div>
+
+              <h1 className="text-[clamp(2.2rem,3.6vw,3.25rem)] font-bold leading-[1.07] tracking-[-0.035em] text-[var(--velum-ink)] [text-wrap:balance]">
+                {spec.headline}
+              </h1>
+
+              <p className="text-[16px] sm:text-[17px] font-normal leading-[1.55] text-[var(--velum-ink-secondary)] max-w-[46ch]">
+                {spec.subheadline}
+              </p>
+
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <button
+                  type="button"
+                  data-testid={`catalog-hero-launch-${app}`}
+                  onClick={() => {
+                    playTactileSound('pop');
+                    onLaunchApp(app);
+                  }}
+                  className="oc-btn-push h-[44px] px-5 rounded-[10px] bg-[#111827] hover:bg-[#1f2937] dark:bg-[#f8fafc] dark:hover:bg-[#e2e8f0] text-[#ffffff] dark:text-[#111827] text-[14px] font-medium inline-flex items-center gap-2 whitespace-nowrap cursor-pointer shadow-[0_2px_8px_rgba(16,24,40,0.12)]"
+                >
+                  <span>{spec.ctaLabel}</span>
+                  <IconArrowRight size={15} />
+                </button>
+                <button
+                  type="button"
+                  data-testid={`catalog-hero-workspace-${app}`}
+                  onClick={() => {
+                    playTactileSound('click');
+                    onNavigate('workspace', { workspaceLens: app });
+                  }}
+                  className="t-raise h-[44px] px-5 rounded-[10px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-subtle)] text-[var(--velum-ink)] text-[14px] font-medium inline-flex items-center gap-2 whitespace-nowrap cursor-pointer"
+                >
+                  <IconLayers size={15} />
+                  <span>{spec.workspaceLabel}</span>
+                </button>
+              </div>
+
+              <div className="pt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-[var(--velum-ink-muted)]">
+                {spec.metaStrip.map((item, idx) => (
+                  <React.Fragment key={item}>
+                    {idx > 0 && <span aria-hidden="true">·</span>}
+                    <span className="whitespace-nowrap">{item}</span>
+                  </React.Fragment>
+                ))}
+              </div>
             </div>
 
-            <h1 className="figma-display-xl text-[#000000] dark:text-[#ffffff]">
-              {spec.headline}
-            </h1>
-
-            <p className="text-[18px] sm:text-[20px] font-normal leading-[1.42] tracking-[-0.14px] text-[#000000] dark:text-[#ffffff] max-w-[60ch]">
-              {spec.subheadline}
-            </p>
-
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <button
-                type="button"
-                data-testid={`catalog-hero-launch-${app}`}
-                onClick={() => {
-                  playTactileSound('pop');
-                  onLaunchApp(app);
-                }}
-                className="figma-btn figma-btn-primary figma-cta-responsive t-raise oc-btn-push"
-              >
-                <span>{spec.ctaLabel}</span>
-                <IconArrowRight size={15} />
-              </button>
-              <button
-                type="button"
-                data-testid={`catalog-hero-workspace-${app}`}
-                onClick={() => {
-                  playTactileSound('click');
-                  onNavigate('workspace', { workspaceLens: app });
-                }}
-                className="figma-btn figma-btn-secondary figma-cta-responsive t-raise"
-              >
-                <IconLayers size={15} />
-                <span>{spec.workspaceLabel}</span>
-              </button>
-            </div>
-
-            <div className="pt-1 flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono text-[11px] uppercase tracking-[0.06em] opacity-70">
-              {spec.metaStrip.map((item, idx) => (
-                <React.Fragment key={item}>
-                  {idx > 0 && <span aria-hidden="true">/</span>}
-                  <span className="whitespace-nowrap">{item}</span>
-                </React.Fragment>
-              ))}
+            <div className="lg:col-span-7">
+              <RevealSection>
+                <ProductWindowFrame
+                  src={REAL_STUDIO_SCREENSHOTS[app].src}
+                  alt={REAL_STUDIO_SCREENSHOTS[app].alt}
+                  title={REAL_STUDIO_SCREENSHOTS[app].title}
+                  studioIcon={app}
+                  aura={REAL_STUDIO_SCREENSHOTS[app].aura}
+                  badgeLabel="Live Studio"
+                  floatingSlot={
+                    <FloatingCollaboratorPill
+                      label="Live Sync"
+                      colorVar="var(--badge-emerald)"
+                      className="hidden sm:inline-flex absolute bottom-9 right-8 z-[2]"
+                      driftX={-10}
+                      driftY={-6}
+                      duration={6.2}
+                    />
+                  }
+                />
+              </RevealSection>
             </div>
           </div>
 

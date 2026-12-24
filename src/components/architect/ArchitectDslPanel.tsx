@@ -56,6 +56,13 @@ import {
   IconSpark,
   IconUpload,
 } from '../icons/VelumIcons';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from '@/src/components/ui';
 
 export type DslPanelTab = 'dsl' | 'sql' | 'prisma' | 'drizzle' | 'terraform' | 'drift' | 'cost' | 'dict';
 type OpenMenu = 'format' | 'insert' | null;
@@ -1080,7 +1087,7 @@ model Team {
             type="button"
             data-testid="architect-dsl-render-now-btn"
             onClick={() => compileSource(dslCode, true, 'Rendered DSL onto canvas')}
-            className="h-6 px-2.5 rounded-[6px] bg-[#3957a6] hover:opacity-90 text-white text-[11px] font-medium whitespace-nowrap shrink-0 cursor-pointer"
+            className="h-6 px-2.5 rounded-[6px] bg-[var(--accent-blue)] hover:bg-[var(--accent-blue-hover)] text-white text-[11px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
           >
             Render
           </button>
@@ -1094,49 +1101,46 @@ model Team {
           <div className="relative px-2.5 py-1 border-b border-[var(--velum-border)] bg-[var(--velum-surface)] flex items-center justify-between gap-1 shrink-0">
             <div className="flex items-center gap-1.5 min-w-0">
               {/* Insert Snippets Popover */}
-              <div data-dsl-menu-root="true">
-                <button
-                  type="button"
-                  data-testid="dsl-insert-trigger"
-                  aria-haspopup="menu"
-                  aria-expanded={openMenu === 'insert'}
-                  onClick={() => setOpenMenu((m) => (m === 'insert' ? null : 'insert'))}
-                  className={`${neutralBtnClass} h-7 px-2.5 gap-1 text-[11.5px] font-medium ${
-                    openMenu === 'insert'
-                      ? '!border-[var(--velum-accent)]/50 !bg-[var(--velum-accent-soft)] !text-[var(--velum-accent)]'
-                      : ''
-                  }`}
-                >
-                  <span>Insert</span>
-                  <IconChevronDown className="w-3 h-3 text-[var(--velum-ink-muted)] shrink-0" />
-                </button>
-
-                {openMenu === 'insert' && (
-                  <div
-                    role="menu"
-                    aria-label="Insert DSL snippets"
-                    className="oc-floating-paper oc-popover-panel absolute left-3 top-full mt-1.5 w-[212px] !rounded-[18px] p-1.5 z-50"
+              <DropdownMenu
+                open={openMenu === 'insert'}
+                onOpenChange={(next) => setOpenMenu(next ? 'insert' : null)}
+              >
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    data-testid="dsl-insert-trigger"
+                    className={`${neutralBtnClass} h-7 px-2.5 gap-1 text-[11.5px] font-medium ${
+                      openMenu === 'insert'
+                        ? '!border-[var(--velum-accent)]/50 !bg-[var(--velum-accent-soft)] !text-[var(--velum-accent)]'
+                        : ''
+                    }`}
                   >
-                    <div className="px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-                      Quick Snippets
-                    </div>
-                    {QUICK_SNIPPETS[parsed.diagramType].map((item) => (
-                      <button
-                        key={item.label}
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          handleInsertSnippet(item.snippet);
-                          setOpenMenu(null);
-                        }}
-                        className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-[10px] text-left text-[12px] font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
-                      >
-                        <span>{item.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
+                    <span>Insert</span>
+                    <IconChevronDown className="w-3 h-3 text-[var(--velum-ink-muted)] shrink-0" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="start"
+                  aria-label="Insert DSL snippets"
+                  className="schema-eraser-studio w-[212px] p-1.5"
+                >
+                  <DropdownMenuLabel className="px-2.5 py-1 text-[10.5px]">
+                    Quick Snippets
+                  </DropdownMenuLabel>
+                  {QUICK_SNIPPETS[parsed.diagramType].map((item) => (
+                    <DropdownMenuItem
+                      key={item.label}
+                      onSelect={() => {
+                        handleInsertSnippet(item.snippet);
+                        setOpenMenu(null);
+                      }}
+                      className="px-2.5 py-1.5 text-[12px] rounded-[8px]"
+                    >
+                      <span>{item.label}</span>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
 
               {/* Unified Templates & Styles Collapsible Drawer Toggle */}
               <button
@@ -1275,8 +1279,8 @@ model Team {
                           onClick={() => handleDirectiveToggle('colorMode', opt.id)}
                           className={`h-7 px-2 rounded-[6px] border text-[11px] font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
                             isSelected
-                              ? 'border-[#3957a6]/50 bg-[#3957a6]/10 text-[#3957a6] dark:text-[#8fa8f0]'
-                              : 'border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
+                              ? 'border-[var(--accent-blue)]/50 bg-[var(--accent-blue-soft)] text-[var(--accent-blue)]'
+                              : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-variant)] hover:bg-[var(--bg-subtle)]'
                           }`}
                         >
                           <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${opt.swatchClass}`} />
@@ -1302,8 +1306,8 @@ model Team {
                           title={opt.hint}
                           className={`h-7 px-2 rounded-[6px] border text-[11px] font-medium flex items-center justify-center cursor-pointer transition-colors ${
                             isSelected
-                              ? 'border-[#3957a6]/50 bg-[#3957a6]/10 text-[#3957a6] dark:text-[#8fa8f0]'
-                              : 'border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
+                              ? 'border-[var(--accent-blue)]/50 bg-[var(--accent-blue-soft)] text-[var(--accent-blue)]'
+                              : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-variant)] hover:bg-[var(--bg-subtle)]'
                           }`}
                         >
                           <span className="whitespace-nowrap">{opt.label}</span>
@@ -1462,7 +1466,7 @@ model Team {
               type="button"
               data-testid="architect-dsl-compile-btn"
               onClick={() => compileSource(dslCode, false)}
-              className="flex-1 min-w-0 h-8 px-3 rounded-[7px] bg-[#3957a6] hover:opacity-90 text-white text-[12px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer transition-opacity whitespace-nowrap"
+              className="flex-1 min-w-0 h-8 px-3 rounded-[7px] bg-[var(--accent-blue)] hover:bg-[var(--accent-blue-hover)] text-white text-[12px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
             >
               <IconPlay className="w-3 h-3 shrink-0" />
               <span className="truncate">Run Diagram</span>
@@ -1504,8 +1508,8 @@ model Team {
                   onClick={() => handleDialectChange(d)}
                   className={`h-6 px-2.5 rounded-[5px] text-[11px] font-medium cursor-pointer transition-colors ${
                     schemaDialect === d
-                      ? 'bg-[var(--velum-surface)] text-[#3957a6] dark:text-[#9cb4f5] shadow-xs'
-                      : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
+                      ? 'bg-[var(--bg-surface)] text-[var(--accent-blue)] shadow-xs'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                   }`}
                 >
                   {d === 'postgresql' ? 'PG' : d === 'mysql' ? 'MySQL' : 'SQLite'}
@@ -1520,8 +1524,8 @@ model Team {
                 onClick={() => setSqlViewMode((m) => (m === 'diff' ? 'ddl' : 'diff'))}
                 className={`h-6 px-2 rounded-[6px] border text-[11px] font-medium cursor-pointer transition-colors ${
                   sqlViewMode === 'diff'
-                    ? 'border-[#3957a6]/40 bg-[#3957a6]/10 text-[#3957a6] dark:text-[#9cb4f5]'
-                    : 'border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
+                    ? 'border-[var(--accent-blue)]/40 bg-[var(--accent-blue-soft)] text-[var(--accent-blue)]'
+                    : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-variant)] hover:bg-[var(--bg-subtle)]'
                 }`}
               >
                 Diff
@@ -1532,8 +1536,8 @@ model Team {
                 onClick={() => setSqlViewMode((m) => (m === 'seed' ? 'ddl' : 'seed'))}
                 className={`h-6 px-2 rounded-[6px] border text-[11px] font-medium cursor-pointer transition-colors ${
                   sqlViewMode === 'seed'
-                    ? 'border-[#3957a6]/40 bg-[#3957a6]/10 text-[#3957a6] dark:text-[#9cb4f5]'
-                    : 'border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
+                    ? 'border-[var(--accent-blue)]/40 bg-[var(--accent-blue-soft)] text-[var(--accent-blue)]'
+                    : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-variant)] hover:bg-[var(--bg-subtle)]'
                 }`}
               >
                 Seed
@@ -1626,7 +1630,7 @@ model Team {
               type="button"
               data-testid="compile-sql-btn"
               onClick={handleCompileSqlToCanvas}
-              className="flex-1 h-8 px-3 rounded-[7px] bg-[#3957a6] hover:opacity-90 text-white text-[12px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition-opacity"
+              className="flex-1 h-8 px-3 rounded-[7px] bg-[var(--accent-blue)] hover:bg-[var(--accent-blue-hover)] text-white text-[12px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
             >
               <IconPlay className="w-3 h-3" />
               <span>Compile SQL to Canvas</span>
@@ -1653,8 +1657,8 @@ model Team {
         <div className="flex-1 min-h-0 flex flex-col">
           <div className="px-3 py-2 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/45 flex items-center justify-between gap-2 shrink-0">
             <div className="flex items-center gap-2">
-              <span className="font-mono text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">schema.prisma</span>
-              <div className="inline-flex items-center p-0.5 rounded-[7px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)]">
+              <span className="font-mono text-[11.5px] font-medium text-[var(--text-variant)]">schema.prisma</span>
+              <div className="inline-flex items-center p-0.5 rounded-[7px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)]">
                 {(['postgresql', 'mysql', 'sqlite'] as const).map((d) => (
                   <button
                     key={d}
@@ -1662,8 +1666,8 @@ model Team {
                     onClick={() => handleDialectChange(d)}
                     className={`h-5 px-2 rounded-[5px] text-[11px] font-medium cursor-pointer transition-colors ${
                       schemaDialect === d
-                        ? 'bg-[var(--velum-surface)] text-[#3957a6] dark:text-[#9cb4f5] shadow-xs'
-                        : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
+                        ? 'bg-[var(--bg-surface)] text-[var(--accent-blue)] shadow-xs'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     {d === 'postgresql' ? 'PG' : d === 'mysql' ? 'MySQL' : 'SQLite'}
@@ -1707,7 +1711,7 @@ model Team {
               type="button"
               data-testid="compile-prisma-btn"
               onClick={handleCompilePrismaToCanvas}
-              className="flex-1 h-8 px-3 rounded-[7px] bg-[#3957a6] hover:opacity-90 text-white text-[12px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition-opacity"
+              className="flex-1 h-8 px-3 rounded-[7px] bg-[var(--accent-blue)] hover:bg-[var(--accent-blue-hover)] text-white text-[12px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
             >
               <IconPlay className="w-3 h-3" />
               <span>Compile Prisma to Canvas</span>
@@ -1742,8 +1746,8 @@ model Team {
                     onClick={() => setDrizzleOutputFormat(fmt)}
                     className={`h-6 px-2.5 rounded-[5px] text-[11px] font-medium cursor-pointer transition-colors ${
                       drizzleOutputFormat === fmt
-                        ? 'bg-[var(--velum-surface)] text-[#3957a6] dark:text-[#9cb4f5] shadow-xs'
-                        : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
+                        ? 'bg-[var(--bg-surface)] text-[var(--accent-blue)] shadow-xs'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     {fmt === 'drizzle' ? 'Drizzle' : 'DBML'}
@@ -1822,12 +1826,12 @@ model Team {
                 onChange={(e) => setDbmlCode(e.target.value)}
                 className="flex-1 w-full resize-none p-3 bg-[var(--velum-surface-muted)]/35 font-mono text-[12px] leading-[1.65] text-[var(--velum-ink)] focus:outline-none velum-thin-scroll whitespace-pre-wrap break-words"
               />
-              <div className="px-3 py-2 border-t border-[var(--velum-border)] bg-[var(--velum-surface)] flex items-center gap-1.5 shrink-0">
+              <div className="px-3 py-2 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
                   data-testid="compile-dbml-btn"
                   onClick={handleCompileDbmlToCanvas}
-                  className="flex-1 h-8 px-3 rounded-[7px] bg-[#3957a6] hover:opacity-90 text-white text-[12px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition-opacity"
+                  className="flex-1 h-8 px-3 rounded-[7px] bg-[var(--accent-blue)] hover:bg-[var(--accent-blue-hover)] text-white text-[12px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
                 >
                   <IconPlay className="w-3 h-3" />
                   <span>Compile DBML to Canvas</span>
@@ -1949,7 +1953,7 @@ model Team {
                     ids.length > 0 ? 'info' : 'success'
                   );
                 }}
-                className="h-8 px-3 rounded-[7px] bg-[#3957a6] hover:opacity-90 text-white text-[11.5px] font-medium cursor-pointer whitespace-nowrap transition-opacity"
+                className="h-8 px-3 rounded-[7px] bg-[var(--accent-blue)] hover:bg-[var(--accent-blue-hover)] text-white text-[11.5px] font-medium cursor-pointer whitespace-nowrap transition-colors"
               >
                 Highlight on Canvas
               </button>
@@ -2016,15 +2020,19 @@ model Team {
           )}
 
           <div className="space-y-1.5">
-            <span className="text-[11px] font-medium text-[var(--velum-ink-muted)]">
+            <label
+              htmlFor="drift-input-textarea"
+              className="block text-[11px] font-medium text-[var(--velum-ink-muted)]"
+            >
               Infra definition ({parsedInfra.format.toUpperCase()})
-            </span>
+            </label>
             <textarea
+              id="drift-input-textarea"
               data-testid="drift-input-textarea"
               value={infraDefinitionText}
               onChange={(e) => setInfraDefinitionText(e.target.value)}
               spellCheck={false}
-              className="w-full h-36 p-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40 font-mono text-[11.5px] leading-[1.6] resize-none text-[var(--velum-ink)] focus:outline-none focus:border-[#3957a6]"
+              className="w-full h-36 p-2.5 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] font-mono text-[11.5px] leading-[1.6] resize-none text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-blue)]"
             />
           </div>
         </div>
@@ -2124,7 +2132,7 @@ model Team {
               type="button"
               data-testid="bom-sync-atlas-btn"
               onClick={onSyncSchemaToAtlas}
-              className="w-full h-8.5 px-3 rounded-[7px] bg-[#3957a6] hover:opacity-90 text-white text-[12px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-opacity"
+              className="w-full h-8.5 px-3 rounded-[7px] bg-[var(--accent-blue)] hover:bg-[var(--accent-blue-hover)] text-white text-[12px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-colors"
             >
               <IconSpark className="w-3.5 h-3.5" />
               <span>Sync Costs to Atlas</span>
@@ -2150,10 +2158,11 @@ model Team {
             <input
               type="text"
               data-testid="dsl-dict-search"
+              aria-label="Search data dictionary"
               value={dictSearch}
               onChange={(e) => setDictSearch(e.target.value)}
               placeholder="Search column, table, type, or FK…"
-              className="w-full h-8 pl-8 pr-3 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/50 text-[12px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[#3957a6] focus:bg-[var(--velum-surface)]"
+              className="w-full h-8 pl-8 pr-3 rounded-[7px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[12px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-blue)] focus:bg-[var(--bg-surface)]"
             />
           </div>
 

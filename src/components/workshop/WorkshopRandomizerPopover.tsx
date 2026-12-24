@@ -7,7 +7,6 @@ import {
   Mic,
   RefreshCw,
   Shuffle,
-  Sparkles,
   Users,
   X,
 } from 'lucide-react';
@@ -175,7 +174,7 @@ export const WorkshopRandomizerPopover: React.FC<WorkshopRandomizerPopoverProps>
               testId: 'randomizer-tab-idea',
               label: (
                 <span className="inline-flex items-center justify-center gap-1.5">
-                  <Sparkles className="w-3 h-3" />
+                  <Dices className="w-3 h-3" aria-hidden="true" />
                   <span>Random Idea</span>
                 </span>
               ),

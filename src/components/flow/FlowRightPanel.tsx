@@ -21,6 +21,7 @@ import {
 import { IconCheck, IconClose, IconPlay, IconSpark, IconTrash } from '../icons/VelumIcons';
 import { SceneDocument } from '../../types/excalidraw';
 import { CalqueCheckbox } from '../ui/VelumPrimitives';
+import { Select } from '../ui';
 import { playTactileSound } from '../../utils/tactileSound';
 
 interface FlowRightPanelProps {
@@ -604,24 +605,23 @@ export function FlowRightPanel({
                       [...outs].sort((a, b) => b.probabilityPct - a.probabilityPct)[0]?.id ||
                       '';
                     return (
-                      <label key={gw.id} className="block space-y-1">
+                      <div key={gw.id} className="block space-y-1">
                         <span className="text-[11.5px] font-medium">{gw.label}</span>
-                        <select
-                          data-testid={`flow-sim-gw-${gw.id}`}
+                        <Select
+                          testId={`flow-sim-gw-${gw.id}`}
+                          ariaLabel={`Gateway choice for ${gw.label}`}
+                          compact
                           value={selectedEdgeId}
-                          onChange={(e) => onSetGatewayChoice(gw.id, e.target.value)}
-                          className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2.5 py-1.5 text-[12px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
-                        >
-                          {outs.map((edge) => {
+                          onChange={(val) => onSetGatewayChoice(gw.id, val)}
+                          options={outs.map((edge) => {
                             const target = state.nodes.find((n) => n.id === edge.targetId);
-                            return (
-                              <option key={edge.id} value={edge.id}>
-                                {edge.conditionLabel || target?.label} ({edge.probabilityPct}%)
-                              </option>
-                            );
+                            return {
+                              value: edge.id,
+                              label: `${edge.conditionLabel || target?.label || edge.id} (${edge.probabilityPct}%)`,
+                            };
                           })}
-                        </select>
-                      </label>
+                        />
+                      </div>
                     );
                   })}
                 </div>
@@ -817,44 +817,42 @@ export function FlowRightPanel({
             )}
 
             <div className="grid grid-cols-2 gap-2.5">
-              <label className="block space-y-1">
+              <div className="block space-y-1">
                 <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">BPMN Type</span>
-                <select
+                <Select
+                  ariaLabel="BPMN node type"
+                  compact
                   disabled={isPublishedLocked}
                   value={selectedNode.type}
-                  onChange={(e) => {
-                    const nextType = e.target.value as BpmnNodeType;
+                  onChange={(val) => {
+                    const nextType = val as BpmnNodeType;
                     const palette = BPMN_NODE_PALETTE.find((p) => p.type === nextType);
                     onUpdateNode(selectedNode.id, {
                       type: nextType,
                       ...(palette ? { automated: palette.automated } : {}),
                     });
                   }}
-                  className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2 py-1.5 text-[12px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
-                >
-                  {BPMN_NODE_PALETTE.map((item) => (
-                    <option key={item.type} value={item.type}>
-                      {item.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  options={BPMN_NODE_PALETTE.map((item) => ({
+                    value: item.type,
+                    label: item.name,
+                  }))}
+                />
+              </div>
 
-              <label className="block space-y-1">
+              <div className="block space-y-1">
                 <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">Actor Swimlane</span>
-                <select
+                <Select
+                  ariaLabel="Actor swimlane"
+                  compact
                   disabled={isPublishedLocked}
                   value={selectedNode.laneId}
-                  onChange={(e) => onUpdateNode(selectedNode.id, { laneId: e.target.value })}
-                  className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2 py-1.5 text-[12px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
-                >
-                  {state.lanes.map((lane) => (
-                    <option key={lane.id} value={lane.id}>
-                      {lane.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  onChange={(val) => onUpdateNode(selectedNode.id, { laneId: val })}
+                  options={state.lanes.map((lane) => ({
+                    value: lane.id,
+                    label: lane.name,
+                  }))}
+                />
+              </div>
             </div>
 
             <div className="grid grid-cols-3 gap-2 font-mono">
@@ -950,16 +948,18 @@ export function FlowRightPanel({
 
             {/* AI Execution Mode */}
             <div className="rounded-[8px] border border-[var(--velum-border)] p-2.5 space-y-2 bg-[var(--velum-surface-muted)]/60">
-              <label className="block space-y-1">
+              <div className="block space-y-1">
                 <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                   AI Execution Mode
                 </span>
-                <select
-                  data-testid="flow-node-ai-mode"
+                <Select
+                  testId="flow-node-ai-mode"
+                  ariaLabel="AI execution mode"
+                  compact
                   disabled={isPublishedLocked}
                   value={selectedNode.aiConfig?.mode || 'off'}
-                  onChange={(e) => {
-                    const val = e.target.value as 'off' | FlowAiExecutionMode;
+                  onChange={(nextVal) => {
+                    const val = nextVal as 'off' | FlowAiExecutionMode;
                     if (val === 'off') {
                       onUpdateNode(selectedNode.id, { aiConfig: undefined });
                     } else {
@@ -977,14 +977,14 @@ export function FlowRightPanel({
                       });
                     }
                   }}
-                  className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] px-2 py-1 text-[12px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
-                >
-                  <option value="off">Off (Standard BPMN Step)</option>
-                  <option value="autonomous">Autonomous AI Agent</option>
-                  <option value="copilot">AI Copilot (Draft + Human Review)</option>
-                  <option value="human_gate">Human Approval Gate</option>
-                </select>
-              </label>
+                  options={[
+                    { value: 'off', label: 'Off (Standard BPMN Step)' },
+                    { value: 'autonomous', label: 'Autonomous AI Agent' },
+                    { value: 'copilot', label: 'AI Copilot (Draft + Human Review)' },
+                    { value: 'human_gate', label: 'Human Approval Gate' },
+                  ]}
+                />
+              </div>
               {selectedNode.aiConfig && (
                 <div className="space-y-2 pt-1">
                   <textarea
@@ -1034,12 +1034,14 @@ export function FlowRightPanel({
                 <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                   Boundary Host Task Docking
                 </span>
-                <select
-                  data-testid="flow-boundary-host-select"
+                <Select
+                  testId="flow-boundary-host-select"
+                  ariaLabel="Boundary host task"
+                  compact
                   disabled={isPublishedLocked}
                   value={selectedNode.attachedToNodeId || ''}
-                  onChange={(e) => {
-                    const hostId = e.target.value || undefined;
+                  onChange={(val) => {
+                    const hostId = val || undefined;
                     const host = state.nodes.find((n) => n.id === hostId);
                     onUpdateNode(selectedNode.id, {
                       attachedToNodeId: hostId,
@@ -1047,19 +1049,18 @@ export function FlowRightPanel({
                       ...(host ? { laneId: host.laneId, x: Math.round(host.x + 128) } : {}),
                     });
                   }}
-                  className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] px-2 py-1 text-[12px]"
-                >
-                  <option value="">Standalone (Undocked)</option>
-                  {state.nodes
-                    .filter(
-                      (n) => n.id !== selectedNode.id && !isEventType(n.type) && !isGatewayType(n.type)
-                    )
-                    .map((n) => (
-                      <option key={n.id} value={n.id}>
-                        Dock to: {n.label}
-                      </option>
-                    ))}
-                </select>
+                  options={[
+                    { value: '', label: 'Standalone (Undocked)' },
+                    ...state.nodes
+                      .filter(
+                        (n) => n.id !== selectedNode.id && !isEventType(n.type) && !isGatewayType(n.type)
+                      )
+                      .map((n) => ({
+                        value: n.id,
+                        label: `Dock to: ${n.label}`,
+                      })),
+                  ]}
+                />
                 <CalqueCheckbox
                   checked={selectedNode.nonInterrupting !== false}
                   disabled={isPublishedLocked}
@@ -1088,20 +1089,21 @@ export function FlowRightPanel({
                     Open DMN Editor →
                   </button>
                 </div>
-                <select
+                <Select
+                  ariaLabel="Linked DMN table"
+                  compact
                   value={selectedNode.dmnTableId || ''}
-                  onChange={(e) =>
-                    onUpdateNode(selectedNode.id, { dmnTableId: e.target.value || undefined })
+                  onChange={(val) =>
+                    onUpdateNode(selectedNode.id, { dmnTableId: val || undefined })
                   }
-                  className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] px-2 py-1 text-[12px]"
-                >
-                  <option value="">None linked</option>
-                  {(state.dmnTables || []).map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name} ({t.hitPolicy})
-                    </option>
-                  ))}
-                </select>
+                  options={[
+                    { value: '', label: 'None linked' },
+                    ...(state.dmnTables || []).map((t) => ({
+                      value: t.id,
+                      label: `${t.name} (${t.hitPolicy})`,
+                    })),
+                  ]}
+                />
               </div>
             )}
 
@@ -1110,22 +1112,23 @@ export function FlowRightPanel({
                 <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                   Linked Child Process Board
                 </span>
-                <select
+                <Select
+                  ariaLabel="Linked child process board"
+                  compact
                   value={selectedNode.subProcessSceneId || ''}
-                  onChange={(e) =>
+                  onChange={(val) =>
                     onUpdateNode(selectedNode.id, {
-                      subProcessSceneId: e.target.value || undefined,
+                      subProcessSceneId: val || undefined,
                     })
                   }
-                  className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] px-2 py-1 text-[12px]"
-                >
-                  <option value="">Select Flow board…</option>
-                  {flowBoards.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.title}
-                    </option>
-                  ))}
-                </select>
+                  options={[
+                    { value: '', label: 'Select Flow board…' },
+                    ...flowBoards.map((b) => ({
+                      value: b.id,
+                      label: b.title,
+                    })),
+                  ]}
+                />
                 {selectedNode.subProcessSceneId && onDrillSubProcess && (
                   <button
                     type="button"
@@ -1143,35 +1146,39 @@ export function FlowRightPanel({
               <div className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                 Risk, Compliance &amp; Visual Guide
               </div>
-              <div className="grid grid-cols-3 gap-1.5 font-mono text-[11px]">
-                <select
+              <div className="grid grid-cols-3 gap-1.5 text-[11px]">
+                <Select
+                  ariaLabel="Node risk level"
+                  compact
                   value={selectedNode.riskLevel || 'none'}
-                  onChange={(e) =>
-                    onUpdateNode(selectedNode.id, { riskLevel: e.target.value as FlowRiskLevel })
+                  onChange={(val) =>
+                    onUpdateNode(selectedNode.id, { riskLevel: val as FlowRiskLevel })
                   }
-                  className="rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-1.5 py-1"
-                >
-                  <option value="none">No Risk</option>
-                  <option value="low">Low</option>
-                  <option value="medium">Med</option>
-                  <option value="high">High</option>
-                </select>
-                <select
+                  options={[
+                    { value: 'none', label: 'No Risk' },
+                    { value: 'low', label: 'Low' },
+                    { value: 'medium', label: 'Med' },
+                    { value: 'high', label: 'High' },
+                  ]}
+                />
+                <Select
+                  ariaLabel="Node regulation tag"
+                  compact
                   value={selectedNode.regulationTag || 'none'}
-                  onChange={(e) =>
+                  onChange={(val) =>
                     onUpdateNode(selectedNode.id, {
-                      regulationTag: e.target.value as FlowRegulationTag,
+                      regulationTag: val as FlowRegulationTag,
                     })
                   }
-                  className="rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-1.5 py-1"
-                >
-                  <option value="none">No Reg</option>
-                  <option value="SOX">SOX</option>
-                  <option value="SOC2">SOC 2</option>
-                  <option value="GDPR">GDPR</option>
-                  <option value="HIPAA">HIPAA</option>
-                  <option value="ISO9001">ISO 9001</option>
-                </select>
+                  options={[
+                    { value: 'none', label: 'No Reg' },
+                    { value: 'SOX', label: 'SOX' },
+                    { value: 'SOC2', label: 'SOC 2' },
+                    { value: 'GDPR', label: 'GDPR' },
+                    { value: 'HIPAA', label: 'HIPAA' },
+                    { value: 'ISO9001', label: 'ISO 9001' },
+                  ]}
+                />
                 <input
                   type="text"
                   placeholder="CTRL-ID"
@@ -1226,24 +1233,27 @@ export function FlowRightPanel({
                   Executable Webhook Contract
                 </div>
                 <div className="flex gap-1.5">
-                  <select
+                  <Select
+                    ariaLabel="Webhook HTTP method"
+                    compact
+                    className="w-[82px] shrink-0"
                     value={selectedNode.webhookConfig?.method || 'POST'}
-                    onChange={(e) =>
+                    onChange={(val) =>
                       onUpdateNode(selectedNode.id, {
                         webhookConfig: {
                           url: selectedNode.webhookConfig?.url || '',
-                          method: e.target.value as 'POST' | 'PUT' | 'GET',
+                          method: val as 'POST' | 'PUT' | 'GET',
                           retryCount: selectedNode.webhookConfig?.retryCount ?? 3,
                           payloadSample: selectedNode.webhookConfig?.payloadSample || '{}',
                         },
                       })
                     }
-                    className="rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-1.5 py-1 font-mono text-[11px]"
-                  >
-                    <option value="POST">POST</option>
-                    <option value="PUT">PUT</option>
-                    <option value="GET">GET</option>
-                  </select>
+                    options={[
+                      { value: 'POST', label: 'POST' },
+                      { value: 'PUT', label: 'PUT' },
+                      { value: 'GET', label: 'GET' },
+                    ]}
+                  />
                   <input
                     type="text"
                     placeholder="https://api.service/hook"

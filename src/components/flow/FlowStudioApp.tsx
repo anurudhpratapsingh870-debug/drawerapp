@@ -70,12 +70,24 @@ import { FlowGovernanceDrawer } from './FlowGovernanceDrawer';
 import { FlowAiCommandBar } from './FlowAiCommandBar';
 import { StudioTopBar } from '../ui/StudioTopBar';
 import { StudioSegmentedControl } from '../ui/StudioSegmentedControl';
-import { StudioPopover } from '../ui/StudioPopover';
 import { StudioSyncIndicator } from '../ui/StudioSyncIndicator';
 import { LinkedSuiteSwitcher } from '../ui/LinkedSuiteSwitcher';
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/src/components/ui';
 import { StudioBrandGraphButton } from '../studio/StudioBrandGraphButton';
 import { authorizedFetch } from '../../services/clientAuth';
 import { CalqueAiDots, CalqueAiOrb, CalqueGlidingTabs } from '../ui/VelumPrimitives';
+import { EmptyState } from '../ui/EmptyState';
+import { ErrorState } from '../ui/ErrorState';
 import { playTactileSound } from '../../utils/tactileSound';
 
 export interface FlowStudioAppProps {
@@ -1014,17 +1026,10 @@ export function FlowStudioApp({
               <span className="hidden 2xl:inline">Workspace</span>
             </button>
 
-            <StudioPopover
-              open={boardMenuOpen}
-              onOpenChange={setBoardMenuOpen}
-              align="left"
-              widthClass="w-64"
-              ariaLabel="Switch Calque Flow process"
-              trigger={
+            <DropdownMenu open={boardMenuOpen} onOpenChange={setBoardMenuOpen}>
+              <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  onClick={() => setBoardMenuOpen((v) => !v)}
-                  aria-expanded={boardMenuOpen}
                   aria-label="Switch Calque Flow process"
                   className="flex items-center gap-1.5 h-7 px-2 rounded-[6px] hover:bg-[var(--velum-surface-muted)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 >
@@ -1038,101 +1043,94 @@ export function FlowStudioApp({
                   </span>
                   <IconChevronDown size={12} className="opacity-60" />
                 </button>
-              }
-            >
-              <div role="menu" className="space-y-0.5">
-                <div className="px-2.5 py-1.5 text-[11px] font-medium text-[var(--velum-ink-muted)]">
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-64 p-1.5 text-[12px]">
+                <DropdownMenuLabel className="px-2.5 py-1.5 normal-case tracking-normal font-medium">
                   Flow processes ({flowBoards.length})
-                </div>
+                </DropdownMenuLabel>
                 <div className="max-h-56 overflow-y-auto velum-thin-scroll space-y-0.5">
                   {flowBoards.map((board) => (
-                    <button
+                    <DropdownMenuItem
                       key={board.id}
-                      type="button"
-                      onClick={() => {
+                      onSelect={() => {
                         setBoardMenuOpen(false);
                         if (board.id !== scene.id) onSwitchScene(board.id);
                       }}
-                      className={`w-full text-left px-2.5 py-1.5 rounded-[6px] text-[12px] flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                      className={`justify-between px-2.5 py-1.5 text-[12px] ${
                         board.id === scene.id
                           ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] font-semibold'
-                          : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
+                          : 'text-[var(--velum-ink)]'
                       }`}
                     >
                       <span className="truncate">{board.title}</span>
                       {board.id === scene.id && <IconCheck size={13} />}
-                    </button>
+                    </DropdownMenuItem>
                   ))}
                 </div>
-                <div className="my-1 border-t border-[var(--velum-border)]" />
-                <button
-                  type="button"
-                  onClick={() => {
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onSelect={() => {
                     setBoardMenuOpen(false);
                     onCreateFlowBoard();
                   }}
-                  className="w-full text-left px-2.5 py-1.5 rounded-[6px] text-[12px] font-medium hover:bg-[var(--velum-surface-muted)] flex items-center gap-2 cursor-pointer"
+                  className="px-2.5 py-1.5 text-[12px] font-medium"
                 >
                   <IconPlus size={14} />
                   <span>New Process Flow</span>
-                </button>
+                </DropdownMenuItem>
                 {onPromoteBoard && (
                   <>
-                    <div className="my-1 border-t border-[var(--velum-border)]" />
-                    <div className="px-2.5 py-1 text-[11px] font-medium text-[var(--velum-ink-muted)]">
+                    <DropdownMenuSeparator />
+                    <DropdownMenuLabel className="px-2.5 py-1 normal-case tracking-normal font-medium">
                       Promote to…
-                    </div>
-                    <button
-                      type="button"
+                    </DropdownMenuLabel>
+                    <DropdownMenuItem
                       data-testid="studio-promote-flow-to-schema"
-                      onClick={() => {
+                      onSelect={() => {
                         setBoardMenuOpen(false);
                         onPromoteBoard('flow-to-schema');
                       }}
-                      className="w-full text-left px-2.5 py-1.5 rounded-[6px] text-[12px] font-medium hover:bg-[var(--velum-surface-muted)] flex items-center justify-between cursor-pointer"
+                      className="justify-between px-2.5 py-1.5 text-[12px] font-medium"
                     >
                       <span>Graduate to Schema</span>
                       <IconArrowRight size={12} className="opacity-60" />
-                    </button>
-                    <button
-                      type="button"
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
                       data-testid="studio-promote-flow-to-atlas-sre"
-                      onClick={() => {
+                      onSelect={() => {
                         setBoardMenuOpen(false);
                         onPromoteBoard('flow-to-atlas-sre');
                       }}
-                      className="w-full text-left px-2.5 py-1.5 rounded-[6px] text-[12px] font-medium hover:bg-[var(--velum-surface-muted)] flex items-center justify-between cursor-pointer"
+                      className="justify-between px-2.5 py-1.5 text-[12px] font-medium"
                     >
                       <span>Seed Atlas SRE Services</span>
                       <IconArrowRight size={12} className="opacity-60" />
-                    </button>
-                    <button
-                      type="button"
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
                       data-testid="studio-promote-board-to-deck"
-                      onClick={() => {
+                      onSelect={() => {
                         setBoardMenuOpen(false);
                         onPromoteBoard('board-to-deck');
                       }}
-                      className="w-full text-left px-2.5 py-1.5 rounded-[6px] text-[12px] font-medium hover:bg-[var(--velum-surface-muted)] flex items-center justify-between cursor-pointer"
+                      className="justify-between px-2.5 py-1.5 text-[12px] font-medium"
                     >
                       <span>Present Live in Deck</span>
                       <IconArrowRight size={12} className="opacity-60" />
-                    </button>
+                    </DropdownMenuItem>
                   </>
                 )}
-                <div className="my-1 border-t border-[var(--velum-border)]" />
-                <button
-                  type="button"
-                  onClick={() => {
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onSelect={() => {
                     setBoardMenuOpen(false);
                     onBackToMarketing();
                   }}
-                  className="w-full text-left px-2.5 py-1.5 rounded-[6px] text-[12px] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                  className="px-2.5 py-1.5 text-[12px] text-[var(--velum-ink-secondary)]"
                 >
                   Calque Flow Overview
-                </button>
-              </div>
-            </StudioPopover>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
 
             <input
               type="text"
@@ -1194,7 +1192,7 @@ export function FlowStudioApp({
                 setAiModalOpen(true);
               }}
               data-testid="flow-ai-open-btn"
-              className="calque-btn-secondary"
+              className="calque-btn-secondary hidden sm:inline-flex"
             >
               <IconSpark size={13} className="text-[var(--velum-accent-brand)]" />
               <span className="hidden md:inline">AI Flow</span>
@@ -1208,7 +1206,7 @@ export function FlowStudioApp({
               }}
               data-testid="flow-export-open-btn"
               aria-label="Import or Export BPMN, DMN, RACI, SOP"
-              className="calque-btn-secondary"
+              className="calque-btn-secondary hidden sm:inline-flex"
             >
               <IconDownload size={13} />
               <span className="hidden 2xl:inline">Import / Export</span>
@@ -1225,19 +1223,12 @@ export function FlowStudioApp({
               <span className="hidden sm:inline">Run</span>
             </button>
 
-            <StudioPopover
-              open={moreMenuOpen}
-              onOpenChange={setMoreMenuOpen}
-              align="right"
-              widthClass="w-60"
-              testId="flow-more-menu"
-              ariaLabel="More flow tools"
-              trigger={
+            <DropdownMenu open={moreMenuOpen} onOpenChange={setMoreMenuOpen}>
+              <DropdownMenuTrigger asChild>
                 <button
                   type="button"
                   data-testid="flow-more-menu-btn"
-                  aria-expanded={moreMenuOpen}
-                  onClick={() => setMoreMenuOpen((v) => !v)}
+                  aria-label="More flow tools"
                   className={`calque-btn-secondary !px-2 ${
                     activeHeatmap !== 'off'
                       ? '!border-[var(--velum-accent-brand)] !bg-[var(--velum-accent-soft)] !text-[var(--velum-accent-ink)]'
@@ -1247,74 +1238,72 @@ export function FlowStudioApp({
                   <span>{activeHeatmap !== 'off' ? `Heat: ${activeHeatmap.toUpperCase()}` : 'More'}</span>
                   <IconChevronDown size={11} className="opacity-60" />
                 </button>
-              }
-            >
-              <div role="menu" className="text-[12px] space-y-0.5">
-                <div className="flex items-center gap-1 px-1 pb-1 border-b border-[var(--velum-border)]">
-                  <button
-                    type="button"
-                    data-testid="flow-undo-btn"
-                    onClick={() => {
-                      setMoreMenuOpen(false);
-                      handleUndo();
-                    }}
-                    disabled={undoStack.length === 0}
-                    className="flex-1 h-7 px-2 rounded-[6px] hover:bg-[var(--velum-surface-muted)] disabled:opacity-35 inline-flex items-center justify-center gap-1 cursor-pointer"
-                  >
-                    <IconUndo size={13} />
-                    <span>Undo</span>
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="flow-redo-btn"
-                    onClick={() => {
-                      setMoreMenuOpen(false);
-                      handleRedo();
-                    }}
-                    disabled={redoStack.length === 0}
-                    className="flex-1 h-7 px-2 rounded-[6px] hover:bg-[var(--velum-surface-muted)] disabled:opacity-35 inline-flex items-center justify-center gap-1 cursor-pointer"
-                  >
-                    <IconRedo size={13} />
-                    <span>Redo</span>
-                  </button>
-                </div>
-                <button
-                  type="button"
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="end"
+                data-testid="flow-more-menu"
+                aria-label="More flow tools"
+                className="w-60 p-1.5 text-[12px] space-y-0.5"
+              >
+                <DropdownMenuItem
+                  data-testid="flow-undo-btn"
+                  disabled={undoStack.length === 0}
+                  onSelect={() => {
+                    setMoreMenuOpen(false);
+                    handleUndo();
+                  }}
+                  className="px-2.5 py-1.5 text-[12px]"
+                >
+                  <IconUndo size={13} />
+                  <span>Undo</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  data-testid="flow-redo-btn"
+                  disabled={redoStack.length === 0}
+                  onSelect={() => {
+                    setMoreMenuOpen(false);
+                    handleRedo();
+                  }}
+                  className="px-2.5 py-1.5 text-[12px]"
+                >
+                  <IconRedo size={13} />
+                  <span>Redo</span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
                   data-testid="flow-heatmap-toggle"
-                  onClick={() => {
+                  onSelect={() => {
                     setMoreMenuOpen(false);
                     handleCycleHeatmap();
                   }}
-                  className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between cursor-pointer"
+                  className="justify-between px-2.5 py-1.5 text-[12px]"
                 >
                   <span>Cycle heatmap overlay</span>
                   <span className="font-mono text-[11px] opacity-65">{activeHeatmap === 'off' ? 'Off' : activeHeatmap}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() => {
                     setMoreMenuOpen(false);
                     setLeftRailOpen((v) => !v);
                   }}
-                  className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                  className="px-2.5 py-1.5 text-[12px]"
                 >
                   {leftRailOpen ? 'Hide BPMN Palette Rail' : 'Show BPMN Palette Rail'}
-                </button>
-                <button
-                  type="button"
+                </DropdownMenuItem>
+                <DropdownMenuItem
                   data-testid="flow-stress-test-btn"
-                  onClick={() => {
+                  onSelect={() => {
                     setMoreMenuOpen(false);
                     const stressed = injectFlowDemoStressTest(flowState);
                     commitFlowState(stressed);
                     showToast('Injected SLA bottleneck & imbalanced gateway for simulation');
                   }}
-                  className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                  className="px-2.5 py-1.5 text-[12px]"
                 >
                   Simulate Bottleneck &amp; Lint Errors
-                </button>
-              </div>
-            </StudioPopover>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
 
             <button
               type="button"
@@ -1716,17 +1705,20 @@ export function FlowStudioApp({
         data-testid="flow-complexity-bar"
         className="h-8 shrink-0 border-t border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-4 flex items-center justify-between gap-4 font-mono text-[11px] text-[var(--velum-ink-secondary)] tabular-nums overflow-x-auto velum-thin-scroll"
       >
-        <div className="flex items-center gap-4 whitespace-nowrap">
-          <span>
+        <div className="flex items-center gap-3 sm:gap-4 whitespace-nowrap">
+          <span className="hidden sm:inline">
             Cyclomatic: <strong className="text-[var(--velum-ink)]">{complexity.cyclomaticComplexity}</strong>
           </span>
-          <span>
+          <span className="hidden sm:inline">
             Hand-offs: <strong className="text-[var(--velum-ink)]">{complexity.handoffCount}</strong>
           </span>
           <span>
-            Steps: <strong className="text-[var(--velum-ink)]">{complexity.stepCount}</strong> · Flows:{' '}
-            <strong className="text-[var(--velum-ink)]">{complexity.edgeCount}</strong> · Lanes:{' '}
-            <strong className="text-[var(--velum-ink)]">{complexity.laneCount}</strong>
+            Steps: <strong className="text-[var(--velum-ink)]">{complexity.stepCount}</strong>
+            <span className="hidden sm:inline">
+              {' '}· Flows:{' '}
+              <strong className="text-[var(--velum-ink)]">{complexity.edgeCount}</strong> · Lanes:{' '}
+              <strong className="text-[var(--velum-ink)]">{complexity.laneCount}</strong>
+            </span>
           </span>
           <span className="hidden sm:inline">
             All-step auto: <strong className="text-[var(--velum-ink)]">{complexity.automatedPct}%</strong>
@@ -1749,35 +1741,30 @@ export function FlowStudioApp({
       </footer>
 
       {/* AI PROCESS GENERATOR & OPTIMIZER MODAL */}
-      {aiModalOpen && (
-        <div
-          className="fixed inset-0 z-50 oc-command-overlay flex items-center justify-center p-4"
-          onClick={() => setAiModalOpen(false)}
+      <Dialog open={aiModalOpen} onOpenChange={setAiModalOpen}>
+        <DialogContent
+          hideCloseButton
+          size="md"
+          aria-labelledby="flow-ai-title"
+          data-testid="flow-ai-modal"
+          className="max-w-lg rounded-[10px] p-0 oc-floating-paper"
         >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="flow-ai-title"
-            data-testid="flow-ai-modal"
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg rounded-[10px] oc-command-dialog oc-floating-paper text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden"
-          >
-            <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <CalqueAiOrb stirring={aiLoading} size={22} />
-                <h2 id="flow-ai-title" className="text-[14.5px] font-semibold">
-                  AI Process Architect &amp; Optimizer
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setAiModalOpen(false)}
-                aria-label="Close AI Optimizer"
-                className="calque-icon-btn"
-              >
-                <IconClose size={15} />
-              </button>
+          <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between shrink-0">
+            <div className="flex items-center gap-2">
+              <CalqueAiOrb stirring={aiLoading} size={22} />
+              <DialogTitle id="flow-ai-title" className="text-[14.5px] font-semibold">
+                AI Process Architect &amp; Optimizer
+              </DialogTitle>
             </div>
+            <button
+              type="button"
+              onClick={() => setAiModalOpen(false)}
+              aria-label="Close AI Optimizer"
+              className="calque-icon-btn"
+            >
+              <IconClose size={15} />
+            </button>
+          </div>
 
             <div className="px-5 pt-3 border-b border-[var(--velum-border)] pb-3">
               <CalqueGlidingTabs<'optimize' | 'generate'>
@@ -1798,9 +1785,14 @@ export function FlowStudioApp({
 
             <div className="p-5 space-y-3 text-[13px] max-h-[70vh] overflow-y-auto velum-thin-scroll">
               {aiError && (
-                <div className="rounded-[8px] border border-[var(--velum-danger)]/40 bg-[var(--velum-danger)]/10 px-3 py-2 text-[12px] text-[var(--velum-danger)]">
-                  {aiError}
-                </div>
+                <ErrorState
+                  compact
+                  title="AI Process request failed"
+                  message={aiError}
+                  onRetry={() => (aiTab === 'optimize' ? void handleGeminiOptimize() : setAiError(null))}
+                  retryLabel={aiTab === 'optimize' ? 'Retry' : 'Dismiss'}
+                  retrying={aiLoading}
+                />
               )}
 
               {aiTab === 'optimize' ? (
@@ -1876,9 +1868,13 @@ export function FlowStudioApp({
                   )}
 
                   {activeOptimizations.length === 0 ? (
-                    <p className="text-[var(--velum-ink-muted)]">
-                      No major manual bottlenecks detected—your process is already lean!
-                    </p>
+                    <EmptyState
+                      compact
+                      title="Process flow is already lean"
+                      description="No major manual bottlenecks or missing automation opportunities were detected."
+                      actionLabel="Run Deep AI Scan"
+                      onAction={() => void handleGeminiOptimize()}
+                    />
                   ) : (
                     activeOptimizations.map((opt) => (
                       <div
@@ -1948,6 +1944,7 @@ export function FlowStudioApp({
                   <button
                     type="submit"
                     disabled={aiLoading}
+                    aria-busy={aiLoading}
                     className="calque-btn-primary w-full !h-9 justify-center disabled:opacity-50"
                   >
                     {aiLoading ? (
@@ -1961,37 +1958,31 @@ export function FlowStudioApp({
                 </form>
               )}
             </div>
-          </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
 
       {/* IMPORT / EXPORT MODAL */}
-      {exportModalOpen && (
-        <div
-          className="fixed inset-0 z-50 oc-command-overlay flex items-center justify-center p-4"
-          onClick={() => setExportModalOpen(false)}
+      <Dialog open={exportModalOpen} onOpenChange={setExportModalOpen}>
+        <DialogContent
+          hideCloseButton
+          size="md"
+          aria-labelledby="flow-export-title"
+          data-testid="flow-export-modal"
+          className="max-w-md rounded-[10px] p-0 oc-floating-paper"
         >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="flow-export-title"
-            data-testid="flow-export-modal"
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-[10px] oc-command-dialog oc-floating-paper text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden"
-          >
-            <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between">
-              <h2 id="flow-export-title" className="text-[14.5px] font-semibold">
-                Import &amp; Export Process Standards
-              </h2>
-              <button
-                type="button"
-                onClick={() => setExportModalOpen(false)}
-                aria-label="Close export modal"
-                className="calque-icon-btn"
-              >
-                <IconClose size={15} />
-              </button>
-            </div>
+          <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between shrink-0">
+            <DialogTitle id="flow-export-title" className="text-[14.5px] font-semibold">
+              Import &amp; Export Process Standards
+            </DialogTitle>
+            <button
+              type="button"
+              onClick={() => setExportModalOpen(false)}
+              aria-label="Close export modal"
+              className="calque-icon-btn"
+            >
+              <IconClose size={15} />
+            </button>
+          </div>
 
             <div className="px-5 pt-3 border-b border-[var(--velum-border)] pb-3">
               <CalqueGlidingTabs<'export' | 'import'>
@@ -2182,9 +2173,8 @@ export function FlowStudioApp({
                 </button>
               </div>
             )}
-          </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

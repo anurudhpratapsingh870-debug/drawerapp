@@ -3,9 +3,9 @@ import "dotenv/config";
 import express from "express";
 import cookieParser from "cookie-parser";
 import http from "http";
-import path10 from "path";
-import fs10 from "fs/promises";
-import crypto10 from "crypto";
+import path11 from "path";
+import fs11 from "fs/promises";
+import crypto11 from "crypto";
 import { fileURLToPath } from "url";
 import { WebSocketServer, WebSocket } from "ws";
 import { GoogleGenAI as GoogleGenAI2, Type, ThinkingLevel } from "@google/genai";
@@ -46,7 +46,24 @@ function sanitizeWorkspacePayload(input) {
       dedupedById.set(id, sc);
     }
   }
-  const scenes = Array.from(dedupedById.values()).slice(0, MAX_SCENES);
+  const filterValidElements = (rawEls) => Array.isArray(rawEls) ? rawEls.filter((el) => {
+    if (!el || typeof el !== "object" || Array.isArray(el)) return false;
+    const obj = el;
+    return typeof obj.id === "string" && obj.id.trim().length > 0 && typeof obj.type === "string" && obj.type.trim().length > 0;
+  }) : [];
+  const scenes = Array.from(dedupedById.values()).slice(0, MAX_SCENES).map((sc) => ({
+    ...sc,
+    elements: filterValidElements(sc.elements),
+    ...Array.isArray(sc.pages) ? {
+      pages: sc.pages.filter((p) => Boolean(p && typeof p === "object" && !Array.isArray(p) && typeof p.id === "string")).map((p) => {
+        const pageObj = p;
+        return {
+          ...pageObj,
+          elements: filterValidElements(pageObj.elements)
+        };
+      })
+    } : {}
+  }));
   const folders = raw.folders.filter(isValidFolderRecord).slice(0, MAX_FOLDERS);
   const libraries = Array.isArray(raw.libraries) ? raw.libraries.filter((item) => item && typeof item === "object" && !Array.isArray(item)).slice(0, MAX_LIBRARIES) : [];
   const folderContexts = {};
@@ -1703,6 +1720,85 @@ var ServerBlobStore = class {
   }
 };
 
+// server/security/securityHeaders.ts
+function buildContentSecurityPolicy(isEmbedRoute, isProd) {
+  const frameAncestors = isEmbedRoute ? "frame-ancestors *" : "frame-ancestors 'none'";
+  const scriptSrc = isProd ? "script-src 'self' 'unsafe-inline' https://apis.google.com https://www.gstatic.com" : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://apis.google.com https://www.gstatic.com";
+  return [
+    "default-src 'self'",
+    scriptSrc,
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' data: https://fonts.gstatic.com",
+    "img-src 'self' data: blob: https:",
+    "media-src 'self' data: blob:",
+    "connect-src 'self' ws: wss: https://fonts.googleapis.com https://fonts.gstatic.com https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com",
+    "worker-src 'self' blob:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    frameAncestors
+  ].join("; ");
+}
+function createSecurityHeadersMiddleware(options) {
+  const isProd = options?.isProd ?? process.env.NODE_ENV === "production";
+  return (req, res, next) => {
+    const isEmbed = req.path.startsWith("/embed/") || req.path === "/embed";
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+    res.setHeader(
+      "Permissions-Policy",
+      "camera=(self), microphone=(self), geolocation=(), payment=(), usb=()"
+    );
+    res.setHeader("Cross-Origin-Opener-Policy", isEmbed ? "unsafe-none" : "same-origin-allow-popups");
+    if (!isEmbed) {
+      res.setHeader("X-Frame-Options", "DENY");
+    }
+    res.setHeader("Content-Security-Policy", buildContentSecurityPolicy(isEmbed, isProd));
+    if (isProd && (req.secure || req.headers["x-forwarded-proto"] === "https")) {
+      res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload");
+    }
+    next();
+  };
+}
+
+// server/security/crypto.ts
+import crypto3 from "node:crypto";
+function timingSafeEqualHex(a, b) {
+  if (!a || !b || a.length !== b.length) return false;
+  try {
+    return crypto3.timingSafeEqual(Buffer.from(a, "hex"), Buffer.from(b, "hex"));
+  } catch {
+    return false;
+  }
+}
+function signHmacSha256(payload, secret) {
+  return crypto3.createHmac("sha256", secret).update(payload, "utf8").digest("hex");
+}
+
+// server/services/billingService.ts
+function verifyStripeWebhookSignature(rawBody, signatureHeader, webhookSecret, maxSkewSec = 300, nowSec = Math.floor(Date.now() / 1e3)) {
+  if (!signatureHeader || !webhookSecret) return false;
+  let timestamp = "";
+  const v1Sigs = [];
+  for (const part of signatureHeader.split(",")) {
+    const idx = part.indexOf("=");
+    if (idx === -1) continue;
+    const key = part.slice(0, idx).trim();
+    const val = part.slice(idx + 1).trim();
+    if (key === "t") timestamp = val;
+    if (key === "v1") v1Sigs.push(val);
+  }
+  const ts = Number(timestamp);
+  if (!Number.isFinite(ts) || v1Sigs.length === 0) return false;
+  if (Math.abs(nowSec - ts) > maxSkewSec) return false;
+  const expected = signHmacSha256(`${timestamp}.${rawBody}`, webhookSecret);
+  return v1Sigs.some((sig) => timingSafeEqualHex(sig, expected));
+}
+
+// server/services/emailService.ts
+function isEmailConfigured(env = process.env) {
+  return Boolean(env.RESEND_API_KEY?.trim() && env.EMAIL_FROM?.trim());
+}
+
 // src/utils/aiProviderLayer.ts
 function normalizeAiSpeedProfile(value) {
   if (value === "fast" || value === "balanced" || value === "auto") {
@@ -1968,6 +2064,19 @@ async function executeStructuredAiTask(request, deps) {
     error: deps.extractCleanErrorMessage(lastErr, "Live AI request failed across fallback models.")
   };
 }
+function isSafeHttpsEndpoint(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== "https:") return false;
+    const host = parsed.hostname.toLowerCase();
+    if (host === "localhost" || host === "127.0.0.1" || host === "::1" || host.startsWith("10.") || host.startsWith("192.168.") || host.startsWith("169.254.") || /^172\.(1[6-9]|2\d|3[0-1])\./.test(host)) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
 function getAiCapabilitiesSummary(env = process.env) {
   const geminiConfigured = Boolean(env.GEMINI_API_KEY && env.GEMINI_API_KEY.trim());
   const openaiConfigured = Boolean(env.OPENAI_API_KEY && env.OPENAI_API_KEY.trim());
@@ -2027,6 +2136,152 @@ function getAiCapabilitiesSummary(env = process.env) {
       }
     }
   };
+}
+async function executeOpenAiCompatibleTask(request, env = process.env) {
+  const apiKey = env.OPENAI_API_KEY?.trim();
+  if (!apiKey) {
+    return {
+      ok: false,
+      status: 503,
+      reason: "unconfigured",
+      error: "OPENAI_API_KEY is not configured on the server."
+    };
+  }
+  const baseUrl = (env.OPENAI_BASE_URL?.trim() || "https://api.openai.com/v1").replace(/\/+$/, "");
+  if (!isSafeHttpsEndpoint(baseUrl)) {
+    return {
+      ok: false,
+      status: 400,
+      reason: "external_blocked",
+      error: "OPENAI_BASE_URL must be a public HTTPS endpoint."
+    };
+  }
+  const model = selectOptimalModelForTask(request.complexity, "openai-compatible");
+  const controller = new AbortController();
+  const timeoutMs = Math.min(Math.max(request.timeoutMs ?? 8e3, 1500), 15e3);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const resp = await fetch(`${baseUrl}/chat/completions`, {
+      method: "POST",
+      signal: controller.signal,
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`
+      },
+      body: JSON.stringify({
+        model,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: request.systemInstruction },
+          { role: "user", content: request.input }
+        ]
+      })
+    });
+    if (!resp.ok) {
+      return {
+        ok: false,
+        status: 502,
+        reason: "upstream_error",
+        error: `OpenAI-compatible request failed (${resp.status}).`
+      };
+    }
+    const body = await resp.json();
+    const rawText = body.choices?.[0]?.message?.content || "";
+    if (!rawText.trim()) {
+      return {
+        ok: false,
+        status: 502,
+        reason: "invalid_json",
+        error: "The provider returned an empty response."
+      };
+    }
+    const parsed = JSON.parse(rawText);
+    return {
+      ok: true,
+      data: parsed,
+      provider: "openai-compatible",
+      model,
+      providerLabel: `OpenAI-Compatible (${model})`
+    };
+  } catch {
+    return {
+      ok: false,
+      status: 502,
+      reason: "upstream_error",
+      error: "OpenAI-compatible request failed or timed out."
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+async function executeAnthropicCompatibleTask(request, env = process.env) {
+  const apiKey = env.ANTHROPIC_API_KEY?.trim();
+  if (!apiKey) {
+    return {
+      ok: false,
+      status: 503,
+      reason: "unconfigured",
+      error: "ANTHROPIC_API_KEY is not configured on the server."
+    };
+  }
+  const model = selectOptimalModelForTask(request.complexity, "anthropic-compatible");
+  const controller = new AbortController();
+  const timeoutMs = Math.min(Math.max(request.timeoutMs ?? 8e3, 1500), 15e3);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const resp = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      signal: controller.signal,
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": apiKey,
+        "anthropic-version": "2023-06-01"
+      },
+      body: JSON.stringify({
+        model,
+        max_tokens: 1500,
+        system: `${request.systemInstruction}
+Return strictly valid JSON only.`,
+        messages: [{ role: "user", content: request.input }]
+      })
+    });
+    if (!resp.ok) {
+      return {
+        ok: false,
+        status: 502,
+        reason: "upstream_error",
+        error: `Anthropic-compatible request failed (${resp.status}).`
+      };
+    }
+    const body = await resp.json();
+    const rawText = body.content?.find((c) => c.type === "text")?.text || "";
+    const cleaned = rawText.replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim();
+    if (!cleaned) {
+      return {
+        ok: false,
+        status: 502,
+        reason: "invalid_json",
+        error: "The provider returned an empty response."
+      };
+    }
+    const parsed = JSON.parse(cleaned);
+    return {
+      ok: true,
+      data: parsed,
+      provider: "anthropic-compatible",
+      model,
+      providerLabel: `Anthropic-Compatible (${model})`
+    };
+  } catch {
+    return {
+      ok: false,
+      status: 502,
+      reason: "upstream_error",
+      error: "Anthropic-compatible request failed or timed out."
+    };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 // server/routes/studioAiRoutes.ts
@@ -2209,6 +2464,7 @@ Existing Backlog: ${JSON.stringify(backlog)}`,
       const preset = req.body?.preset === "desktop" || req.body?.preset === "tablet" ? req.body.preset : "mobile";
       const includeStateMatrix = Boolean(req.body?.includeStateMatrix);
       const workspaceContext = typeof req.body?.workspaceContext === "string" ? req.body.workspaceContext.slice(0, 1800) : "";
+      const designSystemContext = typeof req.body?.designSystemContext === "string" ? req.body.designSystemContext.slice(0, 2400) : "";
       const imageDataUrl = typeof req.body?.imageDataUrl === "string" && req.body.imageDataUrl.startsWith("data:image/") ? req.body.imageDataUrl.slice(0, 6e6) : "";
       if (!prompt && !imageDataUrl) {
         res.status(400).json({
@@ -2223,10 +2479,14 @@ Existing Backlog: ${JSON.stringify(backlog)}`,
 Use these real entities/labels from the user's workspace (do NOT use lorem ipsum):
 ${workspaceContext}
 ` : "";
+        const dsHint = designSystemContext ? `
+Follow this active DESIGN.md contract strictly (palette, radius, typography, components, and principles):
+${designSystemContext}
+` : "";
         const textInstruction = `Design realistic, cohesive ${preset} product screens for: "${prompt || "Uploaded UI wireframe sketch"}".
-${screenCountHint}${ctxHint}
-Each screen should include 6 to 12 UI components chosen from: navbar, hero, button, input, card, metric, list, tabs, avatar, modal, sidebar, table, toast, tabbar, icon, custom_html.
-When a bespoke widget (e.g., pricing tier matrix, analytics sparkline, stepper, checkout breakdown, skeleton loader, or interactive card) exceeds standard presets, use type="custom_html" with crisp semantic HTML + inline Tailwind/style using var(--frame-surface), var(--frame-surface-alt), var(--frame-ink), var(--frame-muted), var(--frame-border), var(--frame-accent), var(--frame-accent-text). Never emit <script> tags or inline event handlers.
+${screenCountHint}${ctxHint}${dsHint}
+Each screen should include 6 to 12 UI components chosen from: navbar, hero, button, input, card, metric, list, tabs, avatar, modal, sidebar, table, toast, tabbar, icon, container, custom_html.
+When a bespoke widget (e.g., pricing tier matrix, analytics sparkline, stepper, checkout breakdown, skeleton loader, or interactive card) exceeds standard presets, use type="custom_html" with crisp semantic HTML + inline style using var(--frame-surface), var(--frame-surface-alt), var(--frame-ink), var(--frame-muted), var(--frame-border), var(--frame-accent), var(--frame-accent-text). Never emit <script> tags or inline event handlers.
 Ensure Screen 1 has a clear primary CTA button leading to Screen 2.`;
         const inputPayload = imageDataUrl ? (() => {
           const match = imageDataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
@@ -2276,6 +2536,7 @@ Ensure Screen 1 has a clear primary CTA button leading to Screen 2.`;
                                 "toast",
                                 "tabbar",
                                 "icon",
+                                "container",
                                 "custom_html"
                               ]
                             },
@@ -2363,6 +2624,7 @@ ${JSON.stringify(nodes)}`,
       const selectedNodeId = typeof req.body?.selectedNodeId === "string" ? req.body.selectedNodeId : "";
       const artboardsSummary = Array.isArray(req.body?.artboards) ? req.body.artboards.slice(0, 8) : [];
       const workspaceContext = typeof req.body?.workspaceContext === "string" ? req.body.workspaceContext.slice(0, 1500) : "";
+      const designSystemContext = typeof req.body?.designSystemContext === "string" ? req.body.designSystemContext.slice(0, 2400) : "";
       if (!prompt) {
         res.status(400).json({ ok: false, error: "Enter a design edit instruction." });
         return;
@@ -2372,12 +2634,35 @@ ${JSON.stringify(nodes)}`,
 Workspace context:
 ${workspaceContext}
 ` : "";
+        const dsNote = designSystemContext ? `
+Active DESIGN.md contract (match palette, typography, radius, and component style):
+${designSystemContext}
+` : "";
+        const nodeTypeEnum = [
+          "navbar",
+          "hero",
+          "button",
+          "input",
+          "card",
+          "metric",
+          "list",
+          "tabs",
+          "avatar",
+          "modal",
+          "sidebar",
+          "table",
+          "toast",
+          "tabbar",
+          "icon",
+          "container",
+          "custom_html"
+        ];
         const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
           complexity: "standard",
           system_instruction: 'You are an AI-Native Product Design Copilot emitting a minimal, non-destructive JSON patch for Calque Frame. Never delete unrelated nodes. Use type="custom_html" with clean semantic HTML/SVG and CSS variables (var(--frame-surface), var(--frame-surface-alt), var(--frame-ink), var(--frame-muted), var(--frame-border), var(--frame-accent), var(--frame-accent-text)) whenever the user asks for bespoke widgets (pricing cards, charts, steppers, skeletons, date pickers, KPI grids). Never include <script> tags or inline on*= event handlers.',
           input: `Instruction: "${prompt}"
 Target artboard: "${targetArtboardId}"
-Selected node: "${selectedNodeId || "none"}"${ctxNote}
+Selected node: "${selectedNodeId || "none"}"${ctxNote}${dsNote}
 Current artboards:
 ${JSON.stringify(artboardsSummary).slice(0, 9e3)}`,
           response_format: {
@@ -2393,27 +2678,7 @@ ${JSON.stringify(artboardsSummary).slice(0, 9e3)}`,
                   items: {
                     type: "object",
                     properties: {
-                      type: {
-                        type: "string",
-                        enum: [
-                          "navbar",
-                          "hero",
-                          "button",
-                          "input",
-                          "card",
-                          "metric",
-                          "list",
-                          "tabs",
-                          "avatar",
-                          "modal",
-                          "sidebar",
-                          "table",
-                          "toast",
-                          "tabbar",
-                          "icon",
-                          "custom_html"
-                        ]
-                      },
+                      type: { type: "string", enum: nodeTypeEnum },
                       label: { type: "string" },
                       sublabel: { type: "string" },
                       variant: { type: "string", enum: ["primary", "secondary", "surface", "pastel"] },
@@ -2431,27 +2696,7 @@ ${JSON.stringify(artboardsSummary).slice(0, 9e3)}`,
                     type: "object",
                     properties: {
                       id: { type: "string" },
-                      type: {
-                        type: "string",
-                        enum: [
-                          "navbar",
-                          "hero",
-                          "button",
-                          "input",
-                          "card",
-                          "metric",
-                          "list",
-                          "tabs",
-                          "avatar",
-                          "modal",
-                          "sidebar",
-                          "table",
-                          "toast",
-                          "tabbar",
-                          "icon",
-                          "custom_html"
-                        ]
-                      },
+                      type: { type: "string", enum: nodeTypeEnum },
                       label: { type: "string" },
                       sublabel: { type: "string" },
                       variant: { type: "string", enum: ["primary", "secondary", "surface", "pastel"] },
@@ -2475,27 +2720,7 @@ ${JSON.stringify(artboardsSummary).slice(0, 9e3)}`,
                         items: {
                           type: "object",
                           properties: {
-                            type: {
-                              type: "string",
-                              enum: [
-                                "navbar",
-                                "hero",
-                                "button",
-                                "input",
-                                "card",
-                                "metric",
-                                "list",
-                                "tabs",
-                                "avatar",
-                                "modal",
-                                "sidebar",
-                                "table",
-                                "toast",
-                                "tabbar",
-                                "icon",
-                                "custom_html"
-                              ]
-                            },
+                            type: { type: "string", enum: nodeTypeEnum },
                             label: { type: "string" },
                             sublabel: { type: "string" },
                             variant: { type: "string", enum: ["primary", "secondary", "surface", "pastel"] },
@@ -2576,6 +2801,290 @@ ${JSON.stringify(artboardsSummary).slice(0, 9e3)}`,
         res.status(502).json({
           ok: false,
           error: extractCleanErrorMessage2(err, "Gemini token synthesizer failed.")
+        });
+      }
+      return;
+    }
+    if (action === "frame-extract-reference") {
+      const imageDataUrl = typeof req.body?.imageDataUrl === "string" && req.body.imageDataUrl.startsWith("data:image/") ? req.body.imageDataUrl.slice(0, 6e6) : "";
+      if (!imageDataUrl && !prompt) {
+        res.status(400).json({
+          ok: false,
+          error: "Attach a reference UI screenshot or describe the visual direction to extract."
+        });
+        return;
+      }
+      try {
+        const paletteSchema = {
+          type: "object",
+          properties: {
+            surface: { type: "string" },
+            surfaceAlt: { type: "string" },
+            textPrimary: { type: "string" },
+            textMuted: { type: "string" },
+            border: { type: "string" },
+            accent: { type: "string" },
+            accentText: { type: "string" }
+          },
+          required: ["surface", "surfaceAlt", "textPrimary", "textMuted", "border", "accent", "accentText"]
+        };
+        const instructionText = `Analyze this visual UI reference${prompt ? ` (notes: "${prompt}")` : ""} and extract a Google Stitch-style DESIGN.md system:
+1. Summary of the visual tone and layout rhythm.
+2. Corner radius scale (4 = sharp precision, 10 = balanced SaaS, 16 = soft rounded).
+3. Density (compact, balanced, spacious).
+4. Font display & body family recommendations (real web-safe / Google font names).
+5. 3 to 5 concise design principles.
+6. Accessible WCAG AA 6-digit hex palettes for light, dark, high-contrast, and warm-editorial modes derived from the reference colors.
+7. An optional starter screen blueprint inspired by the reference structure (6 to 8 nodes, no script tags).`;
+        const inputPayload = imageDataUrl ? (() => {
+          const match = imageDataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+          if (!match) return instructionText;
+          return [
+            { type: "text", text: instructionText },
+            { type: "image", mime_type: match[1], data: match[2] }
+          ];
+        })() : instructionText;
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: "standard",
+          system_instruction: "You are a Staff Design Systems Architect extracting structured DESIGN.md tokens, typography, density, and starter layouts from UI reference screenshots. Use strict 6-digit hex codes and ensure WCAG AA readability.",
+          input: inputPayload,
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: {
+              type: "object",
+              properties: {
+                summary: { type: "string" },
+                radiusScale: { type: "number", enum: [4, 10, 16] },
+                density: { type: "string", enum: ["compact", "balanced", "spacious"] },
+                fontDisplay: { type: "string" },
+                fontBody: { type: "string" },
+                principles: { type: "array", items: { type: "string" } },
+                modes: {
+                  type: "object",
+                  properties: {
+                    light: paletteSchema,
+                    dark: paletteSchema,
+                    "high-contrast": paletteSchema,
+                    "warm-editorial": paletteSchema
+                  },
+                  required: ["light", "dark", "high-contrast", "warm-editorial"]
+                },
+                screen: {
+                  type: "object",
+                  properties: {
+                    name: { type: "string" },
+                    nodes: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          type: {
+                            type: "string",
+                            enum: [
+                              "navbar",
+                              "hero",
+                              "button",
+                              "input",
+                              "card",
+                              "metric",
+                              "list",
+                              "tabs",
+                              "avatar",
+                              "modal",
+                              "sidebar",
+                              "table",
+                              "toast",
+                              "tabbar",
+                              "icon",
+                              "container",
+                              "custom_html"
+                            ]
+                          },
+                          label: { type: "string" },
+                          sublabel: { type: "string" },
+                          variant: { type: "string", enum: ["primary", "secondary", "surface", "pastel"] },
+                          height: { type: "number" },
+                          items: { type: "array", items: { type: "string" } }
+                        },
+                        required: ["type", "label", "variant"]
+                      }
+                    }
+                  },
+                  required: ["name", "nodes"]
+                }
+              },
+              required: ["summary", "radiusScale", "density", "fontDisplay", "fontBody", "principles", "modes"]
+            }
+          }
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: extractCleanErrorMessage2(err, "Gemini reference extraction failed.")
+        });
+      }
+      return;
+    }
+    if (action === "frame-explore-variants") {
+      const artboardSummary = req.body?.artboard || null;
+      const designSystemContext = typeof req.body?.designSystemContext === "string" ? req.body.designSystemContext.slice(0, 2400) : "";
+      if (!artboardSummary && !prompt) {
+        res.status(400).json({ ok: false, error: "Select an artboard or describe the screen to explore." });
+        return;
+      }
+      try {
+        const dsNote = designSystemContext ? `
+Active DESIGN.md contract:
+${designSystemContext}
+` : "";
+        const nodeTypeEnum = [
+          "navbar",
+          "hero",
+          "button",
+          "input",
+          "card",
+          "metric",
+          "list",
+          "tabs",
+          "avatar",
+          "modal",
+          "sidebar",
+          "table",
+          "toast",
+          "tabbar",
+          "icon",
+          "container",
+          "custom_html"
+        ];
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: "standard",
+          system_instruction: 'You are a Principal Product Designer exploring 3 genuinely distinct layout directions side by side (e.g., "Minimal Precision", "Compact Enterprise", "Editorial Split"). Return crisp, token-bound UI nodes with zero script tags.',
+          input: `Explore 3 distinct visual/structural variants for this screen.${prompt ? `
+Direction notes: "${prompt}"` : ""}${dsNote}
+Source artboard:
+${JSON.stringify(artboardSummary || {}).slice(0, 6e3)}`,
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: {
+              type: "object",
+              properties: {
+                summary: { type: "string" },
+                variants: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      name: { type: "string" },
+                      rationale: { type: "string" },
+                      nodes: {
+                        type: "array",
+                        items: {
+                          type: "object",
+                          properties: {
+                            type: { type: "string", enum: nodeTypeEnum },
+                            label: { type: "string" },
+                            sublabel: { type: "string" },
+                            variant: { type: "string", enum: ["primary", "secondary", "surface", "pastel"] },
+                            height: { type: "number" },
+                            customHtml: { type: "string" },
+                            items: { type: "array", items: { type: "string" } }
+                          },
+                          required: ["type", "label", "variant"]
+                        }
+                      }
+                    },
+                    required: ["name", "rationale", "nodes"]
+                  }
+                }
+              },
+              required: ["summary", "variants"]
+            }
+          }
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: extractCleanErrorMessage2(err, "Gemini variant exploration failed.")
+        });
+      }
+      return;
+    }
+    if (action === "frame-regen-node") {
+      const node = req.body?.node || null;
+      const designSystemContext = typeof req.body?.designSystemContext === "string" ? req.body.designSystemContext.slice(0, 2400) : "";
+      if (!node) {
+        res.status(400).json({ ok: false, error: "Select a component node to regenerate." });
+        return;
+      }
+      try {
+        const dsNote = designSystemContext ? `
+Active DESIGN.md contract:
+${designSystemContext}
+` : "";
+        const nodeTypeEnum = [
+          "navbar",
+          "hero",
+          "button",
+          "input",
+          "card",
+          "metric",
+          "list",
+          "tabs",
+          "avatar",
+          "modal",
+          "sidebar",
+          "table",
+          "toast",
+          "tabbar",
+          "icon",
+          "container",
+          "custom_html"
+        ];
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: "simple",
+          system_instruction: "You are a Senior UI Designer proposing 3 focused replacement alternatives for a single UI component node. Keep sizing realistic and use semantic CSS variables (var(--frame-surface), var(--frame-ink), var(--frame-muted), var(--frame-border), var(--frame-accent), var(--frame-accent-text)) if outputting custom_html. Never emit scripts.",
+          input: `Selected node:
+${JSON.stringify(node).slice(0, 3e3)}
+Instruction: "${prompt || "Propose 3 sharper, higher-craft alternatives keeping the same purpose."}"${dsNote}`,
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: {
+              type: "object",
+              properties: {
+                summary: { type: "string" },
+                alternatives: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      title: { type: "string" },
+                      rationale: { type: "string" },
+                      type: { type: "string", enum: nodeTypeEnum },
+                      label: { type: "string" },
+                      sublabel: { type: "string" },
+                      variant: { type: "string", enum: ["primary", "secondary", "surface", "pastel"] },
+                      height: { type: "number" },
+                      customHtml: { type: "string" },
+                      items: { type: "array", items: { type: "string" } }
+                    },
+                    required: ["title", "type", "label", "variant"]
+                  }
+                }
+              },
+              required: ["summary", "alternatives"]
+            }
+          }
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: extractCleanErrorMessage2(err, "Gemini component redo failed.")
         });
       }
       return;
@@ -4655,17 +5164,192 @@ ${boardSummary || "Empty board"}`,
   });
 }
 
-// server/routes/deckLiveRoutes.ts
-import fs5 from "fs/promises";
+// server/routes/workspaceAiRoutes.ts
 import path5 from "path";
+import fs5 from "fs/promises";
+var ASSISTANT_RESPONSE_SCHEMA = {
+  type: "object",
+  properties: {
+    answer: { type: "string" },
+    summary: { type: "string" },
+    patchMode: { type: "string", enum: ["merge", "replace"] },
+    nodesToAdd: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          id: { type: "string" },
+          label: { type: "string" },
+          kind: {
+            type: "string",
+            enum: ["service", "database", "queue", "gateway", "client", "security", "container"]
+          },
+          subtitle: { type: "string" }
+        },
+        required: ["id", "label", "kind"]
+      }
+    },
+    edgesToAdd: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          from: { type: "string" },
+          to: { type: "string" },
+          label: { type: "string" }
+        },
+        required: ["from", "to"]
+      }
+    },
+    nodeIdsToRemove: { type: "array", items: { type: "string" } },
+    renameUpdates: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          id: { type: "string" },
+          nextLabel: { type: "string" },
+          nextSubtitle: { type: "string" }
+        },
+        required: ["id", "nextLabel"]
+      }
+    },
+    markdownAppend: { type: "string" },
+    dslSnippet: { type: "string" }
+  },
+  required: ["answer"]
+};
+function registerWorkspaceAiRoutes(app, deps) {
+  const {
+    dataDir,
+    requireAuth,
+    aiAssistLimiter,
+    resolveAuthorizedAiClient,
+    withGeminiRetry: withGeminiRetry2,
+    extractCleanErrorMessage: extractCleanErrorMessage2
+  } = deps;
+  const sessionsFile = path5.join(dataDir, "workspace-ai-sessions.json");
+  app.get("/api/ai/sessions", requireAuth("read"), async (_req, res) => {
+    try {
+      const raw = await fs5.readFile(sessionsFile, "utf-8");
+      const parsed = JSON.parse(raw);
+      res.json({ ok: true, sessions: Array.isArray(parsed) ? parsed : [] });
+    } catch {
+      res.json({ ok: true, sessions: [] });
+    }
+  });
+  app.put("/api/ai/sessions", requireAuth("read-write"), async (req, res) => {
+    const list = Array.isArray(req.body?.sessions) ? req.body.sessions.slice(0, 40) : null;
+    if (!list) {
+      res.status(400).json({ ok: false, error: "sessions array is required." });
+      return;
+    }
+    try {
+      await fs5.mkdir(dataDir, { recursive: true });
+      await safeAtomicWriteFile(sessionsFile, JSON.stringify(list, null, 2));
+      res.json({ ok: true, count: list.length });
+    } catch {
+      res.status(500).json({ ok: false, error: "Failed to persist AI sessions." });
+    }
+  });
+  app.post(
+    "/api/ai/workspace-assistant",
+    requireAuth("read-write"),
+    aiAssistLimiter,
+    async (req, res) => {
+      const prompt = typeof req.body?.prompt === "string" ? req.body.prompt.trim().slice(0, 5e3) : "";
+      if (!prompt) {
+        res.status(400).json({ ok: false, error: "Prompt is required." });
+        return;
+      }
+      const workflow = typeof req.body?.workflow === "string" ? req.body.workflow.trim() : "architect-system";
+      const contextText = typeof req.body?.contextText === "string" ? req.body.contextText.trim().slice(0, 8e3) : "";
+      const preferredProvider = typeof req.body?.preferredProvider === "string" ? req.body.preferredProvider : "auto";
+      const speedProfile = normalizeAiSpeedProfile(req.body?.speedProfile);
+      const caps = getAiCapabilitiesSummary();
+      const targetProvider = preferredProvider !== "auto" ? preferredProvider : caps.activePrimary !== "local-deterministic" ? caps.activePrimary : "gemini";
+      const systemInstruction = [
+        "You are a Principal Systems Architect and Staff Technical Writer inside an AI-native engineering workspace.",
+        `Active Workflow: ${workflow}.`,
+        "Return crisp, technically rigorous JSON matching the requested schema.",
+        'When generating or modifying diagrams, populate nodesToAdd, edgesToAdd, summary, and patchMode ("merge" to add/update existing nodes, or "replace" for brand-new systems).',
+        "When auditing or explaining, provide concrete failure-mode, latency, or security analysis in answer and optional markdownAppend.",
+        "Use deterministic short slug IDs for new nodes (e.g. api-gw, auth-svc, orders-db) and reference exact existing element IDs when updating or removing nodes."
+      ].join(" ");
+      const inputPrompt = contextText ? `Workspace Context:
+${contextText}
+
+Engineering Request:
+${prompt}` : `Engineering Request:
+${prompt}`;
+      let execution;
+      if (targetProvider === "openai-compatible") {
+        execution = await executeOpenAiCompatibleTask({
+          complexity: workflow === "explain-diagram" ? "simple" : "standard",
+          speedProfile,
+          systemInstruction,
+          input: inputPrompt,
+          schema: ASSISTANT_RESPONSE_SCHEMA,
+          timeoutMs: 14e3
+        });
+      } else if (targetProvider === "anthropic-compatible") {
+        execution = await executeAnthropicCompatibleTask({
+          complexity: workflow === "explain-diagram" ? "simple" : "standard",
+          speedProfile,
+          systemInstruction,
+          input: inputPrompt,
+          schema: ASSISTANT_RESPONSE_SCHEMA,
+          timeoutMs: 14e3
+        });
+      } else {
+        execution = await executeStructuredAiTask(
+          {
+            complexity: workflow === "explain-diagram" ? "simple" : "standard",
+            speedProfile,
+            systemInstruction,
+            input: inputPrompt,
+            schema: ASSISTANT_RESPONSE_SCHEMA,
+            timeoutMs: 14e3
+          },
+          {
+            resolveAuthorizedAiClient,
+            withGeminiRetry: withGeminiRetry2,
+            extractCleanErrorMessage: extractCleanErrorMessage2
+          }
+        );
+      }
+      if (!execution.ok) {
+        res.status(execution.status).json({
+          ok: false,
+          reason: execution.reason,
+          error: execution.error,
+          setupHint: execution.reason === "unconfigured" ? "Configure GEMINI_API_KEY, OPENAI_API_KEY, or ANTHROPIC_API_KEY on the server environment to enable live AI synthesis. Topology verification and diagram-as-code compilation work offline anytime." : void 0
+        });
+        return;
+      }
+      const payload = execution.data;
+      res.json({
+        ok: true,
+        provider: execution.provider,
+        model: execution.model,
+        providerLabel: execution.providerLabel,
+        result: payload
+      });
+    }
+  );
+}
+
+// server/routes/deckLiveRoutes.ts
+import fs6 from "fs/promises";
+import path6 from "path";
 function registerDeckLiveRoutes(app, deps) {
   const { dataDir, analyticsResetLimiter, broadcastDeckLiveRoom: broadcastDeckLiveRoom2, broadcastToRoom: broadcastToRoom2 } = deps;
-  const deckLiveFile = path5.join(dataDir, "deck-live-rooms.json");
-  const deckAnalyticsFile = path5.join(dataDir, "deck-analytics.json");
-  const deckRoomsFile = path5.join(dataDir, "deck-rooms.json");
+  const deckLiveFile = path6.join(dataDir, "deck-live-rooms.json");
+  const deckAnalyticsFile = path6.join(dataDir, "deck-analytics.json");
+  const deckRoomsFile = path6.join(dataDir, "deck-rooms.json");
   async function readJsonMap(filePath) {
     try {
-      const raw = await fs5.readFile(filePath, "utf-8");
+      const raw = await fs6.readFile(filePath, "utf-8");
       const parsed = JSON.parse(raw);
       return parsed && typeof parsed === "object" ? parsed : {};
     } catch {
@@ -5117,9 +5801,9 @@ function registerDeckLiveRoutes(app, deps) {
 }
 
 // server/routes/phase1ApiRoutes.ts
-import crypto3 from "node:crypto";
-import fs6 from "node:fs/promises";
-import path6 from "node:path";
+import crypto4 from "node:crypto";
+import fs7 from "node:fs/promises";
+import path7 from "node:path";
 
 // src/utils/eraserPhase1Core.ts
 var LINK_ACCESS_MODES = [
@@ -5460,11 +6144,11 @@ function registerPhase1ApiRoutes(app, deps) {
     readPersistedWorkspace,
     writePersistedWorkspace
   } = deps;
-  const profilesFile = path6.join(dataDir, "user-profiles.json");
-  const teamSettingsFile = path6.join(dataDir, "team-settings.json");
+  const profilesFile = path7.join(dataDir, "user-profiles.json");
+  const teamSettingsFile = path7.join(dataDir, "team-settings.json");
   async function readJsonMap(filePath) {
     try {
-      const raw = await fs6.readFile(filePath, "utf-8");
+      const raw = await fs7.readFile(filePath, "utf-8");
       const parsed = JSON.parse(raw);
       return parsed && typeof parsed === "object" ? parsed : {};
     } catch {
@@ -5586,7 +6270,7 @@ function registerPhase1ApiRoutes(app, deps) {
     }
     const now = (/* @__PURE__ */ new Date()).toISOString();
     const created = {
-      id: `folder_${crypto3.randomBytes(6).toString("hex")}`,
+      id: `folder_${crypto4.randomBytes(6).toString("hex")}`,
       name,
       parentId: parentCheck.parentId,
       color: typeof req.body?.color === "string" ? req.body.color.slice(0, 24) : "#4f46e5",
@@ -5691,7 +6375,7 @@ function registerPhase1ApiRoutes(app, deps) {
     const now = (/* @__PURE__ */ new Date()).toISOString();
     const type = req.body?.type === "map" ? "map" : "canvas";
     const linkAccess = isValidLinkAccessMode(req.body?.linkAccess) ? req.body.linkAccess : "no-link-access";
-    const id = `file_${crypto3.randomBytes(6).toString("hex")}`;
+    const id = `file_${crypto4.randomBytes(6).toString("hex")}`;
     const newScene = {
       id,
       title,
@@ -5836,7 +6520,7 @@ function registerPhase1ApiRoutes(app, deps) {
     }
     const now = (/* @__PURE__ */ new Date()).toISOString();
     const diagram = {
-      id: `dgm_${crypto3.randomBytes(6).toString("hex")}`,
+      id: `dgm_${crypto4.randomBytes(6).toString("hex")}`,
       fileId,
       title: typeof req.body?.title === "string" && req.body.title.trim() ? req.body.title.trim().slice(0, 140) : "Untitled Diagram",
       diagramType,
@@ -5922,9 +6606,9 @@ function registerPhase1ApiRoutes(app, deps) {
 }
 
 // server/routes/phase2DiagramRoutes.ts
-import crypto4 from "node:crypto";
-import fs7 from "node:fs/promises";
-import path7 from "node:path";
+import crypto5 from "node:crypto";
+import fs8 from "node:fs/promises";
+import path8 from "node:path";
 
 // src/utils/freeformDiagramEngine.ts
 var FREEFORM_SHAPES = [
@@ -8282,10 +8966,10 @@ function safeAsync2(fn) {
 }
 function registerPhase2DiagramRoutes(app, deps) {
   const { dataDir, requireAuth } = deps;
-  const customIconsFile = path7.join(dataDir, "custom-icons.json");
+  const customIconsFile = path8.join(dataDir, "custom-icons.json");
   async function readCustomIcons() {
     try {
-      const raw = await fs7.readFile(customIconsFile, "utf-8");
+      const raw = await fs8.readFile(customIconsFile, "utf-8");
       const parsed = JSON.parse(raw);
       return Array.isArray(parsed) ? parsed : [];
     } catch {
@@ -8442,7 +9126,7 @@ function registerPhase2DiagramRoutes(app, deps) {
     }
     const existing = await readCustomIcons();
     const icon = {
-      id: `icon_${crypto4.randomBytes(5).toString("hex")}`,
+      id: `icon_${crypto5.randomBytes(5).toString("hex")}`,
       name,
       svgSanitized: sanitized.svg,
       createdAt: (/* @__PURE__ */ new Date()).toISOString()
@@ -8465,12 +9149,12 @@ function registerPhase2DiagramRoutes(app, deps) {
 }
 
 // server/routes/phases3to8Routes.ts
-import crypto7 from "node:crypto";
-import fs8 from "node:fs/promises";
-import path8 from "node:path";
+import crypto8 from "node:crypto";
+import fs9 from "node:fs/promises";
+import path9 from "node:path";
 
 // src/utils/eraserShareAndEmbedEngine.ts
-import crypto5 from "node:crypto";
+import crypto6 from "node:crypto";
 function evaluateLinkAccess(mode, isPrivate, actor) {
   if (actor.isAdmin || actor.isTeamMember) {
     return { canView: true, canEdit: true, mode, reason: "team-member" };
@@ -8519,7 +9203,7 @@ function signEmbedToken(secret, input) {
     exp
   };
   const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
-  const sig = crypto5.createHmac("sha256", secret).update(body).digest("base64url");
+  const sig = crypto6.createHmac("sha256", secret).update(body).digest("base64url");
   return {
     token: `emb_${body}.${sig}`,
     expiresAt: new Date(exp).toISOString(),
@@ -8534,11 +9218,11 @@ function verifyEmbedToken(secret, rawToken, state) {
   const parts = rest.split(".");
   if (parts.length !== 2) return { ok: false, error: "Malformed embed token." };
   const [body, sig] = parts;
-  const expected = crypto5.createHmac("sha256", secret).update(body).digest("base64url");
+  const expected = crypto6.createHmac("sha256", secret).update(body).digest("base64url");
   try {
     const a = Buffer.from(sig);
     const b = Buffer.from(expected);
-    if (a.length !== b.length || !crypto5.timingSafeEqual(a, b)) {
+    if (a.length !== b.length || !crypto6.timingSafeEqual(a, b)) {
       return { ok: false, error: "Embed token signature mismatch." };
     }
     const payload = JSON.parse(Buffer.from(body, "base64url").toString("utf-8"));
@@ -8726,7 +9410,7 @@ function exportMapToInteractiveHtml(input) {
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>${safeTitle}</title>
 <style>
-  body{margin:0;font-family:Inter,system-ui,sans-serif;background:#f8fafc;color:#0f172a;display:flex;flex-direction:column;min-height:100vh}
+  body{margin:0;font-family:'IBM Plex Sans',system-ui,-apple-system,sans-serif;background:#f8fafc;color:#0f172a;display:flex;flex-direction:column;min-height:100vh}
   header{display:flex;align-items:center;gap:12px;padding:12px 20px;background:#fff;border-bottom:1px solid #e2e8f0;flex-wrap:wrap}
   header h1{font-size:16px;margin:0;margin-right:auto}
   button{padding:6px 12px;border:1px solid #cbd5e1;background:#fff;border-radius:6px;cursor:pointer;font-size:13px}
@@ -8983,7 +9667,7 @@ function verifyFreeformDiagram(input) {
 }
 
 // src/utils/eraserDataAndMapsEngine.ts
-import crypto6 from "node:crypto";
+import crypto7 from "node:crypto";
 var DATA_SOURCE_PROVIDERS = [
   "aws",
   "azure",
@@ -8996,12 +9680,12 @@ var DATA_SOURCE_PROVIDERS = [
   "file_upload"
 ];
 function deriveKey(rawSecret) {
-  return crypto6.createHash("sha256").update(rawSecret).digest();
+  return crypto7.createHash("sha256").update(rawSecret).digest();
 }
 function encryptCredentialSecret(plaintext, rawSecret) {
   const key = deriveKey(rawSecret);
-  const iv = crypto6.randomBytes(12);
-  const cipher = crypto6.createCipheriv("aes-256-gcm", key, iv);
+  const iv = crypto7.randomBytes(12);
+  const cipher = crypto7.createCipheriv("aes-256-gcm", key, iv);
   const ct = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
   const tag = cipher.getAuthTag();
   return {
@@ -9474,18 +10158,18 @@ function isSafeHttpUrl(raw) {
 }
 function registerPhases3to8Routes(app, deps) {
   const { dataDir, requireAuth, governanceStore, readPersistedWorkspace, writePersistedWorkspace } = deps;
-  const embedSecretFile = path8.join(dataDir, "embed-secret.key");
-  const dsKeyFile = path8.join(dataDir, "ds-encryption.key");
-  const revokedTokensFile = path8.join(dataDir, "revoked-embed-tokens.json");
-  const presetsFile = path8.join(dataDir, "ai-presets.json");
-  const stylesFile = path8.join(dataDir, "custom-styles.json");
-  const aiRequestsFile = path8.join(dataDir, "ai-requests.json");
-  const dataSourcesFile = path8.join(dataDir, "data-sources.json");
-  const scimUsersFile = path8.join(dataDir, "scim-users.json");
-  const billingFile = path8.join(dataDir, "billing-ledger.json");
+  const embedSecretFile = path9.join(dataDir, "embed-secret.key");
+  const dsKeyFile = path9.join(dataDir, "ds-encryption.key");
+  const revokedTokensFile = path9.join(dataDir, "revoked-embed-tokens.json");
+  const presetsFile = path9.join(dataDir, "ai-presets.json");
+  const stylesFile = path9.join(dataDir, "custom-styles.json");
+  const aiRequestsFile = path9.join(dataDir, "ai-requests.json");
+  const dataSourcesFile = path9.join(dataDir, "data-sources.json");
+  const scimUsersFile = path9.join(dataDir, "scim-users.json");
+  const billingFile = path9.join(dataDir, "billing-ledger.json");
   async function readJson(filePath, fallback) {
     try {
-      const raw = await fs8.readFile(filePath, "utf-8");
+      const raw = await fs9.readFile(filePath, "utf-8");
       return JSON.parse(raw);
     } catch {
       return fallback;
@@ -9500,14 +10184,14 @@ function registerPhases3to8Routes(app, deps) {
     if (envSecret && envSecret.length >= 16) return envSecret;
     if (cachedEmbedSecret) return cachedEmbedSecret;
     try {
-      const existing = (await fs8.readFile(embedSecretFile, "utf-8")).trim();
+      const existing = (await fs9.readFile(embedSecretFile, "utf-8")).trim();
       if (existing.length >= 32) {
         cachedEmbedSecret = existing;
         return existing;
       }
     } catch {
     }
-    const generated = crypto7.randomBytes(32).toString("hex");
+    const generated = crypto8.randomBytes(32).toString("hex");
     await safeAtomicWriteFile(embedSecretFile, generated, 384);
     cachedEmbedSecret = generated;
     return generated;
@@ -9518,14 +10202,14 @@ function registerPhases3to8Routes(app, deps) {
     if (envKey && envKey.length >= 16) return envKey;
     if (cachedDsKey) return cachedDsKey;
     try {
-      const existing = (await fs8.readFile(dsKeyFile, "utf-8")).trim();
+      const existing = (await fs9.readFile(dsKeyFile, "utf-8")).trim();
       if (existing.length >= 32) {
         cachedDsKey = existing;
         return existing;
       }
     } catch {
     }
-    const generated = crypto7.randomBytes(32).toString("hex");
+    const generated = crypto8.randomBytes(32).toString("hex");
     await safeAtomicWriteFile(dsKeyFile, generated, 384);
     cachedDsKey = generated;
     return generated;
@@ -9553,7 +10237,7 @@ function registerPhases3to8Routes(app, deps) {
       if (match) {
         const a = Buffer.from(match[1].trim());
         const b = Buffer.from(configured);
-        if (a.length === b.length && crypto7.timingSafeEqual(a, b)) {
+        if (a.length === b.length && crypto8.timingSafeEqual(a, b)) {
           next();
           return;
         }
@@ -9819,13 +10503,13 @@ function registerPhases3to8Routes(app, deps) {
       const now = (/* @__PURE__ */ new Date()).toISOString();
       const presets = await readJson(presetsFile, []);
       const preset = {
-        id: `pst_${crypto7.randomBytes(6).toString("hex")}`,
+        id: `pst_${crypto8.randomBytes(6).toString("hex")}`,
         name,
         description: typeof req.body?.description === "string" ? req.body.description.slice(0, 1e3) : "",
         scope: req.body?.scope === "organization" ? "organization" : "team",
         isDefault: Boolean(req.body?.isDefault),
         rules: Array.isArray(req.body?.rules) ? req.body.rules.filter((r) => Boolean(r && typeof r === "object")).map((r) => ({
-          id: typeof r.id === "string" && r.id ? r.id : `rule_${crypto7.randomBytes(4).toString("hex")}`,
+          id: typeof r.id === "string" && r.id ? r.id : `rule_${crypto8.randomBytes(4).toString("hex")}`,
           statement: String(r.statement || "").trim().slice(0, 500),
           createdBy: typeof r.createdBy === "string" ? r.createdBy : actor,
           updatedAt: now
@@ -9859,7 +10543,7 @@ function registerPhases3to8Routes(app, deps) {
         scope: req.body?.scope === "organization" || req.body?.scope === "team" ? req.body.scope : prev.scope,
         isDefault: typeof req.body?.isDefault === "boolean" ? req.body.isDefault : prev.isDefault,
         rules: Array.isArray(req.body?.rules) ? req.body.rules.filter((r) => Boolean(r && typeof r === "object")).map((r) => ({
-          id: typeof r.id === "string" && r.id ? r.id : `rule_${crypto7.randomBytes(4).toString("hex")}`,
+          id: typeof r.id === "string" && r.id ? r.id : `rule_${crypto8.randomBytes(4).toString("hex")}`,
           statement: String(r.statement || "").trim().slice(0, 500),
           createdBy: typeof r.createdBy === "string" ? r.createdBy : actor,
           updatedAt: now
@@ -9920,7 +10604,7 @@ function registerPhases3to8Routes(app, deps) {
       }
       const styles = await readJson(stylesFile, []);
       const style = {
-        id: `sty_${crypto7.randomBytes(6).toString("hex")}`,
+        id: `sty_${crypto8.randomBytes(6).toString("hex")}`,
         name,
         description: typeof req.body?.description === "string" ? req.body.description.slice(0, 500) : "",
         isDefault: Boolean(req.body?.isDefault),
@@ -10006,7 +10690,7 @@ function registerPhases3to8Routes(app, deps) {
         modelRecordNames: Array.isArray(req.body?.modelRecordNames) ? req.body.modelRecordNames : void 0,
         standard: typeof req.body?.standard === "string" ? req.body.standard : void 0
       });
-      const requestId = `req_${crypto7.randomBytes(6).toString("hex")}`;
+      const requestId = `req_${crypto8.randomBytes(6).toString("hex")}`;
       const requests = await readJson(aiRequestsFile, []);
       const entry = {
         requestId,
@@ -10108,7 +10792,7 @@ function registerPhases3to8Routes(app, deps) {
       }
       const now = (/* @__PURE__ */ new Date()).toISOString();
       const record = {
-        id: `ds_${crypto7.randomBytes(6).toString("hex")}`,
+        id: `ds_${crypto8.randomBytes(6).toString("hex")}`,
         name,
         provider: providerRaw,
         status: encryptedCredential || providerRaw === "file_upload" ? "connected" : "pending",
@@ -10270,7 +10954,7 @@ function registerPhases3to8Routes(app, deps) {
         const title = typeof args.title === "string" && args.title.trim() ? args.title.trim().slice(0, 120) : "Untitled File";
         const now = (/* @__PURE__ */ new Date()).toISOString();
         const scene = {
-          id: `file_${crypto7.randomBytes(6).toString("hex")}`,
+          id: `file_${crypto8.randomBytes(6).toString("hex")}`,
           title,
           appType: args.fileKind === "map" ? "atlas" : "architect",
           folderId: typeof args.folderId === "string" ? args.folderId : null,
@@ -10300,7 +10984,7 @@ function registerPhases3to8Routes(app, deps) {
         }
         const folders = ws.folders;
         const parentId = typeof args.parentId === "string" && args.parentId.trim() ? args.parentId.trim() : void 0;
-        const folderId = `fld_${crypto7.randomBytes(6).toString("hex")}`;
+        const folderId = `fld_${crypto8.randomBytes(6).toString("hex")}`;
         const validation = validateFolderParent(folders, folderId, parentId);
         if (!validation.ok) {
           res.status(400).json({ ok: false, error: validation.error });
@@ -10338,7 +11022,7 @@ function registerPhases3to8Routes(app, deps) {
           return;
         }
         const diagram = {
-          id: `dgm_${crypto7.randomBytes(6).toString("hex")}`,
+          id: `dgm_${crypto8.randomBytes(6).toString("hex")}`,
           title: typeof args.title === "string" ? args.title : "Diagram",
           diagramType: detectCanonicalDiagramType(code),
           code,
@@ -10367,7 +11051,7 @@ function registerPhases3to8Routes(app, deps) {
         }
         const presets = await readJson(presetsFile, []);
         const preset = {
-          id: `pst_${crypto7.randomBytes(6).toString("hex")}`,
+          id: `pst_${crypto8.randomBytes(6).toString("hex")}`,
           name,
           description: typeof args.description === "string" ? args.description : "",
           scope: "team",
@@ -10487,7 +11171,7 @@ function registerPhases3to8Routes(app, deps) {
         return;
       }
       const user = {
-        id: `usr_${crypto7.randomBytes(6).toString("hex")}`,
+        id: `usr_${crypto8.randomBytes(6).toString("hex")}`,
         email,
         displayName,
         active: req.body?.active !== false,
@@ -10727,10 +11411,10 @@ function registerPhases3to8Routes(app, deps) {
 }
 
 // src/utils/serverAuth.ts
-import crypto8 from "crypto";
-import fs9 from "fs/promises";
+import crypto9 from "crypto";
+import fs10 from "fs/promises";
 import { readFileSync } from "fs";
-import path9 from "path";
+import path10 from "path";
 import { getApp, getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 function getFirebaseProjectId() {
@@ -10738,7 +11422,7 @@ function getFirebaseProjectId() {
     const candidates = [
       new URL("../../firebase-applet-config.json", import.meta.url),
       new URL("./firebase-applet-config.json", import.meta.url),
-      path9.resolve(process.cwd(), "firebase-applet-config.json")
+      path10.resolve(process.cwd(), "firebase-applet-config.json")
     ];
     for (const cand of candidates) {
       try {
@@ -10780,7 +11464,7 @@ function scopeSatisfies(actual, required) {
 var ServerSessionSigner = class {
   constructor(dataDir) {
     this.secretHex = null;
-    this.secretFile = path9.join(dataDir, "session-secret.key");
+    this.secretFile = path10.join(dataDir, "session-secret.key");
   }
   async getSecret() {
     if (this.secretHex) return this.secretHex;
@@ -10789,22 +11473,22 @@ var ServerSessionSigner = class {
       return this.secretHex;
     }
     try {
-      const existing = (await fs9.readFile(this.secretFile, "utf-8")).trim();
+      const existing = (await fs10.readFile(this.secretFile, "utf-8")).trim();
       if (existing.length >= 32) {
         this.secretHex = existing;
         return existing;
       }
     } catch {
     }
-    const generated = crypto8.randomBytes(32).toString("hex");
-    await fs9.mkdir(path9.dirname(this.secretFile), { recursive: true });
-    await fs9.writeFile(this.secretFile, generated, { mode: 384 });
+    const generated = crypto9.randomBytes(32).toString("hex");
+    await fs10.mkdir(path10.dirname(this.secretFile), { recursive: true });
+    await fs10.writeFile(this.secretFile, generated, { mode: 384 });
     this.secretHex = generated;
     return generated;
   }
   async issueGuestToken(label = "Local Workspace User", ttlMs = 12 * 36e5) {
     const secret = await this.getSecret();
-    const uid = `guest_${crypto8.randomBytes(6).toString("hex")}`;
+    const uid = `guest_${crypto9.randomBytes(6).toString("hex")}`;
     const exp = Date.now() + ttlMs;
     const payload = Buffer.from(
       JSON.stringify({
@@ -10815,7 +11499,7 @@ var ServerSessionSigner = class {
         exp
       })
     ).toString("base64url");
-    const sig = crypto8.createHmac("sha256", secret).update(payload).digest("base64url");
+    const sig = crypto9.createHmac("sha256", secret).update(payload).digest("base64url");
     return {
       token: `vlm_sess_${payload}.${sig}`,
       expiresAt: new Date(exp).toISOString(),
@@ -10830,11 +11514,11 @@ var ServerSessionSigner = class {
     const [payload, sig] = parts;
     if (!payload || !sig) return null;
     const secret = await this.getSecret();
-    const expectedSig = crypto8.createHmac("sha256", secret).update(payload).digest("base64url");
+    const expectedSig = crypto9.createHmac("sha256", secret).update(payload).digest("base64url");
     try {
       const a = Buffer.from(sig);
       const b = Buffer.from(expectedSig);
-      if (a.length !== b.length || !crypto8.timingSafeEqual(a, b)) return null;
+      if (a.length !== b.length || !crypto9.timingSafeEqual(a, b)) return null;
       const decoded = JSON.parse(Buffer.from(payload, "base64url").toString("utf-8"));
       if (decoded.typ !== "guest-session" || !decoded.uid || !decoded.exp || decoded.exp < Date.now()) {
         return null;
@@ -12111,7 +12795,7 @@ var ServerObservabilityTracker = class {
 };
 
 // src/utils/serverOAuthHelpers.ts
-import crypto9 from "node:crypto";
+import crypto10 from "node:crypto";
 var STATE_TTL_MS = 10 * 60 * 1e3;
 var MAX_PENDING_STATES = 1e3;
 var SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1e3;
@@ -12184,11 +12868,11 @@ function getRedirectUri(callbackPath = "/auth/callback") {
   return `${getAppUrl()}${callbackPath}`;
 }
 function sha256Hex2(value) {
-  return crypto9.createHash("sha256").update(value, "utf8").digest("hex");
+  return crypto10.createHash("sha256").update(value, "utf8").digest("hex");
 }
 function createPkceVerifierAndChallenge() {
-  const codeVerifier = crypto9.randomBytes(32).toString("base64url");
-  const codeChallenge = crypto9.createHash("sha256").update(codeVerifier, "ascii").digest("base64url");
+  const codeVerifier = crypto10.randomBytes(32).toString("base64url");
+  const codeChallenge = crypto10.createHash("sha256").update(codeVerifier, "ascii").digest("base64url");
   return { codeVerifier, codeChallenge };
 }
 function createOAuthState(provider, options) {
@@ -12201,8 +12885,8 @@ function createOAuthState(provider, options) {
     if (!oldest) break;
     pendingStates.delete(oldest);
   }
-  const state = crypto9.randomBytes(32).toString("hex");
-  const nonce = crypto9.randomBytes(32).toString("hex");
+  const state = crypto10.randomBytes(32).toString("hex");
+  const nonce = crypto10.randomBytes(32).toString("hex");
   let codeVerifier;
   let codeChallenge;
   if (options?.withPkce) {
@@ -12228,7 +12912,7 @@ function consumeOAuthState(expectedProvider, incomingState, cookieNonce) {
   }
   const expectedBuf = Buffer.from(entry.nonceHash, "utf8");
   const actualBuf = Buffer.from(sha256Hex2(cookieNonce), "utf8");
-  if (expectedBuf.length !== actualBuf.length || !crypto9.timingSafeEqual(expectedBuf, actualBuf)) {
+  if (expectedBuf.length !== actualBuf.length || !crypto10.timingSafeEqual(expectedBuf, actualBuf)) {
     return { ok: false };
   }
   return { ok: true, codeVerifier: entry.codeVerifier };
@@ -12243,7 +12927,7 @@ function saveProviderSessionToken(existingSessionId, provider, record) {
     if (!oldest) break;
     sessions.delete(oldest);
   }
-  const sessionId = existingSessionId && sessions.has(existingSessionId) ? existingSessionId : crypto9.randomBytes(32).toString("hex");
+  const sessionId = existingSessionId && sessions.has(existingSessionId) ? existingSessionId : crypto10.randomBytes(32).toString("hex");
   const current = sessions.get(sessionId);
   sessions.set(sessionId, {
     providers: {
@@ -12510,17 +13194,61 @@ function summarizeBoardForMcp(rawScene) {
       }))
     };
   } else if (appType === "frame" && studioData.frame) {
-    const artboards = Array.isArray(studioData.frame.artboards) ? studioData.frame.artboards : [];
-    const edges = Array.isArray(studioData.frame.edges) ? studioData.frame.edges : [];
+    const f = studioData.frame;
+    const artboards = Array.isArray(f.artboards) ? f.artboards : [];
+    const edges = Array.isArray(f.edges) ? f.edges : [];
+    const components = Array.isArray(f.components) ? f.components : [];
+    const pages = Array.isArray(f.pages) ? f.pages : [];
+    const activeMode = f.tokens?.activeMode || f.tokens?.previewMode || "light";
     summary = {
-      mode: studioData.frame.mode || "design",
+      mode: f.mode || "design",
+      activeTokenMode: activeMode,
+      tokens: {
+        radiusScale: f.tokens?.radiusScale ?? 10,
+        spacingUnit: f.tokens?.spacingUnit ?? 8,
+        density: f.tokens?.density || "cozy",
+        palette: f.tokens?.modes?.[activeMode] || null
+      },
+      designMd: typeof f.designMd?.markdown === "string" ? f.designMd.markdown.slice(0, 2400) : null,
+      pageCount: pages.length || 1,
+      pages: pages.map((p) => ({ id: p.id, name: p.name, artboardCount: Array.isArray(p.artboardIds) ? p.artboardIds.length : 0 })),
+      componentCount: components.length,
+      components: components.slice(0, 20).map((c) => ({
+        id: c.id,
+        name: c.name,
+        type: c.type,
+        variant: c.variant,
+        codeConnect: c.codeConnect || null
+      })),
       artboardCount: artboards.length,
       prototypeEdgeCount: edges.length,
-      artboards: artboards.map((ab) => ({
-        id: ab.id,
-        name: ab.name,
-        preset: ab.preset,
-        nodeCount: Array.isArray(ab.nodes) ? ab.nodes.length : 0
+      artboards: artboards.map((ab) => {
+        const nodes = Array.isArray(ab.nodes) ? ab.nodes : [];
+        return {
+          id: ab.id,
+          name: ab.name,
+          preset: ab.preset,
+          width: ab.width,
+          height: ab.height,
+          layoutMode: ab.layoutMode,
+          devStatus: ab.devStatus || "draft",
+          nodeCount: nodes.length,
+          nestedContainerCount: nodes.filter((n) => n?.isContainer || n?.type === "container").length,
+          nodes: nodes.slice(0, 24).map((n) => ({
+            id: n.id,
+            type: n.type,
+            label: n.label,
+            parentId: n.parentId || null,
+            sizingH: n.sizingH || null,
+            tokenBindings: n.tokenBindings || null
+          }))
+        };
+      }),
+      edges: edges.slice(0, 30).map((e) => ({
+        from: `${e.sourceArtboardId}:${e.sourceNodeId}`,
+        to: e.targetArtboardId,
+        trigger: e.trigger,
+        transition: e.transition
       }))
     };
   } else if (appType === "flow" && studioData.flow) {
@@ -13004,7 +13732,7 @@ ${diagramCode.trim()}${previewComment}
 
 // server.ts
 var __filename = fileURLToPath(import.meta.url);
-var __dirname = path10.dirname(__filename);
+var __dirname = path11.dirname(__filename);
 function isRetryableGeminiError(err) {
   const msg = err instanceof Error ? err.message : String(err || "");
   return /429|503|UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|overloaded/i.test(msg);
@@ -13105,14 +13833,26 @@ async function startServer() {
   const PORT = Number(process.env.PORT) || 3e3;
   app.disable("x-powered-by");
   app.set("trust proxy", 1);
-  app.use((_req, res, next) => {
-    res.setHeader("X-Content-Type-Options", "nosniff");
-    res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
-    res.setHeader("Permissions-Policy", "camera=(self), microphone=(self), geolocation=(), payment=(), usb=()");
-    next();
-  });
+  app.use(createSecurityHeadersMiddleware());
   app.use(cookieParser());
   app.use(express.json({ limit: "16mb" }));
+  app.post("/api/webhooks/stripe", (req, res) => {
+    const secret = (process.env.STRIPE_WEBHOOK_SECRET || "").trim();
+    if (!secret) {
+      res.status(503).json({
+        ok: false,
+        error: "Stripe billing webhook is not configured. Set STRIPE_WEBHOOK_SECRET on the server."
+      });
+      return;
+    }
+    const rawBody = typeof req.body === "string" ? req.body : JSON.stringify(req.body || {});
+    const sig = req.header("stripe-signature");
+    if (!verifyStripeWebhookSignature(rawBody, sig, secret)) {
+      res.status(400).json({ ok: false, error: "Invalid Stripe webhook signature." });
+      return;
+    }
+    res.json({ ok: true, received: true, emailConfigured: isEmailConfigured() });
+  });
   const MAX_RATE_LIMIT_BUCKETS = 1e4;
   const rateLimitBuckets = /* @__PURE__ */ new Map();
   const rateLimitCleanupTimer = setInterval(() => {
@@ -13161,8 +13901,8 @@ async function startServer() {
     });
     next();
   });
-  const dataDir = path10.resolve(__dirname, ".velum-data");
-  const workspaceStateFile = path10.join(dataDir, "workspace.json");
+  const dataDir = path11.resolve(__dirname, ".velum-data");
+  const workspaceStateFile = path11.join(dataDir, "workspace.json");
   const governanceStore = new ServerGovernanceStore(dataDir);
   const yjsRoomStore = new ServerYjsRoomStore(dataDir);
   const blobStore = new ServerBlobStore(dataDir);
@@ -13313,7 +14053,7 @@ async function startServer() {
   };
   async function readPersistedWorkspace() {
     try {
-      const raw = await fs10.readFile(workspaceStateFile, "utf-8");
+      const raw = await fs11.readFile(workspaceStateFile, "utf-8");
       const parsed = JSON.parse(raw);
       const checked = sanitizeWorkspacePayload(parsed);
       return checked.ok ? checked.payload : null;
@@ -13354,13 +14094,14 @@ async function startServer() {
     });
     let storageReady = false;
     try {
-      await fs10.mkdir(dataDir, { recursive: true });
+      await fs11.mkdir(dataDir, { recursive: true });
       storageReady = true;
     } catch {
       storageReady = false;
     }
     const mem = process.memoryUsage();
     res.status(storageReady ? 200 : 503).json({
+      ok: storageReady,
       status: storageReady ? "ok" : "degraded",
       storageReady,
       activeRooms: collabRooms.size,
@@ -14490,7 +15231,7 @@ ${folderContext ? `Context: ${folderContext}` : ""}`,
         `Synced ${sceneTitle || sceneId || "board"} (${syncMode || "bidirectional"}) via branch ${cleanBranch} (PR #${prNumber})`
       );
       const notification = {
-        id: `notif_git_${Date.now()}_${crypto10.randomBytes(3).toString("hex")}`,
+        id: `notif_git_${Date.now()}_${crypto11.randomBytes(3).toString("hex")}`,
         type: "git_sync",
         title: `Eraserbot PR #${prNumber} synced`,
         preview: `${sceneTitle || "Board"} \u2192 ${cleanPath} (${cleanBranch})`,
@@ -15244,6 +15985,14 @@ ${JSON.stringify(contextSnippets)}`,
     requireAuth,
     aiAssistLimiter,
     resolveAuthorizedAiClient,
+    extractCleanErrorMessage
+  });
+  registerWorkspaceAiRoutes(app, {
+    dataDir,
+    requireAuth,
+    aiAssistLimiter,
+    resolveAuthorizedAiClient,
+    withGeminiRetry,
     extractCleanErrorMessage
   });
   app.post("/api/v1/plan/:sceneId/triage", requireAuth("read-write"), async (req, res) => {
@@ -16130,7 +16879,7 @@ ${JSON.stringify(contextSnippets)}`,
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path10.join(__dirname, "dist");
+    const distPath = path11.join(__dirname, "dist");
     app.use(
       express.static(distPath, {
         index: false,
@@ -16148,7 +16897,7 @@ ${JSON.stringify(contextSnippets)}`,
     );
     app.get(/^(?!\/api\/|\/ws\/|\/auth\/).*/, (_req, res) => {
       res.setHeader("Cache-Control", "no-cache");
-      res.sendFile(path10.join(distPath, "index.html"));
+      res.sendFile(path11.join(distPath, "index.html"));
     });
   }
   const server = http.createServer(app);

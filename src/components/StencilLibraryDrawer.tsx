@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { LibraryComponent, ShapeVariant } from '../types/excalidraw';
 import { STENCIL_SHAPE_CATALOG, getSpecializedShapeSVGPath } from '../utils/canvasProEngine';
 import { IconClose, VelumPencilLoader } from './icons/VelumIcons';
+import { EmptyState } from './ui/EmptyState';
 
 interface StencilLibraryDrawerProps {
   isOpen: boolean;
@@ -95,6 +96,7 @@ export function StencilLibraryDrawer({
       <div className="p-3 space-y-2.5 border-b border-[var(--velum-border)]/80 shrink-0">
         <input
           type="text"
+          aria-label="Search stencils and shapes"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search database, cloud, browser, table..."
@@ -140,7 +142,7 @@ export function StencilLibraryDrawer({
                 type="button"
                 data-testid="insert-checklist-sticky-btn"
                 onClick={onInsertChecklistSticky}
-                className="p-2.5 rounded-[8px] border border-[var(--velum-border)]/80 hover:border-[var(--velum-accent)] bg-[#fff3bf]/55 dark:bg-amber-950/35 text-left transition-colors cursor-pointer"
+                className="p-2.5 rounded-[8px] border border-[var(--velum-border)]/80 hover:border-[var(--velum-accent)] bg-[var(--velum-brass-soft)] text-left transition-colors cursor-pointer"
               >
                 <div className="text-[12px] font-semibold text-[var(--velum-ink)]">Checklist note</div>
                 <div className="text-[11px] text-[var(--velum-ink-muted)] mt-0.5">Clickable tasks</div>
@@ -242,6 +244,27 @@ export function StencilLibraryDrawer({
             </div>
           </div>
         )}
+
+        {filteredBuiltins.length === 0 && filteredCustom.length === 0 && (
+          <EmptyState
+            compact
+            title={category === 'Saved' && !q ? 'No saved stencils yet' : 'No matching stencils'}
+            description={
+              category === 'Saved' && !q
+                ? 'Select elements on the canvas and save them below as a reusable stencil.'
+                : 'Reset your search or category filter to browse all built-in shapes.'
+            }
+            actionLabel={category !== 'All' || q ? 'Show All Stencils' : undefined}
+            onAction={
+              category !== 'All' || q
+                ? () => {
+                    setSearch('');
+                    setCategory('All');
+                  }
+                : undefined
+            }
+          />
+        )}
       </div>
 
       {/* Save Current Selection as Reusable Offline Stencil */}
@@ -252,6 +275,7 @@ export function StencilLibraryDrawer({
         <div className="flex gap-1.5">
           <input
             type="text"
+            aria-label="New stencil name"
             value={newStencilName}
             onChange={(e) => setNewStencilName(e.target.value)}
             placeholder="e.g. Auth Cluster"

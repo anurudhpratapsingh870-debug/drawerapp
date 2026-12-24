@@ -3909,19 +3909,27 @@ export function WhiteboardEditor({
             targetClientId: signal.fromClientId,
             sdp: pc.localDescription?.toJSON() || answer,
           });
-        } catch {
-          // ignore stale negotiation error
+        } catch (err) {
+          setRtcMediaStatus(
+            `WebRTC offer warning: ${err instanceof Error ? err.message : 'negotiation failed'}`
+          );
         }
       })();
     } else if (signal.type === 'rtc:answer' && signal.sdp) {
       const pc = rtcConnectionsRef.current.get(signal.fromClientId);
       if (pc) {
-        void pc.setRemoteDescription(new RTCSessionDescription(signal.sdp)).catch(() => {});
+        void pc.setRemoteDescription(new RTCSessionDescription(signal.sdp)).catch((err) => {
+          setRtcMediaStatus(
+            `WebRTC answer warning: ${err instanceof Error ? err.message : 'state mismatch'}`
+          );
+        });
       }
     } else if (signal.type === 'rtc:ice' && signal.candidate) {
       const pc = rtcConnectionsRef.current.get(signal.fromClientId);
       if (pc) {
-        void pc.addIceCandidate(new RTCIceCandidate(signal.candidate)).catch(() => {});
+        void pc.addIceCandidate(new RTCIceCandidate(signal.candidate)).catch((err) => {
+          console.warn('[rtc] ICE candidate warning:', err);
+        });
       }
     } else if (signal.type === 'rtc:media-state') {
       setRtcMediaStatus(
@@ -9838,7 +9846,7 @@ export function WhiteboardEditor({
           ctx.globalAlpha = elemOpacity;
         }
         drawC4HealthStatusTag(ctx, el, b, theme);
-      } else if (!signatureVariantHandled && el.text && !isEditingThisEl && el.type !== 'table') {
+      } else if (!signatureVariantHandled && el.text && !isEditingThisEl && el.type !== 'table' && el.type !== 'frame') {
         const shouldMaskPrivateSticky =
           workspaceMode === 'workshop' &&
           isStickyHiddenByPrivateBrainstorm(el, privateBrainstormActive, currentUserName);
@@ -10623,10 +10631,17 @@ export function WhiteboardEditor({
           }
           ctx.fill();
           ctx.stroke();
-          if (gel.text || gel.frameName) {
+          if (gel.type === 'frame' && (gel.frameName || gel.text)) {
+            ctx.setLineDash([]);
+            ctx.fillStyle = theme === 'dark' ? '#9ba3b4' : '#535f75';
+            ctx.font = '600 12px "IBM Plex Sans", sans-serif';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'bottom';
+            ctx.fillText((gel.frameName || gel.text || '').split('\n')[0].slice(0, 32), gb.minX + 2, gb.minY - 6);
+          } else if (gel.text || gel.frameName) {
             ctx.setLineDash([]);
             ctx.fillStyle = theme === 'dark' ? '#e8ecf3' : '#14171a';
-            ctx.font = `600 ${Math.max(11, gel.fontSize || 14)}px "Plus Jakarta Sans", sans-serif`;
+            ctx.font = `600 ${Math.max(11, gel.fontSize || 14)}px "IBM Plex Sans", sans-serif`;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             const firstLine = (gel.text || gel.frameName || '').split('\n')[0].slice(0, 32);
@@ -16147,10 +16162,10 @@ export function WhiteboardEditor({
             const isOpen = activeAuditFindingId === finding.id;
             const badgeStyle =
               finding.severity === 'critical'
-                ? 'bg-[#B91C1C] text-white border-white/80'
+                ? 'bg-[var(--velum-danger)] text-white border-white/80'
                 : finding.severity === 'warning'
-                ? 'bg-[#D97706] text-white border-white/80'
-                : 'bg-[#1D4ED8] text-white border-white/80';
+                ? 'bg-[var(--velum-brass)] text-white border-white/80'
+                : 'bg-[var(--velum-accent-brand)] text-white border-white/80';
             return (
               <div
                 key={finding.id}
@@ -20296,16 +20311,16 @@ export function WhiteboardEditor({
           {showSlideOverview && frames.length > 0 && (
             <div
               data-testid="presentation-slide-overview"
-              className="fixed bottom-20 left-1/2 -translate-x-1/2 z-40 w-[min(36rem,calc(100vw-2rem))] rounded-[20px] bg-[#17191d]/95 text-[#f1f5f9] border border-white/12 shadow-[0_12px_32px_rgba(0,0,0,0.28)] p-4 backdrop-blur-md"
+              className="fixed bottom-20 left-1/2 -translate-x-1/2 z-40 w-[min(36rem,calc(100vw-2rem))] rounded-[20px] bg-[var(--velum-surface)]/95 text-[var(--velum-ink)] border border-[var(--velum-border-strong)] shadow-[var(--shadow-l3)] p-4 backdrop-blur-md"
             >
               <div className="flex items-center justify-between mb-2.5">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.07em] text-white/65">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                   Slide Overview ({frames.length})
                 </span>
                 <button
                   type="button"
                   onClick={() => setShowSlideOverview(false)}
-                  className="px-2.5 py-0.5 rounded-full text-[11px] text-white/70 hover:text-white hover:bg-white/10 cursor-pointer"
+                  className="px-2.5 py-0.5 rounded-full text-[11px] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
                 >
                   Close
                 </button>
@@ -20323,11 +20338,11 @@ export function WhiteboardEditor({
                       }}
                       className={`p-2.5 rounded-[12px] border text-left transition-all cursor-pointer ${
                         active
-                          ? 'border-[#ffffff] bg-[#ffffff] text-[#000000]'
-                          : 'border-white/10 bg-white/5 hover:bg-white/10 text-white/85'
+                          ? 'border-[var(--velum-accent-brand)] bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)]'
+                          : 'border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
                       }`}
                     >
-                      <div className={`text-[11px] font-mono ${active ? 'text-black/60' : 'text-white/50'}`}>SLIDE {idx + 1}</div>
+                      <div className={`text-[11px] font-mono tabular-nums ${active ? 'opacity-80' : 'text-[var(--velum-ink-muted)]'}`}>SLIDE {idx + 1}</div>
                       <div className="text-[12px] font-semibold truncate mt-0.5">
                         {frame.frameName || `Frame ${idx + 1}`}
                       </div>
@@ -20341,16 +20356,16 @@ export function WhiteboardEditor({
           {showSpeakerNotes && frames[activeSlideIndex] && (
             <div
               data-testid="presentation-speaker-notes"
-              className="fixed bottom-20 left-1/2 -translate-x-1/2 z-40 w-[min(36rem,calc(100vw-2rem))] rounded-[20px] bg-[#17191d]/95 text-[#ffffff] border border-white/12 shadow-2xl p-4 space-y-2 backdrop-blur-md"
+              className="fixed bottom-20 left-1/2 -translate-x-1/2 z-40 w-[min(36rem,calc(100vw-2rem))] rounded-[20px] bg-[var(--velum-surface)]/95 text-[var(--velum-ink)] border border-[var(--velum-border-strong)] shadow-[var(--shadow-l3)] p-4 space-y-2 backdrop-blur-md"
             >
               <div className="flex items-center justify-between text-[11px]">
-                <span className="font-semibold uppercase tracking-[0.06em] text-white/65">
+                <span className="font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                   Speaker Notes · {frames[activeSlideIndex].frameName || `Slide ${activeSlideIndex + 1}`}
                 </span>
                 <button
                   type="button"
                   onClick={() => setShowSpeakerNotes(false)}
-                  className="px-2.5 py-0.5 rounded-full text-white/70 hover:text-white hover:bg-white/10 cursor-pointer"
+                  className="px-2.5 py-0.5 rounded-full text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
                 >
                   Close
                 </button>
@@ -20365,14 +20380,14 @@ export function WhiteboardEditor({
                   })
                 }
                 placeholder="Type talking points for this slide..."
-                className="w-full p-3 rounded-[12px] bg-white/8 border border-white/15 text-[12.5px] text-white placeholder:text-white/40 focus:outline-none focus:border-[#818CF8] resize-none"
+                className="w-full p-3 rounded-[12px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[12.5px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent-brand)] resize-none"
               />
             </div>
           )}
 
           <div
             data-testid="presentation-control-bar"
-            className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#17191d]/95 text-[#ffffff] shadow-2xl border border-white/12 backdrop-blur-md max-w-[calc(100vw-24px)] overflow-x-auto"
+            className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--velum-ink)] text-[var(--velum-surface)] shadow-[var(--shadow-l3)] border border-[var(--velum-border-strong)] backdrop-blur-md max-w-[calc(100vw-24px)] overflow-x-auto"
           >
             <button
               type="button"
@@ -20396,7 +20411,7 @@ export function WhiteboardEditor({
                   handleAutoWrapBoardAsSlide();
                   setActiveSlideIndex(0);
                 }}
-                className="px-3 py-1 rounded-full bg-[#ffffff] text-[#000000] hover:opacity-90 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer"
+                className="px-3 py-1 rounded-full bg-[var(--velum-surface)] text-[var(--velum-ink)] hover:opacity-90 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer"
               >
                 + Auto-Frame Slide 1
               </button>
@@ -20421,7 +20436,7 @@ export function WhiteboardEditor({
                 setShowSlideOverview((v) => !v);
               }}
               className={`px-3 py-1 rounded-full text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
-                showSlideOverview ? 'bg-[#ffffff] text-[#000000]' : 'bg-white/10 hover:bg-white/20'
+                showSlideOverview ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)]' : 'bg-white/10 hover:bg-white/20'
               }`}
             >
               Overview
@@ -20434,7 +20449,7 @@ export function WhiteboardEditor({
                 setShowSpeakerNotes((v) => !v);
               }}
               className={`px-3 py-1 rounded-full text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
-                showSpeakerNotes ? 'bg-[#ffffff] text-[#000000]' : 'bg-white/10 hover:bg-white/20'
+                showSpeakerNotes ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)]' : 'bg-white/10 hover:bg-white/20'
               }`}
             >
               Notes
@@ -20445,7 +20460,7 @@ export function WhiteboardEditor({
               onClick={() => setSpotlightEnabled((v) => !v)}
               title="Dim everything outside the active slide frame (S)"
               className={`px-3 py-1 rounded-full text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
-                spotlightEnabled ? 'bg-[#ffffff] text-[#000000]' : 'bg-white/10 hover:bg-white/20'
+                spotlightEnabled ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)]' : 'bg-white/10 hover:bg-white/20'
               }`}
             >
               Spotlight
@@ -20467,7 +20482,7 @@ export function WhiteboardEditor({
               onClick={() => setTool(tool === 'laser' ? 'hand' : 'laser')}
               title="Toggle live Laser Pointer (K)"
               className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
-                tool === 'laser' ? 'bg-[#E11D48] text-white' : 'bg-white/10 hover:bg-white/20'
+                tool === 'laser' ? 'bg-[var(--velum-danger)] text-white' : 'bg-white/10 hover:bg-white/20'
               }`}
             >
               Laser
@@ -20498,7 +20513,7 @@ export function WhiteboardEditor({
                 setSpotlightEnabled(false);
                 setIsPresenting(false);
               }}
-              className="px-3.5 py-1 rounded-full bg-[#ffffff] hover:bg-[#e6e6e6] text-[#000000] text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+              className="px-3.5 py-1 rounded-full bg-[var(--velum-surface)] hover:opacity-90 text-[var(--velum-ink)] text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-opacity"
             >
               Exit
             </button>
@@ -20561,9 +20576,9 @@ export function WhiteboardEditor({
           <span className="font-semibold text-[var(--velum-ink)]">
             Diff vs &ldquo;{activeDiffCheckpoint.label}&rdquo;
           </span>
-          <span className="font-mono-tabular text-[#168052] font-semibold">+{activeDiff.added.length} added</span>
-          <span className="font-mono-tabular text-[#c97a16] font-semibold">~{activeDiff.modified.length} changed</span>
-          <span className="font-mono-tabular text-[#d13b3b] font-semibold">-{activeDiff.removed.length} removed</span>
+          <span className="font-mono-tabular text-[var(--velum-pine)] font-semibold">+{activeDiff.added.length} added</span>
+          <span className="font-mono-tabular text-[var(--velum-brass)] font-semibold">~{activeDiff.modified.length} changed</span>
+          <span className="font-mono-tabular text-[var(--velum-danger)] font-semibold">-{activeDiff.removed.length} removed</span>
           <button
             type="button"
             onClick={() => setDiffCheckpointId(null)}

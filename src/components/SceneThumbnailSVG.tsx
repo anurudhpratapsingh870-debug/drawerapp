@@ -58,11 +58,11 @@ export function SceneThumbnailSVG({
     maxY = Math.max(maxY, b.maxY);
   }
 
-  const pad = 46;
+  const pad = 24;
   const vx = Math.floor(minX - pad);
   const vy = Math.floor(minY - pad);
-  const vw = Math.max(360, Math.ceil(maxX - minX + pad * 2));
-  const vh = Math.max(220, Math.ceil(maxY - minY + pad * 2));
+  const vw = Math.max(320, Math.ceil(maxX - minX + pad * 2));
+  const vh = Math.max(190, Math.ceil(maxY - minY + pad * 2));
 
   return (
     <svg
@@ -70,6 +70,8 @@ export function SceneThumbnailSVG({
       className={className}
       data-theme={theme}
       preserveAspectRatio="xMidYMid meet"
+      shapeRendering="geometricPrecision"
+      textRendering="geometricPrecision"
       role="img"
       aria-label="Scene preview thumbnail"
       style={{ backgroundColor: bg }}
@@ -107,8 +109,8 @@ export function SceneThumbnailSVG({
           <stop offset="100%" stopColor="rgba(0, 0, 0, 0)" />
         </radialGradient>
 
-        {/* Tactile Node Elevation Drop Shadow */}
-        {!staticPreview && (
+        {/* Tactile Node Elevation Drop Shadow (disabled inside small vector thumbnails to prevent bitmap raster blur) */}
+        {!staticPreview && vw < 0 && (
           <filter id={`vshadow-${uid}`} x="-12%" y="-12%" width="128%" height="132%">
             <feDropShadow
               dx="0"
@@ -445,8 +447,7 @@ export function SceneThumbnailSVG({
                 rx={8}
                 fill={isDark ? '#141923' : '#ffffff'}
                 stroke={stroke}
-                strokeWidth={Math.max(1.8, el.strokeWidth)}
-                filter={staticPreview ? undefined : `url(#vshadow-${uid})`}
+                strokeWidth={Math.max(2, el.strokeWidth)}
               />
               <path
                 d={`M ${b.minX} ${b.minY + 8} Q ${b.minX} ${b.minY} ${b.minX + 8} ${b.minY} L ${b.maxX - 8} ${b.minY} Q ${b.maxX} ${b.minY} ${b.maxX} ${b.minY + 8} L ${b.maxX} ${b.minY + headerH} L ${b.minX} ${b.minY + headerH} Z`}
@@ -551,72 +552,35 @@ export function SceneThumbnailSVG({
         return (
           <g key={el.id} opacity={opacity} transform={rotTransform}>
             {el.type === 'ellipse' ? (
-              <>
-                <ellipse
-                  cx={b.centerX}
-                  cy={b.centerY}
-                  rx={b.width / 2}
-                  ry={b.height / 2}
-                  fill={adaptedFill}
-                  stroke={stroke}
-                  strokeWidth={sw}
-                  filter={staticPreview ? undefined : `url(#vshadow-${uid})`}
-                />
-                {/* Tactile double-stroke architectural contour */}
-                <ellipse
-                  cx={b.centerX + 1.2}
-                  cy={b.centerY - 1}
-                  rx={Math.max(4, b.width / 2 - 2.5)}
-                  ry={Math.max(4, b.height / 2 - 2.5)}
-                  fill="none"
-                  stroke={stroke}
-                  strokeWidth="0.9"
-                  strokeOpacity="0.28"
-                />
-              </>
+              <ellipse
+                cx={b.centerX}
+                cy={b.centerY}
+                rx={b.width / 2}
+                ry={b.height / 2}
+                fill={adaptedFill}
+                stroke={stroke}
+                strokeWidth={Math.max(sw, 2.2)}
+              />
             ) : el.type === 'diamond' ? (
-              <>
-                <polygon
-                  points={`${b.centerX},${b.minY} ${b.maxX},${b.centerY} ${b.centerX},${b.maxY} ${b.minX},${b.centerY}`}
-                  fill={adaptedFill}
-                  stroke={stroke}
-                  strokeWidth={sw}
-                  strokeLinejoin="round"
-                  filter={staticPreview ? undefined : `url(#vshadow-${uid})`}
-                />
-                <polygon
-                  points={`${b.centerX},${b.minY + 4} ${b.maxX - 4},${b.centerY} ${b.centerX},${b.maxY - 4} ${b.minX + 4},${b.centerY}`}
-                  fill="none"
-                  stroke={stroke}
-                  strokeWidth="0.9"
-                  strokeOpacity="0.28"
-                  strokeLinejoin="round"
-                />
-              </>
+              <polygon
+                points={`${b.centerX},${b.minY} ${b.maxX},${b.centerY} ${b.centerX},${b.maxY} ${b.minX},${b.centerY}`}
+                fill={adaptedFill}
+                stroke={stroke}
+                strokeWidth={Math.max(sw, 2.2)}
+                strokeLinejoin="round"
+              />
             ) : (
               <>
-                <rect
-                  x={b.minX}
-                  y={b.minY}
-                  width={b.width}
-                  height={b.height}
-                  rx={el.type === 'sticky' ? 6 : el.roundness ? 12 : 2}
-                  fill={adaptedFill}
-                  stroke={stroke}
-                  strokeWidth={sw}
-                  filter={staticPreview ? undefined : `url(#vshadow-${uid})`}
-                />
-                <rect
-                  x={b.minX + 2.5}
-                  y={b.minY + 2.5}
-                  width={Math.max(4, b.width - 5)}
-                  height={Math.max(4, b.height - 5)}
-                  rx={el.type === 'sticky' ? 4 : el.roundness ? 10 : 1}
-                  fill="none"
-                  stroke={stroke}
-                  strokeWidth="0.85"
-                  strokeOpacity="0.24"
-                />
+              <rect
+                x={b.minX}
+                y={b.minY}
+                width={b.width}
+                height={b.height}
+                rx={el.type === 'sticky' ? 6 : el.roundness ? 12 : 2}
+                fill={adaptedFill}
+                stroke={stroke}
+                strokeWidth={Math.max(sw, 2.2)}
+              />
               </>
             )}
 
@@ -629,19 +593,11 @@ export function SceneThumbnailSVG({
                 fill={isDark ? '#f8fafc' : '#0b0f19'}
                 fontSize={el.fontFamily === 5 || el.fontFamily === 6 ? scaledFont * 1.18 : scaledFont}
                 fontFamily={
-                  el.fontFamily === 4
-                    ? "'Playfair Display', Georgia, serif"
-                    : el.fontFamily === 5
-                    ? "'Caveat', cursive"
-                    : el.fontFamily === 6
-                    ? "'Dancing Script', cursive"
-                    : el.fontFamily === 3
-                    ? "'IBM Plex Mono', monospace"
-                    : el.type === 'sticky'
-                    ? "'Caveat', 'Plus Jakarta Sans', cursive"
-                    : "'Plus Jakarta Sans', sans-serif"
+                  el.fontFamily === 3
+                    ? "'JetBrains Mono', monospace"
+                    : "'IBM Plex Sans', sans-serif"
                 }
-                fontWeight="700"
+                fontWeight="600"
               >
                 {lines.map((line, i) => (
                   <tspan key={i} x={b.centerX} dy={i === 0 ? 0 : scaledFont * 1.25}>

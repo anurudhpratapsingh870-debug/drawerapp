@@ -19,6 +19,7 @@ import {
   traceServiceDependencies,
 } from '../../utils/atlasEngine';
 import { IconPlus } from '../icons/VelumIcons';
+import { Select } from '../ui';
 
 interface AtlasTopologyCanvasProps {
   state: AtlasState;
@@ -173,36 +174,59 @@ export function AtlasTopologyCanvas({
     [effectiveRects]
   );
 
+  const hasManualZoomRef = useRef(false);
+  const lastAutoFitRef = useRef<{ layoutW: number; stageW: number } | null>(null);
+
   const handleFitView = useCallback(() => {
+    hasManualZoomRef.current = false;
     const stageEl = stageRef.current;
     if (!stageEl) {
       setZoom(1);
       setPan({ x: 0, y: 0 });
       return;
     }
-    const availW = Math.max(320, stageEl.clientWidth - 32);
+    const stageW = stageEl.clientWidth;
+    const availW = Math.max(240, stageW - 32);
     const availH = Math.max(240, stageEl.clientHeight - 32);
     const fitScale = Math.min(1, availW / Math.max(1, layout.width), availH / Math.max(1, layout.height));
-    setZoom(Number(Math.max(0.45, fitScale).toFixed(2)));
+    setZoom(Number(Math.max(0.25, Math.floor(fitScale * 100) / 100).toFixed(2)));
     setPan({ x: 0, y: 0 });
+    lastAutoFitRef.current = { layoutW: layout.width, stageW };
   }, [layout.height, layout.width]);
 
-  // Auto-fit wide topologies on initial mount / board switch so cards never clip behind sidecar at 1280px
-  const lastAutoFittedWidthRef = useRef<number>(0);
+  // Auto-fit wide topologies on mount, board switch, and stage resize (e.g. 1440px -> 390px)
+  // so cards & action buttons stay within the viewport cleanly when not manually zoomed.
   useEffect(() => {
     const stageEl = stageRef.current;
     if (!stageEl) return;
-    if (lastAutoFittedWidthRef.current === layout.width) return;
-    lastAutoFittedWidthRef.current = layout.width;
-    const availW = Math.max(320, stageEl.clientWidth - 32);
-    if (layout.width > availW) {
-      const fitScale = Math.min(1, availW / Math.max(1, layout.width));
-      setZoom(Number(Math.max(0.5, fitScale).toFixed(2)));
-      setPan({ x: 0, y: 0 });
-    } else if (zoom < 1 && pan.x === 0 && pan.y === 0) {
-      setZoom(1);
-    }
-  }, [layout.width, pan.x, pan.y, zoom]);
+
+    const runAutoFit = () => {
+      if (hasManualZoomRef.current) return;
+      const stageW = stageEl.clientWidth;
+      if (stageW <= 0) return;
+      const prev = lastAutoFitRef.current;
+      if (prev && prev.layoutW === layout.width && prev.stageW === stageW) return;
+      const availW = Math.max(240, stageW - 32);
+      if (stageW <= 640 || layout.width > availW) {
+        const fitScale = Math.min(1, availW / Math.max(1, layout.width));
+        setZoom(Number(Math.max(0.25, Math.floor(fitScale * 100) / 100).toFixed(2)));
+        setPan({ x: 0, y: 0 });
+      } else {
+        setZoom(1);
+        setPan({ x: 0, y: 0 });
+      }
+      lastAutoFitRef.current = { layoutW: layout.width, stageW };
+    };
+
+    runAutoFit();
+
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => {
+      runAutoFit();
+    });
+    ro.observe(stageEl);
+    return () => ro.disconnect();
+  }, [layout.width]);
 
   // Shift+1 keyboard shortcut for Fit View & Escape to close context menu
   useEffect(() => {
@@ -351,8 +375,9 @@ export function AtlasTopologyCanvas({
   const handleStageWheel = (e: React.WheelEvent) => {
     if (e.ctrlKey || e.metaKey) {
       e.preventDefault();
+      hasManualZoomRef.current = true;
       const delta = e.deltaY > 0 ? -0.08 : 0.08;
-      setZoom((z) => Number(Math.max(0.45, Math.min(1.85, z + delta)).toFixed(2)));
+      setZoom((z) => Number(Math.max(0.25, Math.min(1.85, z + delta)).toFixed(2)));
     } else if (Math.abs(e.deltaX) > 2 || Math.abs(e.deltaY) > 2) {
       setPan((prev) => ({
         x: Math.round(prev.x - e.deltaX * 0.65),
@@ -435,7 +460,7 @@ export function AtlasTopologyCanvas({
                 data-testid={`atlas-cloud-filter-${key}`}
                 data-active={cloudFilter === key ? 'true' : 'false'}
                 onClick={() => onUpdateAtlasState({ cloudFilter: key })}
-                className="calque-segment-btn font-mono !text-[11px]"
+                className="calque-segment-btn !text-[11.5px] font-medium tabular-nums"
               >
                 {label}
               </button>
@@ -450,10 +475,10 @@ export function AtlasTopologyCanvas({
               const target = traceId ? null : selectedNodeId || state.rootId;
               onUpdateAtlasState({ traceServiceId: target, blastSourceId: null });
             }}
-            className={`h-7 px-3 rounded-[6px] border font-mono text-[11px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
+            className={`h-7 px-3 rounded-[7px] text-[12px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
               traceId
-                ? 'bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] border-transparent'
-                : 'border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] hover:border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-hover)]'
+                ? 'bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)]'
+                : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
             }`}
           >
             {traceId
@@ -477,10 +502,10 @@ export function AtlasTopologyCanvas({
                 onUpdateAtlasState({ blastSourceId: candidate, traceServiceId: null });
               }
             }}
-            className={`h-7 px-2.5 rounded-[6px] border font-mono text-[11px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
+            className={`h-7 px-2.5 rounded-[7px] text-[12px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
               blastSourceId
-                ? 'bg-[#dc2626] text-[#ffffff] border-[#dc2626]'
-                : 'border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] hover:border-[#dc2626]'
+                ? 'bg-[#dc2626] text-[#ffffff]'
+                : 'text-[var(--velum-ink-secondary)] hover:text-[#dc2626] hover:bg-red-500/8'
             }`}
           >
             {blastSourceId
@@ -493,23 +518,24 @@ export function AtlasTopologyCanvas({
             data-testid="atlas-packet-story-bar"
             className="inline-flex items-center gap-1 p-0.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)]"
           >
-            <select
-              aria-label="Packet Flow Story"
-              data-testid="atlas-packet-story-select"
+            <Select
+              ariaLabel="Packet Flow Story"
+              testId="atlas-packet-story-select"
+              compact
+              className="w-[162px]"
               value={state.activeStoryId || ''}
-              onChange={(e) => {
+              onChange={(val) => {
                 setStoryStepIdx(0);
-                onUpdateAtlasState({ activeStoryId: e.target.value || null });
+                onUpdateAtlasState({ activeStoryId: val || null });
               }}
-              className="h-6 pl-2 pr-4 bg-transparent text-[var(--velum-ink)] font-mono text-[11px] font-medium max-w-[175px] focus:outline-none"
-            >
-              <option value="">Packet Flows ({packetStories.length})</option>
-              {packetStories.map((st) => (
-                <option key={st.id} value={st.id}>
-                  ▶ {st.name}
-                </option>
-              ))}
-            </select>
+              options={[
+                { value: '', label: `Packet Flows (${packetStories.length})` },
+                ...packetStories.map((st) => ({
+                  value: st.id,
+                  label: `▶ ${st.name}`,
+                })),
+              ]}
+            />
             {activeStory && (
               <>
                 <button
@@ -558,22 +584,12 @@ export function AtlasTopologyCanvas({
         </div>
 
         <div className="flex items-center gap-1.5">
-          {!hasServiceCatalogData && (
-            <button
-              type="button"
-              data-testid="atlas-load-topology-starter"
-              onClick={onLoadTopologyTemplate}
-              className="calque-btn-secondary !h-7 font-mono !text-[11px]"
-            >
-              Load SRE Starter Catalog
-            </button>
-          )}
           {hasAnyVpcOffsets && (
             <button
               type="button"
               data-testid="atlas-reset-vpc-btn"
               onClick={() => onUpdateAtlasState({ vpcOffsets: {} })}
-              className="calque-btn-secondary !h-7 font-mono !text-[11px]"
+              className="calque-btn-secondary !h-7 !text-[11.5px]"
             >
               Reset VPC Layout
             </button>
@@ -822,7 +838,12 @@ export function AtlasTopologyCanvas({
           style={{
             width: layout.width,
             height: layout.height,
-            transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+            transform:
+              Math.abs(zoom - 1) < 0.001
+                ? pan.x === 0 && pan.y === 0
+                  ? undefined
+                  : `translate(${Math.round(pan.x)}px, ${Math.round(pan.y)}px)`
+                : `translate(${Math.round(pan.x)}px, ${Math.round(pan.y)}px) scale(${zoom})`,
             transformOrigin: 'top left',
             backgroundImage: 'radial-gradient(rgba(115,115,115,0.22) 1px, transparent 1px)',
             backgroundSize: '24px 24px',
@@ -1059,7 +1080,7 @@ export function AtlasTopologyCanvas({
                   onSelectNode(node.id);
                   setContextMenu({ nodeId: node.id, x: e.clientX, y: e.clientY });
                 }}
-                className={`absolute z-20 rounded-[10px] px-3 py-2 flex flex-col justify-between transition-all cursor-pointer ${
+                className={`group/node absolute z-20 rounded-[12px] px-3 py-2 flex flex-col justify-between transition-[box-shadow,opacity,transform] duration-150 cursor-pointer shadow-[0_1px_2px_rgba(16,24,40,0.04),0_4px_12px_-4px_rgba(16,24,40,0.08)] hover:shadow-[0_6px_20px_-6px_rgba(16,24,40,0.14)] ${
                   darkCardBg ? 'text-[#ffffff]' : 'text-[#000000]'
                 } ${healthBorderClass} ${
                   isSelected ? 'ring-2 ring-[var(--velum-selection-halo)] z-[25]' : ''
@@ -1188,9 +1209,11 @@ export function AtlasTopologyCanvas({
                         });
                         onSelectNode(node.id);
                       }}
-                      className="px-2 py-0.5 rounded-full border border-dashed border-[#000000]/35 bg-[#ffffff]/80 text-[#000000] hover:bg-[#ffffff] font-mono text-[11px] font-medium cursor-pointer"
+                      className={`px-2 py-0.5 rounded-full border border-dashed border-black/25 bg-white/85 text-slate-800 hover:bg-white text-[11px] font-medium cursor-pointer transition-opacity duration-150 ${
+                        isSelected ? 'opacity-100' : 'opacity-0 group-hover/node:opacity-100 group-focus-within/node:opacity-100'
+                      }`}
                     >
-                      + Attach SLA
+                      + SLA
                     </button>
                   )}
 
@@ -1206,10 +1229,12 @@ export function AtlasTopologyCanvas({
                           blastSourceId: null,
                         });
                       }}
-                      className={`h-5 px-1.5 rounded font-mono text-[11px] font-semibold cursor-pointer ${
+                      className={`h-5 px-2 rounded-[5px] text-[11px] font-medium cursor-pointer transition-opacity duration-150 ${
                         traceId === node.id
-                          ? 'bg-[#2563eb] text-[#ffffff]'
-                          : 'bg-[#ffffff]/85 text-[#000000] hover:bg-[#ffffff] border border-[#000000]/20'
+                          ? 'bg-[#2563eb] text-white opacity-100'
+                          : `bg-white/90 text-slate-800 hover:bg-white border border-black/12 ${
+                              isSelected ? 'opacity-100' : 'opacity-0 group-hover/node:opacity-100 group-focus-within/node:opacity-100'
+                            }`
                       }`}
                     >
                       Trace
@@ -1232,7 +1257,10 @@ export function AtlasTopologyCanvas({
             type="button"
             data-testid="atlas-topo-zoom-out"
             aria-label="Zoom out topology"
-            onClick={() => setZoom((z) => Number(Math.max(0.45, z - 0.15).toFixed(2)))}
+            onClick={() => {
+              hasManualZoomRef.current = true;
+              setZoom((z) => Number(Math.max(0.25, z - 0.15).toFixed(2)));
+            }}
             className="w-7 h-7 rounded-[6px] hover:bg-[var(--velum-surface-hover)] font-bold cursor-pointer"
           >
             −
@@ -1241,6 +1269,7 @@ export function AtlasTopologyCanvas({
             type="button"
             data-testid="atlas-topo-zoom-label"
             onClick={() => {
+              hasManualZoomRef.current = true;
               setZoom(1);
               setPan({ x: 0, y: 0 });
             }}
@@ -1253,7 +1282,10 @@ export function AtlasTopologyCanvas({
             type="button"
             data-testid="atlas-topo-zoom-in"
             aria-label="Zoom in topology"
-            onClick={() => setZoom((z) => Number(Math.min(1.85, z + 0.15).toFixed(2)))}
+            onClick={() => {
+              hasManualZoomRef.current = true;
+              setZoom((z) => Number(Math.min(1.85, z + 0.15).toFixed(2)));
+            }}
             className="w-7 h-7 rounded-[6px] hover:bg-[var(--velum-surface-hover)] font-bold cursor-pointer"
           >
             +

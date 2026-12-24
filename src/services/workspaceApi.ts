@@ -49,7 +49,9 @@ export interface UploadedBlobMeta {
 
 export async function fetchWorkspaceFromServer(options?: {
   force?: boolean;
+  throwOnServerError?: boolean;
 }): Promise<ServerWorkspaceStateResponse | null> {
+  const throwOnServerError = options?.throwOnServerError ?? false;
   return apiSwrCache.fetch(
     'workspace:state',
     async () => {
@@ -59,9 +61,22 @@ export async function fetchWorkspaceFromServer(options?: {
           headers: { Accept: 'application/json' },
           cache: 'no-store',
         });
-        if (!res.ok) return null;
+        if (!res.ok) {
+          if (throwOnServerError && res.status >= 500) {
+            const errBody = (await res.json().catch(() => ({}))) as { error?: string };
+            throw new Error(
+              errBody.error || `Server error loading workspace (HTTP ${res.status}).`
+            );
+          }
+          return null;
+        }
         return (await res.json()) as ServerWorkspaceStateResponse;
-      } catch {
+      } catch (err: unknown) {
+        if (throwOnServerError) {
+          throw err instanceof Error
+            ? err
+            : new Error('Network error loading workspace from server.');
+        }
         return null;
       }
     },

@@ -89,15 +89,15 @@ export function StudioInspectorDrawer({
               widthClass="w-48"
               ariaLabel="Inspector actions"
               trigger={
-                <button
-                  type="button"
-                  aria-label="More actions"
-                  aria-expanded={menuOpen}
-                  onClick={() => setMenuOpen((v) => !v)}
-                  className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
-                >
-                  <IconMoreHorizontal size={15} />
-                </button>
+                  <button
+                    type="button"
+                    aria-label="More actions"
+                    aria-expanded={menuOpen}
+                    onClick={() => setMenuOpen((v) => !v)}
+                    className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)]"
+                  >
+                    <IconMoreHorizontal size={15} />
+                  </button>
               }
             >
               <div className="space-y-0.5 text-[12px]">
@@ -127,7 +127,7 @@ export function StudioInspectorDrawer({
             type="button"
             onClick={onClose}
             aria-label="Close inspector"
-            className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
+            className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)]"
           >
             <IconClose size={14} />
           </button>

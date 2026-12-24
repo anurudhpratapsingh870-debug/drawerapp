@@ -27,6 +27,12 @@ import {
   IconTidyGrid,
   IconMoreHorizontal,
 } from './icons/VelumIcons';
+import {
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerTitle,
+} from './ui';
 import { playTactileSound } from '../utils/tactileSound';
 
 export interface MobileToolDescriptor {
@@ -281,25 +287,33 @@ export function MobileStudioChrome({
       )}
 
       {/* SMOOTH MOBILE BOTTOM SHEET (Tools Sheet OR Actions Sheet) */}
-      {activeSheet && (
-        <div
-          className="oc-command-overlay sm:hidden fixed inset-0 z-50 bg-black/40 flex items-end"
-          onClick={() => setActiveSheet(null)}
-        >
-          <div
-            role="dialog"
+      <Drawer
+        open={Boolean(activeSheet)}
+        onOpenChange={(open) => {
+          if (!open) setActiveSheet(null);
+        }}
+      >
+        {activeSheet && (
+          <DrawerContent
+            side="bottom"
+            hideCloseButton
             aria-label={activeSheet === 'tools' ? 'More Drawing Tools' : 'Board Actions and Looks'}
             data-testid={activeSheet === 'tools' ? 'mobile-tools-sheet' : 'mobile-actions-sheet'}
             onClick={(e) => e.stopPropagation()}
             onPointerDown={(e) => e.stopPropagation()}
-            className="oc-floating-paper w-full max-h-[78dvh] overflow-y-auto velum-thin-scroll rounded-t-[24px] shadow-[0_12px_32px_rgba(0,0,0,0.18)] p-4 pb-6 space-y-4 text-[var(--velum-ink)]"
+            className="sm:hidden max-h-[78dvh] overflow-y-auto velum-thin-scroll rounded-t-[24px] p-4 pb-6 space-y-4 text-[var(--velum-ink)]"
           >
             <div className="w-10 h-1.5 rounded-full bg-[var(--velum-border-strong)] mx-auto" />
 
             <div className="flex items-center justify-between">
-              <h3 className="font-display text-sm font-bold">
+              <DrawerTitle className="font-display text-sm font-bold">
                 {activeSheet === 'tools' ? 'More Tools & Insert' : 'Board Controls & Looks'}
-              </h3>
+              </DrawerTitle>
+              <DrawerDescription className="sr-only">
+                {activeSheet === 'tools'
+                  ? 'Select additional drawing tools and AI actions'
+                  : 'Manage board looks, pages, and studio controls'}
+              </DrawerDescription>
               <button
                 type="button"
                 aria-label="Close Sheet"
@@ -508,7 +522,7 @@ export function MobileStudioChrome({
                     className="min-h-[48px] rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 flex flex-col items-center justify-center gap-1 cursor-pointer"
                   >
                     <IconMaximize className="w-4 h-4" />
-                    <span>Fit ({zoomPct}%)</span>
+                    <span className="tabular-nums">Fit ({zoomPct}%)</span>
                   </button>
                   <button
                     type="button"
@@ -592,9 +606,9 @@ export function MobileStudioChrome({
                 </div>
               </div>
             )}
-          </div>
-        </div>
-      )}
+          </DrawerContent>
+        )}
+      </Drawer>
     </>
   );
 }

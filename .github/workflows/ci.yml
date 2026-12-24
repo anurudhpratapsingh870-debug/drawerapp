@@ -1,0 +1,85 @@
+name: Calque CI
+
+on:
+  push:
+    branches: [main, 'feat/**']
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: calque-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Lint, Test, Security & Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: calque
+          POSTGRES_PASSWORD: calque_ci_password
+          POSTGRES_DB: calque_test
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: TypeScript typecheck
+        run: npm run lint
+
+      - name: Validate PostgreSQL multi-tenant schema & RLS
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: calque
+          PGPASSWORD: calque_ci_password
+          PGDATABASE: calque_test
+        run: |
+          psql -v ON_ERROR_STOP=1 -f db/schema/001_initial.sql
+          psql -v ON_ERROR_STOP=1 -c "SELECT count(*) AS rls_tables FROM pg_tables WHERE schemaname='public' AND rowsecurity=true;"
+
+      - name: Run frontend, regression & server security tests
+        run: |
+          npx tsx --test src/utils/*.test.ts
+          npx tsx --test server/security/productionSecurity.test.ts
+
+      - name: Build production client & server
+        run: npm run build
+
+      - name: Enforce bundle size budget (<= 3 MiB per asset)
+        run: |
+          node -e "
+            const fs = require('fs');
+            const path = require('path');
+            const dir = path.join('dist', 'assets');
+            const max = 3 * 1024 * 1024;
+            const bad = fs.readdirSync(dir).filter(f => fs.statSync(path.join(dir, f)).size > max);
+            if (bad.length) { console.error('Oversized assets:', bad); process.exit(1); }
+            console.log('Bundle budget OK');
+          "
+
+      - name: Audit production dependencies (high/critical)
+        continue-on-error: true
+        run: npm audit --omit=dev --audit-level=high

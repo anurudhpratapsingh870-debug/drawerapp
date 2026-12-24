@@ -1,6 +1,132 @@
-# Calque Schema Studio — Eraser.io Design System (`DESIGN.md`)
+# Calque (`velumpro`) Design System (`DESIGN.md`)
 
-> Scoped exclusively under `.schema-eraser-studio` (Light) and `.dark .schema-eraser-studio` (Dark) so every other studio (`Trace`, `Huddle`, `Plan`, `Frame`, `Flow`, `Atlas`, `Deck`) and marketing page remains untouched.
+> Unified Design System for the entire Calque SaaS product (App Shell, Workspace Pages, Core UI Kit, Marketing/Public Routes, and all 8 Studios).
+> **Precedence**: `DESIGN.md` and `AGENTS.md` are the authoritative source of tokens, elevation, spacing, typography, motion, and component contracts.
+
+---
+
+## Part I — App-Wide Calque Design System
+
+### 1. Visual Principles & Baseline `impeccable detect` Findings
+- **Studio Monochrome & Warm Matte Depth**: Warm stone/alabaster in Light mode (`#f3f3ef` canvas / `#fdfdfc` panel) and calm velvet slate in Dark mode (`#111215` canvas / `#1b1c21` panel) — never stark `#ffffff`/`#000000` glare in product workspace chrome.
+- **Single Clear Accent**: Precision Cobalt-Indigo (`--velum-accent-brand`: `#3b4be0` Light / `#8090ff` Dark) reserved for primary CTAs, active nav/selection states, focus rings, and links.
+- **Baseline Audit (`npx impeccable detect src/`)**:
+  - Baseline scan flagged **7 primary findings** (`border-accent-on-rounded` via `border-b-2` on rounded cards/tabs in `App.tsx:3717`, `ShortcutsModal.tsx:175`, `WorkspaceDashboard.tsx:3576`; `overused-font` references in `App.tsx:1761`, `eraserConvertersEngine.ts:246`, `excalidrawEngine.ts:1191`, `frameEngine.ts:3562`) and **3 advisory notes** in `src/index.css` (`bounce-easing` at lines 2730 & 3200; `codex-grid-background` at line 818).
+  - **System Rules Informed by Baseline**:
+    1. Never combine `border-b-2` (or thick accent borders) with rounded cards/containers (`border-accent-on-rounded`); use `1px` hairline borders (`var(--velum-border)`), `StudioSegmentedControl` pill tabs, or clean underline bars on unrounded headers.
+    2. Use exponential `ease-out` deceleration (`cubic-bezier(0.23, 1, 0.32, 1)`) everywhere — ban bounce/elastic cubic-beziers (`cubic-bezier(0.22, 1.32, 0.36, 1)`) and bounce keyframes in new or refactored UI motion.
+    3. Restrict grid-line backgrounds strictly to interactive canvas/diagram stages — never use decorative grid gradients behind workspace chrome or landing sections.
+    4. Route typography exclusively through `--sans`, `--font-display`, and `--mono` CSS tokens rather than hardcoding `font-family: Inter` / inline Google Font strings in UI components.
+
+---
+
+### 2. Semantic Color Tokens (Light & Dark)
+All `.tsx` and `.css` UI chrome must consume semantic CSS custom properties defined in `src/index.css` (never raw hex values in JSX):
+
+| Role | CSS Token | Light Value | Dark Value | Usage |
+|---|---|---|---|---|
+| App Canvas / Page | `--velum-bg` | `#f3f3ef` | `#111215` | Outer workspace shell & page background (`L0`) |
+| Board / Stage Backdrop | `--velum-canvas-bg` | `#f9f9f6` | `#16171b` | Default studio canvas & preview well |
+| Primary Surface / Panel | `--velum-surface` | `#fdfdfc` | `#1b1c21` | Sidebar, cards (`L1`), table surfaces, drawers |
+| Muted / Subtle Surface | `--velum-surface-muted` | `#ecebe5` | `#24262d` | Secondary pills, table headers, input wells |
+| Interactive Hover | `--velum-surface-hover` | `#e4e3dc` | `#2d3038` | Row/item hover & pressed states |
+| Elevated Floating Surface | `--velum-surface-elevated` | `rgba(253,253,252,0.90)` | `rgba(27,28,33,0.90)` | Top bars, floating popovers (`L2`) |
+| Subtle Hairline Border | `--velum-border` | `rgba(20,24,31,0.068)` | `rgba(255,255,255,0.075)` | `1px` dividers, card borders, sidebar edge |
+| Control / Input Border | `--velum-border-strong` | `rgba(20,24,31,0.115)` | `rgba(255,255,255,0.14)` | Input, select, and button borders (`>= 3:1` contrast) |
+| Primary Ink | `--velum-ink` | `#181a1f` | `#eceef2` | Headings, primary body copy, active icons |
+| Secondary Ink | `--velum-ink-secondary` | `#434853` | `#c5c9d3` | Subheadings, descriptions, table secondary text |
+| Muted Ink | `--velum-ink-muted` | `#525866` | `#8e94a4` | Metadata, timestamps, placeholders, subtle icons |
+| Single Brand Accent | `--velum-accent-brand` | `#3b4be0` | `#8090ff` | Primary CTA, active selection, focus outline, links |
+| Brand Accent Hover | `--velum-accent-brand-hover` | `#2f3ec7` | `#99a6ff` | Hover state of primary CTA |
+| Brand Accent Soft | `--velum-accent-brand-soft` | `rgba(59,75,224,0.09)` | `rgba(128,144,255,0.14)` | Active nav pill, selection tint, soft highlight |
+| On Brand Accent | `--velum-on-accent-brand` | `#ffffff` | `#111215` | Text & icons inside primary accent buttons |
+| Focus Ring | `--velum-accent-ring` | `rgba(59,75,224,0.24)` | `rgba(128,144,255,0.30)` | `2px` `focus-visible` indicator |
+| Success | `--velum-pine` / `--velum-success` | `#15803d` | `#22c55e` | Synced badges, passing verification (always + icon/text) |
+| Warning | `--velum-brass` / `--velum-warning` | `#b45309` | `#fbbf24` | Pending/offline warnings (always + icon/text) |
+| Danger | `--velum-danger` | `#b91c1c` | `#f87171` | Destructive actions, errors (`role="alert"`) |
+| Modal Scrim | `--overlay-scrim` | `rgba(0,0,0,0.60)` | `rgba(0,0,0,0.60)` | Backdrop behind `L3` dialogs & command palette |
+| Slim Dark Icon Rail | `--velum-rail-bg` | `#14161c` | `#0c0d11` | ClickUp-clarity workspace navigation anchor rail (`56px` desktop) |
+| Studio Identity Palette | `--studio-{trace,huddle,schema,plan,frame,flow,atlas,deck}` | Amber/Rose/Cobalt/Emerald/Violet/Cyan/Orange/Pink | High-contrast dark equivalents | Semantic colored icon badges, filter pills, and tab icons (`src/utils/studioIdentity.tsx`) |
+
+---
+
+### 3. Spacing Rhythm, Radii & Breakpoints
+- **Strict 4px / 8px Rhythm**:
+  - Scale tokens: `--space-xxs: 4px`, `--space-xs: 8px`, `--space-sm: 12px`, `--space-md: 16px`, `--space-lg: 24px`, `--space-xl: 32px`, `--space-xxl: 48px`.
+  - Page container padding: `24px` desktop (`px-6 py-6`), `16px` mobile (`px-4 py-4`).
+  - Section gaps: `24px` (`space-y-6`) or `32px` (`space-y-8`); card internal padding: `16px` (`p-4`) compact or `20–24px` (`p-5`/`p-6`) standard.
+  - Table / list row height: `36px–44px` compact/standard (`44px` minimum touch height on `< 640px`).
+- **Control Heights**:
+  - `xs`: `28px` (`h-7`) · `sm`: `32px` (`h-8`) · `md` (default): `36px` (`h-9`) · `lg`: `40px` (`h-10`) · mobile touch minimum: `44px` (`min-h-[44px]` on `< 640px`).
+- **Border Radius Scale**:
+  - `3px` (`--radius-xs`): keycaps, micro-tags
+  - `6px` (`--radius-sm`): checkboxes, compact badges, table chips
+  - `8px` (`--radius-md`): buttons, inputs, selects, dropdown items
+  - `12px` (`--radius-lg`): cards, dropdown panels, popovers, drawers, dialogs
+  - `9999px` (`--radius-pill`): segmented pills, status pills, avatars, pill buttons
+- **Responsive Breakpoints**:
+  - `< 640px` Mobile (design validation target: **`390×844`**)
+  - `640px–1023px` Tablet / Compact sidebar drawer
+  - `>= 1024px` Desktop collapsible sidebar (`240px` expanded / `56px` collapsed; design validation target: **`1440×900`**)
+
+---
+
+### 4. Elevation Hierarchy (Max 3 Levels: `L0–L3`)
+Structure comes from spacing and `1px` hairline borders first — **never stack nested cards inside cards inside cards**.
+- **`L0` Flat (`--shadow-l0`: `none`)**: Page background (`--velum-bg`), inline list rows, divider-separated sections.
+- **`L1` Hairline Card (`--shadow-l1`)**: `1px solid var(--velum-border)` + `0 1px 2px rgba(...)` — project/file cards, table containers, settings panels.
+- **`L2` Floating Layer (`--shadow-l2`)**: Popovers, `DropdownMenu`, `Tooltip`, floating studio toolbars, slide-over `Drawer`s.
+- **`L3` Modal / Command Palette (`--shadow-l3`)**: `Dialog` modals and `Cmd+K` `CommandPalette` above `--overlay-scrim`.
+- **Z-Index Layers**: Sticky header `10–40` · Dropdown/Popover `50` · Drawer/Overlay `60` · Modal/Command Palette `70` · Toast `80` · Tooltip `90`.
+
+---
+
+### 5. Typography Scale & Numeric Rules
+- **Font Families**:
+  - UI, Headings & Prose (`--sans` & `--font-display`): `"IBM Plex Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif` — **single crisp grotesque** across all workspace UI chrome (never quirky display fonts on dense SaaS headings).
+  - Mono (`--mono`): `"JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace` — **reserved strictly for code, SQL, DSL, API routes, and keyboard keycaps (`⌘K`)**, never ordinary counts, dates, or labels.
+- **Iconography & Restraint (Locked User Preference)**:
+  - **Keep the crisp pixel-snapped solid HD colored icon badges (`src/components/icons/HdUiIcons.tsx`: `HdNavBadge`, `HdStudioBadge`, `HdFolderGlyph`, `HdProjectBadge`, `HdWorkflowIcon`, `HdIntegrationBadge`, `HdStyleBadge`)** across the sidebar nav, studio tabs, folder chips, file table rows, AI workflows, and command palette — **do NOT revert these to monochrome thin Lucide outlines**.
+  - **Never** repeat generic `Sparkles` icons or place giant pastel icon boxes next to page titles.
+  - Pair the vibrant solid HD icons with calm neutral surfaces (`#f6f7f9` canvas, `#f2f4f7` soft tinted thumbnail wells, single-row toolbars, and crisp `1px` hairlines) so the workspace reads sharply like ClickUp HD × Figma × Claude.
+- **Type Scale**:
+  - `11px` / `16px` (`--text-label`, `500–600`, uppercase tracking `+0.06em`): section micro-labels & keycaps
+  - `12px` / `16px` (`400–500`): captions, table metadata, secondary badges
+  - `13px` / `20px` (`--text-ui`, `400–500`): UI default (buttons, table cells, nav items, form inputs)
+  - `14px` / `20px` (`400`): reading prose, descriptions, empty/error explanations
+  - `16px` / `24px` (`600`): section headings, card titles
+  - `20–22px` / `28px` (`600`, `-0.02em`): workspace page title
+  - `28–44px` (`700`, `-0.03em`): marketing display headlines
+- **Numeric Precision**: Apply `tabular-nums` on **every** numeric count, table column, timestamp, file size, percentage, price, and zoom readout.
+
+---
+
+### 6. Motion & Micro-Interaction Contract
+- **Easing**: Exponential `ease-out` (`cubic-bezier(0.23, 1, 0.32, 1)`) for enters, popovers, drawers, and active transitions.
+- **Durations**: `100ms` hover/press (`active:scale-[0.985]`) · `150ms` dropdowns/tooltips/tabs · `200ms–250ms` drawers/dialogs. **Never exceed `300ms`** on interactive UI controls.
+- **Reduced Motion**: Strictly honor `@media (prefers-reduced-motion: reduce)` (`animation-duration: 0.01ms !important`, zero transform jumps).
+
+---
+
+### 7. Standard Core UI Kit Component Rules (`src/components/ui/`)
+1. **`Button`**: Variants `primary | secondary | ghost | subtle | danger`; sizes `xs (28px) | sm (32px) | md (36px) | lg (40px) | icon`. Supports `loading` (`aria-busy="true"` + spinner + disabled). **Max 1 `primary` CTA per view/header**.
+2. **`Field` + `Input` / `Textarea`**: Every input wraps inside `Field` with explicit `<label htmlFor>`, optional `hint`, and inline `error` wired via `aria-describedby` and `aria-invalid="true"`. Height `36px` (`44px` touch target on mobile).
+3. **`Select` (`VelumSelect`)**: Keyboard-accessible (`ArrowUp`/`ArrowDown`/`Home`/`End`/`Enter`/`Escape`), `aria-label={triggerAriaLabel}`, `visibleValueLabel`, semantic tokens only.
+4. **`Table`**: `overflow-x-auto` wrapper, sticky/muted header (`36px`), `40–44px` rows, `tabular-nums` right-aligned numeric cells, row hover/focus-within action buttons + `...` menu.
+5. **`Dialog` & `Drawer`**: Radix-backed focus trap, `Escape` close, backdrop click close, focus restoration to trigger. `Drawer` slides from right (`360–420px` desktop, full width on `390px` mobile) for inspectors/details.
+6. **`DropdownMenu` & `Popover` & `Tooltip`**: Radix-backed collision-aware positioning (`L2`), `ArrowUp`/`ArrowDown`/`Escape` navigation, `150ms` tooltip delay.
+7. **`EmptyState` & `ErrorState` & `Skeleton`**:
+   - `Skeleton`: matches exact card grid / table row / detail header geometry.
+   - `EmptyState`: optional hairline icon, concise title + plain explanation, **1-click primary CTA**.
+   - `ErrorState`: `role="alert"`, specific failure message, working **Retry** button.
+8. **`CalqueToast`**: Non-blocking status stack (`role="status"` / `aria-live="polite"`) for optimistic/pending completion & undo actions.
+9. **`CommandPalette` (`Cmd+K` / `Ctrl+K`)**: Single unified `L3` (`560px`) palette across workspace, pages, AI pipelines, and studios with keyboard `ArrowUp`/`ArrowDown`/`Enter`/`Escape` and zero duplicate implementations.
+
+---
+
+## Part II — Calque Schema Studio (`.schema-eraser-studio`) Scoped Design System
+
+> Scoped exclusively under `.schema-eraser-studio` (Light) and `.dark .schema-eraser-studio` (Dark) in `src/styles/schema-eraser.css` so every other studio (`Trace`, `Huddle`, `Plan`, `Frame`, `Flow`, `Atlas`, `Deck`) and marketing page remains untouched.
 
 ## 1. Visual Philosophy
 - **Monochrome Whisper-Quiet Chrome:** ~90%+ neutral surfaces (`#FCFBF9` warm snow / `#FDFDFD` / `#FFFFFF` / `#242424` graphite / `#171717` charcoal buttons; Dark `#0F1013` / `#131418` / `#181A1F`). `#2866DF` (dark `#3898EC`) is reserved strictly for active selection rings, active tools, focus outlines, and links.
@@ -18,7 +144,7 @@
 - Motion: `--ease-ui: cubic-bezier(0.2, 0, 0, 1)`, `--dur-fast: 150ms`, `--dur-norm: 200ms`, honoring `prefers-reduced-motion: reduce`.
 
 ## 3. Typography
-- UI: `"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif` (or `"Inter var"` when installed locally)
+- UI: `"IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`
 - Mono / Code / Tabular: `"JetBrains Mono", "Cascadia", ui-monospace, Menlo, monospace`
 - Diagram Rough: `"Excalifont", "Shantell Sans", "Kalam", cursive` (self-hosted local woff2)
 - Scale: Dashboard `22px/600` · Doc prose `15px/400` LH `1.65` (`max-width: 680px`) · UI Nav/Buttons `13–14px/500` · Meta/Chips `11–12px/500–600` · Keycaps `10–11px` mono (`3px` radius) · DSL Editor `12.5px` mono LH `1.6`.

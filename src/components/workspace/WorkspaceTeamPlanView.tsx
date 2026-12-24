@@ -16,8 +16,30 @@ import {
   IconUsers,
 } from '../icons/VelumIcons';
 import { CalqueCheckbox, CalqueSwitch, VelumButton } from '../ui/VelumPrimitives';
+import {
+  Button,
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  EmptyState,
+  ErrorState,
+  Field,
+  Input,
+  Select,
+  SkeletonCardGrid,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  emitCalqueToast,
+} from '../ui';
 import { playTactileSound } from '../../utils/tactileSound';
-import { emitCalqueToast } from '../ui/CalqueToast';
 import {
   authorizedFetch,
   setTwoFactorSessionToken,
@@ -127,7 +149,7 @@ export function WorkspaceTeamPlanView({
       email: 'editor@sandbox.local',
       role: 'Editor',
       status: 'Active',
-      avatarColor: '#4f46e5',
+      avatarColor: 'var(--velum-accent-brand)',
       twoFactorEnabled: false,
     },
     {
@@ -136,7 +158,7 @@ export function WorkspaceTeamPlanView({
       email: 'viewer@sandbox.local',
       role: 'Viewer',
       status: 'Active',
-      avatarColor: '#64748b',
+      avatarColor: 'var(--velum-ink-muted)',
       twoFactorEnabled: false,
     },
   ];
@@ -186,6 +208,7 @@ export function WorkspaceTeamPlanView({
 
   // Full Backend Governance State
   const [gov, setGov] = useState<WorkspaceGovernancePublic | null>(null);
+  const [loadingGov, setLoadingGov] = useState(false);
   const [govError, setGovError] = useState<string | null>(null);
 
   // Teams & Groups
@@ -287,27 +310,32 @@ export function WorkspaceTeamPlanView({
     }
   };
 
-  useEffect(() => {
+  const loadGovernance = useCallback(async () => {
     if (!isAuthenticated) {
       setGov(null);
       setGovError(null);
+      setLoadingGov(false);
       return;
     }
-    let cancelled = false;
-    void authorizedFetch('/api/workspace/governance')
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('Failed to load governance state'))))
-      .then((data: WorkspaceGovernancePublic) => {
-        if (!cancelled) hydrateFromGov(data);
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setGovError(err instanceof Error ? err.message : 'Governance API unavailable');
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
+    setLoadingGov(true);
+    setGovError(null);
+    try {
+      const r = await authorizedFetch('/api/workspace/governance');
+      if (!r.ok) {
+        throw new Error(`Failed to load governance state (HTTP ${r.status}).`);
+      }
+      const data = (await r.json()) as WorkspaceGovernancePublic;
+      hydrateFromGov(data);
+    } catch (err) {
+      setGovError(err instanceof Error ? err.message : 'Governance API unavailable');
+    } finally {
+      setLoadingGov(false);
+    }
   }, [hydrateFromGov, isAuthenticated]);
+
+  useEffect(() => {
+    void loadGovernance();
+  }, [loadGovernance]);
 
   const handleInviteSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -333,7 +361,7 @@ export function WorkspaceTeamPlanView({
           email: trimmed,
           role: inviteRole,
           status: 'Invited',
-          avatarColor: '#0f766e',
+          avatarColor: 'var(--velum-pine)',
           twoFactorEnabled: false,
         },
       ]);
@@ -427,10 +455,16 @@ export function WorkspaceTeamPlanView({
         promptTwoFactorElevation(() => handlePatchBackendPolicies(patch, clientPatch));
         return;
       }
-      if (resp.ok && payload.governance) hydrateFromGov(payload.governance);
-      else if (payload.error) setGovError(payload.error);
-    } catch {
-      // keep responsive UI state
+      if (resp.ok && payload.governance) {
+        hydrateFromGov(payload.governance);
+        emitCalqueToast({ title: 'Workspace policy updated', tone: 'success' });
+      } else if (payload.error) {
+        setGovError(payload.error);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Could not sync workspace policy update.';
+      setGovError(msg);
+      emitCalqueToast({ title: msg, tone: 'danger' });
     }
   };
 
@@ -865,24 +899,25 @@ export function WorkspaceTeamPlanView({
         </div>
         <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--velum-ink-secondary)] font-mono-tabular">
           {isAuthenticated && onSelectActiveMember && (
-            <label className="inline-flex items-center gap-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-3 py-1.5">
-              <span className="text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+            <div className="inline-flex items-center gap-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-3 py-1">
+              <span className="text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] shrink-0">
                 Acting As
               </span>
-              <select
-                aria-label="Active workspace role profile"
+              <Select
+                compact
+                variant="inline"
+                ariaLabel="Active workspace role profile"
                 value={activeMemberId}
-                onChange={(e) => onSelectActiveMember(e.target.value)}
-                className="bg-transparent font-sans text-xs font-semibold text-[var(--velum-ink)] outline-none cursor-pointer"
-              >
-                <option value="owner_local">Workspace Owner (Owner)</option>
-                {members.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name} ({m.role})
-                  </option>
-                ))}
-              </select>
-            </label>
+                onChange={onSelectActiveMember}
+                options={[
+                  { value: 'owner_local', label: 'Workspace Owner (Owner)' },
+                  ...members.map((m) => ({
+                    value: m.id,
+                    label: `${m.name} (${m.role})`,
+                  })),
+                ]}
+              />
+            </div>
           )}
           <span className="inline-flex items-center gap-2 whitespace-nowrap shrink-0">
             <span>{totalBoardsCount} boards</span>
@@ -909,22 +944,24 @@ export function WorkspaceTeamPlanView({
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-              <label className="inline-flex items-center gap-2 rounded-[8px] border border-[var(--velum-accent-brand)]/30 bg-[var(--velum-surface)] px-3 py-1.5 text-xs">
-                <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-accent-brand)]">
+              <div className="inline-flex items-center gap-2 rounded-[8px] border border-[var(--velum-accent-brand)]/30 bg-[var(--velum-surface)] px-3 py-1 text-xs">
+                <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-accent-brand)] shrink-0">
                   Sandbox Role
                 </span>
-                <select
-                  data-testid="team-plan-sandbox-role-select"
-                  aria-label="Sandbox preview role"
+                <Select
+                  compact
+                  variant="inline"
+                  testId="team-plan-sandbox-role-select"
+                  ariaLabel="Sandbox preview role"
                   value={sandboxRole}
-                  onChange={(e) => setSandboxRole(e.target.value as WorkspaceMember['role'])}
-                  className="bg-transparent font-sans text-xs font-semibold text-[var(--velum-ink)] outline-none cursor-pointer"
-                >
-                  <option value="Owner">Guest Owner (Owner)</option>
-                  <option value="Editor">Sandbox Editor (Editor)</option>
-                  <option value="Viewer">Sandbox Viewer (Viewer)</option>
-                </select>
-              </label>
+                  onChange={(v) => setSandboxRole(v as WorkspaceMember['role'])}
+                  options={[
+                    { value: 'Owner', label: 'Guest Owner (Owner)' },
+                    { value: 'Editor', label: 'Sandbox Editor (Editor)' },
+                    { value: 'Viewer', label: 'Sandbox Viewer (Viewer)' },
+                  ]}
+                />
+              </div>
               <button
                 type="button"
                 data-testid="team-plan-sandbox-exit"
@@ -990,9 +1027,16 @@ export function WorkspaceTeamPlanView({
       )}
 
       {govError && isAuthenticated && (
-        <div className="rounded-[10px] border border-[var(--velum-danger)]/40 bg-[var(--velum-danger-soft)] px-4 py-3 text-xs text-[var(--velum-danger)]">
-          {govError}
-        </div>
+        <ErrorState
+          compact
+          title="Governance sync error"
+          message={govError}
+          onRetry={() => void loadGovernance()}
+        />
+      )}
+
+      {loadingGov && isAuthenticated && !gov && (
+        <SkeletonCardGrid count={3} columnsClass="grid-cols-1 md:grid-cols-3" />
       )}
 
       {/* Plan Tier Selector */}
@@ -1089,34 +1133,39 @@ export function WorkspaceTeamPlanView({
             </p>
           </div>
           <form onSubmit={(e) => void handleInviteSubmit(e)} className="flex flex-wrap items-center gap-2">
-            <input
-              type="email"
-              value={inviteEmail}
-              onChange={(e) => setInviteEmail(e.target.value)}
-              disabled={!canManageMembers || inviting}
-              placeholder="teammate@company.com"
-              aria-label="Teammate email"
-              className="h-9 px-3 rounded-[8px] bg-[var(--velum-canvas-bg)] border border-[var(--velum-border)] text-xs text-[var(--velum-ink)] outline-none focus:border-[var(--velum-border-strong)] focus:ring-2 focus:ring-[var(--velum-accent-ring)] min-w-[200px] disabled:opacity-50"
-            />
-            <select
+            <Field label="Teammate email" labelClassName="sr-only" className="min-w-[200px]">
+              <Input
+                type="email"
+                value={inviteEmail}
+                onChange={(e) => setInviteEmail(e.target.value)}
+                disabled={!canManageMembers || inviting}
+                placeholder="teammate@company.com"
+                className="bg-[var(--velum-canvas-bg)] text-xs"
+              />
+            </Field>
+            <Select
+              compact
+              ariaLabel="Invite role"
               value={inviteRole}
-              onChange={(e) => setInviteRole(e.target.value as WorkspaceMember['role'])}
+              onChange={(v) => setInviteRole(v as WorkspaceMember['role'])}
               disabled={!canManageMembers || inviting}
-              aria-label="Invite role"
-              className="h-9 px-2.5 rounded-[8px] bg-[var(--velum-canvas-bg)] border border-[var(--velum-border)] text-xs text-[var(--velum-ink)] outline-none cursor-pointer focus:border-[var(--velum-border-strong)] disabled:opacity-50"
-            >
-              <option value="Editor">Editor</option>
-              <option value="Admin">Admin</option>
-              <option value="Viewer">Viewer</option>
-            </select>
-            <button
+              className="w-28"
+              options={[
+                { value: 'Editor', label: 'Editor' },
+                { value: 'Admin', label: 'Admin' },
+                { value: 'Viewer', label: 'Viewer' },
+              ]}
+            />
+            <Button
               type="submit"
-              disabled={!canManageMembers || inviting}
-              className="calque-btn-primary !h-9 !px-3.5 disabled:opacity-45 disabled:pointer-events-none"
+              variant="primary"
+              size="sm"
+              loading={inviting}
+              disabled={!canManageMembers}
             >
               <IconUserPlus size={13} />
-              {inviting ? 'Inviting…' : 'Invite'}
-            </button>
+              <span>{inviting ? 'Inviting…' : 'Invite'}</span>
+            </Button>
           </form>
         </div>
 
@@ -1181,19 +1230,21 @@ export function WorkspaceTeamPlanView({
                       {member.status}
                     </td>
                     <td className="py-3.5 px-4">
-                      <select
+                      <Select
+                        compact
+                        ariaLabel={`Role for ${member.email}`}
                         value={member.role}
                         disabled={!canManageMembers}
-                        aria-label={`Role for ${member.email}`}
-                        onChange={(e) =>
-                          void handleRoleChange(member.id, e.target.value as WorkspaceMember['role'])
+                        onChange={(v) =>
+                          void handleRoleChange(member.id, v as WorkspaceMember['role'])
                         }
-                        className="h-8 px-2.5 rounded-[8px] bg-[var(--velum-canvas-bg)] border border-[var(--velum-border)] text-xs text-[var(--velum-ink)] cursor-pointer focus:border-[var(--velum-border-strong)] disabled:opacity-50"
-                      >
-                        <option value="Admin">Admin</option>
-                        <option value="Editor">Editor</option>
-                        <option value="Viewer">Viewer</option>
-                      </select>
+                        className="w-28"
+                        options={[
+                          { value: 'Admin', label: 'Admin' },
+                          { value: 'Editor', label: 'Editor' },
+                          { value: 'Viewer', label: 'Viewer' },
+                        ]}
+                      />
                     </td>
                     <td className="py-3.5 px-6 text-right">
                       {onRemoveMember && (
@@ -1232,33 +1283,36 @@ export function WorkspaceTeamPlanView({
             </p>
           </div>
           <form onSubmit={handleCreateTeam} className="flex flex-wrap items-center gap-2">
-            <input
-              type="text"
-              value={newTeamName}
-              onChange={(e) => setNewTeamName(e.target.value)}
-              disabled={!canManageMembers}
-              placeholder="Team name (e.g., Platform)"
-              aria-label="Team name"
-              className="h-9 px-3 rounded-[8px] bg-[var(--velum-canvas-bg)] border border-[var(--velum-border)] text-xs text-[var(--velum-ink)] outline-none focus:border-[var(--velum-border-strong)] disabled:opacity-50"
-            />
-            <input
-              type="text"
-              value={newTeamDesc}
-              onChange={(e) => setNewTeamDesc(e.target.value)}
-              disabled={!canManageMembers}
-              placeholder="Description"
-              aria-label="Team description"
-              className="h-9 px-3 rounded-[8px] bg-[var(--velum-canvas-bg)] border border-[var(--velum-border)] text-xs text-[var(--velum-ink)] outline-none focus:border-[var(--velum-border-strong)] disabled:opacity-50"
-            />
-            <input
-              type="text"
-              value={newTeamMembers}
-              onChange={(e) => setNewTeamMembers(e.target.value)}
-              disabled={!canManageMembers}
-              placeholder="emails (comma-separated)"
-              aria-label="Team member emails"
-              className="h-9 px-3 rounded-[8px] bg-[var(--velum-canvas-bg)] border border-[var(--velum-border)] text-xs text-[var(--velum-ink)] outline-none focus:border-[var(--velum-border-strong)] disabled:opacity-50"
-            />
+            <Field label="Team name" labelClassName="sr-only">
+              <Input
+                type="text"
+                value={newTeamName}
+                onChange={(e) => setNewTeamName(e.target.value)}
+                disabled={!canManageMembers}
+                placeholder="Team name (e.g., Platform)"
+                className="bg-[var(--velum-canvas-bg)] text-xs"
+              />
+            </Field>
+            <Field label="Team description" labelClassName="sr-only">
+              <Input
+                type="text"
+                value={newTeamDesc}
+                onChange={(e) => setNewTeamDesc(e.target.value)}
+                disabled={!canManageMembers}
+                placeholder="Description"
+                className="bg-[var(--velum-canvas-bg)] text-xs"
+              />
+            </Field>
+            <Field label="Team member emails" labelClassName="sr-only">
+              <Input
+                type="text"
+                value={newTeamMembers}
+                onChange={(e) => setNewTeamMembers(e.target.value)}
+                disabled={!canManageMembers}
+                placeholder="emails (comma-separated)"
+                className="bg-[var(--velum-canvas-bg)] text-xs"
+              />
+            </Field>
             <VelumButton type="submit" variant="secondary" size="sm" disabled={!canManageMembers}>
               Create Team
             </VelumButton>
@@ -1386,70 +1440,77 @@ export function WorkspaceTeamPlanView({
           {/* SSO Provider + Domain Verify + Retention */}
           <div className="pt-4 border-t border-[var(--velum-border)] space-y-2.5">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <label className="text-[11px] text-[var(--velum-ink-muted)] space-y-1">
-                <span className="font-mono uppercase tracking-[0.06em]">SSO Protocol</span>
-                <select
-                  aria-label="SSO protocol"
+              <Field
+                label="SSO Protocol"
+                labelClassName="text-[11px] font-mono uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]"
+              >
+                <Select
+                  ariaLabel="SSO protocol"
                   disabled={!canManageSecurity}
                   value={gov?.policies.ssoProvider || 'google'}
-                  onChange={(e) => void handlePatchBackendPolicies({ ssoProvider: e.target.value })}
-                  className="w-full h-9 px-2.5 rounded-[8px] bg-[var(--velum-canvas-bg)] border border-[var(--velum-border)] text-xs text-[var(--velum-ink)] focus:border-[var(--velum-border-strong)] outline-none disabled:opacity-50"
-                >
-                  <option value="google">Google Workspace</option>
-                  <option value="saml">SAML 2.0</option>
-                  <option value="oidc">OIDC</option>
-                </select>
-              </label>
-              <label className="text-[11px] text-[var(--velum-ink-muted)] space-y-1">
-                <span className="font-mono uppercase tracking-[0.06em]">Retention Policy</span>
-                <select
-                  aria-label="Audit retention policy"
+                  onChange={(val) => void handlePatchBackendPolicies({ ssoProvider: val })}
+                  options={[
+                    { value: 'google', label: 'Google Workspace' },
+                    { value: 'saml', label: 'SAML 2.0' },
+                    { value: 'oidc', label: 'OIDC' },
+                  ]}
+                />
+              </Field>
+              <Field
+                label="Retention Policy"
+                labelClassName="text-[11px] font-mono uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]"
+              >
+                <Select
+                  ariaLabel="Audit retention policy"
                   disabled={!canManageSecurity}
-                  value={gov?.policies.retentionDays ?? 90}
-                  onChange={(e) =>
-                    void handlePatchBackendPolicies({ retentionDays: Number(e.target.value) })
+                  value={String(gov?.policies.retentionDays ?? 90)}
+                  onChange={(val) =>
+                    void handlePatchBackendPolicies({ retentionDays: Number(val) })
                   }
-                  className="w-full h-9 px-2.5 rounded-[8px] bg-[var(--velum-canvas-bg)] border border-[var(--velum-border)] text-xs text-[var(--velum-ink)] focus:border-[var(--velum-border-strong)] outline-none disabled:opacity-50"
-                >
-                  <option value={30}>30 Days</option>
-                  <option value={90}>90 Days</option>
-                  <option value={365}>365 Days</option>
-                  <option value={0}>Unlimited</option>
-                </select>
-              </label>
+                  options={[
+                    { value: '30', label: '30 Days' },
+                    { value: '90', label: '90 Days' },
+                    { value: '365', label: '365 Days' },
+                    { value: '0', label: 'Unlimited' },
+                  ]}
+                />
+              </Field>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <input
-                type="text"
-                disabled={!canManageSecurity}
-                value={ssoIssuerInput}
-                onChange={(e) => setSsoIssuerInput(e.target.value)}
-                onBlur={() => void handlePatchBackendPolicies({ ssoIssuer: ssoIssuerInput })}
-                placeholder="SSO Entity ID / Issuer"
-                aria-label="SSO Issuer"
-                className="h-9 px-3 rounded-[8px] bg-[var(--velum-canvas-bg)] border border-[var(--velum-border)] text-xs text-[var(--velum-ink)] focus:border-[var(--velum-border-strong)] outline-none disabled:opacity-50"
-              />
-              <input
-                type="text"
-                disabled={!canManageSecurity}
-                value={ssoEntryInput}
-                onChange={(e) => setSsoEntryInput(e.target.value)}
-                onBlur={() => void handlePatchBackendPolicies({ ssoEntryPoint: ssoEntryInput })}
-                placeholder="SSO IdP Entry URL"
-                aria-label="SSO Entry Point"
-                className="h-9 px-3 rounded-[8px] bg-[var(--velum-canvas-bg)] border border-[var(--velum-border)] text-xs text-[var(--velum-ink)] focus:border-[var(--velum-border-strong)] outline-none disabled:opacity-50"
-              />
+              <Field label="SSO Issuer" labelClassName="sr-only">
+                <Input
+                  type="text"
+                  disabled={!canManageSecurity}
+                  value={ssoIssuerInput}
+                  onChange={(e) => setSsoIssuerInput(e.target.value)}
+                  onBlur={() => void handlePatchBackendPolicies({ ssoIssuer: ssoIssuerInput })}
+                  placeholder="SSO Entity ID / Issuer"
+                  className="bg-[var(--velum-canvas-bg)] text-xs"
+                />
+              </Field>
+              <Field label="SSO Entry Point" labelClassName="sr-only">
+                <Input
+                  type="text"
+                  disabled={!canManageSecurity}
+                  value={ssoEntryInput}
+                  onChange={(e) => setSsoEntryInput(e.target.value)}
+                  onBlur={() => void handlePatchBackendPolicies({ ssoEntryPoint: ssoEntryInput })}
+                  placeholder="SSO IdP Entry URL"
+                  className="bg-[var(--velum-canvas-bg)] text-xs"
+                />
+              </Field>
             </div>
             <div className="flex items-center gap-2">
-              <input
-                type="text"
-                disabled={!canManageSecurity}
-                value={domainInput}
-                onChange={(e) => setDomainInput(e.target.value)}
-                placeholder="company.com"
-                aria-label="Verified company domain"
-                className="flex-1 h-9 px-3 rounded-[8px] bg-[var(--velum-canvas-bg)] border border-[var(--velum-border)] text-xs text-[var(--velum-ink)] focus:border-[var(--velum-border-strong)] outline-none disabled:opacity-50"
-              />
+              <Field label="Verified company domain" labelClassName="sr-only" className="flex-1">
+                <Input
+                  type="text"
+                  disabled={!canManageSecurity}
+                  value={domainInput}
+                  onChange={(e) => setDomainInput(e.target.value)}
+                  placeholder="company.com"
+                  className="bg-[var(--velum-canvas-bg)] text-xs"
+                />
+              </Field>
               <VelumButton variant="secondary" size="xs" disabled={!canManageSecurity} onClick={() => void handleVerifyDomain()}>
                 {gov?.policies.domainVerified ? 'Domain Verified ✓' : 'Verify DNS TXT'}
               </VelumButton>
@@ -1532,15 +1593,16 @@ export function WorkspaceTeamPlanView({
                 {totpSetup.otpauthUri}
               </div>
               <div className="flex items-center gap-2 pt-1">
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  value={totpVerifyCode}
-                  onChange={(e) => setTotpVerifyCode(e.target.value)}
-                  placeholder="6-digit code"
-                  aria-label="6-digit TOTP verification code"
-                  className="w-36 h-9 px-3 rounded-[8px] bg-[var(--velum-canvas-bg)] border border-[var(--velum-border)] font-mono-tabular text-xs text-[var(--velum-ink)] focus:border-[var(--velum-border-strong)] outline-none"
-                />
+                <Field label="6-digit TOTP verification code" labelClassName="sr-only" className="w-36">
+                  <Input
+                    type="text"
+                    inputMode="numeric"
+                    value={totpVerifyCode}
+                    onChange={(e) => setTotpVerifyCode(e.target.value)}
+                    placeholder="6-digit code"
+                    className="bg-[var(--velum-canvas-bg)] font-mono-tabular text-xs"
+                  />
+                </Field>
                 <VelumButton type="submit" variant="secondary" size="xs">
                   Verify &amp; Enable
                 </VelumButton>
@@ -1585,26 +1647,28 @@ export function WorkspaceTeamPlanView({
           </p>
 
           <form onSubmit={handleCreateApiToken} className="flex flex-wrap items-center gap-2">
-            <input
-              type="text"
-              disabled={!canManageTokens}
-              value={tokenName}
-              onChange={(e) => setTokenName(e.target.value)}
-              placeholder="Token label"
-              aria-label="New API token name"
-              className="flex-1 min-w-[140px] h-9 px-3 rounded-[8px] bg-[var(--velum-canvas-bg)] border border-[var(--velum-border)] text-xs text-[var(--velum-ink)] focus:border-[var(--velum-border-strong)] outline-none disabled:opacity-50"
-            />
-            <select
-              aria-label="API token scope"
+            <Field label="New API token name" labelClassName="sr-only" className="flex-1 min-w-[140px]">
+              <Input
+                type="text"
+                disabled={!canManageTokens}
+                value={tokenName}
+                onChange={(e) => setTokenName(e.target.value)}
+                placeholder="Token label"
+                className="bg-[var(--velum-canvas-bg)] text-xs"
+              />
+            </Field>
+            <Select
+              ariaLabel="API token scope"
               disabled={!canManageTokens}
               value={tokenScope}
-              onChange={(e) => setTokenScope(e.target.value as 'read' | 'read-write' | 'admin')}
-              className="h-9 px-2.5 rounded-[8px] bg-[var(--velum-canvas-bg)] border border-[var(--velum-border)] text-xs text-[var(--velum-ink)] focus:border-[var(--velum-border-strong)] outline-none disabled:opacity-50"
-            >
-              <option value="read">read</option>
-              <option value="read-write">read-write</option>
-              <option value="admin">admin</option>
-            </select>
+              onChange={(val) => setTokenScope(val as 'read' | 'read-write' | 'admin')}
+              className="w-32"
+              options={[
+                { value: 'read', label: 'read' },
+                { value: 'read-write', label: 'read-write' },
+                { value: 'admin', label: 'admin' },
+              ]}
+            />
             <VelumButton type="submit" variant="secondary" size="xs" disabled={!canManageTokens}>
               Generate Token
             </VelumButton>
@@ -1616,13 +1680,14 @@ export function WorkspaceTeamPlanView({
                 Copy secret token now — it will never be displayed again:
               </div>
               <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  readOnly
-                  value={revealedPlainToken}
-                  aria-label="Workspace API token"
-                  className="flex-1 h-8 px-2.5 rounded-[8px] bg-[var(--velum-canvas-bg)] border border-[var(--velum-border)] font-mono-tabular text-xs text-[var(--velum-ink)]"
-                />
+                <Field label="Workspace API token" labelClassName="sr-only" className="flex-1">
+                  <Input
+                    type="text"
+                    readOnly
+                    value={revealedPlainToken}
+                    className="h-8 sm:min-h-[32px] px-2.5 bg-[var(--velum-canvas-bg)] font-mono-tabular text-xs"
+                  />
+                </Field>
                 <VelumButton variant="secondary" size="xs" onClick={handleCopyPlainToken}>
                   {copiedToken ? <IconCheck size={12} /> : <IconCopy size={12} />}
                   {copiedToken ? 'Copied' : 'Copy'}
@@ -1675,24 +1740,26 @@ export function WorkspaceTeamPlanView({
           </p>
 
           <form onSubmit={handleCreateWebhook} className="flex flex-wrap items-center gap-2">
-            <input
-              type="text"
-              disabled={!canManageSecurity}
-              value={webhookName}
-              onChange={(e) => setWebhookName(e.target.value)}
-              placeholder="Slack / CI Hook"
-              aria-label="Webhook name"
-              className="w-36 h-9 px-3 rounded-[8px] bg-[var(--velum-canvas-bg)] border border-[var(--velum-border)] text-xs text-[var(--velum-ink)] focus:border-[var(--velum-border-strong)] outline-none disabled:opacity-50"
-            />
-            <input
-              type="url"
-              disabled={!canManageSecurity}
-              value={webhookUrl}
-              onChange={(e) => setWebhookUrl(e.target.value)}
-              placeholder="https://hooks.example.com/velum"
-              aria-label="Webhook target URL"
-              className="flex-1 min-w-[180px] h-9 px-3 rounded-[8px] bg-[var(--velum-canvas-bg)] border border-[var(--velum-border)] text-xs text-[var(--velum-ink)] focus:border-[var(--velum-border-strong)] outline-none disabled:opacity-50"
-            />
+            <Field label="Webhook name" labelClassName="sr-only" className="w-36">
+              <Input
+                type="text"
+                disabled={!canManageSecurity}
+                value={webhookName}
+                onChange={(e) => setWebhookName(e.target.value)}
+                placeholder="Slack / CI Hook"
+                className="bg-[var(--velum-canvas-bg)] text-xs"
+              />
+            </Field>
+            <Field label="Webhook target URL" labelClassName="sr-only" className="flex-1 min-w-[180px]">
+              <Input
+                type="url"
+                disabled={!canManageSecurity}
+                value={webhookUrl}
+                onChange={(e) => setWebhookUrl(e.target.value)}
+                placeholder="https://hooks.example.com/velum"
+                className="bg-[var(--velum-canvas-bg)] text-xs"
+              />
+            </Field>
             <VelumButton type="submit" variant="secondary" size="xs" disabled={!canManageSecurity}>
               Add Webhook
             </VelumButton>
@@ -1711,13 +1778,14 @@ export function WorkspaceTeamPlanView({
                 </button>
               </div>
               <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  readOnly
-                  value={revealedWebhookSecret.secret}
-                  aria-label="Webhook HMAC signing secret"
-                  className="flex-1 h-8 px-2.5 rounded-[8px] bg-[var(--velum-canvas-bg)] border border-[var(--velum-border)] font-mono-tabular text-xs text-[var(--velum-ink)]"
-                />
+                <Field label="Webhook HMAC signing secret" labelClassName="sr-only" className="flex-1">
+                  <Input
+                    type="text"
+                    readOnly
+                    value={revealedWebhookSecret.secret}
+                    className="h-8 sm:min-h-[32px] px-2.5 bg-[var(--velum-canvas-bg)] font-mono-tabular text-xs"
+                  />
+                </Field>
                 <VelumButton variant="secondary" size="xs" onClick={handleCopyWebhookSecret}>
                   {copiedWebhookSecret ? <IconCheck size={12} /> : <IconCopy size={12} />}
                   {copiedWebhookSecret ? 'Copied' : 'Copy'}
@@ -1849,45 +1917,50 @@ export function WorkspaceTeamPlanView({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-2.5">
-          <select
-            aria-label="AI Provider"
-            value={aiProvider}
-            onChange={(e) => setAiProvider(e.target.value as ExternalAiProvider)}
-            className="h-9 px-3 rounded-[8px] bg-[var(--velum-canvas-bg)] border border-[var(--velum-border)] text-xs text-[var(--velum-ink)] focus:border-[var(--velum-border-strong)] outline-none"
-          >
-            <option value="gemini">Google Gemini</option>
-            <option value="openai-compatible">OpenAI-Compatible</option>
-            <option value="anthropic-compatible">Anthropic-Compatible</option>
-            <option value="local-offline">Local Offline Only</option>
-          </select>
-          <input
-            type="text"
-            value={aiModel}
-            onChange={(e) => setAiModel(e.target.value)}
-            placeholder="Model (e.g. gemini-4-hydrogen)"
-            aria-label="AI model name"
-            className="h-9 px-3 rounded-[8px] bg-[var(--velum-canvas-bg)] border border-[var(--velum-border)] text-xs text-[var(--velum-ink)] focus:border-[var(--velum-border-strong)] outline-none"
-          />
-          <input
-            type="url"
-            value={aiBaseUrl}
-            onChange={(e) => setAiBaseUrl(e.target.value)}
-            placeholder="Optional custom gateway URL"
-            aria-label="Custom AI gateway URL"
-            className="h-9 px-3 rounded-[8px] bg-[var(--velum-canvas-bg)] border border-[var(--velum-border)] text-xs text-[var(--velum-ink)] focus:border-[var(--velum-border-strong)] outline-none"
-          />
-          <input
-            type="password"
-            value={aiNewKey}
-            onChange={(e) => setAiNewKey(e.target.value)}
-            placeholder={
-              gov?.aiConfig.maskedKeyHint
-                ? `Saved (${gov.aiConfig.maskedKeyHint}) — enter to rotate`
-                : 'BYOK API Key (write-only)'
-            }
-            aria-label="BYOK API Key"
-            className="h-9 px-3 rounded-[8px] bg-[var(--velum-canvas-bg)] border border-[var(--velum-border)] text-xs text-[var(--velum-ink)] focus:border-[var(--velum-border-strong)] outline-none"
-          />
+          <Field label="AI Provider" labelClassName="sr-only">
+            <Select
+              ariaLabel="AI Provider"
+              value={aiProvider}
+              onChange={(val) => setAiProvider(val as ExternalAiProvider)}
+              options={[
+                { value: 'gemini', label: 'Google Gemini' },
+                { value: 'openai-compatible', label: 'OpenAI-Compatible' },
+                { value: 'anthropic-compatible', label: 'Anthropic-Compatible' },
+                { value: 'local-offline', label: 'Local Offline Only' },
+              ]}
+            />
+          </Field>
+          <Field label="AI model name" labelClassName="sr-only">
+            <Input
+              type="text"
+              value={aiModel}
+              onChange={(e) => setAiModel(e.target.value)}
+              placeholder="Model (e.g. gemini-4-hydrogen)"
+              className="bg-[var(--velum-canvas-bg)] text-xs"
+            />
+          </Field>
+          <Field label="Custom AI gateway URL" labelClassName="sr-only">
+            <Input
+              type="url"
+              value={aiBaseUrl}
+              onChange={(e) => setAiBaseUrl(e.target.value)}
+              placeholder="Optional custom gateway URL"
+              className="bg-[var(--velum-canvas-bg)] text-xs"
+            />
+          </Field>
+          <Field label="BYOK API Key" labelClassName="sr-only">
+            <Input
+              type="password"
+              value={aiNewKey}
+              onChange={(e) => setAiNewKey(e.target.value)}
+              placeholder={
+                gov?.aiConfig.maskedKeyHint
+                  ? `Saved (${gov.aiConfig.maskedKeyHint}) — enter to rotate`
+                  : 'BYOK API Key (write-only)'
+              }
+              className="bg-[var(--velum-canvas-bg)] text-xs"
+            />
+          </Field>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1922,105 +1995,101 @@ export function WorkspaceTeamPlanView({
       {/* Audit Logs */}
       <section
         aria-label="Security Audit Log"
-        className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] overflow-hidden"
+        className="rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface)] overflow-hidden"
       >
         <div className="px-6 py-4 border-b border-[var(--velum-border)] flex items-center justify-between">
           <h2 className="text-[15px] font-semibold text-[var(--velum-ink)]">Security Audit Log</h2>
-          <span className="text-[11px] font-mono-tabular text-[var(--velum-ink-muted)]">
+          <span className="text-[11px] font-mono-tabular tabular-nums text-[var(--velum-ink-muted)]">
             {isAuthenticated ? `${gov?.auditLogs.length || 0} recent events` : 'Sign in required'}
           </span>
         </div>
-        <div className="overflow-x-auto max-h-64 overflow-y-auto velum-thin-scroll">
+        <div className="max-h-64 overflow-y-auto velum-thin-scroll">
           {!isAuthenticated ? (
             <div className="px-6 py-5 text-xs text-[var(--velum-ink-muted)]">
               Sign in with Google to inspect workspace security and governance audit logs.
             </div>
+          ) : (gov?.auditLogs || []).length === 0 ? (
+            <div className="p-4">
+              <EmptyState
+                compact
+                title="No audit events recorded yet"
+                description="Administrative actions, token creations, and policy updates will appear here."
+              />
+            </div>
           ) : (
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)] font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-                  <th className="py-2.5 px-6 font-medium">Timestamp</th>
-                  <th className="py-2.5 px-4 font-medium">Actor</th>
-                  <th className="py-2.5 px-4 font-medium">Event</th>
-                  <th className="py-2.5 px-6 font-medium">Detail</th>
-                </tr>
-              </thead>
-              <tbody>
+            <Table wrapperClassName="border-0 rounded-none">
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="px-6">Timestamp</TableHead>
+                  <TableHead>Actor</TableHead>
+                  <TableHead>Event</TableHead>
+                  <TableHead className="px-6">Detail</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {(gov?.auditLogs || []).slice(0, 25).map((entry) => (
-                  <tr key={entry.id} className="border-b border-[var(--velum-border)] last:border-b-0">
-                    <td className="py-2.5 px-6 font-mono-tabular text-[11px] text-[var(--velum-ink-muted)] whitespace-nowrap">
+                  <TableRow key={entry.id}>
+                    <TableCell className="px-6 font-mono-tabular text-[11px] text-[var(--velum-ink-muted)] whitespace-nowrap">
                       {new Date(entry.timestamp).toLocaleString()}
-                    </td>
-                    <td className="py-2.5 px-4 font-medium text-[var(--velum-ink)]">{entry.actor}</td>
-                    <td className="py-2.5 px-4 font-mono-tabular text-[11px] font-semibold text-[var(--velum-ink)]">
+                    </TableCell>
+                    <TableCell className="font-medium text-[var(--velum-ink)]">{entry.actor}</TableCell>
+                    <TableCell className="font-mono-tabular text-[11px] font-semibold text-[var(--velum-ink)]">
                       {entry.action}
-                    </td>
-                    <td className="py-2.5 px-6 text-[11px] text-[var(--velum-ink-secondary)]">
+                    </TableCell>
+                    <TableCell className="px-6 text-[11px] text-[var(--velum-ink-secondary)]">
                       {entry.detail}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           )}
         </div>
       </section>
 
       {/* Enforced 2FA Step-Up Elevation Modal */}
-      {twoFaChallengeOpen && (
-        <div
-          className="oc-command-overlay fixed inset-0 z-50 flex items-center justify-center bg-[var(--overlay-scrim)] p-4"
-          role="dialog"
-          aria-modal="true"
+      <Dialog open={twoFaChallengeOpen} onOpenChange={(next) => !next && setTwoFaChallengeOpen(false)}>
+        <DialogContent
+          size="sm"
           aria-label="2FA Admin Verification Challenge"
-          onClick={() => setTwoFaChallengeOpen(false)}
         >
-          <form
-            onSubmit={handleSubmitTwoFactorChallenge}
-            onClick={(e) => e.stopPropagation()}
-            className="oc-command-dialog oc-floating-paper w-full max-w-md rounded-[12px] text-[var(--velum-ink)] p-6 space-y-4 shadow-[var(--shadow-l3)]"
-          >
-            <div className="flex items-center gap-2 text-[15px] font-semibold">
-              <IconShield size={16} />
-              <span>Admin 2FA Verification Required</span>
-            </div>
-            <p className="text-xs text-[var(--velum-ink-secondary)] leading-relaxed">
-              This workspace enforces TOTP 2FA on admin security changes. Enter your 6-digit authenticator code or a single-use backup code to elevate this session for 15 minutes.
-            </p>
-            <input
-              type="text"
-              autoFocus
-              value={twoFaChallengeCode}
-              onChange={(e) => setTwoFaChallengeCode(e.target.value)}
-              placeholder="6-digit code or backup code"
-              aria-label="2FA elevation code"
-              className={`w-full h-10 px-3 rounded-[8px] bg-[var(--velum-surface-muted)] border font-mono-tabular text-sm text-[var(--velum-ink)] outline-none focus:border-[var(--velum-border-strong)] ${
-                twoFaChallengeError
-                  ? 'oc-input-shake border-[var(--velum-danger)]'
-                  : 'border-[var(--velum-border)]'
-              }`}
-            />
-            {twoFaChallengeError && (
-              <div className="text-xs font-medium text-[var(--velum-danger)]">
-                {twoFaChallengeError}
-              </div>
-            )}
-            <div className="flex items-center justify-end gap-2">
-              <VelumButton
-                type="button"
+          <form onSubmit={handleSubmitTwoFactorChallenge}>
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-[15px]">
+                <IconShield size={16} />
+                <span>Admin 2FA Verification Required</span>
+              </DialogTitle>
+              <DialogDescription>
+                This workspace enforces TOTP 2FA on admin security changes. Enter your 6-digit authenticator code or a single-use backup code to elevate this session for 15 minutes.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogBody className="space-y-3">
+              <Field label="2FA elevation code" error={twoFaChallengeError}>
+                <Input
+                  type="text"
+                  autoFocus
+                  value={twoFaChallengeCode}
+                  onChange={(e) => setTwoFaChallengeCode(e.target.value)}
+                  placeholder="6-digit code or backup code"
+                  className="font-mono-tabular text-sm bg-[var(--velum-surface-muted)]"
+                />
+              </Field>
+            </DialogBody>
+            <DialogFooter>
+              <Button
                 variant="secondary"
                 size="sm"
                 onClick={() => setTwoFaChallengeOpen(false)}
               >
                 Cancel
-              </VelumButton>
-              <button type="submit" disabled={twoFaChallengeBusy} className="calque-btn-primary oc-btn-push !h-8 !px-3.5">
+              </Button>
+              <Button type="submit" variant="primary" size="sm" loading={twoFaChallengeBusy}>
                 {twoFaChallengeBusy ? 'Verifying…' : 'Verify & Continue'}
-              </button>
-            </div>
+              </Button>
+            </DialogFooter>
           </form>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -101,11 +101,23 @@ import {
 import { summarizeBoardForMcp } from '../../utils/mcpSuiteEngine';
 import { StudioTopBar } from '../ui/StudioTopBar';
 import { StudioSegmentedControl } from '../ui/StudioSegmentedControl';
-import { StudioPopover } from '../ui/StudioPopover';
 import { StudioSyncIndicator } from '../ui/StudioSyncIndicator';
 import { StudioBrandGraphButton } from '../studio/StudioBrandGraphButton';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/src/components/ui';
 import { authorizedFetch } from '../../services/clientAuth';
 import { CalqueAiDots, CalqueAiOrb, CalqueCheckbox, CalqueGlidingTabs } from '../ui/VelumPrimitives';
+import { ErrorState } from '../ui/ErrorState';
 import { playTactileSound } from '../../utils/tactileSound';
 
 export interface FrameStudioAppProps {
@@ -1803,17 +1815,10 @@ export function FrameStudioApp({
               <span className="hidden xl:inline">Workspace</span>
             </button>
 
-            <StudioPopover
-              open={boardMenuOpen}
-              onOpenChange={setBoardMenuOpen}
-              align="left"
-              widthClass="w-64"
-              ariaLabel="Switch Calque Frame file"
-              trigger={
+            <DropdownMenu open={boardMenuOpen} onOpenChange={setBoardMenuOpen}>
+              <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  onClick={() => setBoardMenuOpen((v) => !v)}
-                  aria-expanded={boardMenuOpen}
                   aria-label="Switch Calque Frame file"
                   className="flex items-center gap-1.5 h-[28px] px-2 rounded-[6px] hover:bg-[var(--velum-surface-muted)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 >
@@ -1827,113 +1832,105 @@ export function FrameStudioApp({
                   </span>
                   <IconChevronDown size={12} className="opacity-60" />
                 </button>
-              }
-            >
-              <div role="menu" className="text-[12px]">
-                <div className="px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-64 p-1.5 text-[12px]">
+                <DropdownMenuLabel className="px-2.5 py-1.5 font-mono text-[11px]">
                   Frame Files ({frameBoards.length})
-                </div>
+                </DropdownMenuLabel>
                 <div className="max-h-56 overflow-y-auto space-y-0.5">
                   {frameBoards.map((board) => (
-                    <button
+                    <DropdownMenuItem
                       key={board.id}
-                      type="button"
-                      onClick={() => {
+                      onSelect={() => {
                         setBoardMenuOpen(false);
                         if (board.id !== scene.id) onSwitchScene(board.id);
                       }}
-                      className={`w-full text-left px-2.5 py-1.5 rounded-[6px] flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                      className={`justify-between px-2.5 py-1.5 text-[12px] ${
                         board.id === scene.id
                           ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] font-semibold'
-                          : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
+                          : 'text-[var(--velum-ink)]'
                       }`}
                     >
                       <span className="truncate">{board.title}</span>
                       {board.id === scene.id && <IconCheck size={13} />}
-                    </button>
+                    </DropdownMenuItem>
                   ))}
                 </div>
-                <div className="my-1 border-t border-[var(--velum-border)]" />
-                <button
-                  type="button"
-                  onClick={() => {
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onSelect={() => {
                     setBoardMenuOpen(false);
                     onCreateFrameBoard();
                   }}
-                  className="w-full text-left px-2.5 py-1.5 rounded-[6px] font-medium hover:bg-[var(--velum-surface-muted)] flex items-center gap-2 cursor-pointer"
+                  className="px-2.5 py-1.5 text-[12px] font-medium"
                 >
                   <IconPlus size={14} />
                   <span>New Frame File</span>
-                </button>
+                </DropdownMenuItem>
                 {onPromoteBoard && (
                   <>
-                    <div className="my-1 border-t border-[var(--velum-border)]" />
-                    <div className="px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                    <DropdownMenuSeparator />
+                    <DropdownMenuLabel className="px-2.5 py-1 font-mono text-[11px]">
                       Promote To…
-                    </div>
-                    <button
-                      type="button"
+                    </DropdownMenuLabel>
+                    <DropdownMenuItem
                       data-testid="studio-promote-frame-to-trace"
-                      onClick={() => {
+                      onSelect={() => {
                         setBoardMenuOpen(false);
                         onPromoteBoard('frame-to-trace');
                       }}
-                      className="w-full text-left px-2.5 py-1.5 rounded-[6px] font-medium hover:bg-[var(--velum-surface-muted)] flex items-center justify-between cursor-pointer"
+                      className="justify-between px-2.5 py-1.5 text-[12px] font-medium"
                     >
                       <span>Promote to Sketch &amp; Annotate</span>
                       <IconArrowRight size={12} className="opacity-60" />
-                    </button>
-                    <button
-                      type="button"
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
                       data-testid="studio-promote-frame-to-plan"
-                      onClick={() => {
+                      onSelect={() => {
                         setBoardMenuOpen(false);
                         onPromoteBoard('frame-to-plan');
                       }}
-                      className="w-full text-left px-2.5 py-1.5 rounded-[6px] font-medium hover:bg-[var(--velum-surface-muted)] flex items-center justify-between cursor-pointer"
+                      className="justify-between px-2.5 py-1.5 text-[12px] font-medium"
                     >
                       <span>Create Frontend Tasks</span>
                       <IconArrowRight size={12} className="opacity-60" />
-                    </button>
-                    <button
-                      type="button"
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
                       data-testid="studio-promote-board-to-deck"
-                      onClick={() => {
+                      onSelect={() => {
                         setBoardMenuOpen(false);
                         onPromoteBoard('board-to-deck');
                       }}
-                      className="w-full text-left px-2.5 py-1.5 rounded-[6px] text-[12px] font-medium hover:bg-[var(--velum-surface-muted)] flex items-center justify-between cursor-pointer"
+                      className="justify-between px-2.5 py-1.5 text-[12px] font-medium"
                     >
                       <span>Present Live in Deck</span>
                       <IconArrowRight size={12} className="opacity-60" />
-                    </button>
-                    <button
-                      type="button"
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
                       data-testid="studio-promote-board-to-atlas"
-                      onClick={() => {
+                      onSelect={() => {
                         setBoardMenuOpen(false);
                         onPromoteBoard('board-to-atlas');
                       }}
-                      className="w-full text-left px-2.5 py-1.5 rounded-[6px] text-[12px] font-medium hover:bg-[var(--velum-surface-muted)] flex items-center justify-between cursor-pointer"
+                      className="justify-between px-2.5 py-1.5 text-[12px] font-medium"
                     >
                       <span>Map Screens in Atlas</span>
                       <IconArrowRight size={12} className="opacity-60" />
-                    </button>
+                    </DropdownMenuItem>
                   </>
                 )}
-                <div className="my-1 border-t border-[var(--velum-border)]" />
-                <button
-                  type="button"
-                  onClick={() => {
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onSelect={() => {
                     setBoardMenuOpen(false);
                     onBackToMarketing();
                   }}
-                  className="w-full text-left px-2.5 py-1.5 rounded-[6px] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                  className="px-2.5 py-1.5 text-[12px] text-[var(--velum-ink-secondary)]"
                 >
                   Calque Frame Overview
-                </button>
-              </div>
-            </StudioPopover>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
 
             <h1 className="sr-only">Calque Frame — {scene.title}</h1>
             <input
@@ -1981,12 +1978,14 @@ export function FrameStudioApp({
         }
         right={
           <>
-            <StudioBrandGraphButton
-              allScenes={allScenes}
-              currentStudio="frame"
-              onJumpToScene={onSwitchScene}
-              compact
-            />
+            <div className="hidden sm:inline-flex">
+              <StudioBrandGraphButton
+                allScenes={allScenes}
+                currentStudio="frame"
+                onJumpToScene={onSwitchScene}
+                compact
+              />
+            </div>
             <button
               type="button"
               onClick={handleUndo}
@@ -2086,84 +2085,75 @@ export function FrameStudioApp({
             </button>
 
             <div className="sm:hidden">
-              <StudioPopover
-                open={mobileToolsOpen}
-                onOpenChange={setMobileToolsOpen}
-                align="right"
-                widthClass="w-56"
-                testId="frame-mobile-tools-popover"
-                ariaLabel="Frame Tools"
-                trigger={
+              <DropdownMenu open={mobileToolsOpen} onOpenChange={setMobileToolsOpen}>
+                <DropdownMenuTrigger asChild>
                   <button
                     type="button"
                     data-testid="frame-mobile-tools-btn"
-                    aria-expanded={mobileToolsOpen}
-                    onClick={() => setMobileToolsOpen((v) => !v)}
+                    aria-label="Frame Tools"
                     className="calque-btn-secondary !h-[28px] !px-2"
                   >
                     <span>Tools</span>
                     <IconChevronDown size={11} />
                   </button>
-                }
-              >
-                <div role="menu" className="text-[12px] space-y-1">
-                  <div className="flex items-center gap-1 pb-1 border-b border-[var(--velum-border)]">
-                    <button
-                      type="button"
-                      disabled={undoStack.length === 0}
-                      onClick={() => {
-                        setMobileToolsOpen(false);
-                        handleUndo();
-                      }}
-                      className="flex-1 h-7 px-2 rounded-[6px] hover:bg-[var(--velum-surface-muted)] disabled:opacity-35 inline-flex items-center justify-center gap-1 cursor-pointer"
-                    >
-                      <IconUndo size={13} />
-                      <span>Undo</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={redoStack.length === 0}
-                      onClick={() => {
-                        setMobileToolsOpen(false);
-                        handleRedo();
-                      }}
-                      className="flex-1 h-7 px-2 rounded-[6px] hover:bg-[var(--velum-surface-muted)] disabled:opacity-35 inline-flex items-center justify-center gap-1 cursor-pointer"
-                    >
-                      <IconRedo size={13} />
-                      <span>Redo</span>
-                    </button>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  data-testid="frame-mobile-tools-popover"
+                  aria-label="Frame Tools"
+                  className="w-56 p-1.5 text-[12px] space-y-0.5"
+                >
+                  <DropdownMenuItem
+                    disabled={undoStack.length === 0}
+                    onSelect={() => {
+                      setMobileToolsOpen(false);
+                      handleUndo();
+                    }}
+                    className="px-2.5 py-1.5 text-[12px]"
+                  >
+                    <IconUndo size={13} />
+                    <span>Undo</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={redoStack.length === 0}
+                    onSelect={() => {
+                      setMobileToolsOpen(false);
+                      handleRedo();
+                    }}
+                    className="px-2.5 py-1.5 text-[12px]"
+                  >
+                    <IconRedo size={13} />
+                    <span>Redo</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onSelect={() => {
                       setMobileToolsOpen(false);
                       handleToggleArtboardTheme();
                     }}
-                    className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between cursor-pointer"
+                    className="justify-between px-2.5 py-1.5 text-[12px]"
                   >
                     <span>Screen Preview</span>
                     <span className="text-[11px] font-mono">{effectiveArtboardIsDark ? 'Dark' : 'Light'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => {
                       setMobileToolsOpen(false);
                       setA11yDrawerOpen(false);
                       setTokensDrawerOpen((v) => !v);
                     }}
-                    className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between cursor-pointer"
+                    className="justify-between px-2.5 py-1.5 text-[12px]"
                   >
                     <span>Design Tokens</span>
                     {tokensDrawerOpen && <span className="text-[11px] font-mono">Open</span>}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => {
                       setMobileToolsOpen(false);
                       setTokensDrawerOpen(false);
                       setA11yDrawerOpen((v) => !v);
                     }}
-                    className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between cursor-pointer"
+                    className="justify-between px-2.5 py-1.5 text-[12px]"
                   >
                     <span>Accessibility Audit</span>
                     {a11yAlertCount > 0 && (
@@ -2171,19 +2161,18 @@ export function FrameStudioApp({
                         {a11yAlertCount}
                       </span>
                     )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => {
                       setMobileToolsOpen(false);
                       setExportModalOpen(true);
                     }}
-                    className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                    className="px-2.5 py-1.5 text-[12px]"
                   >
                     Export HTML / SVG / React
-                  </button>
-                </div>
-              </StudioPopover>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
 
             <button
@@ -2231,7 +2220,7 @@ export function FrameStudioApp({
             }))}
           />
         </div>
-        <span className="font-mono text-[11px] text-[var(--velum-ink-muted)] whitespace-nowrap tabular-nums pr-0.5 shrink-0">
+        <span className="hidden sm:inline font-mono text-[11px] text-[var(--velum-ink-muted)] whitespace-nowrap tabular-nums pr-0.5 shrink-0">
           {frameState.artboards.length} screens · {frameState.edges.length} flows
         </span>
       </div>
@@ -2458,36 +2447,31 @@ export function FrameStudioApp({
       )}
 
       {/* AI UI FLOW & SKETCH-TO-FRAME GENERATOR MODAL */}
-      {aiModalOpen && (
-        <div
-          className="fixed inset-0 z-50 oc-command-overlay flex items-center justify-center p-4"
-          onClick={() => setAiModalOpen(false)}
+      <Dialog open={aiModalOpen} onOpenChange={setAiModalOpen}>
+        <DialogContent
+          hideCloseButton
+          size="md"
+          aria-labelledby="frame-ai-title"
+          data-testid="frame-ai-modal"
+          className="max-w-md rounded-[10px] p-0 oc-floating-paper"
         >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="frame-ai-title"
-            data-testid="frame-ai-modal"
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-[10px] oc-command-dialog oc-floating-paper shadow-[var(--shadow-l3)] overflow-hidden"
-          >
-            <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <CalqueAiOrb stirring={aiLoading} size={22} />
-                <h2 id="frame-ai-title" className="text-[14.5px] font-semibold">
-                  AI UI &amp; Sketch-to-Frame Generator
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setAiModalOpen(false)}
-                aria-label="Close AI UI modal"
-                className="calque-icon-btn !w-7 !h-7"
-              >
-                <IconClose size={14} />
-              </button>
+          <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between shrink-0">
+            <div className="flex items-center gap-2">
+              <CalqueAiOrb stirring={aiLoading} size={22} />
+              <DialogTitle id="frame-ai-title" className="text-[14.5px] font-semibold">
+                AI UI &amp; Sketch-to-Frame Generator
+              </DialogTitle>
             </div>
-            <form onSubmit={handleGenerateAiFlowGemini} className="p-5 space-y-4">
+            <button
+              type="button"
+              onClick={() => setAiModalOpen(false)}
+              aria-label="Close AI UI modal"
+              className="calque-icon-btn !w-7 !h-7"
+            >
+              <IconClose size={14} />
+            </button>
+          </div>
+          <form onSubmit={handleGenerateAiFlowGemini} className="p-5 space-y-4 overflow-y-auto velum-thin-scroll">
               <label className="block space-y-1">
                 <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
                   Describe the Multi-Screen Flow
@@ -2564,9 +2548,13 @@ export function FrameStudioApp({
               />
 
               {aiError && (
-                <div className="rounded-[6px] border border-[var(--velum-danger)]/35 bg-[var(--velum-danger-soft)] px-3 py-2 text-[11.5px] text-[var(--velum-danger)]">
-                  {aiError}
-                </div>
+                <ErrorState
+                  compact
+                  title="AI UI generation failed"
+                  message={aiError}
+                  onRetry={() => setAiError(null)}
+                  retryLabel="Dismiss"
+                />
               )}
 
               <div className="pt-2 flex flex-wrap items-center justify-between gap-2">
@@ -2592,6 +2580,7 @@ export function FrameStudioApp({
                   <button
                     type="submit"
                     disabled={aiLoading}
+                    aria-busy={aiLoading}
                     data-testid="frame-ai-generate-submit"
                     className="calque-btn-primary !h-8 !px-3.5 disabled:opacity-50"
                   >
@@ -2606,44 +2595,38 @@ export function FrameStudioApp({
                 </div>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
 
       {/* EXPORT BUNDLE MODAL */}
-      {exportModalOpen && (
-        <div
-          className="fixed inset-0 z-50 oc-command-overlay flex items-center justify-center p-4"
-          onClick={() => setExportModalOpen(false)}
+      <Dialog open={exportModalOpen} onOpenChange={setExportModalOpen}>
+        <DialogContent
+          hideCloseButton
+          size="md"
+          aria-labelledby="frame-export-title"
+          data-testid="frame-export-modal"
+          className="max-w-lg rounded-[10px] p-0 oc-floating-paper"
         >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="frame-export-title"
-            data-testid="frame-export-modal"
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg rounded-[10px] oc-command-dialog oc-floating-paper shadow-[var(--shadow-l3)] overflow-hidden"
-          >
-            <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between">
-              <div>
-                <h2 id="frame-export-title" className="text-[14.5px] font-semibold">
-                  Export Prototype, Code &amp; Design Tokens
-                </h2>
-                <p className="text-[12px] text-[var(--velum-ink-muted)]">
-                  Active screen: {selectedArtboard?.name || 'Screen'} (
-                  {DEVICE_PRESETS[selectedArtboard?.preset || 'mobile'].shortLabel})
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setExportModalOpen(false)}
-                aria-label="Close export modal"
-                className="calque-icon-btn !w-7 !h-7"
-              >
-                <IconClose size={14} />
-              </button>
+          <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between shrink-0">
+            <div>
+              <DialogTitle id="frame-export-title" className="text-[14.5px] font-semibold">
+                Export Prototype, Code &amp; Design Tokens
+              </DialogTitle>
+              <DialogDescription className="text-[12px] text-[var(--velum-ink-muted)]">
+                Active screen: {selectedArtboard?.name || 'Screen'} (
+                {DEVICE_PRESETS[selectedArtboard?.preset || 'mobile'].shortLabel})
+              </DialogDescription>
             </div>
-            <div className="p-5 space-y-3 text-[12.5px]">
+            <button
+              type="button"
+              onClick={() => setExportModalOpen(false)}
+              aria-label="Close export modal"
+              className="calque-icon-btn !w-7 !h-7"
+            >
+              <IconClose size={14} />
+            </button>
+          </div>
+          <div className="p-5 space-y-3 text-[12.5px] overflow-y-auto velum-thin-scroll">
               {/* Standalone Clickable HTML Prototype */}
               <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40 p-3.5 flex items-center justify-between gap-3">
                 <div>
@@ -2789,7 +2772,7 @@ export function FrameStudioApp({
                   <button
                     type="button"
                     data-testid="frame-export-mcp-btn"
-                    onClick={() => {
+                    onClick={async () => {
                       const json = JSON.stringify(
                         summarizeBoardForMcp({
                           ...scene,
@@ -2800,8 +2783,17 @@ export function FrameStudioApp({
                         null,
                         2
                       );
-                      void navigator.clipboard.writeText(json).catch(() => {});
-                      showToast('Copied MCP context JSON');
+                      try {
+                        await navigator.clipboard.writeText(json);
+                        showToast('Copied MCP context JSON');
+                      } catch {
+                        triggerDownload(
+                          `${scene.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'calque-frame'}.mcp.json`,
+                          json,
+                          'application/json;charset=utf-8'
+                        );
+                        showToast('Clipboard unavailable — downloaded MCP context JSON');
+                      }
                     }}
                     className="calque-btn-secondary"
                   >
@@ -2838,9 +2830,8 @@ export function FrameStudioApp({
                 </div>
               </div>
             </div>
-          </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
 
       <FrameCommandPalette
         open={commandPaletteOpen}

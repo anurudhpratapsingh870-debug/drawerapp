@@ -3481,8 +3481,8 @@ export function emitNodeSvg(node: FrameNode, tokens: FrameDesignTokens): string 
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${node.width}" height="${node.height}" viewBox="0 0 ${node.width} ${node.height}">
   <rect x="0.5" y="0.5" width="${Math.max(1, node.width - 1)}" height="${Math.max(1, node.height - 1)}" rx="${r}" fill="${bgHex}" stroke="${node.variant === 'primary' ? bgHex : palette.border}" />
-  <text x="${node.padding ?? 14}" y="${Math.min(node.height - 10, 26)}" fill="${fgHex}" font-family="Inter, system-ui, sans-serif" font-size="${node.fontSize ?? 13}" font-weight="600">${esc(node.label)}</text>
-  ${node.sublabel ? `<text x="${node.padding ?? 14}" y="${Math.min(node.height - 8, 44)}" fill="${fgHex}" opacity="0.72" font-family="Inter, system-ui, sans-serif" font-size="11">${esc(node.sublabel.slice(0, 60))}</text>` : ''}
+  <text x="${node.padding ?? 14}" y="${Math.min(node.height - 10, 26)}" fill="${fgHex}" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="${node.fontSize ?? 13}" font-weight="600">${esc(node.label)}</text>
+  ${node.sublabel ? `<text x="${node.padding ?? 14}" y="${Math.min(node.height - 8, 44)}" fill="${fgHex}" opacity="0.72" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="11">${esc(node.sublabel.slice(0, 60))}</text>` : ''}
 </svg>`;
 }
 
@@ -3526,8 +3526,8 @@ export function emitArtboardSvg(artboard: FrameArtboard, tokens: FrameDesignToke
       const r = n.radius ?? tokens.radiusScale;
       return `  <g transform="translate(${n.x}, ${n.y})">
     <rect width="${n.width}" height="${n.height}" rx="${r}" fill="${bgHex}" stroke="${palette.border}" />
-    <text x="14" y="${Math.min(n.height - 10, 26)}" fill="${fgHex}" font-family="Inter, system-ui, sans-serif" font-size="${n.fontSize ?? 13}" font-weight="600">${esc(n.label)}</text>
-    ${n.sublabel ? `<text x="14" y="${Math.min(n.height - 8, 46)}" fill="${fgHex}" opacity="0.7" font-family="Inter, system-ui, sans-serif" font-size="11">${esc(n.sublabel.slice(0, 60))}</text>` : ''}
+    <text x="14" y="${Math.min(n.height - 10, 26)}" fill="${fgHex}" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="${n.fontSize ?? 13}" font-weight="600">${esc(n.label)}</text>
+    ${n.sublabel ? `<text x="14" y="${Math.min(n.height - 8, 46)}" fill="${fgHex}" opacity="0.7" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="11">${esc(n.sublabel.slice(0, 60))}</text>` : ''}
   </g>`;
     })
     .join('\n');
@@ -3559,7 +3559,7 @@ export function emitStandaloneHtmlPrototype(title: string, state: FrameState): s
 <title>${esc(title)} — Interactive Prototype</title>
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
-  body{font-family:Inter,system-ui,-apple-system,sans-serif;background:#0a0a0b;color:#fff;min-height:100vh;display:flex;flex-direction:column}
+  body{font-family:'IBM Plex Sans',system-ui,-apple-system,sans-serif;background:#0a0a0b;color:#fff;min-height:100vh;display:flex;flex-direction:column}
   header{height:52px;padding:0 16px;border-bottom:1px solid #2a2a2e;background:#141416;display:flex;align-items:center;justify-content:space-between;gap:12px}
   main{flex:1;display:flex;align-items:center;justify-content:center;padding:24px;overflow:auto}
   .btn{background:#1b1b1f;color:#fff;border:1px solid #2a2a2e;border-radius:8px;padding:6px 12px;font-size:12px;cursor:pointer}

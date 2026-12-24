@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { ArrowUpDown, DollarSign, GripHorizontal, Sparkles } from 'lucide-react';
+import { ArrowUpDown, DollarSign, GripHorizontal } from 'lucide-react';
 import {
   PLAN_STATUS_LABELS,
   PlanItem,
@@ -443,7 +443,7 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
                 </h2>
               </div>
               <span className="text-[11px] text-[var(--velum-ink-muted)] inline-flex items-center gap-1">
-                <Sparkles className="w-3 h-3" /> Auto-sorted descending
+                <ArrowUpDown className="w-3 h-3" aria-hidden="true" /> Auto-sorted descending
               </span>
             </div>
 

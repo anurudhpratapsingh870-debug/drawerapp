@@ -17,8 +17,11 @@ import {
   validateDiagramPatch,
 } from '../../utils/aiWorkspaceEngine';
 import { authorizedFetch } from '../../services/clientAuth';
-import { AlertTriangle } from 'lucide-react';
-import { IconCheck, IconSpark, IconTrash, IconUndo } from '../icons/VelumIcons';
+import { analyzeDiagramTopologyAsync } from '../../utils/topologyWorkerClient';
+import { AlertTriangle, CornerDownLeft, GitBranch, ListChecks, FileText } from 'lucide-react';
+import { IconCheck, IconTrash, IconUndo } from '../icons/VelumIcons';
+import { Alert, AlertDescription, AlertTitle, Composer, Select } from '../ui';
+import { DockGlyphAiOrb } from '../studio/TactileCanvasDock';
 
 export interface AiCapabilitiesSnapshot {
   activePrimary: string;
@@ -58,21 +61,29 @@ interface AssistantTurn {
   errorHint?: string;
 }
 
-const STARTER_PROMPTS: Array<{ workflow: AiWorkflowId; label: string; prompt: string }> = [
+const STARTER_PROMPTS: Array<{
+  workflow: AiWorkflowId;
+  label: string;
+  prompt: string;
+  icon: 'summary' | 'tasks' | 'blockers';
+}> = [
+  {
+    workflow: 'doc-from-diagram',
+    label: 'Summarize this board',
+    prompt: 'Summarize this architecture into crisp RFC sections with risks and owners',
+    icon: 'summary',
+  },
   {
     workflow: 'edit-diagram',
     label: 'Add cache & DLQ',
     prompt: 'Add a Redis read-through cache and Dead Letter Queue to this architecture',
+    icon: 'tasks',
   },
   {
     workflow: 'audit-failures',
-    label: 'Audit SPOFs & cycles',
+    label: 'Find blockers in this flow',
     prompt: 'Audit dependencies for cycles, missing auth guards, and single points of failure',
-  },
-  {
-    workflow: 'doc-from-diagram',
-    label: 'Draft RFC notes',
-    prompt: 'Summarize this architecture into crisp RFC sections with risks and owners',
+    icon: 'blockers',
   },
 ];
 
@@ -127,7 +138,12 @@ export function ContextAiAssistantPanel({
           });
         }
       })
-      .catch(() => {});
+      .catch((err) => {
+        if (active) {
+          console.warn('[ContextAiAssistantPanel] Failed to fetch AI capabilities:', err);
+          setCapabilities({ activePrimary: 'none', providers: [] });
+        }
+      });
     return () => {
       active = false;
     };
@@ -173,7 +189,11 @@ export function ContextAiAssistantPanel({
           setTurns([]);
         }
       })
-      .catch(() => {});
+      .catch((err) => {
+        if (active) {
+          console.warn('[ContextAiAssistantPanel] Failed to load AI session:', err);
+        }
+      });
     return () => {
       active = false;
     };
@@ -224,7 +244,10 @@ export function ContextAiAssistantPanel({
             window.setTimeout(() => setSavedNotice(null), 1600);
           }
         })
-        .catch(() => {});
+        .catch((err) => {
+          console.warn('[ContextAiAssistantPanel] Failed to persist AI session:', err);
+          setSavedNotice('Save failed');
+        });
     },
     [scene.id, scene.title]
   );
@@ -422,17 +445,18 @@ export function ContextAiAssistantPanel({
     persistTurns(updated, workflow);
   };
 
-  const handleRunOfflineAudit = () => {
+  const handleRunOfflineAudit = async () => {
     setShowTopology(true);
+    const liveTopology = await analyzeDiagramTopologyAsync(allElements);
     const summaryLines =
-      topology.findings.length === 0
+      liveTopology.findings.length === 0
         ? [
-            `Offline audit for "${scene.title}": ${topology.nodeCount} nodes and ${topology.edgeCount} edges scanned.`,
+            `Offline audit for "${scene.title}": ${liveTopology.nodeCount} nodes and ${liveTopology.edgeCount} edges scanned.`,
             'No dependency cycles, disconnected nodes, or high fan-in hubs detected.',
           ]
         : [
-            `Offline audit found ${topology.findings.length} item${topology.findings.length === 1 ? '' : 's'} across ${topology.nodeCount} nodes and ${topology.edgeCount} edges:`,
-            ...topology.findings.map((f) => `- ${f.message}`),
+            `Offline audit found ${liveTopology.findings.length} item${liveTopology.findings.length === 1 ? '' : 's'} across ${liveTopology.nodeCount} nodes and ${liveTopology.edgeCount} edges:`,
+            ...liveTopology.findings.map((f) => `- ${f.message}`),
           ];
     const nextTurns: AssistantTurn[] = [
       ...turns,
@@ -478,7 +502,7 @@ export function ContextAiAssistantPanel({
           <button
             type="button"
             data-testid="ai-copilot-offline-audit-btn"
-            onClick={handleRunOfflineAudit}
+            onClick={() => void handleRunOfflineAudit()}
             title="Run instant local topology audit"
             className="h-6.5 px-2 rounded-[6px] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] whitespace-nowrap cursor-pointer transition-colors"
           >
@@ -540,78 +564,100 @@ export function ContextAiAssistantPanel({
         </div>
       )}
 
-      {/* Honest Provider Notice when unconfigured */}
+      {/* Honest Provider Notice when unconfigured (ReUI Alert) */}
       {capabilities && configuredLiveProviders.length === 0 && (
-        <div
-          data-testid="ai-copilot-unconfigured-notice"
-          className="px-3 py-2 border-b border-[var(--velum-border)] bg-amber-500/8 text-[11.5px] space-y-1 shrink-0"
-        >
-          <div className="font-medium text-[var(--velum-ink)]">
-            Live AI provider key not configured
-          </div>
-          <p className="text-[var(--velum-ink-muted)] leading-snug">
-            Set <code className="font-mono">GEMINI_API_KEY</code>,{' '}
-            <code className="font-mono">OPENAI_API_KEY</code>, or{' '}
-            <code className="font-mono">ANTHROPIC_API_KEY</code> on the server. Local topology audits work offline.
-          </p>
-          {onOpenAiSettings && (
-            <button
-              type="button"
-              onClick={onOpenAiSettings}
-              className="text-[11px] font-medium text-[#3957a6] dark:text-[#8fa8f0] hover:underline cursor-pointer"
-            >
-              Open AI Settings →
-            </button>
-          )}
+        <div data-testid="ai-copilot-unconfigured-notice" className="px-3 pt-2.5 shrink-0">
+          <Alert variant="warning" className="py-2 px-2.5">
+            <AlertTriangle className="size-3.5" />
+            <AlertTitle className="text-[11.5px]">Live AI key not configured</AlertTitle>
+            <AlertDescription className="text-[11px] gap-1">
+              <span>
+                Set <code className="font-mono">GEMINI_API_KEY</code>,{' '}
+                <code className="font-mono">OPENAI_API_KEY</code>, or{' '}
+                <code className="font-mono">ANTHROPIC_API_KEY</code> on the server. Local audits run offline.
+              </span>
+              {onOpenAiSettings && (
+                <button
+                  type="button"
+                  onClick={onOpenAiSettings}
+                  className="text-[11px] font-semibold text-[#3957a6] dark:text-[#8fa8f0] hover:underline cursor-pointer"
+                >
+                  Open AI Settings →
+                </button>
+              )}
+            </AlertDescription>
+          </Alert>
         </div>
       )}
 
       {/* Clean Unclipped Workflow Selector */}
       <div className="px-3 py-2 border-b border-[var(--velum-border)] flex items-center gap-2 shrink-0">
-        <label htmlFor="ai-copilot-workflow-select" className="text-[11.5px] text-[var(--velum-ink-muted)] shrink-0">
+        <span className="text-[11.5px] text-[var(--velum-ink-muted)] shrink-0">
           Mode
-        </label>
-        <select
+        </span>
+        <Select
           id="ai-copilot-workflow-select"
-          data-testid="ai-copilot-workflow-select"
+          testId="ai-copilot-workflow-select"
+          ariaLabel="AI copilot workflow mode"
+          compact
+          className="flex-1 min-w-0"
           value={workflow}
-          onChange={(e) => setWorkflow(e.target.value as AiWorkflowId)}
-          className="flex-1 min-w-0 h-7.5 px-2 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/50 text-[12px] font-medium text-[var(--velum-ink)] focus:outline-none focus:border-[#3957a6]"
-        >
-          {AI_WORKFLOW_DEFINITIONS.map((wf) => (
-            <option key={wf.id} value={wf.id}>
-              {wf.label}
-            </option>
-          ))}
-        </select>
+          onChange={(val) => setWorkflow(val as AiWorkflowId)}
+          options={AI_WORKFLOW_DEFINITIONS.map((wf) => ({
+            value: wf.id,
+            label: wf.label,
+          }))}
+        />
       </div>
 
-      {/* Conversation & Patch Preview Thread */}
+      {/* Conversation & ClickUp Brain-Style Gradient Prompt Card */}
       <div className="flex-1 min-h-0 overflow-y-auto px-3 py-3 space-y-2.5 velum-thin-scroll">
         {turns.length === 0 ? (
-          <div className="space-y-3">
-            <div className="text-[12px] text-[var(--velum-ink-muted)] leading-snug">
-              {activeWorkflowMeta.shortDesc}
-            </div>
-            <div className="divide-y divide-[var(--velum-border)] border-t border-b border-[var(--velum-border)]">
-              {STARTER_PROMPTS.map((item) => (
-                <button
-                  key={item.label}
-                  type="button"
-                  onClick={() => {
-                    setWorkflow(item.workflow);
-                    setPrompt(item.prompt);
-                  }}
-                  className="w-full text-left py-2.5 px-1 hover:bg-[var(--velum-surface-muted)]/50 cursor-pointer transition-colors group"
-                >
-                  <div className="text-[12px] font-medium text-[var(--velum-ink)] group-hover:text-[#3957a6] dark:group-hover:text-[#8fa8f0] transition-colors">
-                    {item.label}
-                  </div>
-                  <div className="text-[11.5px] text-[var(--velum-ink-muted)] leading-snug mt-0.5">
-                    {item.prompt}
-                  </div>
-                </button>
-              ))}
+          <div className="calque-ai-rainbow-frame">
+            <div className="calque-ai-rainbow-inner p-3.5 space-y-3">
+              <div className="space-y-1">
+                <DockGlyphAiOrb className="w-7 h-7 -ml-0.5" />
+                <h3 className="text-[14px] font-semibold tracking-[-0.015em] text-[var(--velum-ink)]">
+                  How can I help you today?
+                </h3>
+                <p className="text-[11.5px] leading-snug text-[var(--velum-ink-muted)]">
+                  {activeWorkflowMeta.shortDesc}
+                </p>
+              </div>
+
+              <div className="space-y-1 pt-1 border-t border-[var(--velum-border)]">
+                {STARTER_PROMPTS.map((item, idx) => {
+                  const IconComp =
+                    item.icon === 'summary'
+                      ? FileText
+                      : item.icon === 'tasks'
+                      ? ListChecks
+                      : GitBranch;
+                  return (
+                    <button
+                      key={item.label}
+                      type="button"
+                      onClick={() => {
+                        setWorkflow(item.workflow);
+                        setPrompt(item.prompt);
+                      }}
+                      className={`w-full text-left px-2.5 py-2 rounded-[8px] flex items-center justify-between gap-2 text-[12px] font-medium cursor-pointer transition-colors group ${
+                        idx === 0
+                          ? 'bg-[var(--velum-surface-muted)]/85 text-[var(--velum-ink)]'
+                          : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]/70 hover:text-[var(--velum-ink)]'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2 min-w-0">
+                        <IconComp className="w-3.5 h-3.5 text-[var(--velum-ink-muted)] group-hover:text-[var(--velum-accent-brand)] shrink-0 transition-colors" />
+                        <span className="truncate">{item.label}</span>
+                      </span>
+                      {idx === 0 && (
+                        <CornerDownLeft className="w-3.5 h-3.5 text-[var(--velum-ink-muted)] shrink-0" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
         ) : (
@@ -678,66 +724,44 @@ export function ContextAiAssistantPanel({
         )}
       </div>
 
-      {/* Prompt Composer */}
-      <div className="p-3 border-t border-[var(--velum-border)] bg-[var(--velum-surface)] space-y-2 shrink-0">
-        <textarea
-          data-testid="ai-copilot-prompt-input"
-          rows={2}
+      {/* Unified Prompt Composer */}
+      <div className="p-3 border-t border-[var(--velum-border)] bg-[var(--velum-bg)] shrink-0">
+        <Composer
           value={prompt}
-          onChange={(e) => setPrompt(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-              e.preventDefault();
-              void handleSubmit();
-            }
-          }}
-          placeholder="Describe a change, audit, or RFC update… (⌘Enter)"
-          className="w-full resize-none rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/45 px-2.5 py-2 text-[12px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[#3957a6]"
+          onChange={setPrompt}
+          onSubmit={() => void handleSubmit()}
+          onCancel={handleCancel}
+          loading={loading}
+          textareaTestId="ai-copilot-prompt-input"
+          submitTestId="ai-copilot-send-btn"
+          submitLabel="Run"
+          placeholder="Describe a change, audit, or RFC update…"
+          footerLeft={
+            <Select
+              ariaLabel="AI Provider"
+              testId="ai-copilot-provider-select"
+              compact
+              preferUp
+              className="w-[184px]"
+              value={preferredProvider}
+              onChange={(val) =>
+                setPreferredProvider(
+                  val as 'auto' | 'gemini' | 'openai-compatible' | 'anthropic-compatible'
+                )
+              }
+              options={[
+                {
+                  value: 'auto',
+                  label: `Auto${configuredLiveProviders[0] ? ` · ${configuredLiveProviders[0].label}` : ''}`,
+                },
+                ...configuredLiveProviders.map((p) => ({
+                  value: p.id,
+                  label: p.label,
+                })),
+              ]}
+            />
+          }
         />
-        <div className="flex items-center justify-between gap-2">
-          <select
-            aria-label="AI Provider"
-            data-testid="ai-copilot-provider-select"
-            value={preferredProvider}
-            onChange={(e) =>
-              setPreferredProvider(
-                e.target.value as 'auto' | 'gemini' | 'openai-compatible' | 'anthropic-compatible'
-              )
-            }
-            className="h-7 max-w-[160px] px-2 rounded-[6px] border border-[var(--velum-border)] bg-transparent text-[11px] text-[var(--velum-ink-secondary)] focus:outline-none focus:border-[#3957a6]"
-          >
-            <option value="auto">
-              Auto{configuredLiveProviders[0] ? ` (${configuredLiveProviders[0].label})` : ''}
-            </option>
-            {configuredLiveProviders.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.label}
-              </option>
-            ))}
-          </select>
-
-          {loading ? (
-            <button
-              type="button"
-              data-testid="ai-copilot-cancel-btn"
-              onClick={handleCancel}
-              className="h-7 px-3 rounded-[7px] border border-[var(--velum-border)] text-[11.5px] font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] whitespace-nowrap cursor-pointer"
-            >
-              Cancel
-            </button>
-          ) : (
-            <button
-              type="button"
-              data-testid="ai-copilot-send-btn"
-              disabled={!prompt.trim()}
-              onClick={() => void handleSubmit()}
-              className="h-7 px-3 rounded-[7px] bg-[#3957a6] hover:opacity-90 disabled:opacity-40 text-white text-[11.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-opacity"
-            >
-              <IconSpark className="w-3 h-3" />
-              <span>Run</span>
-            </button>
-          )}
-        </div>
       </div>
     </section>
   );

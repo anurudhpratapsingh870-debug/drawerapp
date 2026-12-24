@@ -16,7 +16,16 @@ import { uploadBlobToServer } from '../../services/workspaceApi';
 import { resolveSceneSubApp, SUB_APP_DEFINITIONS } from '../../utils/subAppEngine';
 import { IconClose, IconPlay, IconTrash } from '../icons/VelumIcons';
 import { CalqueCheckbox } from '../ui/VelumPrimitives';
+import { EmptyState } from '../ui/EmptyState';
+import { ErrorState } from '../ui/ErrorState';
+import { Skeleton, SkeletonTableRows } from '../ui/Skeleton';
 import { playTactileSound } from '../../utils/tactileSound';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@/src/components/ui';
 
 // ============================================================================
 // 1. "/" SLASH COMMAND QUICK-INSERT PALETTE
@@ -41,22 +50,20 @@ export function DeckSlashCommandModal({
   });
 
   return (
-    <div
-      className="fixed inset-0 z-50 oc-command-overlay flex items-start justify-center pt-20 p-4"
-      onClick={onClose}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
+    <Dialog open onOpenChange={(next) => { if (!next) onClose(); }}>
+      <DialogContent
+        hideCloseButton
+        size="md"
         aria-label="Slash Quick Insert Slide"
         data-testid="deck-slash-modal"
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-[10px] oc-command-dialog oc-floating-paper text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden"
+        className="max-w-md top-[80px] translate-y-0 rounded-[10px] p-0 oc-floating-paper"
       >
+        <DialogTitle className="sr-only">Slash Quick Insert Slide</DialogTitle>
         <div className="p-3 border-b border-[var(--velum-border)] flex items-center gap-2">
           <input
             type="text"
             autoFocus
+            aria-label="Filter slash quick insert commands"
             data-testid="deck-slash-filter-input"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -97,8 +104,8 @@ export function DeckSlashCommandModal({
             </button>
           ))}
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -122,20 +129,18 @@ export function DeckBrandKitModal({
   onClose: () => void;
 }) {
   return (
-    <div
-      className="fixed inset-0 z-50 oc-command-overlay flex items-center justify-center p-4"
-      onClick={onClose}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
+    <Dialog open onOpenChange={(next) => { if (!next) onClose(); }}>
+      <DialogContent
+        hideCloseButton
+        size="lg"
         aria-label="Brand Kit and Team Master Slides"
         data-testid="deck-brand-masters-modal"
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl rounded-[10px] oc-command-dialog oc-floating-paper text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden flex flex-col max-h-[85vh]"
+        className="max-w-2xl rounded-[10px] p-0 max-h-[85vh] oc-floating-paper"
       >
-        <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between">
-          <h2 className="text-[14px] font-semibold">Brand Kit &amp; Team Master Slides</h2>
+        <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between shrink-0">
+          <DialogTitle className="text-[14px] font-semibold">
+            Brand Kit &amp; Team Master Slides
+          </DialogTitle>
           <button
             type="button"
             onClick={onClose}
@@ -168,6 +173,7 @@ export function DeckBrandKitModal({
                 <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Logo Wordmark</span>
                 <input
                   type="text"
+                  aria-label="Logo Wordmark"
                   data-testid="deck-brand-logo-input"
                   value={brandKit.logoLabel}
                   onChange={(e) =>
@@ -180,6 +186,7 @@ export function DeckBrandKitModal({
               <label className="block space-y-1">
                 <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Heading Font</span>
                 <select
+                  aria-label="Heading Font"
                   value={brandKit.headingFont}
                   onChange={(e) =>
                     onUpdateBrandKit({
@@ -199,6 +206,7 @@ export function DeckBrandKitModal({
                 <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Locked Slide Footer</span>
                 <input
                   type="text"
+                  aria-label="Locked Slide Footer"
                   value={brandKit.footerText}
                   onChange={(e) =>
                     onUpdateBrandKit({ ...brandKit, footerText: e.target.value })
@@ -251,8 +259,8 @@ export function DeckBrandKitModal({
             </div>
           </section>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -270,26 +278,24 @@ export function DeckReadabilityModal({
   onClose: () => void;
 }) {
   return (
-    <div
-      className="fixed inset-0 z-50 oc-command-overlay flex items-center justify-center p-4"
-      onClick={onClose}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
+    <Dialog open onOpenChange={(next) => { if (!next) onClose(); }}>
+      <DialogContent
+        hideCloseButton
+        size="md"
         aria-label="Deck Readability Audit"
         data-testid="deck-readability-modal"
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg rounded-[10px] oc-command-dialog oc-floating-paper text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden flex flex-col max-h-[80vh]"
+        className="max-w-lg rounded-[10px] p-0 max-h-[80vh] oc-floating-paper"
       >
-        <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between">
+        <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between shrink-0">
           <div>
-            <h2 className="text-[14px] font-semibold">Readability &amp; Back-Row Audit</h2>
-            <p className="text-[11.5px] text-[var(--velum-ink-muted)]">
+            <DialogTitle className="text-[14px] font-semibold">
+              Readability &amp; Back-Row Audit
+            </DialogTitle>
+            <DialogDescription className="text-[11.5px] text-[var(--velum-ink-muted)]">
               {issues.length === 0
                 ? 'All slides pass legibility and speaker-note readiness checks.'
                 : `${issues.length} legibility or review items detected`}
-            </p>
+            </DialogDescription>
           </div>
           <button
             type="button"
@@ -334,8 +340,8 @@ export function DeckReadabilityModal({
             ))
           )}
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -560,11 +566,14 @@ export function DeckAnalyticsAndRoomView({
 }) {
   const [summary, setSummary] = useState<DeckViewerAnalyticsSummary | null>(null);
   const [loading, setLoading] = useState(true);
+  const [analyticsError, setAnalyticsError] = useState<string | null>(null);
   const [publishing, setPublishing] = useState(false);
+  const [publishError, setPublishError] = useState<string | null>(null);
   const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
 
   const loadAnalytics = useCallback(async () => {
     setLoading(true);
+    setAnalyticsError(null);
     try {
       const resp = await fetch(
         `/api/deck-analytics/${encodeURIComponent(scene.id)}?totalSlides=${encodeURIComponent(
@@ -573,11 +582,16 @@ export function DeckAnalyticsAndRoomView({
       );
       const payload = (await resp.json().catch(() => ({}))) as {
         ok?: boolean;
+        error?: string;
         summary?: DeckViewerAnalyticsSummary;
       };
       if (resp.ok && payload.ok && payload.summary) {
         setSummary(payload.summary);
+      } else if (!resp.ok) {
+        setAnalyticsError(payload.error || `Failed to load viewer telemetry (${resp.status}).`);
       }
+    } catch (err) {
+      setAnalyticsError(err instanceof Error ? err.message : 'Network error loading analytics.');
     } finally {
       setLoading(false);
     }
@@ -589,6 +603,7 @@ export function DeckAnalyticsAndRoomView({
 
   const handlePublishReviewRoom = async () => {
     setPublishing(true);
+    setPublishError(null);
     try {
       const candidateBoards = allScenes.filter(
         (s) => !s.isTrashed && s.id !== scene.id
@@ -622,6 +637,7 @@ export function DeckAnalyticsAndRoomView({
       });
       const payload = (await resp.json().catch(() => ({}))) as {
         ok?: boolean;
+        error?: string;
         room?: { roomId: string };
       };
       if (resp.ok && payload.ok && payload.room) {
@@ -629,8 +645,14 @@ export function DeckAnalyticsAndRoomView({
         setPublishedUrl(url);
         onNotify('Published Branded Review Room');
       } else {
-        onNotify('Failed to publish Review Room');
+        const msg = payload.error || `Failed to publish Review Room (${resp.status})`;
+        setPublishError(msg);
+        onNotify(msg);
       }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Network error publishing Review Room.';
+      setPublishError(msg);
+      onNotify(msg);
     } finally {
       setPublishing(false);
     }
@@ -676,12 +698,20 @@ export function DeckAnalyticsAndRoomView({
         </div>
 
         {/* KPI Cards */}
+        {analyticsError ? (
+          <ErrorState
+            title="Could not load viewer analytics"
+            message={analyticsError}
+            onRetry={() => void loadAnalytics()}
+            retrying={loading}
+          />
+        ) : (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {[
-            ['Total Views', loading ? '…' : String(summary?.totalViews || 0)],
-            ['Unique Viewers', loading ? '…' : String(summary?.uniqueViewers || 0)],
-            ['Completion Rate', loading ? '…' : `${summary?.completionRatePct || 0}%`],
-            ['Avg Dwell Time', loading ? '…' : `${summary?.avgTotalDwellSec || 0}s`],
+            ['Total Views', String(summary?.totalViews || 0)],
+            ['Unique Viewers', String(summary?.uniqueViewers || 0)],
+            ['Completion Rate', `${summary?.completionRatePct || 0}%`],
+            ['Avg Dwell Time', `${summary?.avgTotalDwellSec || 0}s`],
           ].map(([label, val]) => (
             <div
               key={label}
@@ -690,21 +720,36 @@ export function DeckAnalyticsAndRoomView({
               <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 {label}
               </div>
-              <div className="font-mono text-[26px] font-bold tabular-nums mt-1">
-                {val}
-              </div>
+              {loading ? (
+                <Skeleton className="h-7 w-16 mt-2" />
+              ) : (
+                <div className="font-mono text-[26px] font-bold tabular-nums mt-1">
+                  {val}
+                </div>
+              )}
             </div>
           ))}
         </div>
+        )}
 
         {/* Per-Slide Retention & Dwell Table */}
         <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] overflow-hidden">
           <div className="px-4 py-3 border-b border-[var(--velum-border)] font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
             Per-Slide Views, Avg Dwell &amp; Drop-Off
           </div>
-          {!summary || summary.perSlide.length === 0 ? (
-            <div className="p-6 text-[13px] text-[var(--velum-ink-muted)]">
-              No viewer telemetry recorded yet. Present this deck or share a Review Room link to track per-slide dwell time.
+          {loading ? (
+            <div className="p-4" aria-busy="true">
+              <SkeletonTableRows rows={3} columns={4} />
+            </div>
+          ) : !summary || summary.perSlide.length === 0 ? (
+            <div className="p-4">
+              <EmptyState
+                compact
+                title="No viewer telemetry recorded yet"
+                description="Present this deck or share a Review Room link to track per-slide dwell time and retention."
+                actionLabel="Refresh Telemetry"
+                onAction={() => void loadAnalytics()}
+              />
             </div>
           ) : (
             <div className="overflow-x-auto velum-thin-scroll">
@@ -753,12 +798,23 @@ export function DeckAnalyticsAndRoomView({
               type="button"
               data-testid="deck-publish-room-btn"
               disabled={publishing}
+              aria-busy={publishing}
               onClick={() => void handlePublishReviewRoom()}
               className="calque-btn-primary !h-9 !px-4 disabled:opacity-45"
             >
               {publishing ? 'Publishing…' : 'Publish Review Room'}
             </button>
           </div>
+
+          {publishError && (
+            <ErrorState
+              compact
+              title="Could not publish Review Room"
+              message={publishError}
+              onRetry={() => void handlePublishReviewRoom()}
+              retrying={publishing}
+            />
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[12.5px]">
             <label className="block space-y-1">

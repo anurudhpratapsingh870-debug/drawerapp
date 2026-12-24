@@ -17,6 +17,7 @@ import { resolveSceneSubApp, SUB_APP_DEFINITIONS } from '../../utils/subAppEngin
 import { IconSpark, IconTrash } from '../icons/VelumIcons';
 import { authorizedFetch } from '../../services/clientAuth';
 import { CalqueCheckbox } from '../ui/VelumPrimitives';
+import { Select } from '../ui';
 import { playTactileSound } from '../../utils/tactileSound';
 
 interface DeckInspectorPanelProps {
@@ -206,23 +207,23 @@ export function DeckInspectorPanel({
       <div className="flex-1 overflow-y-auto velum-thin-scroll p-4 space-y-4 text-[12.5px]">
         {/* Workflow Status & Owner */}
         <div className="grid grid-cols-2 gap-2.5">
-          <label className="block space-y-1">
+          <div className="block space-y-1">
             <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
               Status
             </span>
-            <select
-              data-testid="deck-status-select"
+            <Select
+              testId="deck-status-select"
+              ariaLabel="Slide status"
+              compact
               value={slide.status || 'draft'}
-              onChange={(e) =>
-                onUpdateSlide({ status: e.target.value as DeckSlideStatus })
-              }
-              className="w-full h-8 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[12px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
-            >
-              <option value="draft">Draft</option>
-              <option value="review">In Review</option>
-              <option value="approved">Approved</option>
-            </select>
-          </label>
+              onChange={(val) => onUpdateSlide({ status: val as DeckSlideStatus })}
+              options={[
+                { value: 'draft', label: 'Draft' },
+                { value: 'review', label: 'In Review' },
+                { value: 'approved', label: 'Approved' },
+              ]}
+            />
+          </div>
           <label className="block space-y-1">
             <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
               Owner
@@ -238,15 +239,17 @@ export function DeckInspectorPanel({
         </div>
 
         {/* Master Layout */}
-        <label className="block space-y-1">
+        <div className="block space-y-1">
           <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
             Master Layout
           </span>
-          <select
-            data-testid="deck-layout-select"
+          <Select
+            testId="deck-layout-select"
+            ariaLabel="Slide master layout"
+            compact
             value={slide.layout}
-            onChange={(e) => {
-              const nextLayout = e.target.value as DeckSlideLayout;
+            onChange={(val) => {
+              const nextLayout = val as DeckSlideLayout;
               onUpdateSlide({
                 layout: nextLayout,
                 portal:
@@ -307,52 +310,73 @@ export function DeckInspectorPanel({
                     : slide.quoteCallout,
               });
             }}
-            className="w-full h-8 px-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[12px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
-          >
-            {DECK_LAYOUT_META.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-        </label>
+            options={DECK_LAYOUT_META.map((item) => ({
+              value: item.id,
+              label: item.label,
+            }))}
+          />
+        </div>
 
         {/* Surface & Transition */}
-        <div className="grid grid-cols-2 gap-2.5">
-          <label className="block space-y-1">
+        <div className="space-y-2.5">
+          <div className="block space-y-1.5">
             <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
               Surface
             </span>
-            <select
-              value={slide.surface}
-              onChange={(e) =>
-                onUpdateSlide({ surface: e.target.value as DeckSlideSurface })
-              }
-              className="w-full h-8 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[12px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
-            >
-              <option value="paper">Paper White</option>
-              <option value="cream">Warm Neutral</option>
-              <option value="ink">Ink Dark</option>
-            </select>
-          </label>
-          <label className="block space-y-1">
+            <div role="radiogroup" aria-label="Slide surface" className="grid grid-cols-3 gap-1.5">
+              {(
+                [
+                  { id: 'paper', label: 'Paper', bg: '#ffffff', ink: '#111827', border: '#e5e7eb' },
+                  { id: 'cream', label: 'Warm', bg: '#faf6ef', ink: '#292524', border: '#e7dfd3' },
+                  { id: 'ink', label: 'Dark', bg: '#111318', ink: '#f8fafc', border: '#2a2f3a' },
+                ] as const
+              ).map((sw) => {
+                const active = slide.surface === sw.id;
+                return (
+                  <button
+                    key={sw.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => onUpdateSlide({ surface: sw.id as DeckSlideSurface })}
+                    className={`rounded-[9px] p-1.5 border text-left cursor-pointer transition-all duration-150 ${
+                      active
+                        ? 'border-[var(--velum-accent-brand)] ring-2 ring-[var(--velum-accent-brand)]/20'
+                        : 'border-[var(--velum-border)] hover:border-[var(--velum-border-strong)]'
+                    }`}
+                  >
+                    <div
+                      className="h-7 rounded-[5px] border flex items-center justify-center text-[10px] font-semibold"
+                      style={{ backgroundColor: sw.bg, color: sw.ink, borderColor: sw.border }}
+                    >
+                      Aa
+                    </div>
+                    <div className="text-[11px] font-medium text-[var(--velum-ink-secondary)] text-center mt-1">
+                      {sw.label}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <div className="block space-y-1">
             <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
               Transition
             </span>
-            <select
-              data-testid="deck-transition-select"
+            <Select
+              testId="deck-transition-select"
+              ariaLabel="Slide transition"
+              compact
               value={slide.transition}
-              onChange={(e) =>
-                onUpdateSlide({ transition: e.target.value as DeckSlideTransition })
-              }
-              className="w-full h-8 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[12px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
-            >
-              <option value="fade">Fade</option>
-              <option value="slide">Slide</option>
-              <option value="push">Smooth Push</option>
-              <option value="scale">Subtle Scale</option>
-            </select>
-          </label>
+              onChange={(val) => onUpdateSlide({ transition: val as DeckSlideTransition })}
+              options={[
+                { value: 'fade', label: 'Fade' },
+                { value: 'slide', label: 'Slide' },
+                { value: 'push', label: 'Smooth Push' },
+                { value: 'scale', label: 'Subtle Scale' },
+              ]}
+            />
+          </div>
         </div>
 
         <CalqueCheckbox
@@ -372,17 +396,19 @@ export function DeckInspectorPanel({
               <IconSpark size={11} className="text-[var(--velum-accent-brand)]" />
               <span>AI Slide Polish</span>
             </span>
-            <select
+            <Select
+              ariaLabel="Translate language"
+              compact
+              className="w-[74px]"
               value={translateLang}
-              onChange={(e) => setTranslateLang(e.target.value)}
-              aria-label="Translate language"
-              className="h-6 px-1.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[11px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
-            >
-              <option value="Spanish">ES</option>
-              <option value="French">FR</option>
-              <option value="German">DE</option>
-              <option value="Japanese">JA</option>
-            </select>
+              onChange={(val) => setTranslateLang(val)}
+              options={[
+                { value: 'Spanish', label: 'ES' },
+                { value: 'French', label: 'FR' },
+                { value: 'German', label: 'DE' },
+                { value: 'Japanese', label: 'JA' },
+              ]}
+            />
           </div>
           <div className="grid grid-cols-2 gap-1.5">
             {(
@@ -409,7 +435,7 @@ export function DeckInspectorPanel({
 
         {/* Slide Copy */}
         <div className="space-y-2.5 pt-2 border-t border-[var(--velum-border)]">
-          <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-2.5">
             <label className="block space-y-1">
               <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                 Kicker
@@ -439,12 +465,12 @@ export function DeckInspectorPanel({
             <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
               Slide Headline
             </span>
-            <input
-              type="text"
+            <textarea
+              rows={2}
               data-testid="deck-slide-title-input"
               value={slide.title}
               onChange={(e) => onUpdateSlide({ title: e.target.value })}
-              className="w-full h-9 px-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[13px] font-semibold focus:border-[var(--velum-accent-brand)] focus:outline-none"
+              className="w-full p-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[13px] font-semibold leading-snug resize-y focus:border-[var(--velum-accent-brand)] focus:outline-none"
             />
           </label>
 
@@ -468,11 +494,13 @@ export function DeckInspectorPanel({
               Chart Type &amp; CSV Table
             </div>
             <div className="grid grid-cols-2 gap-2">
-              <select
-                data-testid="deck-chart-type-select"
+              <Select
+                testId="deck-chart-type-select"
+                ariaLabel="Chart type"
+                compact
                 value={slide.chartData?.chartType || 'bar'}
-                onChange={(e) => {
-                  const nextType = e.target.value as DeckChartType;
+                onChange={(val) => {
+                  const nextType = val as DeckChartType;
                   if (slide.chartData) {
                     onUpdateSlide({
                       chartData: { ...slide.chartData, chartType: nextType },
@@ -481,14 +509,14 @@ export function DeckInspectorPanel({
                     onUpdateSlide({ chartData: parseChartCsv(csvDraft, nextType) });
                   }
                 }}
-                className="h-8 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[12px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
-              >
-                <option value="bar">Bar Chart</option>
-                <option value="stacked_bar">Stacked Bar</option>
-                <option value="line">Line Chart</option>
-                <option value="donut">Donut Chart</option>
-                <option value="funnel">Funnel Chart</option>
-              </select>
+                options={[
+                  { value: 'bar', label: 'Bar Chart' },
+                  { value: 'stacked_bar', label: 'Stacked Bar' },
+                  { value: 'line', label: 'Line Chart' },
+                  { value: 'donut', label: 'Donut Chart' },
+                  { value: 'funnel', label: 'Funnel Chart' },
+                ]}
+              />
               <input
                 type="text"
                 value={slide.chartData?.unit || ''}
@@ -728,11 +756,13 @@ export function DeckInspectorPanel({
             </div>
             {slide.poll?.enabled && (
               <>
-                <select
-                  data-testid="deck-poll-kind-select"
+                <Select
+                  testId="deck-poll-kind-select"
+                  ariaLabel="Poll type"
+                  compact
                   value={slide.poll.kind || 'multiple'}
-                  onChange={(e) => {
-                    const nextKind = e.target.value as 'multiple' | 'rating' | 'quiz';
+                  onChange={(val) => {
+                    const nextKind = val as 'multiple' | 'rating' | 'quiz';
                     if (nextKind === 'rating') {
                       updatePoll({
                         kind: 'rating',
@@ -753,12 +783,12 @@ export function DeckInspectorPanel({
                       });
                     }
                   }}
-                  className="w-full h-8 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[12px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
-                >
-                  <option value="multiple">Multiple Choice Poll</option>
-                  <option value="rating">1–5 Rating Scale</option>
-                  <option value="quiz">Knowledge Check Quiz</option>
-                </select>
+                  options={[
+                    { value: 'multiple', label: 'Multiple Choice Poll' },
+                    { value: 'rating', label: '1–5 Rating Scale' },
+                    { value: 'quiz', label: 'Knowledge Check Quiz' },
+                  ]}
+                />
                 <input
                   type="text"
                   data-testid="deck-poll-question-input"
@@ -821,17 +851,17 @@ export function DeckInspectorPanel({
                 </div>
                 {slide.poll.kind === 'quiz' && (
                   <div className="flex items-center gap-2">
-                    <select
+                    <Select
+                      ariaLabel="Correct quiz option"
+                      compact
+                      className="flex-1 min-w-0"
                       value={slide.poll.correctOptionId || slide.poll.options[0]?.id || ''}
-                      onChange={(e) => updatePoll({ correctOptionId: e.target.value })}
-                      className="flex-1 h-8 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[11.5px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
-                    >
-                      {slide.poll.options.map((o) => (
-                        <option key={o.id} value={o.id}>
-                          Correct: {o.label}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(val) => updatePoll({ correctOptionId: val })}
+                      options={slide.poll.options.map((o) => ({
+                        value: o.id,
+                        label: `Correct: ${o.label}`,
+                      }))}
+                    />
                     <button
                       type="button"
                       onClick={() => updatePoll({ revealed: !slide.poll?.revealed })}
@@ -852,27 +882,28 @@ export function DeckInspectorPanel({
             <div className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
               Live Calque Portal
             </div>
-            <select
-              data-testid="deck-portal-board-select"
+            <Select
+              testId="deck-portal-board-select"
+              ariaLabel="Portal linked board"
+              compact
               value={slide.portal?.sceneId || ''}
-              onChange={(e) =>
+              onChange={(val) =>
                 onUpdateSlide({
                   portal: {
-                    sceneId: e.target.value,
+                    sceneId: val,
                     caption: slide.portal?.caption || 'Live Calque Board Portal',
                     zoomPct: slide.portal?.zoomPct || 100,
                   },
                 })
               }
-              className="w-full h-8 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[12px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
-            >
-              <option value="">Auto-link first workspace board</option>
-              {portalCandidates.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {SUB_APP_DEFINITIONS[resolveSceneSubApp(s)].name} — {s.title}
-                </option>
-              ))}
-            </select>
+              options={[
+                { value: '', label: 'Auto-link first workspace board' },
+                ...portalCandidates.map((s) => ({
+                  value: s.id,
+                  label: `${SUB_APP_DEFINITIONS[resolveSceneSubApp(s)].name} — ${s.title}`,
+                })),
+              ]}
+            />
 
             <label className="block space-y-1">
               <div className="flex items-center justify-between font-mono text-[11px] text-[var(--velum-ink-muted)]">

@@ -1,12 +1,24 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   VELUM_SHORTCUT_CATALOG,
   ShortcutCategory,
   filterShortcuts,
 } from '../utils/shortcuts';
-import { IconClose, IconSearch, IconKey } from './icons/VelumIcons';
+import { IconSearch, IconKey } from './icons/VelumIcons';
 import { CalqueGlidingTabs } from './ui/VelumPrimitives';
-import { playTactileSound } from '../utils/tactileSound';
+import {
+  Button,
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  EmptyState,
+  Field,
+  Input,
+} from './ui';
 
 interface ShortcutsModalProps {
   isOpen: boolean;
@@ -30,97 +42,75 @@ export function ShortcutsModal({
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<ShortcutCategory>(defaultCategory);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    setCategory(defaultCategory);
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [defaultCategory, isOpen, onClose]);
+  React.useEffect(() => {
+    if (isOpen) setCategory(defaultCategory);
+  }, [defaultCategory, isOpen]);
 
   const filtered = useMemo(
     () => filterShortcuts(VELUM_SHORTCUT_CATALOG, query, category),
     [category, query]
   );
 
-  if (!isOpen) return null;
-
   return (
-    <div
-      onClick={() => {
-        playTactileSound('click');
-        onClose();
-      }}
-      className="oc-command-overlay fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-3 sm:p-5"
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
+    <Dialog open={isOpen} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent
+        size="lg"
         aria-label="Keyboard and Mouse Shortcuts Atlas"
-        onClick={(e) => e.stopPropagation()}
-        className="oc-command-dialog oc-floating-paper w-full max-w-3xl max-h-[88dvh] flex flex-col rounded-[16px] text-[var(--velum-ink)] overflow-hidden select-none"
+        className="max-w-3xl max-h-[88dvh] select-none"
       >
-        {/* Header */}
-        <div className="flex items-center justify-between gap-3 px-5 sm:px-6 py-3.5 border-b border-[var(--velum-border)] shrink-0">
+        <DialogHeader>
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-7 h-7 rounded-[6px] bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] flex items-center justify-center shrink-0">
               <IconKey className="w-3.5 h-3.5" />
             </div>
             <div className="min-w-0">
-              <h2 className="font-display text-[15px] font-semibold tracking-tight leading-tight truncate">
+              <DialogTitle className="font-display text-[15px] truncate">
                 Keyboard &amp; mouse shortcuts
-              </h2>
-              <p className="text-[11px] text-[var(--velum-ink-muted)] truncate flex items-center gap-1.5 mt-0.5">
+              </DialogTitle>
+              <DialogDescription className="text-[11.5px] flex items-center gap-1.5 mt-0.5 truncate">
                 <span>Press</span>
-                <kbd className="px-1.5 py-0.2 rounded-[4px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] font-mono-tabular text-[11px] font-semibold text-[var(--velum-ink)]">?</kbd>
+                <kbd className="px-1.5 py-0.5 rounded-[4px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface-muted)] font-mono-tabular text-[11px] font-semibold text-[var(--velum-ink)]">
+                  ?
+                </kbd>
                 <span>or</span>
-                <kbd className="px-1.5 py-0.2 rounded-[4px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] font-mono-tabular text-[11px] font-semibold text-[var(--velum-ink)]">⌘ / Ctrl + /</kbd>
+                <kbd className="px-1.5 py-0.5 rounded-[4px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface-muted)] font-mono-tabular text-[11px] font-semibold text-[var(--velum-ink)]">
+                  ⌘ / Ctrl + /
+                </kbd>
                 <span className="hidden sm:inline">anytime</span>
-              </p>
+              </DialogDescription>
             </div>
           </div>
-          <button
-            type="button"
-            aria-label="Close Shortcuts Atlas"
-            onClick={onClose}
-            className="w-7 h-7 rounded-[6px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] flex items-center justify-center text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] transition-colors cursor-pointer shrink-0"
-          >
-            <IconClose className="w-3.5 h-3.5" />
-          </button>
-        </div>
+        </DialogHeader>
 
         {/* Search & Category Filters */}
-        <div className="px-5 sm:px-6 py-3 border-b border-[var(--velum-border)] space-y-2.5 shrink-0 bg-[var(--velum-surface)]">
-          <div className="relative flex items-center">
-            <IconSearch className="w-3.5 h-3.5 text-[var(--velum-ink-muted)] absolute left-3 pointer-events-none" />
-            <input
-              type="text"
-              autoFocus
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              aria-label="Search keyboard and mouse shortcuts"
-              placeholder="Search shortcuts (e.g. zoom, duplicate, alt drag, fit, grid)..."
-              className="w-full h-8 pl-8.5 pr-14 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[12px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)] transition-colors"
-            />
-            {query ? (
-              <button
-                type="button"
-                onClick={() => setQuery('')}
-                className="absolute right-3 text-[11px] font-semibold text-[var(--velum-accent)] hover:underline cursor-pointer"
-              >
-                Clear
-              </button>
-            ) : (
-              <span className="absolute right-3 text-[11px] font-mono-tabular text-[var(--velum-ink-muted)]">
-                {filtered.length}
-              </span>
-            )}
-          </div>
+        <div className="px-5 py-3 border-b border-[var(--velum-border)] space-y-2.5 shrink-0 bg-[var(--velum-surface)]">
+          <Field label="Search keyboard and mouse shortcuts" labelClassName="sr-only">
+            <div className="relative flex items-center">
+              <IconSearch className="w-3.5 h-3.5 text-[var(--velum-ink-muted)] absolute left-3 pointer-events-none" />
+              <Input
+                type="text"
+                autoFocus
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                aria-label="Search keyboard and mouse shortcuts"
+                placeholder="Search shortcuts (e.g. zoom, duplicate, alt drag, fit, grid)..."
+                className="pl-8.5 pr-14 bg-[var(--velum-surface-muted)]"
+              />
+              {query ? (
+                <button
+                  type="button"
+                  onClick={() => setQuery('')}
+                  className="absolute right-3 text-[11.5px] font-semibold text-[var(--velum-accent-brand)] hover:underline cursor-pointer"
+                >
+                  Clear
+                </button>
+              ) : (
+                <span className="absolute right-3 text-[11px] font-mono-tabular tabular-nums text-[var(--velum-ink-muted)]">
+                  {filtered.length}
+                </span>
+              )}
+            </div>
+          </Field>
 
           <CalqueGlidingTabs
             ariaLabel="Shortcut Categories"
@@ -135,36 +125,30 @@ export function ShortcutsModal({
           />
         </div>
 
-        {/* Shortcut List */}
-        <div className="flex-1 overflow-y-auto velum-thin-scroll p-3.5 sm:p-5">
+        <DialogBody className="p-4 sm:p-5">
           {filtered.length === 0 ? (
-            <div className="py-12 text-center space-y-2">
-              <p className="text-sm font-semibold text-[var(--velum-ink)]">
-                No shortcuts matched &ldquo;{query}&rdquo;
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setQuery('');
-                  setCategory('all');
-                }}
-                className="text-xs font-semibold text-[var(--velum-accent)] hover:underline cursor-pointer"
-              >
-                Show all {VELUM_SHORTCUT_CATALOG.length} shortcuts
-              </button>
-            </div>
+            <EmptyState
+              compact
+              title={`No shortcuts matched "${query}"`}
+              description="Clear your search or switch to All categories to browse every studio shortcut."
+              actionLabel={`Show all ${VELUM_SHORTCUT_CATALOG.length} shortcuts`}
+              onAction={() => {
+                setQuery('');
+                setCategory('all');
+              }}
+            />
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {filtered.map((item) => (
                 <div
                   key={item.id}
-                  className="p-3 rounded-[8px] bg-[var(--velum-surface-muted)]/55 hover:bg-[var(--velum-surface-muted)] transition-colors flex items-start justify-between gap-3"
+                  className="p-3 rounded-[8px] bg-[var(--velum-surface-muted)]/55 hover:bg-[var(--velum-surface-muted)] transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] flex items-start justify-between gap-3"
                 >
                   <div className="min-w-0">
-                    <div className="text-[12px] font-semibold text-[var(--velum-ink)] leading-snug">
+                    <div className="text-[12.5px] font-semibold text-[var(--velum-ink)] leading-snug">
                       {item.action}
                     </div>
-                    <p className="text-[11px] text-[var(--velum-ink-muted)] mt-0.5 leading-snug">
+                    <p className="text-[11.5px] text-[var(--velum-ink-muted)] mt-0.5 leading-snug">
                       {item.description}
                     </p>
                   </div>
@@ -172,7 +156,7 @@ export function ShortcutsModal({
                     {item.keys.map((k, idx) => (
                       <kbd
                         key={`${item.id}_k_${idx}`}
-                        className="px-1.5 py-0.5 rounded-[6px] border border-[var(--velum-border-strong)] border-b-2 bg-[var(--velum-surface)] text-[11px] font-mono-tabular font-semibold text-[var(--velum-accent)] whitespace-nowrap"
+                        className="px-1.5 py-0.5 rounded-[4px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-[11px] font-mono-tabular font-semibold text-[var(--velum-accent-brand)] whitespace-nowrap shadow-[0_1px_0_var(--velum-border)]"
                       >
                         {k}
                       </kbd>
@@ -182,17 +166,21 @@ export function ShortcutsModal({
               ))}
             </div>
           )}
-        </div>
+        </DialogBody>
 
-        {/* Footer tip */}
-        <div className="px-4 sm:px-5 py-2.5 border-t border-[var(--velum-border)]/80 bg-[var(--velum-surface-muted)]/50 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--velum-ink-muted)] shrink-0">
+        <DialogFooter className="justify-between text-[11.5px] text-[var(--velum-ink-muted)]">
           <span>
             Hold <strong className="text-[var(--velum-ink)]">Alt</strong> before dragging to clone, or{' '}
             <strong className="text-[var(--velum-ink)]">Shift</strong> for axis lock &amp; 15° snap.
           </span>
-          <span className="font-mono">Esc to close</span>
-        </div>
-      </div>
-    </div>
+          <div className="flex items-center gap-3">
+            <span className="font-mono">Esc to close</span>
+            <Button variant="secondary" size="xs" onClick={onClose}>
+              Done
+            </Button>
+          </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

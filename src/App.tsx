@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useRef, useCallback, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import type { User } from 'firebase/auth';
 import {
   ensureUserWorkspace,
@@ -109,6 +109,7 @@ import type {
   WorkspaceSharedActions,
   WorkspaceSharedData,
 } from './components/pages/workspacePageTypes';
+import type { StudioCommandAction } from './components/UnifiedCommandPalette';
 import type { CrossAppBridgeId } from './utils/crossAppBridgeEngine';
 import { OfflineIndicator } from './components/PWAInstallControl';
 import {
@@ -119,6 +120,26 @@ import {
   THEME_STORAGE_KEY,
 } from './utils/themePreference';
 import { CalqueToastProvider, emitCalqueToast } from './components/ui/CalqueToast';
+import {
+  Button,
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Field,
+  Input,
+  LandingPageSkeleton,
+  ModuleErrorBoundary,
+  StudioCanvasSkeleton,
+  WorkspacePageSkeleton,
+} from './components/ui';
+import {
+  lazyWithRetry,
+  registerVersionSkewNotifier,
+} from './utils/moduleLoader';
 import { playTactileSound } from './utils/tactileSound';
 import type {
   CanvasTemplateCategory,
@@ -148,7 +169,7 @@ import {
   decodeBoardFromUrlHash,
   OFFLINE_URL_HASH_PREFIX,
 } from './utils/canvasFlowEngine';
-import { parseImportedFileToElements, searchScenesDeep } from './utils/usabilityEngine';
+import { parseImportedFileToElements } from './utils/usabilityEngine';
 import { buildCuratedTechnicalPacks } from './utils/excalidrawLib';
 import {
   BoardShareUpdate,
@@ -186,37 +207,6 @@ import {
   loadUnifiedGraphState,
   subscribeUnifiedGraphState,
 } from './utils/unifiedGraphEngine';
-
-function lazyWithRetry<T extends React.ComponentType<any>>(
-  factory: () => Promise<{ default: T }>,
-  retries = 3,
-  delayMs = 800
-): React.LazyExoticComponent<T> {
-  return lazy(() => {
-    return new Promise<{ default: T }>((resolve, reject) => {
-      const attempt = (count: number) => {
-        factory()
-          .then(resolve)
-          .catch((err: unknown) => {
-            if (count > 0) {
-              setTimeout(() => attempt(count - 1), delayMs);
-            } else {
-              const retryKey = 'velum_lazy_reload_ts';
-              const lastReload = Number(sessionStorage.getItem(retryKey) || 0);
-              const now = Date.now();
-              if (typeof window !== 'undefined' && now - lastReload > 15000) {
-                sessionStorage.setItem(retryKey, String(now));
-                window.location.reload();
-                return;
-              }
-              reject(err);
-            }
-          });
-      };
-      attempt(retries);
-    });
-  });
-}
 
 const WorkspaceDashboard = lazyWithRetry(() =>
   import('./components/WorkspaceDashboard').then((m) => ({ default: m.WorkspaceDashboard }))
@@ -280,6 +270,9 @@ const SuitePipelineModal = lazyWithRetry(() =>
 );
 const StudioAiCopilotModal = lazyWithRetry(() =>
   import('./components/StudioAiCopilotModal').then((m) => ({ default: m.StudioAiCopilotModal }))
+);
+const UnifiedCommandPalette = lazyWithRetry(() =>
+  import('./components/UnifiedCommandPalette').then((m) => ({ default: m.UnifiedCommandPalette }))
 );
 const WorkspaceHomePage = lazyWithRetry(() =>
   import('./components/pages/WorkspaceHomePage').then((m) => ({ default: m.WorkspaceHomePage }))
@@ -393,14 +386,14 @@ function StudioSuspenseFallback({ label }: { label: string }) {
     <div
       data-testid="studio-suspense-fallback"
       aria-label={`Loading ${label}`}
-      className="min-h-screen w-full flex flex-col bg-[#fcfbf9] dark:bg-[#0f1013] text-[#242424] dark:text-[#f6f6f6]"
+      className="min-h-screen w-full flex flex-col bg-[var(--velum-bg)] text-[var(--velum-ink)]"
     >
-      <div className="h-11 px-4 border-b border-[#ececec] dark:border-[#22252d] bg-[#ffffff] dark:bg-[#181a1f] flex items-center justify-between shrink-0">
+      <div className="h-12 px-4 border-b border-[var(--velum-border)] bg-[var(--velum-surface)] flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2.5">
           <div className="w-5 h-5 rounded-[4px] oc-skel-bar" />
           <div className="w-28 h-3 rounded-[3px] oc-skel-bar" />
         </div>
-        <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#666666] dark:text-[#989da8]">
+        <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
           {label}
         </div>
         <div className="flex items-center gap-2">
@@ -409,16 +402,16 @@ function StudioSuspenseFallback({ label }: { label: string }) {
         </div>
       </div>
       <div className="flex-1 flex min-h-0">
-        <div className="hidden md:flex w-60 p-4 border-r border-[#ececec] dark:border-[#22252d] bg-[#fdfdfd] dark:bg-[#131418] flex-col gap-2.5 shrink-0">
-          <div className="h-7 rounded-[5px] oc-skel-bar" />
-          <div className="h-5 w-3/4 rounded-[3px] oc-skel-bar mt-2" />
-          <div className="h-5 w-5/6 rounded-[3px] oc-skel-bar" />
-          <div className="h-5 w-2/3 rounded-[3px] oc-skel-bar" />
+        <div className="hidden md:flex w-60 p-4 border-r border-[var(--velum-border)] bg-[var(--velum-surface)] flex-col gap-2.5 shrink-0">
+          <div className="h-7 rounded-[6px] oc-skel-bar" />
+          <div className="h-5 w-3/4 rounded-[4px] oc-skel-bar mt-2" />
+          <div className="h-5 w-5/6 rounded-[4px] oc-skel-bar" />
+          <div className="h-5 w-2/3 rounded-[4px] oc-skel-bar" />
         </div>
         <div className="flex-1 p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 content-start">
-          <div className="h-32 rounded-[10px] border border-[#ececec] dark:border-[#22252d] bg-[#ffffff] dark:bg-[#181a1f] oc-skel-bar" />
-          <div className="h-32 rounded-[10px] border border-[#ececec] dark:border-[#22252d] bg-[#ffffff] dark:bg-[#181a1f] oc-skel-bar" />
-          <div className="h-32 rounded-[10px] border border-[#ececec] dark:border-[#22252d] bg-[#ffffff] dark:bg-[#181a1f] oc-skel-bar" />
+          <div className="h-32 rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface)] oc-skel-bar" />
+          <div className="h-32 rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface)] oc-skel-bar" />
+          <div className="h-32 rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface)] oc-skel-bar" />
         </div>
       </div>
     </div>
@@ -752,6 +745,18 @@ function AppShell() {
   }, [aiSpeedProfile]);
 
   useEffect(() => {
+    registerVersionSkewNotifier((message) => {
+      emitCalqueToast({
+        title: 'Update available',
+        description: message,
+        tone: 'info',
+        actionLabel: 'Reload',
+        onAction: () => window.location.reload(),
+      });
+    });
+  }, []);
+
+  useEffect(() => {
     const syncBrandVars = () => {
       const state = loadUnifiedGraphState();
       const kit = state.brandKits.find((k) => k.id === state.activeBrandKitId) || state.brandKits[0];
@@ -781,7 +786,10 @@ function AppShell() {
             aiSpeedProfile: aiSpeedProfileRef.current,
           })
             .then(() => setCloudSyncStatus('synced'))
-            .catch(() => {});
+            .catch((err: unknown) => {
+              console.warn('Theme preference cloud sync failed:', err);
+              setCloudSyncStatus('guest');
+            });
         });
       }
       queueMicrotask(() => {
@@ -808,7 +816,10 @@ function AppShell() {
         aiSpeedProfile: next,
       })
         .then(() => setCloudSyncStatus('synced'))
-        .catch(() => {});
+        .catch((err: unknown) => {
+          console.warn('AI speed preference cloud sync failed:', err);
+          setCloudSyncStatus('guest');
+        });
     }
   }, []);
 
@@ -850,7 +861,15 @@ function AppShell() {
         setCloudSyncStatus('saving');
         void Promise.all(writes)
           .then(() => setCloudSyncStatus('synced'))
-          .catch(() => {});
+          .catch((err: unknown) => {
+            console.warn('Memory entries cloud sync failed:', err);
+            setCloudSyncStatus('guest');
+            emitCalqueToast({
+              title: 'Memory sync warning',
+              description: 'Saved locally, but cloud sync could not complete.',
+              tone: 'warning',
+            });
+          });
       }
     },
     []
@@ -895,7 +914,14 @@ function AppShell() {
         setCloudSyncStatus('saving');
         void Promise.all(writes)
           .then(() => setCloudSyncStatus('synced'))
-          .catch(() => {});
+          .catch((err: unknown) => {
+            console.warn('Workflows cloud sync failed:', err);
+            emitCalqueToast({
+              title: 'Workflow sync warning',
+              description: 'Saved locally, but cloud sync could not complete.',
+              tone: 'warning',
+            });
+          });
       }
     },
     []
@@ -904,7 +930,6 @@ function AppShell() {
   const [showGlobalShortcuts, setShowGlobalShortcuts] = useState(false);
   const [styleDrawerOpen, setStyleDrawerOpen] = useState(false);
   const [globalPaletteOpen, setGlobalPaletteOpen] = useState(false);
-  const [globalPaletteQuery, setGlobalPaletteQuery] = useState('');
   const [suitePipelineOpen, setSuitePipelineOpen] = useState(false);
   const [studioCopilotOpen, setStudioCopilotOpen] = useState(false);
 
@@ -988,20 +1013,22 @@ function AppShell() {
       }
 
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        if (e.defaultPrevented) return;
         const liveScene =
           scenesRef.current.find((s) => s.id === activeSceneIdRef.current && !s.isTrashed) ||
           scenesRef.current.find((s) => !s.isTrashed) ||
           scenesRef.current[0];
         const currentSubApp = liveScene ? resolveSceneSubApp(liveScene) : null;
-        const isStandaloneStudio =
-          activeView === 'editor' &&
-          (currentSubApp === 'plan' ||
+        const isEditorWithOwnPalette =
+          (activeView === 'editor' || activeView === 'app-file-editor') &&
+          (currentSubApp === 'sketch' ||
+            currentSubApp === 'workshop' ||
+            currentSubApp === 'architect' ||
             currentSubApp === 'frame' ||
-            currentSubApp === 'flow' ||
-            currentSubApp === 'atlas' ||
-            currentSubApp === 'deck');
-        if ((activeView !== 'editor' && activeView !== 'workspace') || isStandaloneStudio) {
+            currentSubApp === 'atlas');
+        if (!isEditorWithOwnPalette) {
           e.preventDefault();
+          e.stopImmediatePropagation();
           setGlobalPaletteOpen((v) => {
             playTactileSound(!v ? 'pop' : 'click');
             return !v;
@@ -1063,7 +1090,7 @@ function AppShell() {
 
     window.addEventListener('keydown', onGlobalKeyDown);
     return () => window.removeEventListener('keydown', onGlobalKeyDown);
-  }, [activeView, globalPaletteOpen, handleToggleTheme, navigateToView]);
+  }, [activeView, globalPaletteOpen, studioCopilotOpen, handleToggleTheme, navigateToView]);
 
   const [editorInitialMode, setEditorInitialMode] = useState<
     'default' | 'ai-diagram' | 'wireframe-code' | 'mermaid' | 'present'
@@ -1618,7 +1645,9 @@ function AppShell() {
             const cloudWfIds = new Set(wfMemSnap.workflows.map((w) => w.id));
             for (const wf of mergedWorkflows) {
               if (!cloudWfIds.has(wf.id)) {
-                void saveCloudWorkflow(wsId, user.uid, wf, true).catch(() => {});
+                void saveCloudWorkflow(wsId, user.uid, wf, true).catch((err: unknown) => {
+                  console.warn('Backfill cloud workflow failed:', err);
+                });
               }
             }
 
@@ -1632,7 +1661,9 @@ function AppShell() {
             const cloudMemIds = new Set(wfMemSnap.memoryEntries.map((m) => m.id));
             for (const mem of mergedMemory) {
               if (!cloudMemIds.has(mem.id)) {
-                void saveCloudMemoryEntry(wsId, user.uid, mem, true).catch(() => {});
+                void saveCloudMemoryEntry(wsId, user.uid, mem, true).catch((err: unknown) => {
+                  console.warn('Backfill cloud memory failed:', err);
+                });
               }
             }
 
@@ -1660,12 +1691,22 @@ function AppShell() {
               void saveUserPreferences(user.uid, {
                 theme: appThemeRef.current,
                 aiSpeedProfile: aiSpeedProfileRef.current,
-              }).catch(() => {});
+              }).catch((err: unknown) => {
+                console.warn('Initial user preferences sync failed:', err);
+              });
             }
 
             setCloudSyncStatus('synced');
           } catch (err) {
             console.error('Workspace cloud hydration failed:', err);
+            setWorkspaceLoadError(
+              err instanceof Error ? err.message : 'Cloud workspace synchronization failed.'
+            );
+            emitCalqueToast({
+              title: 'Cloud sync error',
+              description: 'Using local vault data. You can retry syncing from the workspace.',
+              tone: 'warning',
+            });
           } finally {
             setCloudLoading(false);
           }
@@ -1758,7 +1799,7 @@ function AppShell() {
     link.id = 'calque-editor-fonts';
     link.rel = 'stylesheet';
     link.href =
-      'https://fonts.googleapis.com/css2?family=Architects+Daughter&family=Caveat:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600;1,700&family=Dancing+Script:wght@600;700&family=Kalam:wght@400;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600;1,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Sacramento&display=swap';
+      'https://fonts.googleapis.com/css2?family=Architects+Daughter&family=Caveat:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600;1,700&family=Dancing+Script:wght@600;700&family=Kalam:wght@400;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600;1,700&family=Sacramento&display=swap';
     document.head.appendChild(link);
   }, [activeView]);
 
@@ -1772,16 +1813,28 @@ function AppShell() {
         window.location.search.includes('share=') ||
         window.location.search.includes('mode=')));
   const workspaceHydratedRef = useRef(false);
+  const [isWorkspaceHydrating, setIsWorkspaceHydrating] = useState(false);
+  const [workspaceLoadError, setWorkspaceLoadError] = useState<string | null>(null);
+  const [pendingMutationId, setPendingMutationId] = useState<string | null>(null);
+  const [workspaceRetryNonce, setWorkspaceRetryNonce] = useState(0);
+
+  const handleRetryWorkspaceLoad = useCallback(() => {
+    workspaceHydratedRef.current = false;
+    setWorkspaceLoadError(null);
+    setWorkspaceRetryNonce((n) => n + 1);
+  }, []);
 
   useEffect(() => {
     if (!shouldHydrateWorkspace) return;
-    if (workspaceHydratedRef.current && !firebaseUser) return;
+    if (workspaceHydratedRef.current && !firebaseUser && workspaceRetryNonce === 0) return;
     workspaceHydratedRef.current = true;
     let cancelled = false;
+    setIsWorkspaceHydrating(true);
+    setWorkspaceLoadError(null);
     void Promise.all([
       loadFullVaultFromIndexedDB(),
-      fetchWorkspaceFromServer(),
-      firebaseUser ? fetchGovernanceFromServer() : Promise.resolve(null),
+      fetchWorkspaceFromServer({ force: workspaceRetryNonce > 0, throwOnServerError: true }),
+      firebaseUser ? fetchGovernanceFromServer({ force: workspaceRetryNonce > 0 }) : Promise.resolve(null),
     ]).then(async ([loaded, serverState, govState]) => {
       if (cancelled) return;
 
@@ -1984,12 +2037,31 @@ function AppShell() {
         // ignore storage errors
       }
       vaultHydratedRef.current = true;
-    });
+    })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        workspaceHydratedRef.current = false;
+        const message =
+          err instanceof Error
+            ? err.message
+            : 'Unable to load workspace data from local vault or server.';
+        setWorkspaceLoadError(message);
+        emitCalqueToast({
+          title: 'Workspace load failed',
+          description: message,
+          tone: 'danger',
+        });
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsWorkspaceHydrating(false);
+        }
+      });
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [firebaseUser, shouldHydrateWorkspace]);
+  }, [firebaseUser, shouldHydrateWorkspace, workspaceRetryNonce]);
 
   // Fast per-scene debounced IndexedDB v2 + Express Backend persistence
   useEffect(() => {
@@ -3657,204 +3729,192 @@ function AppShell() {
   }
 
   if (urlSessionError) {
+    const dismissUrlSessionError = () => {
+      setUrlSessionPending(false);
+      setUrlSessionError(null);
+      navigateToView('workspace', { replace: true });
+    };
     return (
       <div
         data-testid="url-session-error-view"
-        className="min-h-screen w-full flex items-center justify-center bg-[var(--velum-bg)] text-[var(--velum-ink)] p-4"
-        role="dialog"
-        aria-modal="true"
-        aria-label={urlSessionError.title}
+        className="min-h-screen w-full bg-[var(--velum-bg)] text-[var(--velum-ink)]"
       >
-        <div className="w-full max-w-md rounded-[14px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-2xl p-6 space-y-4">
-          <div className="font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-rose-600 dark:text-rose-400">
-            {urlSessionError.kind === 'open-session' ? 'Guest Open Session' : 'Board Link Error'}
-          </div>
-          <h2 className="font-display text-lg font-bold">{urlSessionError.title}</h2>
-          <p className="text-xs text-[var(--velum-ink-secondary)] leading-relaxed">
-            {urlSessionError.message}
-          </p>
-          <div className="flex items-center justify-end gap-2 pt-2">
-            <button
-              type="button"
-              data-testid="url-session-error-return-btn"
-              onClick={() => {
-                setUrlSessionPending(false);
-                setUrlSessionError(null);
-                navigateToView('workspace', { replace: true });
-              }}
-              className="h-8 px-3.5 rounded-[6px] bg-[#000000] dark:bg-[#ffffff] text-[#ffffff] dark:text-[#000000] text-xs font-semibold cursor-pointer"
-            >
-              Return to Workspace
-            </button>
-          </div>
-        </div>
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) dismissUrlSessionError();
+          }}
+        >
+          <DialogContent size="sm" aria-label={urlSessionError.title}>
+            <DialogHeader>
+              <div className="font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--velum-danger)]">
+                {urlSessionError.kind === 'open-session' ? 'Guest Open Session' : 'Board Link Error'}
+              </div>
+              <DialogTitle>{urlSessionError.title}</DialogTitle>
+              <DialogDescription>{urlSessionError.message}</DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button
+                variant="primary"
+                size="sm"
+                data-testid="url-session-error-return-btn"
+                onClick={dismissUrlSessionError}
+              >
+                Return to Workspace
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     );
   }
 
+  const globalPaletteActions: StudioCommandAction[] = [
+    {
+      id: 'global-ai-suite',
+      category: 'AI & Sync',
+      label: 'AI Suite Pipeline — Build Linked Schema · Flow · Plan · Deck',
+      subtitle: 'Compile 1 prompt or .prisma/.sql/OpenAPI schema into 4 live boards',
+      keywords: 'ai suite pipeline schema flow plan deck generate',
+      testId: 'global-palette-ai-suite-btn',
+      run: () => setSuitePipelineOpen(true),
+    },
+    {
+      id: 'global-studio-copilot',
+      category: 'AI & Sync',
+      label: 'Studio AI Copilot',
+      subtitle: 'Active studio audits, BPMN/DDL healing, smart expansions, and cross-studio bridges',
+      shortcut: '⌘J',
+      keywords: 'ai copilot audit bpmn ddl heal bridge',
+      testId: 'global-palette-studio-ai-btn',
+      run: () => setStudioCopilotOpen(true),
+    },
+    {
+      id: 'nav-app-home',
+      category: 'Workspace',
+      label: 'Workspace Home',
+      subtitle: 'Recent boards, specs, and active projects',
+      keywords: 'app home workspace overview',
+      run: () => navigateToView('app-home'),
+    },
+    {
+      id: 'nav-app-ai',
+      category: 'Workspace',
+      label: 'AI Workspace',
+      subtitle: 'Multi-provider diagram & spec synthesis',
+      keywords: 'app ai prompt assistant',
+      run: () => navigateToView('app-ai'),
+    },
+    {
+      id: 'nav-app-files',
+      category: 'Workspace',
+      label: 'Files & Folders',
+      subtitle: 'Browse, filter, bulk-manage, and inspect files',
+      keywords: 'app files folders documents',
+      run: () => navigateToView('app-files'),
+    },
+    {
+      id: 'nav-app-projects',
+      category: 'Workspace',
+      label: 'Projects',
+      subtitle: 'Cross-studio initiatives & project memory',
+      keywords: 'app projects initiatives spaces',
+      run: () => navigateToView('app-projects'),
+    },
+    {
+      id: 'nav-app-templates',
+      category: 'Workspace',
+      label: 'Templates Gallery',
+      subtitle: 'Starter & custom diagram templates',
+      keywords: 'app templates gallery starters',
+      run: () => navigateToView('app-templates'),
+    },
+    {
+      id: 'nav-app-library',
+      category: 'Workspace',
+      label: 'Reference Library',
+      subtitle: 'Stencil packs & custom components',
+      keywords: 'app library stencils icons packs',
+      run: () => navigateToView('app-library'),
+    },
+    {
+      id: 'nav-app-styles',
+      category: 'Workspace',
+      label: 'Visual Styles',
+      subtitle: 'Typography, palette & connector presets',
+      keywords: 'app styles theme presets',
+      run: () => navigateToView('app-styles'),
+    },
+    {
+      id: 'nav-app-integrations',
+      category: 'Workspace',
+      label: 'Integrations',
+      subtitle: 'GitHub, Linear, Jira & Eraserbot sync',
+      keywords: 'app integrations github linear jira',
+      run: () => navigateToView('app-integrations'),
+    },
+    {
+      id: 'nav-app-settings',
+      category: 'Workspace',
+      label: 'Workspace Settings',
+      subtitle: 'Team governance, AI providers & local vault backup',
+      keywords: 'app settings preferences vault backup',
+      run: () => navigateToView('app-settings', { settingsTab: 'workspace' }),
+    },
+    ...(Object.keys(SUB_APP_DEFINITIONS) as SubAppId[]).map((subId) => {
+      const def = SUB_APP_DEFINITIONS[subId];
+      return {
+        id: `switch-${subId}`,
+        category: 'Switch Studio' as const,
+        label: def.name,
+        subtitle: def.shortTagline,
+        keywords: `switch studio ${def.fullName} ${subId}`,
+        testId: `global-palette-switch-${subId}`,
+        run: () => handleLaunchSubApp(subId),
+      };
+    }),
+    {
+      id: 'switch-workspace',
+      category: 'Switch Studio',
+      label: 'Hub',
+      subtitle: 'Unified Studio Workspace',
+      keywords: 'switch studio workspace hub',
+      testId: 'global-palette-switch-workspace',
+      run: () => navigateToView('workspace'),
+    },
+  ];
+
   const globalPaletteAndSuiteOverlays = (
     <>
       {globalPaletteOpen && (
-        <div
-          onClick={() => setGlobalPaletteOpen(false)}
-          data-testid="global-command-palette"
-          className="oc-command-overlay fixed inset-0 z-[125] bg-black/60 backdrop-blur-[2px] flex items-start justify-center pt-16 sm:pt-20 p-3 sm:p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="oc-command-dialog oc-floating-paper w-full max-w-xl rounded-[14px] text-[var(--velum-ink)] overflow-hidden"
-          >
-            <div className="flex items-center gap-2.5 px-4 py-3 border-b border-[var(--velum-border)]/80">
-              <input
-                autoFocus
-                type="text"
-                data-testid="global-command-palette-input"
-                value={globalPaletteQuery}
-                onChange={(e) => setGlobalPaletteQuery(e.target.value)}
-                placeholder="Jump to studio, search boards, or launch AI Suite Pipeline..."
-                className="flex-1 bg-transparent text-[13px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none"
-              />
-              <kbd className="px-1.5 py-0.5 rounded-[5px] border border-[var(--velum-border-strong)] border-b-2 bg-[var(--velum-surface)] font-mono-tabular text-[10px] text-[var(--velum-ink-secondary)]">
-                Esc
-              </kbd>
-            </div>
-            <div className="max-h-96 overflow-y-auto velum-thin-scroll p-2.5 space-y-2 text-xs">
-              <button
-                type="button"
-                data-testid="global-palette-ai-suite-btn"
-                onClick={() => {
-                  setGlobalPaletteOpen(false);
-                  setSuitePipelineOpen(true);
-                }}
-                className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-[10px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-left cursor-pointer hover:opacity-90 transition-opacity"
-              >
-                <div className="min-w-0">
-                  <div className="font-semibold">AI Suite Pipeline — Build Linked Schema · Flow · Plan · Deck</div>
-                  <div className="text-[11px] opacity-75">
-                    Compile 1 prompt or .prisma/.sql/OpenAPI schema into 4 live boards
-                  </div>
-                </div>
-                <span className="font-mono text-[10px] uppercase tracking-wider shrink-0">Run</span>
-              </button>
-
-              <button
-                type="button"
-                data-testid="global-palette-studio-ai-btn"
-                onClick={() => {
-                  setGlobalPaletteOpen(false);
-                  setStudioCopilotOpen(true);
-                }}
-                className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[10px] border border-[var(--velum-border)] hover:border-[#000000] dark:hover:border-[#ffffff] bg-[var(--velum-surface)] text-[var(--velum-ink)] text-left cursor-pointer transition-colors"
-              >
-                <div className="min-w-0">
-                  <div className="font-semibold flex items-center gap-1.5">
-                    <span>Studio AI Copilot</span>
-                    <kbd className="px-1.5 py-0.2 rounded-[4px] border border-[var(--velum-border-strong)] bg-[var(--velum-bg)] font-mono text-[9.5px]">⌘J</kbd>
-                  </div>
-                  <div className="text-[11px] text-[var(--velum-ink-muted)]">
-                    Active studio audits, BPMN/DDL healing, smart expansions, and cross-studio bridges
-                  </div>
-                </div>
-                <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--velum-accent)] font-semibold shrink-0">Open</span>
-              </button>
-
-              {(!globalPaletteQuery.trim() ||
-                'switch studio workspace trace huddle schema frame flow atlas plan deck'.includes(
-                  globalPaletteQuery.trim().toLowerCase()
-                )) && (
-                <div className="space-y-1">
-                  <div className="px-2 pt-1 font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-                    Switch Studio
-                  </div>
-                  <div className="grid grid-cols-3 sm:grid-cols-5 gap-1">
-                    {(Object.keys(SUB_APP_DEFINITIONS) as SubAppId[])
-                      .filter((subId) => {
-                        const q = globalPaletteQuery.trim().toLowerCase();
-                        if (!q) return true;
-                        const def = SUB_APP_DEFINITIONS[subId];
-                        return (
-                          def.name.toLowerCase().includes(q) ||
-                          def.fullName.toLowerCase().includes(q) ||
-                          subId.includes(q)
-                        );
-                      })
-                      .map((subId) => {
-                        const def = SUB_APP_DEFINITIONS[subId];
-                        return (
-                          <button
-                            key={subId}
-                            type="button"
-                            data-testid={`global-palette-switch-${subId}`}
-                            onClick={() => {
-                              setGlobalPaletteOpen(false);
-                              handleLaunchSubApp(subId);
-                            }}
-                            className="px-2.5 py-1.5 rounded-[8px] border border-[var(--velum-border)] hover:border-[#000000] dark:hover:border-[#ffffff] text-left cursor-pointer transition-colors"
-                          >
-                            <div className="font-semibold text-[11.5px] truncate">{def.name}</div>
-                            <div className="text-[10px] text-[var(--velum-ink-muted)] truncate">{def.shortTagline}</div>
-                          </button>
-                        );
-                      })}
-                    <button
-                      type="button"
-                      data-testid="global-palette-switch-workspace"
-                      onClick={() => {
-                        setGlobalPaletteOpen(false);
-                        navigateToView('workspace');
-                      }}
-                      className="px-2.5 py-1.5 rounded-[8px] border border-[var(--velum-border)] hover:border-[#000000] dark:hover:border-[#ffffff] text-left cursor-pointer transition-colors"
-                    >
-                      <div className="font-semibold text-[11.5px] truncate">Hub</div>
-                      <div className="text-[10px] text-[var(--velum-ink-muted)] truncate">Workspace</div>
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              <div className="space-y-1">
-                <div className="px-2 pt-1 font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-                  Boards & Files
-                </div>
-                {searchScenesDeep(
-                  scenes.filter((s) => !s.isTrashed),
-                  globalPaletteQuery
-                )
-                  .slice(0, 8)
-                  .map((hit) => (
-                    <button
-                      key={hit.scene.id}
-                      type="button"
-                      onClick={() => {
-                        const sub = resolveSceneSubApp(hit.scene);
-                        setGlobalPaletteOpen(false);
-                        setActiveSceneId(hit.scene.id);
-                        setFocusElementId(hit.matchedElementId || null);
-                        navigateToView('editor', {
-                          subApp: sub,
-                          workspaceLens: sub,
-                          sceneId: hit.scene.id,
-                        });
-                      }}
-                      className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[9px] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-left transition-colors cursor-pointer"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="font-medium truncate">{hit.scene.title}</div>
-                        {hit.matchSource === 'element' && hit.matchSnippet && (
-                          <div className="text-[11px] text-[var(--velum-accent)] truncate">
-                            Match: &ldquo;{hit.matchSnippet}&rdquo;
-                          </div>
-                        )}
-                      </div>
-                      <span className="font-mono-tabular text-[10.5px] text-[var(--velum-ink-muted)] shrink-0">
-                        Open
-                      </span>
-                    </button>
-                  ))}
-              </div>
-            </div>
-          </div>
-        </div>
+        <Suspense fallback={null}>
+          <UnifiedCommandPalette
+            isOpen={globalPaletteOpen}
+            onClose={() => setGlobalPaletteOpen(false)}
+            allScenes={scenes}
+            activeSceneId={activeSceneId}
+            actions={globalPaletteActions}
+            dialogTestId="global-command-palette"
+            inputTestId="global-command-palette-input"
+            placeholder="Search boards, pages, studios, or run a command…"
+            ariaLabel="Calque Global Command Palette"
+            onSwitchScene={(targetSceneId, focusElId) => {
+              const targetScene = scenes.find((s) => s.id === targetSceneId);
+              const sub = targetScene ? resolveSceneSubApp(targetScene) : 'sketch';
+              setGlobalPaletteOpen(false);
+              setSharedScene(null);
+              setUrlViewMode(false);
+              setActiveSceneId(targetSceneId);
+              setFocusElementId(focusElId || null);
+              setEditorInitialMode('default');
+              navigateToView('editor', {
+                subApp: sub,
+                workspaceLens: sub,
+                sceneId: targetSceneId,
+              });
+            }}
+          />
+        </Suspense>
       )}
 
       {suitePipelineOpen && (
@@ -3883,7 +3943,10 @@ function AppShell() {
             onSpawnAndOpenScene={(spawned, openImmediately) => {
               dirtySceneIdsRef.current.add(spawned.id);
               setScenes((prev) => [spawned, ...prev]);
-              saveSceneToVault(spawned).catch(() => {});
+              saveSceneToVault(spawned).catch((err: unknown) => {
+                console.warn('Vault save failed for spawned scene:', err);
+                setLocalSaveStatus('error');
+              });
               if (firebaseUser && workspaceId) {
                 void saveCloudScene(workspaceId, firebaseUser.uid, spawned, true);
               }
@@ -3958,13 +4021,30 @@ function AppShell() {
     vaultSizeLabel,
     activeMemberId,
     activeMemberRole,
+    isWorkspaceHydrating,
+    workspaceLoadError,
+    pendingMutationId,
   };
 
   const workspaceActions: WorkspaceSharedActions = {
     onToggleTheme: handleToggleTheme,
     onOpenCommandPalette: () => setGlobalPaletteOpen(true),
-    onSignInGoogle: handleSignInGoogle,
-    onSignOut: handleSignOut,
+    onSignInGoogle: async () => {
+      setPendingMutationId('auth-signin');
+      try {
+        await handleSignInGoogle();
+      } finally {
+        setPendingMutationId(null);
+      }
+    },
+    onSignOut: async () => {
+      setPendingMutationId('auth-signout');
+      try {
+        await handleSignOut();
+      } finally {
+        setPendingMutationId(null);
+      }
+    },
     onOpenFile: (fileId, mode = 'split') => {
       setSharedScene(null);
       setUrlViewMode(false);
@@ -4140,27 +4220,83 @@ function AppShell() {
     onChangeAiSpeedProfile: handleChangeAiSpeedProfile,
     onChangeMemoryEntries: handleChangeMemoryEntries,
     onChangeWorkspacePlan: handleChangeWorkspacePlan,
-    onInviteMember: handleInviteMember,
-    onUpdateMemberRole: handleUpdateMemberRole,
-    onRemoveMember: handleRemoveMember,
+    onInviteMember: async (email, role) => {
+      setPendingMutationId('invite-member');
+      try {
+        return await handleInviteMember(email, role);
+      } finally {
+        setPendingMutationId(null);
+      }
+    },
+    onUpdateMemberRole: async (memberId, role) => {
+      setPendingMutationId(memberId);
+      try {
+        return await handleUpdateMemberRole(memberId, role);
+      } finally {
+        setPendingMutationId(null);
+      }
+    },
+    onRemoveMember: async (memberId) => {
+      setPendingMutationId(memberId);
+      try {
+        return await handleRemoveMember(memberId);
+      } finally {
+        setPendingMutationId(null);
+      }
+    },
     onUpdatePolicies: handleUpdatePolicies,
-    onDownloadFullVaultBackup: handleDownloadFullVaultBackup,
-    onImportFullVaultBackup: handleImportFullVaultBackup,
+    onDownloadFullVaultBackup: async () => {
+      setPendingMutationId('vault-export');
+      try {
+        await handleDownloadFullVaultBackup();
+      } finally {
+        setPendingMutationId(null);
+      }
+    },
+    onImportFullVaultBackup: async (file) => {
+      setPendingMutationId('vault-import');
+      try {
+        return await handleImportFullVaultBackup(file);
+      } finally {
+        setPendingMutationId(null);
+      }
+    },
     onImportBoardScene: handleImportBoardScene,
+    onRetryWorkspaceLoad: handleRetryWorkspaceLoad,
   };
 
-  if (isAppWorkspaceView(activeView) && activeView !== 'app-file-editor') {
+  if ((isAppWorkspaceView(activeView) && activeView !== 'app-file-editor') || activeView === 'workspace') {
     return (
       <>
-        <Suspense fallback={<StudioSuspenseFallback label="Calque Workspace" />}>
-          {activeView === 'app-home' && (
-            <WorkspaceHomePage router={workspaceRouter} data={workspaceData} actions={workspaceActions} />
+        <ModuleErrorBoundary
+          moduleName="Calque Workspace"
+          resetKey={activeView}
+          onReturnHome={() => navigateToView('app-home')}
+        >
+          <Suspense fallback={<WorkspacePageSkeleton label="Calque Workspace" />}>
+          {(activeView === 'app-home' || activeView === 'workspace') && (
+            <WorkspaceHomePage
+              router={workspaceRouter}
+              data={workspaceData}
+              actions={workspaceActions}
+              initialStudioLens={activeView === 'workspace' && workspaceLens !== 'all' ? workspaceLens : 'all'}
+            />
           )}
           {(activeView === 'app-files' || activeView === 'app-folder-detail') && (
-            <WorkspaceFilesPage router={workspaceRouter} data={workspaceData} actions={workspaceActions} />
+            <WorkspaceFilesPage
+              router={workspaceRouter}
+              data={workspaceData}
+              actions={workspaceActions}
+              scopedFolderId={activeView === 'app-folder-detail' ? activeResourceId : undefined}
+            />
           )}
           {(activeView === 'app-projects' || activeView === 'app-project-detail') && (
-            <WorkspaceProjectsPage router={workspaceRouter} data={workspaceData} actions={workspaceActions} />
+            <WorkspaceProjectsPage
+              router={workspaceRouter}
+              data={workspaceData}
+              actions={workspaceActions}
+              projectId={activeView === 'app-project-detail' ? activeResourceId : undefined}
+            />
           )}
           {activeView === 'app-ai' && (
             <WorkspaceAiPage router={workspaceRouter} data={workspaceData} actions={workspaceActions} />
@@ -4180,7 +4316,8 @@ function AppShell() {
           {activeView === 'app-settings' && (
             <WorkspaceSettingsPage router={workspaceRouter} data={workspaceData} actions={workspaceActions} />
           )}
-        </Suspense>
+          </Suspense>
+        </ModuleErrorBoundary>
         {quickStartModal.open && (
           <Suspense fallback={null}>
             <NewCanvasTemplateModal
@@ -4225,7 +4362,12 @@ function AppShell() {
     if (activeSubApp === 'plan') {
       return (
         <>
-          <Suspense fallback={<StudioSuspenseFallback label="Calque Plan" />}>
+          <ModuleErrorBoundary
+            moduleName="Calque Plan"
+            resetKey={activeScene.id}
+            onReturnHome={() => navigateToView('app-home')}
+          >
+            <Suspense fallback={<StudioCanvasSkeleton label="Calque Plan" />}>
             <PlanStudioApp
               key={activeScene.id}
               scene={activeScene}
@@ -4261,6 +4403,7 @@ function AppShell() {
               cloudSyncStatus={cloudSyncStatus}
             />
           </Suspense>
+          </ModuleErrorBoundary>
           {globalPaletteAndSuiteOverlays}
         </>
       );
@@ -4269,7 +4412,12 @@ function AppShell() {
     if (activeSubApp === 'frame') {
       return (
         <>
-          <Suspense fallback={<StudioSuspenseFallback label="Calque Frame" />}>
+          <ModuleErrorBoundary
+            moduleName="Calque Frame"
+            resetKey={activeScene.id}
+            onReturnHome={() => navigateToView('app-home')}
+          >
+            <Suspense fallback={<StudioCanvasSkeleton label="Calque Frame" />}>
             <FrameStudioApp
               key={activeScene.id}
               scene={activeScene}
@@ -4306,6 +4454,7 @@ function AppShell() {
               cloudSyncStatus={cloudSyncStatus}
             />
           </Suspense>
+          </ModuleErrorBoundary>
           {globalPaletteAndSuiteOverlays}
         </>
       );
@@ -4314,7 +4463,12 @@ function AppShell() {
     if (activeSubApp === 'flow') {
       return (
         <>
-          <Suspense fallback={<StudioSuspenseFallback label="Calque Flow" />}>
+          <ModuleErrorBoundary
+            moduleName="Calque Flow"
+            resetKey={activeScene.id}
+            onReturnHome={() => navigateToView('app-home')}
+          >
+            <Suspense fallback={<StudioCanvasSkeleton label="Calque Flow" />}>
             <FlowStudioApp
               key={activeScene.id}
               scene={activeScene}
@@ -4350,6 +4504,7 @@ function AppShell() {
               cloudSyncStatus={cloudSyncStatus}
             />
           </Suspense>
+          </ModuleErrorBoundary>
           {globalPaletteAndSuiteOverlays}
         </>
       );
@@ -4358,7 +4513,12 @@ function AppShell() {
     if (activeSubApp === 'atlas') {
       return (
         <>
-          <Suspense fallback={<StudioSuspenseFallback label="Calque Atlas" />}>
+          <ModuleErrorBoundary
+            moduleName="Calque Atlas"
+            resetKey={activeScene.id}
+            onReturnHome={() => navigateToView('app-home')}
+          >
+            <Suspense fallback={<StudioCanvasSkeleton label="Calque Atlas" />}>
             <AtlasStudioApp
               key={activeScene.id}
               scene={activeScene}
@@ -4394,6 +4554,7 @@ function AppShell() {
               cloudSyncStatus={cloudSyncStatus}
             />
           </Suspense>
+          </ModuleErrorBoundary>
           {globalPaletteAndSuiteOverlays}
         </>
       );
@@ -4402,7 +4563,12 @@ function AppShell() {
     if (activeSubApp === 'deck') {
       return (
         <>
-          <Suspense fallback={<StudioSuspenseFallback label="Calque Deck" />}>
+          <ModuleErrorBoundary
+            moduleName="Calque Deck"
+            resetKey={activeScene.id}
+            onReturnHome={() => navigateToView('app-home')}
+          >
+            <Suspense fallback={<StudioCanvasSkeleton label="Calque Deck" />}>
             <DeckStudioApp
               key={activeScene.id}
               scene={activeScene}
@@ -4437,6 +4603,7 @@ function AppShell() {
               cloudSyncStatus={cloudSyncStatus}
             />
           </Suspense>
+          </ModuleErrorBoundary>
           {globalPaletteAndSuiteOverlays}
         </>
       );
@@ -4447,7 +4614,12 @@ function AppShell() {
       folders.find((f) => f.id === activeScene.folderId)?.name || 'Workspace';
 
     return (
-      <Suspense fallback={<StudioSuspenseFallback label={SUB_APP_DEFINITIONS[activeSubApp].name} />}>
+      <ModuleErrorBoundary
+        moduleName={SUB_APP_DEFINITIONS[activeSubApp].name}
+        resetKey={activeScene.id}
+        onReturnHome={() => navigateToView('app-home')}
+      >
+        <Suspense fallback={<StudioCanvasSkeleton label={SUB_APP_DEFINITIONS[activeSubApp].name} />}>
         <WhiteboardEditor
           key={activeScene.id}
           scene={activeScene}
@@ -4568,6 +4740,7 @@ function AppShell() {
         <OfflineIndicator />
         {globalPaletteAndSuiteOverlays}
       </Suspense>
+      </ModuleErrorBoundary>
     );
   }
 
@@ -4641,7 +4814,7 @@ function AppShell() {
         )}
 
         {activeView === 'product-sketch' && (
-          <Suspense fallback={<StudioSuspenseFallback label="Calque Trace" />}>
+          <Suspense fallback={<LandingPageSkeleton label="Calque Trace" />}>
             <SketchProductLanding
               theme={appTheme}
               onNavigate={(view, opts) => {
@@ -4689,7 +4862,7 @@ function AppShell() {
         )}
 
         {activeView === 'product-workshop' && (
-          <Suspense fallback={<StudioSuspenseFallback label="Calque Huddle" />}>
+          <Suspense fallback={<LandingPageSkeleton label="Calque Huddle" />}>
             <WorkshopProductLanding
               onNavigate={(view, opts) => {
                 navigateToView(view, opts);
@@ -4708,7 +4881,7 @@ function AppShell() {
         )}
 
         {activeView === 'product-architect' && (
-          <Suspense fallback={<StudioSuspenseFallback label="Calque Schema" />}>
+          <Suspense fallback={<LandingPageSkeleton label="Calque Schema" />}>
             <ArchitectProductLanding
               onNavigate={(view, opts) => {
                 navigateToView(view, opts);
@@ -4739,7 +4912,7 @@ function AppShell() {
           activeView === 'product-flow' ||
           activeView === 'product-atlas' ||
           activeView === 'product-deck') && (
-          <Suspense fallback={<StudioSuspenseFallback label="Calque Suite" />}>
+          <Suspense fallback={<LandingPageSkeleton label="Calque Suite" />}>
             <CatalogAppLandingView
               app={productViewToSubApp(activeView) as CatalogAppId}
               onNavigate={(view, opts) => {
@@ -4755,7 +4928,7 @@ function AppShell() {
         )}
 
         {activeView === 'pricing' && (
-          <Suspense fallback={<StudioSuspenseFallback label="Pricing" />}>
+          <Suspense fallback={<LandingPageSkeleton label="Pricing" />}>
             <PricingMarketingView
               onNavigate={(view) => {
                 navigateToView(view);
@@ -4767,137 +4940,15 @@ function AppShell() {
         )}
 
         {activeView === 'roadmap' && (
-          <Suspense fallback={<StudioSuspenseFallback label="Releases" />}>
+          <Suspense fallback={<LandingPageSkeleton label="Releases" />}>
             <RoadmapMarketingView />
           </Suspense>
         )}
 
-        {activeView === 'workspace' && (
-          <Suspense fallback={<StudioSuspenseFallback label="Calque Workspace" />}>
-            <WorkspaceDashboard
-              scenes={scenes}
-              folders={folders}
-              libraries={libraries}
-              members={members}
-              policies={policies}
-              folderContexts={folderContexts}
-              quarantinedCount={quarantinedCount}
-              activeSceneId={activeSceneId}
-              theme={appTheme}
-              user={userInfo}
-              cloudLoading={cloudLoading}
-              initialAppFilter={workspaceLens}
-              onChangeAppFilter={(nextLens) => {
-                setWorkspaceLens(nextLens);
-                try {
-                  const nextUrl = buildUrlForRoute('workspace', { workspaceLens: nextLens });
-                  window.history.replaceState(null, '', nextUrl);
-                } catch {
-                  // ignore
-                }
-              }}
-              onOpenProductLanding={(app) => {
-                navigateToView(subAppToProductView(app));
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              onSignInGoogle={handleSignInGoogle}
-              onSignOut={handleSignOut}
-              onOpenScene={(id, focusElId) => {
-                const target = scenes.find((s) => s.id === id);
-                const sub = target ? resolveSceneSubApp(target) : 'sketch';
-                setSharedScene(null);
-                setUrlViewMode(false);
-                setFocusElementId(focusElId || null);
-                setActiveSceneId(id);
-                setEditorInitialMode('default');
-                navigateToView('editor', { subApp: sub, workspaceLens: sub, sceneId: id });
-              }}
-              onLaunchSubApp={handleLaunchSubApp}
-              onCreateSubAppScene={handleCreateSubAppScene}
-              onCreateScene={handleCreateScene}
-              onOpenNewCanvasModal={handleOpenNewCanvasModal}
-              customTemplates={customTemplates}
-              onCreateCanvasFromTemplate={handleCreateCanvasFromTemplate}
-              onCreateFromMermaid={handleCreateFromMermaid}
-              onSaveCustomTemplate={handleSaveCustomTemplate}
-              onDeleteCustomTemplate={handleDeleteCustomTemplate}
-              onRenameScene={handleRenameScene}
-              onDuplicateScene={handleDuplicateScene}
-              onMoveSceneToFolder={handleMoveSceneToFolder}
-              onCreateFolder={handleCreateFolder}
-              onRenameFolder={handleRenameFolder}
-              onDeleteFolder={handleDeleteFolder}
-              onToggleFavorite={handleToggleFavorite}
-              onTrashScene={handleTrashScene}
-              onArchiveScene={handleArchiveScene}
-              onEmptyTrash={handleEmptyTrash}
-              onDeletePermanent={handleDeletePermanent}
-              onUpdateSceneShare={handleUpdateSceneShare}
-              onUpdateSceneTags={handleUpdateSceneTags}
-              onImportBoardScene={handleImportBoardScene}
-              onInsertLibraryToNewScene={handleInsertLibraryToNewScene}
-              onImportLibraries={handleImportLibraries}
-              onInstallCommunityPack={handleInstallCommunityPack}
-              onRemoveCommunityPack={handleRemoveCommunityPack}
-              onUpdateFolderContext={handleUpdateFolderContext}
-              onDownloadFullVaultBackup={handleDownloadFullVaultBackup}
-              onImportFullVaultBackup={handleImportFullVaultBackup}
-              workspacePlan={workspacePlan}
-              onChangeWorkspacePlan={handleChangeWorkspacePlan}
-              onInviteMember={handleInviteMember}
-              onUpdateMemberRole={handleUpdateMemberRole}
-              onRemoveMember={handleRemoveMember}
-              activeMemberId={activeMemberId}
-              activeMemberRole={activeMemberRole}
-              onSelectActiveMember={handleSelectActiveMember}
-              projectSpaces={projectSpaces}
-              onUpdateProjectSpaces={setProjectSpaces}
-              notifications={notifications}
-              onUpdateNotifications={setNotifications}
-              onUpdatePolicies={handleUpdatePolicies}
-              onPromoteScene={handlePromoteScene}
-              onCompileSelectedToDeck={handleCompileSelectedToDeck}
-              onCommitScenes={(createdScenes, openSceneId, openImmediately = false) => {
-                if (createdScenes.length === 0) return;
-                if (openImmediately) {
-                  handleCommitLinkedSuite(createdScenes, openSceneId);
-                  return;
-                }
-                for (const s of createdScenes) {
-                  dirtySceneIdsRef.current.add(s.id);
-                  saveSceneToVault(s).catch(() => {});
-                }
-                setScenes((prev) => [...createdScenes, ...prev]);
-                if (firebaseUser && workspaceId) {
-                  for (const s of createdScenes) {
-                    void saveCloudScene(workspaceId, firebaseUser.uid, s, true);
-                  }
-                }
-              }}
-              onApplyUpdatedScene={(updated) => {
-                handleUpdateScene(updated);
-              }}
-              aiSpeedProfile={aiSpeedProfile}
-              onChangeAiSpeedProfile={handleChangeAiSpeedProfile}
-              cloudSyncEnabled={Boolean(firebaseUser && workspaceId)}
-              syncStatusLabel={
-                firebaseUser && workspaceId
-                  ? cloudSyncStatus === 'saving'
-                    ? 'Syncing…'
-                    : 'Cloud Synced'
-                  : 'Local Only'
-              }
-              memoryEntries={memoryEntries}
-              onChangeMemoryEntries={handleChangeMemoryEntries}
-              customWorkflows={customWorkflows}
-              onChangeCustomWorkflows={handleChangeCustomWorkflows}
-            />
-          </Suspense>
-        )}
+        {/* Unified /workspace route renders WorkspaceHomePage inside AppWorkspaceShell above */}
       </div>
 
-      {activeView !== 'workspace' && (
-        <MarketingFooter
+      <MarketingFooter
           onNavigate={(view, opts) => {
             navigateToView(view, opts);
             if (!opts?.hash) {
@@ -4907,7 +4958,6 @@ function AppShell() {
           lang={lang}
           onChangeLang={setLang}
         />
-      )}
 
       <Suspense fallback={null}>
         <StudioStyleDrawer
@@ -4952,86 +5002,91 @@ function AppShell() {
 
       {globalPaletteAndSuiteOverlays}
 
-      {shareGateState && (
-        <div
-          className="oc-command-overlay fixed inset-0 z-[120] flex items-center justify-center bg-black/55 backdrop-blur-sm p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Protected Share Link"
-        >
-          <div className="oc-command-dialog oc-floating-paper w-full max-w-md rounded-[16px] text-[var(--velum-ink)] p-6 space-y-4">
-            <h2 className="font-display text-lg font-bold">
-              {shareGateState.status === 'expired'
-                ? 'Shared Link Expired'
-                : 'Passcode Protected Board'}
-            </h2>
+      <Dialog
+        open={Boolean(shareGateState)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setShareGateState(null);
+            navigateToView('workspace');
+          }
+        }}
+      >
+        {shareGateState && (
+          <DialogContent size="sm" aria-label="Protected Share Link">
+            <DialogHeader>
+              <DialogTitle>
+                {shareGateState.status === 'expired'
+                  ? 'Shared Link Expired'
+                  : 'Passcode Protected Board'}
+              </DialogTitle>
+              <DialogDescription>
+                {shareGateState.status === 'expired'
+                  ? shareGateState.error || 'This shared session link is no longer active.'
+                  : 'Enter the board passcode provided by the workspace owner to unlock this shared session.'}
+              </DialogDescription>
+            </DialogHeader>
             {shareGateState.status === 'expired' ? (
-              <p className="text-xs text-[var(--velum-ink-secondary)]">
-                {shareGateState.error || 'This shared session link is no longer active.'}
-              </p>
-            ) : (
-              <form onSubmit={handleSubmitSharePasscode} className="space-y-3">
-                <p className="text-xs text-[var(--velum-ink-secondary)]">
-                  Enter the board passcode provided by the workspace owner to unlock this shared session.
-                </p>
-                <input
-                  type="password"
-                  autoFocus
-                  value={shareGateState.passcode}
-                  onChange={(e) =>
-                    setShareGateState((prev) =>
-                      prev ? { ...prev, passcode: e.target.value, error: null } : null
-                    )
-                  }
-                  placeholder="Enter board passcode"
-                  aria-label="Share passcode"
-                  className={`w-full h-9 px-3 rounded-[8px] bg-[var(--velum-bg)] border border-[var(--velum-border-strong)] text-xs outline-none focus:border-[var(--velum-accent)] ${
-                    shareGateState.error ? 'oc-input-shake border-[var(--velum-danger)]' : ''
-                  }`}
-                />
-                {shareGateState.error && (
-                  <p className="text-xs text-[var(--velum-danger)] font-medium">
-                    {shareGateState.error}
-                  </p>
-                )}
-                <div className="flex items-center justify-end gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShareGateState(null);
-                      navigateToView('workspace');
-                    }}
-                    className="h-8 px-3 rounded-[8px] border border-[var(--velum-border-strong)] text-xs font-medium cursor-pointer"
-                  >
-                    Back to Workspace
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={shareGateState.submitting || !shareGateState.passcode.trim()}
-                    className="h-8 px-3.5 rounded-[8px] bg-[var(--velum-accent)] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
-                  >
-                    {shareGateState.submitting ? 'Verifying…' : 'Unlock Board'}
-                  </button>
-                </div>
-              </form>
-            )}
-            {shareGateState.status === 'expired' && (
-              <div className="flex justify-end">
-                <button
-                  type="button"
+              <DialogFooter>
+                <Button
+                  variant="primary"
+                  size="sm"
                   onClick={() => {
                     setShareGateState(null);
                     navigateToView('workspace');
                   }}
-                  className="h-8 px-3.5 rounded-[8px] bg-[var(--velum-accent)] text-white text-xs font-semibold cursor-pointer"
                 >
                   Return to Workspace
-                </button>
-              </div>
+                </Button>
+              </DialogFooter>
+            ) : (
+              <form onSubmit={handleSubmitSharePasscode}>
+                <DialogBody>
+                  <Field
+                    label="Share Passcode"
+                    required
+                    error={shareGateState.error ?? undefined}
+                  >
+                    <Input
+                      type="password"
+                      autoFocus
+                      value={shareGateState.passcode}
+                      onChange={(e) =>
+                        setShareGateState((prev) =>
+                          prev ? { ...prev, passcode: e.target.value, error: null } : null
+                        )
+                      }
+                      placeholder="Enter board passcode"
+                      className={shareGateState.error ? 'oc-input-shake' : undefined}
+                    />
+                  </Field>
+                </DialogBody>
+                <DialogFooter>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setShareGateState(null);
+                      navigateToView('workspace');
+                    }}
+                  >
+                    Back to Workspace
+                  </Button>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    size="sm"
+                    loading={shareGateState.submitting}
+                    disabled={shareGateState.submitting || !shareGateState.passcode.trim()}
+                  >
+                    {shareGateState.submitting ? 'Verifying…' : 'Unlock Board'}
+                  </Button>
+                </DialogFooter>
+              </form>
             )}
-          </div>
-        </div>
-      )}
+          </DialogContent>
+        )}
+      </Dialog>
     </div>
   );
 }

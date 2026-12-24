@@ -221,9 +221,15 @@ export function PlanItemInspector({
           testId: 'inspector-copy-markdown',
           onClick: () => {
             const md = formatItemMarkdownLink(item);
-            navigator.clipboard?.writeText(md).catch(() => {});
-            setMdCopied(true);
-            window.setTimeout(() => setMdCopied(false), 1800);
+            navigator.clipboard?.writeText(md).then(
+              () => {
+                setMdCopied(true);
+                window.setTimeout(() => setMdCopied(false), 1800);
+              },
+              (err) => {
+                console.warn('[PlanItemInspector] Clipboard write blocked:', err);
+              }
+            );
           },
         },
         {

@@ -96,7 +96,7 @@ export function ArchitectProposalsView({
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
-      // Fallback ignored if clipboard denied
+      handleDownloadMarkdown();
     }
   };
 
@@ -203,6 +203,7 @@ export function ArchitectProposalsView({
           {(mode === 'edit' || mode === 'split') && (
             <textarea
               data-testid="architect-proposal-editor"
+              aria-label="Architecture Design Proposal Markdown editor"
               value={activeMarkdown}
               onChange={(e) => onUpdateProposalMarkdown(e.target.value)}
               placeholder="# Architecture Proposal..."
@@ -226,7 +227,7 @@ export function ArchitectProposalsView({
           <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
             Live Bill of Materials
           </div>
-          <p className="text-[11.5px] text-[var(--velum-ink-secondary)]">
+          <p className="text-[11.5px] text-[var(--velum-ink-secondary)] tabular-nums">
             {bom.totalNodes} diagram assets · {bom.connectorsCount} data flows · {bom.erdTableCount} ERD tables
           </p>
         </div>
