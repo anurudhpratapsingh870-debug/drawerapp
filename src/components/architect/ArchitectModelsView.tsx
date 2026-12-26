@@ -28,6 +28,7 @@ import { CalqueCheckbox } from '../ui/VelumPrimitives';
 import { EmptyState } from '../ui/EmptyState';
 import { ErrorState } from '../ui/ErrorState';
 import {
+  Select,
   Table,
   TableBody,
   TableCell,
@@ -54,10 +55,10 @@ const STATUS_OPTIONS: Array<{
   label: string;
   toneClass: string;
 }> = [
-  { value: 'production', label: 'Production', toneClass: 'text-emerald-600 dark:text-emerald-400' },
-  { value: 'healthy', label: 'Healthy', toneClass: 'text-blue-600 dark:text-blue-400' },
-  { value: 'staging', label: 'Staging', toneClass: 'text-amber-600 dark:text-amber-400' },
-  { value: 'degraded', label: 'Degraded', toneClass: 'text-rose-600 dark:text-rose-400' },
+  { value: 'production', label: 'Production', toneClass: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' },
+  { value: 'healthy', label: 'Healthy', toneClass: 'bg-sky-500/12 text-sky-700 dark:text-sky-300 border-sky-500/30' },
+  { value: 'staging', label: 'Staging', toneClass: 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/30' },
+  { value: 'degraded', label: 'Degraded', toneClass: 'bg-rose-500/12 text-rose-700 dark:text-rose-300 border-rose-500/30' },
 ];
 
 export function ArchitectModelsView({
@@ -265,7 +266,7 @@ export function ArchitectModelsView({
             <p className="text-[12.5px] text-[var(--velum-ink-secondary)]">
               Live inventory extracted from your active Map. Edit runtime stack specs, team ownership, or deployment status directly and jump back to any component.
             </p>
-            <div className="pt-1.5 inline-flex items-center gap-0.5 p-0.5 rounded-[8px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
+            <div className="pt-1.5 inline-flex items-center gap-0.5 p-0.5 rounded-[8px] bg-[var(--velum-segment-track)]">
               <button
                 type="button"
                 data-testid="models-tab-registry"
@@ -361,7 +362,7 @@ export function ArchitectModelsView({
                     setTelemetryInput(SAMPLE_TELEMETRY_CSV);
                     setDataLinkStatus(null);
                   }}
-                  className="h-7.5 px-2.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/70 hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium text-[var(--velum-ink)] cursor-pointer"
+                  className="h-7.5 px-2.5 rounded-[6px] bg-[var(--velum-surface-muted)]/70 hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium text-[var(--velum-ink)] cursor-pointer"
                 >
                   Load Sample Telemetry
                 </button>
@@ -419,7 +420,7 @@ export function ArchitectModelsView({
                   {rules.map((rule) => (
                     <label
                       key={rule.id}
-                      className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40 hover:bg-[var(--velum-surface-muted)]/75 cursor-pointer text-[11.5px]"
+                      className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-[8px] bg-[var(--velum-surface-muted)]/40 hover:bg-[var(--velum-surface-muted)]/75 cursor-pointer text-[11.5px]"
                     >
                       <span className="flex items-center gap-2 min-w-0">
                         <CalqueCheckbox
@@ -444,7 +445,7 @@ export function ArchitectModelsView({
                           {rule.label}
                         </span>
                       </span>
-                      <span className="font-mono text-[11px] text-[var(--velum-ink-muted)] shrink-0">
+                      <span className="tabular-nums text-[11px] font-medium text-[var(--velum-ink-muted)] shrink-0">
                         {rule.badgeText}
                       </span>
                     </label>
@@ -597,7 +598,7 @@ export function ArchitectModelsView({
                         <TableCell className="py-2.5 px-3 min-h-0 whitespace-nowrap">
                           {row.sensitivity ? (
                             <span
-                              className={`inline-block px-1.5 py-0.5 rounded-[4px] font-mono text-[11px] font-bold border ${
+                              className={`inline-block px-1.5 py-0.5 rounded-[6px] tabular-nums text-[10.5px] font-bold border ${
                                 row.sensitivity === 'SECRET'
                                   ? 'bg-rose-500/12 text-rose-700 dark:text-rose-300 border-rose-500/30'
                                   : row.sensitivity === 'PCI'
@@ -700,21 +701,19 @@ export function ArchitectModelsView({
               value={batchSla}
               onChange={(e) => setBatchSla(e.target.value)}
               placeholder="SLA (e.g. 99.95%)"
-              className="h-7 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11.5px] font-mono w-32"
+              className="h-7 px-2 rounded-[6px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-[11.5px] tabular-nums w-32 focus:outline-none focus:border-[var(--velum-accent-brand)]"
             />
-            <select
-              aria-label="Batch set status"
+            <Select
+              ariaLabel="Batch set status"
+              compact
+              className="min-w-[120px]"
               value={batchStatus}
-              onChange={(e) => setBatchStatus(e.target.value as '' | ArchitectureModelRecord['status'])}
-              className="h-7 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11.5px]"
-            >
-              <option value="">Keep status</option>
-              {STATUS_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setBatchStatus(val as '' | ArchitectureModelRecord['status'])}
+              options={[
+                { value: '', label: 'Keep status' },
+                ...STATUS_OPTIONS.map((opt) => ({ value: opt.value, label: opt.label })),
+              ]}
+            />
             <button
               type="button"
               data-testid="architect-models-batch-apply"
@@ -837,17 +836,17 @@ export function ArchitectModelsView({
                           return (
                             <div className="flex flex-wrap items-center gap-1 mt-1 tabular-nums">
                               {metrics.latencyMs !== undefined && (
-                                <span className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-surface-muted)] font-mono text-[11px] font-medium text-[var(--velum-ink-secondary)] tabular-nums">
+                                <span className="px-1.5 py-0.5 rounded-[6px] bg-sky-500/10 text-[11px] font-medium text-sky-700 dark:text-sky-300 tabular-nums">
                                   p99 {metrics.latencyMs}ms
                                 </span>
                               )}
                               {metrics.costMonthly !== undefined && (
-                                <span className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-surface-muted)] font-mono text-[11px] font-medium text-[var(--velum-ink-secondary)] tabular-nums">
+                                <span className="px-1.5 py-0.5 rounded-[6px] bg-indigo-500/10 text-[11px] font-medium text-indigo-700 dark:text-indigo-300 tabular-nums">
                                   ${metrics.costMonthly}/mo
                                 </span>
                               )}
                               {metrics.sla !== undefined && (
-                                <span className="px-1.5 py-0.5 rounded-[4px] bg-emerald-500/10 font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 tabular-nums">
+                                <span className="px-1.5 py-0.5 rounded-[6px] bg-emerald-500/12 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 tabular-nums">
                                   SLA {metrics.sla}
                                 </span>
                               )}
@@ -856,10 +855,10 @@ export function ArchitectModelsView({
                         })()}
                       </TableCell>
                       <TableCell className="py-2.5 px-3 min-h-0 whitespace-nowrap">
-                        <span className="font-mono text-[11px] text-[var(--velum-ink-secondary)]">
+                        <span className="px-2 py-0.5 rounded-[6px] bg-[var(--velum-surface-muted)] text-[11px] font-medium text-[var(--velum-ink-secondary)]">
                           {model.kind}
                         </span>
-                        <span className="ml-1.5 text-[11px] font-mono text-[var(--velum-ink-muted)]">
+                        <span className="ml-1.5 text-[11px] font-medium tabular-nums text-[var(--velum-ink-muted)]">
                           · {model.criticality}
                         </span>
                       </TableCell>
@@ -876,7 +875,7 @@ export function ArchitectModelsView({
                               `Update ${model.name} spec`
                             )
                           }
-                          className="w-full min-w-[140px] h-7 px-2 rounded-[6px] bg-[var(--velum-surface-muted)]/60 border border-transparent hover:border-[var(--velum-border)] focus:border-[var(--velum-accent)] focus:bg-[var(--velum-surface)] font-mono text-[11.5px] text-[var(--velum-ink)] focus:outline-none"
+                          className="w-full min-w-[140px] h-7 px-2 rounded-[6px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] focus:border-[var(--velum-accent-brand)] focus:ring-2 focus:ring-[var(--velum-accent-ring)] text-[11.5px] text-[var(--velum-ink)] focus:outline-none transition-colors"
                         />
                       </TableCell>
                       <TableCell className="py-2 px-3 min-h-0">
@@ -892,30 +891,26 @@ export function ArchitectModelsView({
                               `Assign ${model.name} owner`
                             )
                           }
-                          className="w-full min-w-[120px] h-7 px-2 rounded-[6px] bg-[var(--velum-surface-muted)]/60 border border-transparent hover:border-[var(--velum-border)] focus:border-[var(--velum-accent)] focus:bg-[var(--velum-surface)] text-[12px] text-[var(--velum-ink)] focus:outline-none"
+                          className="w-full min-w-[120px] h-7 px-2 rounded-[6px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] focus:border-[var(--velum-accent-brand)] focus:ring-2 focus:ring-[var(--velum-accent-ring)] text-[12px] text-[var(--velum-ink)] focus:outline-none transition-colors"
                         />
                       </TableCell>
                       <TableCell className="py-2 px-3 min-h-0 whitespace-nowrap">
-                        <select
-                          aria-label={`Status for ${model.name}`}
+                        <Select
+                          ariaLabel={`Status for ${model.name}`}
+                          compact
+                          className={`min-w-[112px] ${statusTone}`}
                           value={model.status}
-                          onChange={(e) =>
+                          onChange={(val) =>
                             onPatchElement(
                               model.elementId,
                               {
-                                healthStatus: e.target.value as ArchitectureModelRecord['status'],
+                                healthStatus: val as ArchitectureModelRecord['status'],
                               },
                               `Set ${model.name} status`
                             )
                           }
-                          className={`h-7 px-2 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[11.5px] font-semibold focus:outline-none focus:border-[var(--velum-accent)] cursor-pointer ${statusTone}`}
-                        >
-                          {STATUS_OPTIONS.map((opt) => (
-                            <option key={opt.value} value={opt.value}>
-                              {opt.label}
-                            </option>
-                          ))}
-                        </select>
+                          options={STATUS_OPTIONS.map((opt) => ({ value: opt.value, label: opt.label }))}
+                        />
                       </TableCell>
                       <TableCell numeric className="py-2.5 px-3 min-h-0 text-[11px]">
                         <span className="text-[var(--velum-ink-secondary)]" title="Incoming dependencies">

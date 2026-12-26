@@ -54,11 +54,11 @@
   --radius-lg: 12px;
   --radius-full: 9999px;
 
-  /* === FONTS (unified Plus Jakarta Sans + JetBrains Mono stack) === */
-  --font-ui: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  /* === FONTS (unified IBM Plex Sans + JetBrains Mono stack) === */
+  --font-ui: "IBM Plex Sans", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia", ui-monospace, "SFMono-Regular", Menlo, monospace;
   --font-diagram-rough: "Excalifont", "Shantell Sans", "Kalam", cursive;
-  --font-diagram-clean: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-diagram-clean: "IBM Plex Sans", "Plus Jakarta Sans", system-ui, sans-serif;
   --font-diagram-mono: "JetBrains Mono", "Cascadia", ui-monospace, Menlo, monospace;
 
   /* === DIAGRAM SUBSTRATE === */

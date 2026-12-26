@@ -315,7 +315,7 @@ export function FrameAiCommandBar({
             className={`size-7 rounded-full inline-flex items-center justify-center shrink-0 transition-all duration-150 cursor-pointer ${
               loading || !prompt.trim()
                 ? 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)] cursor-not-allowed'
-                : 'bg-[#111827] text-white hover:bg-[#1f2937] dark:bg-[#f4f4f5] dark:text-[#111827] shadow-xs active:scale-[0.95]'
+                : 'bg-[var(--velum-ink)] text-[var(--velum-bg)] hover:opacity-90 shadow-xs active:scale-[0.95]'
             }`}
           >
             {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ArrowUp className="w-3.5 h-3.5" />}

@@ -44,6 +44,7 @@ import {
   getNextCalloutNumber,
 } from '../../utils/workspaceModeEngine';
 import { CalqueAccordionItem, CalqueCheckbox } from '../ui/VelumPrimitives';
+import { Select } from '@/src/components/ui';
 import { CANVAS_TEMPLATES, CanvasTemplateId } from '../../utils/canvasTemplates';
 import { SKETCH_FRAME_PRESETS, SketchFramePreset, getOrderedSlideFrames } from '../../utils/sketchPlusEngine';
 import {
@@ -1605,7 +1606,7 @@ export function SketchDesignShell({
                         <span className="font-semibold uppercase tracking-[0.04em] text-[var(--velum-ink-muted)]">
                           Ink Stabilizer
                         </span>
-                        <span className="font-mono-tabular font-semibold text-[var(--velum-ink)]">
+                        <span className="tabular-nums font-semibold text-[var(--velum-ink)]">
                           {inkSmoothing}%
                         </span>
                       </div>
@@ -1874,7 +1875,7 @@ export function SketchDesignShell({
                           <IconLayers className="w-3.5 h-3.5 text-[var(--velum-ink-secondary)]" />
                           <span>Mermaid to Sketch</span>
                         </span>
-                        <span className="text-[11px] font-mono text-[var(--velum-ink-muted)]">.mmd</span>
+                        <span className="text-[11px] tabular-nums text-[var(--velum-ink-muted)]">.mmd</span>
                       </button>
                       <button
                         type="button"
@@ -1889,7 +1890,7 @@ export function SketchDesignShell({
                           <IconFrame className="w-3.5 h-3.5 text-[var(--velum-ink-secondary)]" />
                           <span>Wireframe to Code</span>
                         </span>
-                        <span className="text-[11px] font-mono text-[var(--velum-ink-muted)]">TSX</span>
+                        <span className="text-[11px] tabular-nums text-[var(--velum-ink-muted)]">TSX</span>
                       </button>
                     </div>
                   )}
@@ -1975,7 +1976,7 @@ export function SketchDesignShell({
                           <IconSearch className="w-3.5 h-3.5" />
                           <span>Find on Canvas</span>
                         </span>
-                        <span className="text-[11px] font-mono">⌘F</span>
+                        <span className="text-[11px] tabular-nums">⌘F</span>
                       </button>
                     )}
                     <button
@@ -2081,7 +2082,7 @@ export function SketchDesignShell({
                         }`}
                       >
                         <span className="truncate">{p.name}</span>
-                        <span className="font-mono-tabular text-[11px] opacity-70">
+                        <span className="tabular-nums text-[11px] opacity-70">
                           {p.id === activePageId
                             ? allPageElements.length
                             : p.elements.filter((e) => !e.isDeleted).length}
@@ -2304,7 +2305,7 @@ export function SketchDesignShell({
               >
                 <IconComment className="w-3.5 h-3.5" />
                 {unresolvedCommentCount > 0 && (
-                  <span className="font-mono-tabular text-[11px] font-semibold px-1.5 rounded-full bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)]">
+                  <span className="tabular-nums text-[11px] font-semibold px-1.5 rounded-full bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)]">
                     {unresolvedCommentCount}
                   </span>
                 )}
@@ -2526,7 +2527,7 @@ export function SketchDesignShell({
                   <div className="space-y-1">
                     <div className="flex items-center justify-between text-[11px] text-[var(--velum-ink-muted)]">
                       <span>Crop zoom</span>
-                      <span className="font-mono-tabular">{Math.round((primary.imageCrop?.left || 0) * 100)}%</span>
+                      <span className="tabular-nums">{Math.round((primary.imageCrop?.left || 0) * 100)}%</span>
                     </div>
                     <input
                       type="range"
@@ -2657,7 +2658,7 @@ export function SketchDesignShell({
                         (e.target as HTMLInputElement).blur();
                       }
                     }}
-                    className="min-w-0 flex-1 h-7.5 px-2.5 rounded-[10px] bg-[var(--velum-surface-muted)] border border-transparent font-mono-tabular text-[11px] text-[var(--velum-ink)] focus:outline-none focus:bg-[var(--velum-surface)] focus:border-[var(--velum-accent)] transition-colors"
+                    className="min-w-0 flex-1 h-7.5 px-2.5 rounded-[10px] bg-[var(--velum-surface-muted)] border border-transparent tabular-nums text-[11px] text-[var(--velum-ink)] focus:outline-none focus:bg-[var(--velum-surface)] focus:border-[var(--velum-accent)] transition-colors"
                   />
                   <button
                     type="button"
@@ -2740,7 +2741,7 @@ export function SketchDesignShell({
                             (e.target as HTMLInputElement).blur();
                           }
                         }}
-                        className="min-w-0 flex-1 h-7.5 px-2.5 rounded-[10px] bg-[var(--velum-surface-muted)] border border-transparent font-mono-tabular text-[11px] text-[var(--velum-ink)] focus:outline-none focus:bg-[var(--velum-surface)] focus:border-[var(--velum-accent)] transition-colors"
+                        className="min-w-0 flex-1 h-7.5 px-2.5 rounded-[10px] bg-[var(--velum-surface-muted)] border border-transparent tabular-nums text-[11px] text-[var(--velum-ink)] focus:outline-none focus:bg-[var(--velum-surface)] focus:border-[var(--velum-accent)] transition-colors"
                       />
                       <button
                         type="button"
@@ -3069,48 +3070,52 @@ export function SketchDesignShell({
                         <div className="space-y-1.5">
                           <div className="text-[11px] font-medium text-[var(--velum-ink-muted)]">Arrowheads</div>
                           <div className="grid grid-cols-2 gap-1.5">
-                            <label className="flex flex-col gap-0.5 text-[11px] text-[var(--velum-ink-muted)]">
+                            <div className="flex flex-col gap-0.5 text-[11px] text-[var(--velum-ink-muted)]">
                               <span>Start</span>
-                              <select
-                                aria-label="Start arrowhead"
-                                data-testid="sketch-start-arrowhead"
+                              <Select
+                                ariaLabel="Start arrowhead"
+                                testId="sketch-start-arrowhead"
                                 value={activeStartArrowhead || 'none'}
-                                onChange={(e) => {
-                                  const val = e.target.value === 'none' ? null : (e.target.value as ArrowheadType);
+                                onChange={(raw) => {
+                                  const val = raw === 'none' ? null : (raw as ArrowheadType);
                                   if (primary) onPatchSelected({ startArrowhead: val }, 'Start Arrowhead');
                                   else onChangeSketchStartArrowhead(val);
                                 }}
-                                className="h-7 px-2 rounded-[10px] bg-[var(--velum-surface-muted)] text-[11px] text-[var(--velum-ink)] focus:outline-none"
-                              >
-                                <option value="none">None</option>
-                                <option value="arrow">Arrow</option>
-                                <option value="triangle">Triangle</option>
-                                <option value="bar">Bar</option>
-                                <option value="dot">Dot</option>
-                                <option value="diamond">Diamond</option>
-                              </select>
-                            </label>
-                            <label className="flex flex-col gap-0.5 text-[11px] text-[var(--velum-ink-muted)]">
+                                compact
+                                className="w-full"
+                                options={[
+                                  { value: 'none', label: 'None' },
+                                  { value: 'arrow', label: 'Arrow' },
+                                  { value: 'triangle', label: 'Triangle' },
+                                  { value: 'bar', label: 'Bar' },
+                                  { value: 'dot', label: 'Dot' },
+                                  { value: 'diamond', label: 'Diamond' },
+                                ]}
+                              />
+                            </div>
+                            <div className="flex flex-col gap-0.5 text-[11px] text-[var(--velum-ink-muted)]">
                               <span>End</span>
-                              <select
-                                aria-label="End arrowhead"
-                                data-testid="sketch-end-arrowhead"
+                              <Select
+                                ariaLabel="End arrowhead"
+                                testId="sketch-end-arrowhead"
                                 value={activeEndArrowhead || 'none'}
-                                onChange={(e) => {
-                                  const val = e.target.value === 'none' ? null : (e.target.value as ArrowheadType);
+                                onChange={(raw) => {
+                                  const val = raw === 'none' ? null : (raw as ArrowheadType);
                                   if (primary) onPatchSelected({ endArrowhead: val }, 'End Arrowhead');
                                   else onChangeSketchEndArrowhead(val);
                                 }}
-                                className="h-7 px-2 rounded-[10px] bg-[var(--velum-surface-muted)] text-[11px] text-[var(--velum-ink)] focus:outline-none"
-                              >
-                                <option value="none">None</option>
-                                <option value="arrow">Arrow</option>
-                                <option value="triangle">Triangle</option>
-                                <option value="bar">Bar</option>
-                                <option value="dot">Dot</option>
-                                <option value="diamond">Diamond</option>
-                              </select>
-                            </label>
+                                compact
+                                className="w-full"
+                                options={[
+                                  { value: 'none', label: 'None' },
+                                  { value: 'arrow', label: 'Arrow' },
+                                  { value: 'triangle', label: 'Triangle' },
+                                  { value: 'bar', label: 'Bar' },
+                                  { value: 'dot', label: 'Dot' },
+                                  { value: 'diamond', label: 'Diamond' },
+                                ]}
+                              />
+                            </div>
                           </div>
                         </div>
                       )}
@@ -3244,7 +3249,7 @@ export function SketchDesignShell({
                   <span className="font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
                     Opacity
                   </span>
-                  <span className="font-mono-tabular text-[11px] text-[var(--velum-ink-muted)]">
+                  <span className="tabular-nums text-[11px] text-[var(--velum-ink-muted)]">
                     {mixedOpacity ? (
                       <span
                         data-testid="sketch-mixed-opacity"
@@ -3273,7 +3278,7 @@ export function SketchDesignShell({
                     }}
                     className="flex-1 accent-[var(--velum-accent)] cursor-pointer"
                   />
-                  <span className="font-mono-tabular text-[11px] font-medium text-[var(--velum-ink)]">
+                  <span className="tabular-nums text-[11px] font-medium text-[var(--velum-ink)]">
                     {mixedOpacity ? '—' : Math.round(activeOpacity)}
                   </span>
                 </div>
@@ -4080,7 +4085,7 @@ export function SketchDesignShell({
                             <span className="text-[11px] font-medium text-[var(--velum-ink)] truncate">
                               {kit.name}
                             </span>
-                            <span className="font-mono-tabular text-[11px] text-[var(--velum-ink-muted)] shrink-0">
+                            <span className="tabular-nums text-[11px] text-[var(--velum-ink-muted)] shrink-0">
                               {kit.elements.length} el
                             </span>
                           </button>
@@ -4107,7 +4112,7 @@ export function SketchDesignShell({
                         <div className="text-[11px] font-semibold text-[var(--velum-ink)] leading-tight">
                           + {preset.label}
                         </div>
-                        <div className="text-[11px] font-mono-tabular text-[var(--velum-ink-muted)]">
+                        <div className="text-[11px] tabular-nums text-[var(--velum-ink-muted)]">
                           {preset.dimensionsLabel}
                         </div>
                       </button>
@@ -4145,7 +4150,7 @@ export function SketchDesignShell({
                           className="p-2.5 rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/35 space-y-2"
                         >
                           <div className="flex items-center gap-1.5">
-                            <span className="font-mono-tabular text-[11px] font-bold text-[var(--velum-accent)] w-5 shrink-0">
+                            <span className="tabular-nums text-[11px] font-bold text-[var(--velum-accent)] w-5 shrink-0">
                               {String(idx + 1).padStart(2, '0')}
                             </span>
                             <input
@@ -4341,7 +4346,7 @@ export function SketchDesignShell({
               <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[var(--velum-ink)]">
                 <IconComment className="w-3.5 h-3.5 text-[var(--velum-accent)]" />
                 <span>Comments</span>
-                <span className="font-mono-tabular text-[11px] text-[var(--velum-ink-muted)]">
+                <span className="tabular-nums text-[11px] text-[var(--velum-ink-muted)]">
                   ({comments.length})
                 </span>
               </div>
@@ -4524,7 +4529,7 @@ export function SketchDesignShell({
                 type="button"
                 onClick={onResetZoom}
                 title="Reset zoom to 100%"
-                className="px-2 h-7 rounded-full font-mono-tabular font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                className="px-2 h-7 rounded-full tabular-nums font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
               >
                 {zoomPct}%
               </button>

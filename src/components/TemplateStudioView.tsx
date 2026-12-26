@@ -752,7 +752,7 @@ export function TemplateStudioView({
                   onChange={(e) => setMermaidCode(e.target.value)}
                   spellCheck={false}
                   rows={12}
-                  className="flex-1 w-full rounded-xl border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 px-3.5 py-3 font-mono text-[12.5px] leading-relaxed text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)] resize-none"
+                  className="flex-1 w-full rounded-xl border border-transparent hover:border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 px-3.5 py-3 tabular-nums text-[12.5px] leading-relaxed text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)] resize-none"
                   placeholder="graph LR&#10;  A[Client] --> B[API Service]&#10;  B --> C[(Database)]"
                 />
               </label>
@@ -847,7 +847,7 @@ export function TemplateStudioView({
                 </button>
               </div>
 
-              <div className="aspect-[16/10] w-full rounded-xl overflow-hidden border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/50">
+              <div className="aspect-[16/10] w-full rounded-xl overflow-hidden bg-[var(--velum-surface-muted)]/50">
                 <SceneThumbnailSVG
                   elements={visibleActiveElements}
                   theme={theme}
@@ -869,7 +869,7 @@ export function TemplateStudioView({
 
             <form
               onSubmit={handleSaveCustomSubmit}
-              className="w-full lg:w-[360px] shrink-0 space-y-4 p-4 rounded-xl border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/35 h-fit"
+              className="w-full lg:w-[360px] shrink-0 space-y-4 p-4 rounded-xl bg-[var(--velum-surface-muted)]/35 h-fit"
             >
               <label className="block space-y-1">
                 <span className="text-[11px] font-medium text-[var(--velum-ink-muted)]">
@@ -957,7 +957,7 @@ export function TemplateStudioView({
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="Search templates (postgres, c4, k8s, erd)..."
-                      className="w-full h-9 pl-9 pr-8 rounded-xl border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[13px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:bg-[var(--velum-surface)] focus:border-[var(--velum-accent)] transition-colors"
+                      className="w-full h-9 pl-9 pr-8 rounded-xl border border-transparent hover:border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[13px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:bg-[var(--velum-surface)] focus:border-[var(--velum-accent)] transition-colors"
                     />
                     {searchQuery && (
                       <button
@@ -1010,7 +1010,7 @@ export function TemplateStudioView({
                       type="button"
                       data-testid="template-quickstart-blank"
                       onClick={() => handleExecuteTemplate(CANVAS_TEMPLATES[0], 'create')}
-                      className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/45 hover:bg-[var(--velum-surface-muted)] hover:border-[var(--velum-border-strong)] text-left transition-colors cursor-pointer min-w-0"
+                      className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-[var(--velum-surface-muted)]/45 hover:bg-[var(--velum-surface-muted)] hover:border-[var(--velum-border-strong)] text-left transition-colors cursor-pointer min-w-0"
                     >
                       <span className="w-8 h-8 rounded-lg bg-[var(--velum-surface)] border border-[var(--velum-border)] flex items-center justify-center text-[var(--velum-ink)] shrink-0">
                         <IconPlus size={15} />
@@ -1029,7 +1029,7 @@ export function TemplateStudioView({
                       type="button"
                       data-testid="template-quickstart-mermaid"
                       onClick={() => setSubView('mermaid')}
-                      className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/45 hover:bg-[var(--velum-surface-muted)] hover:border-[var(--velum-border-strong)] text-left transition-colors cursor-pointer min-w-0"
+                      className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-[var(--velum-surface-muted)]/45 hover:bg-[var(--velum-surface-muted)] hover:border-[var(--velum-border-strong)] text-left transition-colors cursor-pointer min-w-0"
                     >
                       <span className="w-8 h-8 rounded-lg bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] flex items-center justify-center shrink-0">
                         <IconCode size={15} />
@@ -1052,7 +1052,7 @@ export function TemplateStudioView({
                           setSaveTitle(activeSceneTitle || 'Team Reference Architecture');
                           setSubView('save-custom');
                         }}
-                        className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/45 hover:bg-[var(--velum-surface-muted)] hover:border-[var(--velum-border-strong)] text-left transition-colors cursor-pointer min-w-0"
+                        className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-[var(--velum-surface-muted)]/45 hover:bg-[var(--velum-surface-muted)] hover:border-[var(--velum-border-strong)] text-left transition-colors cursor-pointer min-w-0"
                       >
                         <span className="w-8 h-8 rounded-lg bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[var(--velum-ink)] flex items-center justify-center shrink-0">
                           <IconLibrary size={15} />
@@ -1070,7 +1070,7 @@ export function TemplateStudioView({
                       <button
                         type="button"
                         onClick={() => handleSelectCategory('featured')}
-                        className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/45 hover:bg-[var(--velum-surface-muted)] hover:border-[var(--velum-border-strong)] text-left transition-colors cursor-pointer min-w-0"
+                        className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-[var(--velum-surface-muted)]/45 hover:bg-[var(--velum-surface-muted)] hover:border-[var(--velum-border-strong)] text-left transition-colors cursor-pointer min-w-0"
                       >
                         <span className="w-8 h-8 rounded-lg bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[var(--velum-accent)] flex items-center justify-center shrink-0">
                           <IconSpark size={15} />
@@ -1408,7 +1408,7 @@ export function TemplateStudioView({
                       <div
                         role="radiogroup"
                         aria-label="Template starter content variant"
-                        className="grid grid-cols-2 p-0.5 rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)]"
+                        className="grid grid-cols-2 p-0.5 rounded-[8px] bg-[var(--velum-surface-muted)]"
                       >
                         <button
                           type="button"
@@ -1647,7 +1647,7 @@ export function TemplateStudioView({
                 </DialogDescription>
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                <div className="inline-flex items-center p-0.5 rounded-lg bg-[var(--velum-surface-muted)] border border-[var(--velum-border)]">
+                <div className="inline-flex items-center p-0.5 rounded-lg bg-[var(--velum-surface-muted)]">
                   <button
                     type="button"
                     onClick={() => setVariant('populated')}

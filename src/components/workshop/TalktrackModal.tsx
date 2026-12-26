@@ -395,7 +395,7 @@ export const TalktrackModal: React.FC<TalktrackModalProps> = ({
                   type="button"
                   data-testid="talktrack-start-record-btn"
                   onClick={() => void handleStartRecording()}
-                  className="sm:col-span-3 h-8.5 px-3.5 rounded-full bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white dark:text-[#0b0b0c] text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
+                  className="sm:col-span-3 h-8.5 px-3.5 rounded-full bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
                 >
                   <Circle className="w-3 h-3 fill-current" />
                   <span>Record</span>
@@ -558,7 +558,7 @@ export const TalktrackModal: React.FC<TalktrackModalProps> = ({
                           type="button"
                           data-testid="talktrack-play-toggle-btn"
                           onClick={handleTogglePlayback}
-                          className="h-8 px-3.5 rounded-full bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white dark:text-[#0b0b0c] text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                          className="h-8 px-3.5 rounded-full bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                         >
                           {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
                           <span>{isPlaying ? 'Pause' : 'Play'}</span>

@@ -7,6 +7,9 @@ export interface DocHeadingItem {
   lineIndex: number;
 }
 
+export type DocImageWidth = 's' | 'm' | 'l' | 'full';
+export type DocImageAlign = 'left' | 'center' | 'right';
+
 export type DocBlock =
   | { type: 'heading'; level: 1 | 2 | 3; id: string; text: string; lineIndex: number }
   | { type: 'paragraph'; text: string; lineIndex: number }
@@ -18,12 +21,62 @@ export type DocBlock =
   | { type: 'blockquote'; lines: string[]; lineIndex: number }
   | { type: 'table'; headers: string[]; rows: string[][]; lineIndex: number }
   | { type: 'embed'; pageId: string; caption: string; lineIndex: number }
+  | {
+      type: 'image';
+      src: string;
+      caption: string;
+      width: DocImageWidth;
+      align: DocImageAlign;
+      lineIndex: number;
+    }
   | { type: 'hr'; lineIndex: number };
 
 const DIAGRAM_EMBED_REGEX = /^\[\[diagram:([^|\]]+)(?:\|([^\]]+))?\]\]$/;
+const MARKDOWN_IMAGE_REGEX = /^!\[([^\]]*)\]\(([^)\s]+)\)$/;
 const CALLOUT_HEADER_REGEX = /^>\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(.*)$/i;
 const CHECKLIST_REGEX = /^-\s+\[([ xX])\]\s+(.*)$/;
 const ORDERED_LIST_REGEX = /^(\d+)\.\s+(.*)$/;
+
+export function isSafeDocImageUrl(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (/^https?:\/\//i.test(trimmed)) return true;
+  if (/^data:image\/(png|jpe?g|gif|webp);base64,/i.test(trimmed)) return true;
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return true;
+  return false;
+}
+
+export function updateDocImageLine(
+  markdown: string,
+  lineIndex: number,
+  patch: { caption?: string; width?: DocImageWidth; align?: DocImageAlign }
+): string {
+  const lines = markdown.split(/\r?\n/);
+  if (lineIndex < 0 || lineIndex >= lines.length) return markdown;
+  const match = lines[lineIndex].trim().match(MARKDOWN_IMAGE_REGEX);
+  if (!match) return markdown;
+  const parsed = parseImageMeta(match[1]);
+  const nextCaption = (patch.caption ?? parsed.caption).replace(/\|/g, ' ').replace(/\]/g, '');
+  const nextWidth = patch.width ?? parsed.width;
+  const nextAlign = patch.align ?? parsed.align;
+  const meta = [nextCaption, `width=${nextWidth}`, `align=${nextAlign}`].filter(Boolean).join('|');
+  lines[lineIndex] = `![${meta}](${match[2]})`;
+  return lines.join('\n');
+}
+
+function parseImageMeta(rawAlt: string): { caption: string; width: DocImageWidth; align: DocImageAlign } {
+  const parts = rawAlt.split('|').map((p) => p.trim());
+  let width: DocImageWidth = 'l';
+  let align: DocImageAlign = 'center';
+  const captionParts: string[] = [];
+  for (const part of parts) {
+    const wMatch = part.match(/^width=(s|m|l|full)$/i);
+    const aMatch = part.match(/^align=(left|center|right)$/i);
+    if (wMatch) width = wMatch[1].toLowerCase() as DocImageWidth;
+    else if (aMatch) align = aMatch[1].toLowerCase() as DocImageAlign;
+    else if (part) captionParts.push(part);
+  }
+  return { caption: captionParts.join(' · '), width, align };
+}
 
 export function slugifyDocHeading(text: string, fallbackIdx: number): string {
   const base = text
@@ -185,6 +238,22 @@ export function parseArchitectMarkdownDoc(markdown: string): DocBlock[] {
         type: 'embed',
         pageId: embedMatch[1],
         caption: embedMatch[2] || 'Synced Architecture View',
+        lineIndex: i,
+      });
+      i++;
+      continue;
+    }
+
+    // Inline markdown image with safe URL validation & resize/align/caption metadata
+    const imgMatch = trimmed.match(MARKDOWN_IMAGE_REGEX);
+    if (imgMatch && isSafeDocImageUrl(imgMatch[2])) {
+      const meta = parseImageMeta(imgMatch[1]);
+      blocks.push({
+        type: 'image',
+        src: imgMatch[2].trim(),
+        caption: meta.caption,
+        width: meta.width,
+        align: meta.align,
         lineIndex: i,
       });
       i++;

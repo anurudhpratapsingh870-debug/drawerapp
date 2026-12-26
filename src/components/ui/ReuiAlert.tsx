@@ -28,7 +28,7 @@ const alertVariants = cva(
         warning:
           'border-[color-mix(in_srgb,var(--velum-warning)_32%,transparent)] bg-[var(--velum-warning-soft)] text-[var(--velum-ink)] [&>svg]:text-[var(--velum-warning)]',
         invert:
-          'border-[#111827] bg-[#111827] text-white dark:border-[#f4f4f5] dark:bg-[#f4f4f5] dark:text-[#111827] [&_[data-slot=alert-description]]:opacity-80',
+          'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900 [&_[data-slot=alert-description]]:opacity-80',
       },
     },
     defaultVariants: {

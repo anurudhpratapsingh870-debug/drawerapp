@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ExcalidrawElement, TableIndexDef } from '../../types/excalidraw';
 import { IconClose, IconPlus, IconTrash } from '../icons/VelumIcons';
+import { Select } from '@/src/components/ui';
 
 export interface ErdColumnRow {
   id: string;
@@ -398,23 +399,22 @@ export function ErdTableEditorModal({
                             aria-label={`Foreign key target for ${col.name}`}
                             className="h-6.5 px-2.5 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-bg)] font-mono text-[11px] text-[var(--velum-ink)] flex-1 min-w-[120px] focus:outline-none focus:border-[var(--velum-accent)]"
                           />
-                          <select
-                            aria-label={`ON DELETE behavior for ${col.name}`}
-                            data-testid={`erd-col-${idx}-on-delete`}
+                          <Select
+                            ariaLabel={`ON DELETE behavior for ${col.name}`}
+                            testId={`erd-col-${idx}-on-delete`}
                             value={col.onDelete || 'RESTRICT'}
-                            onChange={(e) =>
+                            onChange={(val) =>
                               updateCol(col.id, {
-                                onDelete: e.target.value as NonNullable<ErdColumnRow['onDelete']>,
+                                onDelete: val as NonNullable<ErdColumnRow['onDelete']>,
                               })
                             }
-                            className="h-6.5 px-2 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-bg)] font-mono text-[11px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)] cursor-pointer"
-                          >
-                            {ON_DELETE_OPTIONS.map((opt) => (
-                              <option key={opt} value={opt}>
-                                ON DELETE {opt}
-                              </option>
-                            ))}
-                          </select>
+                            compact
+                            className="w-[162px]"
+                            options={ON_DELETE_OPTIONS.map((opt) => ({
+                              value: opt,
+                              label: `ON DELETE ${opt}`,
+                            }))}
+                          />
                         </>
                       )}
                     </div>

@@ -38,6 +38,19 @@ import { registerPhase1ApiRoutes } from './server/routes/phase1ApiRoutes.ts';
 import { registerPhase2DiagramRoutes } from './server/routes/phase2DiagramRoutes.ts';
 import { registerPhases3to8Routes } from './server/routes/phases3to8Routes.ts';
 import {
+  SCHEMA_GOVERNANCE_MCP_TOOLS,
+  loadServerSchemaGovernance,
+  registerSchemaGovernanceRoutes,
+  saveServerSchemaGovernance,
+} from './server/routes/schemaGovernanceRoutes.ts';
+import {
+  buildStarterGovernanceRules,
+  computeProposalBomDelta,
+  computeReviewCategorySummary,
+  evaluateGovernanceRules,
+  slugifyModelKey,
+} from './src/utils/schemaGovernanceEngine.ts';
+import {
   ServerSessionSigner,
   type VerifiedRequestAuth,
   authenticateBearerCredential,
@@ -2765,6 +2778,14 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
     extractCleanErrorMessage,
   });
 
+  registerSchemaGovernanceRoutes(app, {
+    dataDir,
+    requireAuth,
+    aiAssistLimiter,
+    resolveAuthorizedAiClient,
+    extractCleanErrorMessage,
+  });
+
   // POST /api/v1/plan/:sceneId/triage — Webhook / Slack-Asks intake into a Calque Plan board
   app.post('/api/v1/plan/:sceneId/triage', requireAuth('read-write'), async (req: AuthedRequest, res) => {
     const sceneId = String(req.params.sceneId || '').trim();
@@ -2851,7 +2872,7 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
       server: 'calque-workspace-mcp',
       suiteApps: SUPPORTED_SUITE_APP_TYPES.map((id) => ({ id, name: SUITE_APP_LABELS[id] })),
       auth: 'Firebase ID token or Workspace API token (read / read-write / admin scopes enforced)',
-      tools: MCP_TOOL_DEFINITIONS,
+      tools: [...MCP_TOOL_DEFINITIONS, ...SCHEMA_GOVERNANCE_MCP_TOOLS],
     });
   });
 
@@ -3007,6 +3028,152 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
       yjsRoomStore.applyCommentsSnapshot(boardId, [...yjsRoomStore.getRoomComments(boardId), thread]);
       void governanceStore.dispatchEvent('comment.added', { boardId, commentId: thread.id, text }, req.velumAuth.actor);
       res.json({ ok: true, result: thread });
+      return;
+    }
+    if (tool === 'list_models') {
+      const gov = await loadServerSchemaGovernance(dataDir);
+      const kindFilter = typeof args?.kind === 'string' ? args.kind.toLowerCase() : '';
+      const regionFilter = typeof args?.region === 'string' ? args.region.toLowerCase() : '';
+      const items = gov.models.filter((m) => {
+        if (kindFilter && m.kind.toLowerCase() !== kindFilter) return false;
+        if (regionFilter && m.region.toLowerCase() !== regionFilter) return false;
+        return true;
+      });
+      res.json({ ok: true, result: items });
+      return;
+    }
+    if (tool === 'get_model') {
+      const gov = await loadServerSchemaGovernance(dataDir);
+      const key = slugifyModelKey(String(args?.key || ''));
+      const found = gov.models.find((m) => m.key === key);
+      if (!found) {
+        res.status(404).json({ error: `Model "${key}" not found.` });
+        return;
+      }
+      res.json({ ok: true, result: found });
+      return;
+    }
+    if (tool === 'upsert_model') {
+      if (!req.velumAuth || !scopeSatisfies(req.velumAuth.scope, 'read-write')) {
+        res.status(403).json({ error: 'read-write or admin scope required for upsert_model.' });
+        return;
+      }
+      const rawName = String(args?.name || '').trim();
+      if (!rawName) {
+        res.status(400).json({ error: 'name is required.' });
+        return;
+      }
+      const key = slugifyModelKey(String(args?.key || rawName));
+      const gov = await loadServerSchemaGovernance(dataDir);
+      const now = new Date().toISOString();
+      const idx = gov.models.findIndex((m) => m.key === key);
+      const prev = idx >= 0 ? gov.models[idx] : null;
+      const nextRec = {
+        id: prev?.id || `mdl_${key}`,
+        key,
+        name: rawName.slice(0, 120),
+        kind: (String(args?.kind || prev?.kind || 'Service') as any),
+        systemGroup: prev?.systemGroup || 'MCP Managed',
+        description: typeof args?.description === 'string' ? args.description.slice(0, 800) : prev?.description || '',
+        owner: typeof args?.owner === 'string' ? args.owner.slice(0, 100) : prev?.owner || 'Unassigned',
+        capability: prev?.capability || '',
+        criticality: prev?.criticality || 'Tier 2',
+        lifecycle: prev?.lifecycle || 'active',
+        environment: prev?.environment || 'production',
+        region: typeof args?.region === 'string' ? args.region.slice(0, 64) : prev?.region || 'us-east-1',
+        vpcName: typeof args?.vpcName === 'string' ? args.vpcName.slice(0, 80) : prev?.vpcName || 'primary-vpc',
+        subnetTier: (String(args?.subnetTier || prev?.subnetTier || 'app') as any),
+        database: typeof args?.database === 'string' ? args.database.slice(0, 100) : prev?.database || '',
+        runtime: typeof args?.runtime === 'string' ? args.runtime.slice(0, 100) : prev?.runtime || '',
+        slaTarget: prev?.slaTarget || '',
+        tags: prev?.tags || [],
+        source: prev?.source || 'manual',
+        sourceRef: `mcp:${req.velumAuth.actor}`,
+        lastSyncedAt: now,
+        connections: prev?.connections || [],
+        linkedElementIds: prev?.linkedElementIds || [],
+        customFields: prev?.customFields || {},
+        rev: prev ? prev.rev + 1 : 1,
+        createdAt: prev?.createdAt || now,
+        updatedAt: now,
+      };
+      const nextModels = idx >= 0 ? gov.models.map((m, i) => (i === idx ? nextRec : m)) : [...gov.models, nextRec];
+      await saveServerSchemaGovernance(dataDir, { ...gov, models: nextModels });
+      res.json({ ok: true, result: nextRec });
+      return;
+    }
+    if (tool === 'list_rules') {
+      const gov = await loadServerSchemaGovernance(dataDir);
+      res.json({ ok: true, result: gov.rules.length > 0 ? gov.rules : buildStarterGovernanceRules() });
+      return;
+    }
+    if (tool === 'list_proposals') {
+      const gov = await loadServerSchemaGovernance(dataDir);
+      res.json({ ok: true, result: gov.proposals });
+      return;
+    }
+    if (tool === 'draft_proposal') {
+      if (!req.velumAuth || !scopeSatisfies(req.velumAuth.scope, 'read-write')) {
+        res.status(403).json({ error: 'read-write or admin scope required for draft_proposal.' });
+        return;
+      }
+      const title = String(args?.title || '').trim().slice(0, 160);
+      if (!title) {
+        res.status(400).json({ error: 'title is required.' });
+        return;
+      }
+      const gov = await loadServerSchemaGovernance(dataDir);
+      const now = new Date().toISOString();
+      const targetModels = gov.models.map((m) => ({ ...m }));
+      const prop = {
+        id: `prop_mcp_${Date.now()}`,
+        title,
+        summary: String(args?.summary || 'Drafted via MCP coding agent.').slice(0, 400),
+        status: 'draft_ready' as const,
+        authorType: 'mcp_agent' as const,
+        authorName: req.velumAuth.actor,
+        baseRevision: gov.models.reduce((acc, m) => acc + m.rev, 0),
+        planMarkdown: String(args?.planMarkdown || `# ${title}\n\nDrafted via MCP agent.`).slice(0, 20000),
+        appliedRuleCodes: Array.isArray(args?.appliedRuleCodes) ? args.appliedRuleCodes.map(String).slice(0, 20) : [],
+        bomDelta: computeProposalBomDelta(gov.models, targetModels),
+        targetModels,
+        requiredApprovals: 1,
+        reviewerDecisions: [],
+        latestRunVersion: null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      await saveServerSchemaGovernance(dataDir, { ...gov, proposals: [prop, ...gov.proposals] });
+      res.json({ ok: true, result: prop });
+      return;
+    }
+    if (tool === 'get_bill_of_materials') {
+      const gov = await loadServerSchemaGovernance(dataDir);
+      const proposalId = String(args?.proposalId || '').trim();
+      const prop = gov.proposals.find((p) => p.id === proposalId);
+      if (!prop) {
+        res.status(404).json({ error: 'Proposal not found.' });
+        return;
+      }
+      res.json({ ok: true, result: prop.bomDelta });
+      return;
+    }
+    if (tool === 'run_review_agent') {
+      const gov = await loadServerSchemaGovernance(dataDir);
+      const proposalId = typeof args?.proposalId === 'string' ? args.proposalId.trim() : '';
+      const prop = proposalId ? gov.proposals.find((p) => p.id === proposalId) : null;
+      const modelsToCheck = prop ? prop.targetModels : gov.models;
+      const rulesToCheck = gov.rules.length > 0 ? gov.rules : buildStarterGovernanceRules();
+      const findings = evaluateGovernanceRules(modelsToCheck, rulesToCheck);
+      res.json({
+        ok: true,
+        result: {
+          findings,
+          categorySummary: computeReviewCategorySummary(findings, false),
+          mustFixCount: findings.filter((f) => f.severity === 'must_fix').length,
+          optionalCount: findings.filter((f) => f.severity === 'optional').length,
+        },
+      });
       return;
     }
     res.status(400).json({ error: 'Unsupported MCP tool.' });

@@ -107,6 +107,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  Select,
 } from '@/src/components/ui';
 import { AtlasAiCommandBar } from './AtlasAiCommandBar';
 import { StudioBrandGraphButton } from '../studio/StudioBrandGraphButton';
@@ -1115,11 +1116,12 @@ export function AtlasStudioApp({
               type="button"
               onClick={onBackToWorkspace}
               aria-label="Back to Workspace"
-              className="calque-btn-secondary !px-2.5 shrink-0"
+              title="Back to Workspace"
+              className="calque-icon-btn shrink-0"
             >
               <IconArrowLeft size={14} />
-              <span className="hidden 2xl:inline">Workspace</span>
             </button>
+            <span className="studio-header-divider" aria-hidden="true" />
 
             <DropdownMenu open={boardMenuOpen} onOpenChange={setBoardMenuOpen}>
               <DropdownMenuTrigger asChild>
@@ -1247,33 +1249,44 @@ export function AtlasStudioApp({
             </DropdownMenu>
 
             <h1 className="sr-only">Calque Atlas — {scene.title}</h1>
-            <input
-              type="text"
-              data-testid="atlas-scene-title-input"
-              value={titleDraft}
-              onFocus={() => {
-                isEditingTitleRef.current = true;
-              }}
-              onChange={(e) => setTitleDraft(e.target.value)}
-              onBlur={handleCommitTitle}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  (e.currentTarget as HTMLInputElement).blur();
-                } else if (e.key === 'Escape') {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  isEditingTitleRef.current = false;
-                  skipBlurCommitRef.current = true;
-                  setTitleDraft(scene.title);
-                  (e.currentTarget as HTMLInputElement).blur();
-                }
-              }}
-              aria-label="Atlas map title"
-              className="hidden sm:block min-w-0 w-28 md:w-32 xl:w-40 2xl:w-56 h-7 px-2 rounded-[6px] bg-transparent hover:border-[var(--velum-border)] focus:bg-[var(--velum-surface-muted)] text-[13px] font-semibold truncate border border-transparent focus:border-[var(--velum-accent-brand)] focus:outline-none"
-            />
+            <div className="hidden sm:inline-grid items-center min-w-0 max-w-[240px]">
+              <span
+                aria-hidden="true"
+                className="invisible whitespace-pre px-1.5 text-[13px] font-semibold col-start-1 row-start-1 truncate pointer-events-none"
+              >
+                {titleDraft || 'Untitled'}
+              </span>
+              <input
+                type="text"
+                data-testid="atlas-scene-title-input"
+                value={titleDraft}
+                onFocus={() => {
+                  isEditingTitleRef.current = true;
+                }}
+                onChange={(e) => setTitleDraft(e.target.value)}
+                onBlur={handleCommitTitle}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    (e.currentTarget as HTMLInputElement).blur();
+                  } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    isEditingTitleRef.current = false;
+                    skipBlurCommitRef.current = true;
+                    setTitleDraft(scene.title);
+                    (e.currentTarget as HTMLInputElement).blur();
+                  }
+                }}
+                aria-label="Atlas map title"
+                className="col-start-1 row-start-1 w-full min-w-0 h-7 px-1.5 rounded-[6px] bg-transparent hover:bg-[var(--velum-surface-muted)]/70 focus:bg-[var(--velum-surface-muted)] text-[13px] font-semibold truncate border border-transparent focus:border-[var(--velum-accent-brand)] focus:outline-none transition-colors"
+              />
+            </div>
 
-            <LinkedSuiteSwitcher scene={scene} allScenes={allScenes} onSwitchScene={onSwitchScene} />
+            <StudioSyncIndicator
+              localSaveStatus={localSaveStatus}
+              cloudSyncStatus={cloudSyncStatus}
+            />
           </>
         }
         center={
@@ -1331,7 +1344,7 @@ export function AtlasStudioApp({
         }
         right={
           <>
-            <div className="hidden sm:inline-flex items-center gap-0.5 mr-0.5">
+            <div className="hidden sm:inline-flex items-center gap-0.5">
               <button
                 type="button"
                 data-testid="atlas-undo-btn"
@@ -1339,7 +1352,7 @@ export function AtlasStudioApp({
                 disabled={undoStack.length === 0}
                 title="Undo (⌘Z)"
                 aria-label="Undo"
-                className="calque-icon-btn !w-7 !h-7 disabled:opacity-35"
+                className="calque-icon-btn disabled:opacity-35"
               >
                 <IconUndo size={13} />
               </button>
@@ -1350,16 +1363,15 @@ export function AtlasStudioApp({
                 disabled={redoStack.length === 0}
                 title="Redo (⌘⇧Z)"
                 aria-label="Redo"
-                className="calque-icon-btn !w-7 !h-7 disabled:opacity-35"
+                className="calque-icon-btn disabled:opacity-35"
               >
                 <IconRedo size={13} />
               </button>
             </div>
-
-            <StudioSyncIndicator
-              localSaveStatus={localSaveStatus}
-              cloudSyncStatus={cloudSyncStatus}
-            />
+            <span className="studio-header-divider hidden sm:inline-block" aria-hidden="true" />
+            <div className="hidden 2xl:inline-flex">
+              <LinkedSuiteSwitcher scene={scene} allScenes={allScenes} onSwitchScene={onSwitchScene} />
+            </div>
             <div className="hidden sm:inline-flex">
               <StudioBrandGraphButton
                 allScenes={allScenes}
@@ -1385,7 +1397,7 @@ export function AtlasStudioApp({
               data-testid="atlas-filters-toggle"
               aria-pressed={filtersBarOpen || filterMatched !== null}
               onClick={() => setFiltersBarOpen((v) => !v)}
-              className={`hidden sm:inline-flex calque-btn-secondary ${
+              className={`hidden sm:inline-flex calque-btn-secondary !px-2 ${
                 filtersBarOpen || filterMatched !== null
                   ? '!border-[var(--velum-accent-brand)] !bg-[var(--velum-accent-soft)] !text-[var(--velum-accent-ink)]'
                   : ''
@@ -1398,7 +1410,7 @@ export function AtlasStudioApp({
               type="button"
               data-testid="atlas-zen-open-btn"
               onClick={() => setZenModeOpen(true)}
-              className="hidden md:inline-flex calque-btn-secondary"
+              className="hidden md:inline-flex calque-btn-secondary !px-2"
             >
               Zen
             </button>
@@ -1407,7 +1419,7 @@ export function AtlasStudioApp({
               type="button"
               data-testid="atlas-pitch-open-btn"
               onClick={() => setPitchModeOpen(true)}
-              className="hidden sm:inline-flex calque-btn-secondary"
+              className="hidden sm:inline-flex calque-btn-secondary !px-2"
             >
               Pitch
             </button>
@@ -1418,7 +1430,7 @@ export function AtlasStudioApp({
               data-testid="atlas-ai-open-btn"
               aria-label="AI Studio"
               title="AI Studio"
-              className="calque-btn-secondary"
+              className="calque-btn-secondary !px-1.5 2xl:!px-2.5"
             >
               <IconSpark size={13} className="text-[var(--velum-accent-brand)]" />
               <span className="hidden 2xl:inline">AI Studio</span>
@@ -1429,7 +1441,7 @@ export function AtlasStudioApp({
               onClick={() => setExportModalOpen(true)}
               data-testid="atlas-export-open-btn"
               aria-label="Export or Import Knowledge Atlas"
-              className="hidden sm:inline-flex calque-btn-secondary"
+              className="hidden sm:inline-flex calque-btn-secondary !px-1.5 2xl:!px-2.5"
             >
               <IconDownload size={13} />
               <span className="hidden 2xl:inline">Export</span>
@@ -1447,10 +1459,12 @@ export function AtlasStudioApp({
               </span>
             </button>
 
+            <span className="studio-header-divider" aria-hidden="true" />
             <button
               type="button"
               onClick={onToggleTheme}
               aria-label={appTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+              title={appTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
               className="calque-icon-btn"
             >
               {appTheme === 'dark' ? <IconSun size={14} /> : <IconMoon size={14} />}
@@ -1492,7 +1506,7 @@ export function AtlasStudioApp({
         {atlasState.viewMode === 'topology' ? (
           <div className="hidden sm:flex items-center gap-1.5 shrink-0">
             {/* Tier Filter */}
-            <div className="inline-flex items-center gap-0.5 p-0.5 rounded-[7px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
+            <div className="inline-flex items-center gap-0.5 p-0.5 rounded-[8px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
               {(
                 [
                   { id: 'all', label: 'All Tiers' },
@@ -1507,7 +1521,7 @@ export function AtlasStudioApp({
                     type="button"
                     data-testid={`atlas-subbar-tier-${t.id}`}
                     onClick={() => commitAtlasState({ ...atlasState, tierFilter: t.id })}
-                    className={`h-[22px] px-2 rounded-[5px] font-mono text-[11px] font-medium cursor-pointer whitespace-nowrap ${
+                    className={`h-[22px] px-2 rounded-[6px] text-[11px] font-medium cursor-pointer whitespace-nowrap transition-colors ${
                       active
                         ? 'bg-[var(--velum-segment-active)] text-[var(--velum-segment-active-ink)] font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
                         : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
@@ -1520,7 +1534,7 @@ export function AtlasStudioApp({
             </div>
 
             {/* Environment Switcher */}
-            <div className="hidden md:inline-flex items-center gap-0.5 p-0.5 rounded-[7px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
+            <div className="hidden md:inline-flex items-center gap-0.5 p-0.5 rounded-[8px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
               {(
                 [
                   { id: 'prod', label: 'Prod' },
@@ -1535,7 +1549,7 @@ export function AtlasStudioApp({
                     type="button"
                     data-testid={`atlas-subbar-env-${env.id}`}
                     onClick={() => commitAtlasState({ ...atlasState, environmentFilter: env.id })}
-                    className={`h-[22px] px-2 rounded-[5px] font-mono text-[11px] font-medium cursor-pointer ${
+                    className={`h-[22px] px-2 rounded-[6px] text-[11px] font-medium cursor-pointer transition-colors ${
                       active
                         ? 'bg-[var(--velum-segment-active)] text-[var(--velum-segment-active-ink)] font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
                         : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
@@ -1550,20 +1564,27 @@ export function AtlasStudioApp({
             {/* Live Health Counter */}
             <div
               data-testid="atlas-health-counter"
-              className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface)] font-mono text-[11px] tabular-nums whitespace-nowrap"
+              className="inline-flex items-center gap-2 h-7 px-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11px] tabular-nums whitespace-nowrap"
             >
-              <span className="text-[var(--velum-pine)] font-semibold">{healthCounts.healthy} Healthy</span>
-              <span className="text-[var(--velum-ink-muted)]">·</span>
-              <span className="text-[var(--velum-brass)] font-semibold">{healthCounts.degraded} Degraded</span>
-              <span className="text-[var(--velum-ink-muted)]">·</span>
-              <span className="text-[var(--velum-danger)] font-semibold">{healthCounts.outage} Outage</span>
+              <span className="inline-flex items-center gap-1 text-[var(--velum-pine)] font-semibold">
+                <span className="w-1.5 h-1.5 rounded-full bg-[var(--velum-pine)]" aria-hidden="true" />
+                {healthCounts.healthy} Healthy
+              </span>
+              <span className="inline-flex items-center gap-1 text-[var(--velum-brass)] font-semibold">
+                <span className="w-1.5 h-1.5 rounded-full bg-[var(--velum-brass)]" aria-hidden="true" />
+                {healthCounts.degraded} Degraded
+              </span>
+              <span className="inline-flex items-center gap-1 text-[var(--velum-danger)] font-semibold">
+                <span className="w-1.5 h-1.5 rounded-full bg-[var(--velum-danger)]" aria-hidden="true" />
+                {healthCounts.outage} Outage
+              </span>
             </div>
 
             {costRollup.totalMonthlyUsd > 0 && (
               <div
                 data-testid="atlas-cost-rollup-chip"
                 title={`Monthly cost across ${costRollup.serviceCount} services`}
-                className="hidden xl:inline-flex items-center h-7 px-2.5 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface)] font-mono text-[11px] tabular-nums text-[var(--velum-ink)] whitespace-nowrap"
+                className="hidden xl:inline-flex items-center h-7 px-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11px] font-semibold tabular-nums text-[var(--velum-ink)] whitespace-nowrap"
               >
                 ${costRollup.totalMonthlyUsd.toLocaleString()}/mo
               </div>
@@ -1587,14 +1608,14 @@ export function AtlasStudioApp({
             <span className="text-[11px] font-medium text-[var(--velum-ink-muted)]">
               Depth
             </span>
-            <div className="inline-flex items-center gap-0.5 p-0.5 rounded-[7px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
+            <div className="inline-flex items-center gap-0.5 p-0.5 rounded-[8px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
               {([1, 2, 'all'] as const).map((lvl) => (
                 <button
                   key={String(lvl)}
                   type="button"
                   data-testid={`atlas-depth-${lvl}`}
                   onClick={() => handleDepthPreset(lvl)}
-                  className="h-[22px] px-2 rounded-[5px] hover:bg-[var(--velum-surface)] font-mono text-[11px] font-semibold cursor-pointer text-[var(--velum-ink)]"
+                  className="h-[22px] px-2 rounded-[6px] hover:bg-[var(--velum-surface)] text-[11px] font-semibold tabular-nums cursor-pointer text-[var(--velum-ink)] transition-colors"
                 >
                   {lvl === 'all' ? 'All' : `L${lvl}`}
                 </button>
@@ -1655,7 +1676,7 @@ export function AtlasStudioApp({
           {filterMatched !== null ? (
             <div
               data-testid="atlas-filter-status"
-              className={`hidden xl:inline-flex items-center gap-1.5 px-2 h-6 rounded-[6px] font-mono text-[11px] tabular-nums border ${
+              className={`hidden xl:inline-flex items-center gap-1.5 px-2 h-6 rounded-[6px] text-[11px] font-medium tabular-nums border ${
                 filterMatched.size === 0
                   ? 'bg-[var(--velum-danger-soft)] text-[var(--velum-danger)] border-[var(--velum-danger)]/35'
                   : 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] border-[var(--velum-accent-brand)]/35'
@@ -1694,7 +1715,7 @@ export function AtlasStudioApp({
           ) : atlasState.viewMode !== 'topology' ? (
             <span
               title={matrix.rows[0]?.title || undefined}
-              className="font-mono text-[11px] text-[var(--velum-ink-muted)] hidden xl:inline-flex items-center gap-1 tabular-nums"
+              className="text-[11px] font-medium text-[var(--velum-ink-muted)] hidden xl:inline-flex items-center gap-1 tabular-nums"
             >
               <span>{atlasState.nodes.length} nodes · Top:</span>
               <span className="truncate max-w-[140px]">{matrix.rows[0]?.title || '—'}</span>
@@ -1722,28 +1743,28 @@ export function AtlasStudioApp({
             }
             data-testid="atlas-search-input"
             aria-label="Search atlas"
-            className="w-36 sm:w-44 h-7 px-2.5 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[12px] focus:outline-none focus:border-[var(--velum-accent-brand)]"
+            className="w-36 sm:w-44 h-7 px-2.5 rounded-[6px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-[12px] focus:outline-none focus:border-[var(--velum-accent-brand)] focus:ring-2 focus:ring-[var(--velum-accent-ring)]"
           />
           {allTags.length > 0 && (
-            <select
-              value={atlasState.tagFilter || ''}
-              onChange={(e) =>
-                commitAtlasState({
-                  ...atlasState,
-                  tagFilter: e.target.value || null,
-                })
-              }
-              aria-label="Filter by tag"
-              data-testid="atlas-tag-filter"
-              className="hidden sm:block h-7 pl-2 pr-6 min-w-[92px] shrink-0 whitespace-nowrap rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface)] font-mono text-[11px] focus:outline-none focus:border-[var(--velum-accent-brand)]"
-            >
-              <option value="">All tags</option>
-              {allTags.map((tag) => (
-                <option key={tag} value={tag}>
-                  #{tag}
-                </option>
-              ))}
-            </select>
+            <div className="hidden sm:block shrink-0">
+              <Select
+                ariaLabel="Filter by tag"
+                testId="atlas-tag-filter"
+                compact
+                className="min-w-[100px]"
+                value={atlasState.tagFilter || ''}
+                onChange={(val) =>
+                  commitAtlasState({
+                    ...atlasState,
+                    tagFilter: val || null,
+                  })
+                }
+                options={[
+                  { value: '', label: 'All tags' },
+                  ...allTags.map((tag) => ({ value: tag, label: `#${tag}` })),
+                ]}
+              />
+            </div>
           )}
         </div>
       </div>
@@ -1810,7 +1831,7 @@ export function AtlasStudioApp({
                 <button
                   type="button"
                   onClick={handleClearFilters}
-                  className="calque-btn-secondary !h-6 !px-2.5 !text-[11px] font-mono"
+                  className="calque-btn-secondary !h-6 !px-2.5 !text-[11px]"
                 >
                   Clear Filter
                 </button>

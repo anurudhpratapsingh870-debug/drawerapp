@@ -508,12 +508,12 @@ export function DeckPresenterModal({
     <div
       data-testid="deck-presenter-modal"
       onPointerMove={handlePresenterPointerMove}
-      className="fixed inset-0 z-50 bg-[#0a0a0b] text-[#ffffff] flex flex-col overflow-hidden"
+      className="fixed inset-0 z-50 bg-zinc-950 text-white flex flex-col overflow-hidden"
     >
       {/* Top Presenter HUD */}
-      <div className="h-14 shrink-0 px-4 sm:px-6 border-b border-[#2a2a2e] flex items-center justify-between gap-2 overflow-x-auto">
+      <div className="h-14 shrink-0 px-4 sm:px-6 border-b border-zinc-800 flex items-center justify-between gap-2 overflow-x-auto">
         <div className="flex items-center gap-3 min-w-0">
-          <span className="font-mono text-[11px] uppercase tracking-[0.07em] opacity-65 whitespace-nowrap">
+          <span className="tabular-nums text-[11px] uppercase tracking-[0.07em] opacity-65 whitespace-nowrap">
             Live Presenter View
           </span>
           <span aria-hidden="true" className="opacity-35 hidden sm:inline">/</span>
@@ -521,10 +521,10 @@ export function DeckPresenterModal({
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <div className="flex items-center gap-1 px-1.5 py-0.5 rounded-[8px] bg-[#1b1b1f] border border-[#2a2a2e] shrink-0">
+          <div className="flex items-center gap-1 px-1.5 py-0.5 rounded-[8px] bg-zinc-900 border border-zinc-800 shrink-0">
             <span
               data-testid="deck-presenter-timer"
-              className="font-mono text-[12px] tabular-nums px-1.5 py-0.5 whitespace-nowrap"
+              className="text-[12px] tabular-nums px-1.5 py-0.5 whitespace-nowrap"
             >
               {formatTimer(elapsedSec)}
             </span>
@@ -532,7 +532,7 @@ export function DeckPresenterModal({
               type="button"
               data-testid="deck-presenter-timer-toggle"
               onClick={() => setTimerRunning((v) => !v)}
-              className="h-6 px-2 rounded-[6px] border border-[#2a2a2e] hover:border-[#ffffff] text-[11px] font-mono cursor-pointer"
+              className="h-6 px-2 rounded-[6px] border border-zinc-800 hover:border-white text-[11px] tabular-nums cursor-pointer"
             >
               {timerRunning ? 'Pause' : 'Resume'}
             </button>
@@ -543,7 +543,7 @@ export function DeckPresenterModal({
                 setElapsedSec(0);
                 setTimerRunning(true);
               }}
-              className="h-6 px-2 rounded-[6px] border border-[#2a2a2e] hover:border-[#ffffff] text-[11px] font-mono cursor-pointer"
+              className="h-6 px-2 rounded-[6px] border border-zinc-800 hover:border-white text-[11px] tabular-nums cursor-pointer"
             >
               Reset
             </button>
@@ -556,8 +556,8 @@ export function DeckPresenterModal({
             onClick={() => void handleToggleLiveSession()}
             className={`h-8 px-2.5 rounded-[8px] border text-[12px] font-medium whitespace-nowrap cursor-pointer ${
               liveSession
-                ? 'bg-[#16a34a] border-[#16a34a] text-[#ffffff]'
-                : 'border-[#2a2a2e] hover:border-[#ffffff]'
+                ? 'bg-emerald-600 border-emerald-600 text-white'
+                : 'border-zinc-800 hover:border-white'
             }`}
           >
             {startingLive
@@ -577,8 +577,8 @@ export function DeckPresenterModal({
             }}
             className={`h-8 px-2.5 rounded-[8px] border text-[12px] font-medium whitespace-nowrap cursor-pointer ${
               isLaserActive
-                ? 'bg-[#dc2626] border-[#dc2626] text-[#ffffff]'
-                : 'border-[#2a2a2e] hover:border-[#ffffff]'
+                ? 'bg-red-600 border-red-600 text-white'
+                : 'border-zinc-800 hover:border-white'
             }`}
           >
             Laser (L)
@@ -594,15 +594,15 @@ export function DeckPresenterModal({
             }}
             className={`h-8 px-2.5 rounded-[8px] border text-[12px] font-medium whitespace-nowrap cursor-pointer ${
               drawEnabled
-                ? 'bg-[#2563eb] border-[#2563eb] text-[#ffffff]'
-                : 'border-[#2a2a2e] hover:border-[#ffffff]'
+                ? 'bg-blue-600 border-blue-600 text-white'
+                : 'border-zinc-800 hover:border-white'
             }`}
           >
             Pen (D)
           </button>
 
           {drawEnabled && (
-            <div className="hidden md:flex items-center gap-1 px-1.5 py-1 rounded-[8px] bg-[#1b1b1f] border border-[#2a2a2e]">
+            <div className="hidden md:flex items-center gap-1 px-1.5 py-1 rounded-[8px] bg-zinc-900 border border-zinc-800">
               {['#dc2626', '#2563eb', '#16a34a', '#ffffff'].map((hex) => (
                 <button
                   key={hex}
@@ -611,7 +611,7 @@ export function DeckPresenterModal({
                   onClick={() => setPenColor(hex)}
                   style={{ backgroundColor: hex }}
                   className={`w-4 h-4 rounded-full cursor-pointer ${
-                    penColor === hex ? 'ring-2 ring-[#ffffff]' : 'opacity-70'
+                    penColor === hex ? 'ring-2 ring-white' : 'opacity-70'
                   }`}
                 />
               ))}
@@ -620,7 +620,7 @@ export function DeckPresenterModal({
                   type="button"
                   data-testid="deck-presenter-clear-ink"
                   onClick={() => setStrokes([])}
-                  className="ml-1 text-[11px] font-mono underline cursor-pointer"
+                  className="ml-1 text-[11px] tabular-nums underline cursor-pointer"
                 >
                   Clear (X)
                 </button>
@@ -634,8 +634,8 @@ export function DeckPresenterModal({
             onClick={() => setShowNotes((v) => !v)}
             className={`h-8 px-2.5 rounded-[8px] border text-[12px] font-medium whitespace-nowrap cursor-pointer ${
               showNotes
-                ? 'bg-[#ffffff] text-[#000000] border-[#ffffff]'
-                : 'border-[#2a2a2e] hover:border-[#ffffff]'
+                ? 'bg-white text-black border-white'
+                : 'border-zinc-800 hover:border-white'
             }`}
           >
             Notes (N)
@@ -646,7 +646,7 @@ export function DeckPresenterModal({
             data-testid="deck-presenter-close-btn"
             onClick={onClose}
             aria-label="Exit Presenter View"
-            className="h-8 px-3 rounded-[8px] border border-[#2a2a2e] hover:bg-[#1f1f23] text-[12px] font-medium flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            className="h-8 px-3 rounded-[8px] border border-zinc-800 hover:bg-zinc-800 text-[12px] font-medium flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
           >
             <IconClose size={13} />
             <span>Exit</span>
@@ -749,7 +749,7 @@ export function DeckPresenterModal({
                   left: `${laserStagePos.xPct}%`,
                   top: `${laserStagePos.yPct}%`,
                 }}
-                className="absolute -translate-x-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full bg-[#dc2626] shadow-[0_0_14px_3px_rgba(220,38,38,0.85)] pointer-events-none z-20"
+                className="absolute -translate-x-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full bg-red-600 shadow-[0_0_14px_3px_rgba(220,38,38,0.85)] pointer-events-none z-20"
               />
             )}
 
@@ -794,7 +794,7 @@ export function DeckPresenterModal({
             {recentReactions.map((rx) => (
               <span
                 key={rx.id}
-                className="px-2.5 py-1 rounded-full bg-[#1b1b1f]/90 border border-[#2a2a2e] text-[14px] shadow-md"
+                className="px-2.5 py-1 rounded-full bg-zinc-900/90 border border-zinc-800 text-[14px] shadow-md"
               >
                 {rx.emoji}
               </span>
@@ -806,10 +806,10 @@ export function DeckPresenterModal({
         {liveSession && liveDrawerOpen && (
           <aside
             data-testid="deck-presenter-live-drawer"
-            className="w-full h-44 shrink-0 border-t border-[#2a2a2e] bg-[#141416] flex flex-col overflow-hidden lg:w-[270px] xl:w-[300px] lg:h-auto lg:border-t-0 lg:border-l"
+            className="w-full h-44 shrink-0 border-t border-zinc-800 bg-zinc-900 flex flex-col overflow-hidden lg:w-[270px] xl:w-[300px] lg:h-auto lg:border-t-0 lg:border-l"
           >
-            <div className="px-4 py-3 border-b border-[#2a2a2e] flex items-center justify-between">
-              <span className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-75">
+            <div className="px-4 py-3 border-b border-zinc-800 flex items-center justify-between">
+              <span className="tabular-nums text-[11px] uppercase tracking-[0.06em] opacity-75">
                 Live Audience · {liveSession.participantCount} Joined
               </span>
               <button
@@ -823,8 +823,8 @@ export function DeckPresenterModal({
 
             <div className="flex-1 overflow-y-auto velum-thin-scroll p-4 space-y-4 text-[12px]">
               {/* QR Code Card + Audience Window Link */}
-              <div className="rounded-[8px] border border-[#2a2a2e] bg-[#1b1b1f] p-3 flex items-center gap-3">
-                <div className="bg-[#ffffff] p-1.5 rounded-[6px] shrink-0" data-testid="deck-live-qr-svg">
+              <div className="rounded-[8px] border border-zinc-800 bg-zinc-900 p-3 flex items-center gap-3">
+                <div className="bg-white p-1.5 rounded-[6px] shrink-0" data-testid="deck-live-qr-svg">
                   <svg
                     width="76"
                     height="76"
@@ -848,7 +848,7 @@ export function DeckPresenterModal({
                   </svg>
                 </div>
                 <div className="min-w-0 space-y-1.5">
-                  <div className="font-mono text-[11px] uppercase opacity-60">
+                  <div className="tabular-nums text-[11px] uppercase opacity-60">
                     Scan or Open Join Link
                   </div>
                   <a
@@ -856,7 +856,7 @@ export function DeckPresenterModal({
                     target="_blank"
                     rel="noreferrer"
                     data-testid="deck-live-join-link"
-                    className="block font-mono text-[11px] underline break-all text-[#93c5fd]"
+                    className="block tabular-nums text-[11px] underline break-all text-blue-300"
                   >
                     Audience Window (/deck-live/{liveSession.sessionId}) ↗
                   </a>
@@ -864,8 +864,8 @@ export function DeckPresenterModal({
               </div>
 
               {/* Presenter Console: Launch / Update Live Poll on Current Slide */}
-              <div className="rounded-[8px] border border-[#2a2a2e] bg-[#1b1b1f] p-3 space-y-2">
-                <div className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-65">
+              <div className="rounded-[8px] border border-zinc-800 bg-zinc-900 p-3 space-y-2">
+                <div className="tabular-nums text-[11px] uppercase tracking-[0.06em] opacity-65">
                   Launch Live Poll on Slide {slideIdx + 1}
                 </div>
                 <input
@@ -874,7 +874,7 @@ export function DeckPresenterModal({
                   value={pollQuestionDraft}
                   onChange={(e) => setPollQuestionDraft(e.target.value)}
                   placeholder="Poll question…"
-                  className="w-full h-7 px-2 rounded-[6px] border border-[#3f3f46] bg-[#141416] text-[11.5px]"
+                  className="w-full h-7 px-2 rounded-[6px] border border-zinc-700 bg-zinc-900 text-[11.5px]"
                 />
                 <input
                   type="text"
@@ -882,7 +882,7 @@ export function DeckPresenterModal({
                   value={pollOptionsDraft}
                   onChange={(e) => setPollOptionsDraft(e.target.value)}
                   placeholder="Comma-separated options…"
-                  className="w-full h-7 px-2 rounded-[6px] border border-[#3f3f46] bg-[#141416] text-[11.5px]"
+                  className="w-full h-7 px-2 rounded-[6px] border border-zinc-700 bg-zinc-900 text-[11.5px]"
                 />
                 <button
                   type="button"
@@ -899,7 +899,7 @@ export function DeckPresenterModal({
                       options: opts.length >= 2 ? opts : ['Option A', 'Option B'],
                     });
                   }}
-                  className="w-full h-7 rounded-[6px] bg-[#ffffff] text-[#000000] text-[11.5px] font-semibold cursor-pointer"
+                  className="w-full h-7 rounded-[6px] bg-white text-black text-[11.5px] font-semibold cursor-pointer"
                 >
                   Push Poll to Audience
                 </button>
@@ -912,7 +912,7 @@ export function DeckPresenterModal({
                   onClick={() =>
                     void handlePresenterOp({ op: 'reveal-quiz', slideId: currentSlide.id })
                   }
-                  className="w-full h-8 rounded-[8px] bg-[#ffffff] text-[#000000] font-semibold cursor-pointer"
+                  className="w-full h-8 rounded-[8px] bg-white text-black font-semibold cursor-pointer"
                 >
                   {mergedCurrentSlide.poll.revealed ? 'Hide Quiz Answer' : 'Reveal Quiz Answer'}
                 </button>
@@ -920,7 +920,7 @@ export function DeckPresenterModal({
 
               {/* Upvoted Audience Q&A Queue */}
               <div className="space-y-2">
-                <div className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-60">
+                <div className="tabular-nums text-[11px] uppercase tracking-[0.06em] opacity-60">
                   Audience Q&amp;A Queue ({liveSession.qaQuestions.length})
                 </div>
                 {liveSession.qaQuestions
@@ -931,11 +931,11 @@ export function DeckPresenterModal({
                       key={q.id}
                       className={`rounded-[8px] border p-2.5 space-y-2 ${
                         q.pinned
-                          ? 'border-[#d97706] bg-[#261d0d]'
-                          : 'border-[#2a2a2e] bg-[#1b1b1f]'
+                          ? 'border-amber-600 bg-amber-950/60'
+                          : 'border-zinc-800 bg-zinc-900'
                       } ${q.answered ? 'opacity-50' : ''}`}
                     >
-                      <div className="flex items-center justify-between font-mono text-[11px] opacity-65">
+                      <div className="flex items-center justify-between tabular-nums text-[11px] opacity-65">
                         <span>{q.author}</span>
                         <span>▲ {q.upvotes}</span>
                       </div>
@@ -946,7 +946,7 @@ export function DeckPresenterModal({
                           onClick={() =>
                             void handlePresenterOp({ op: 'pin-qa', questionId: q.id })
                           }
-                          className="h-6 px-2 rounded border border-[#3f3f46] text-[11px] cursor-pointer"
+                          className="h-6 px-2 rounded border border-zinc-700 text-[11px] cursor-pointer"
                         >
                           {q.pinned ? 'Unpin' : 'Pin on Stage'}
                         </button>
@@ -955,7 +955,7 @@ export function DeckPresenterModal({
                           onClick={() =>
                             void handlePresenterOp({ op: 'answer-qa', questionId: q.id })
                           }
-                          className="h-6 px-2 rounded border border-[#3f3f46] text-[11px] cursor-pointer"
+                          className="h-6 px-2 rounded border border-zinc-700 text-[11px] cursor-pointer"
                         >
                           {q.answered ? 'Reopen' : 'Mark Answered'}
                         </button>
@@ -965,7 +965,7 @@ export function DeckPresenterModal({
               </div>
 
               {/* Post-session CSV & MD Export */}
-              <div className="pt-2 border-t border-[#2a2a2e] grid grid-cols-2 gap-2">
+              <div className="pt-2 border-t border-zinc-800 grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => {
@@ -976,7 +976,7 @@ export function DeckPresenterModal({
                     );
                     downloadTextFile('engagement-report.csv', csv, 'text/csv;charset=utf-8');
                   }}
-                  className="h-8 px-2 rounded-[8px] border border-[#2a2a2e] hover:border-[#ffffff] flex items-center justify-center gap-1 text-[11px] cursor-pointer"
+                  className="h-8 px-2 rounded-[8px] border border-zinc-800 hover:border-white flex items-center justify-center gap-1 text-[11px] cursor-pointer"
                 >
                   <IconDownload size={11} />
                   <span>Q&amp;A CSV</span>
@@ -991,7 +991,7 @@ export function DeckPresenterModal({
                     );
                     downloadTextFile('engagement-summary.md', md, 'text/markdown;charset=utf-8');
                   }}
-                  className="h-8 px-2 rounded-[8px] border border-[#2a2a2e] hover:border-[#ffffff] flex items-center justify-center gap-1 text-[11px] cursor-pointer"
+                  className="h-8 px-2 rounded-[8px] border border-zinc-800 hover:border-white flex items-center justify-center gap-1 text-[11px] cursor-pointer"
                 >
                   <IconDownload size={11} />
                   <span>Summary MD</span>
@@ -1004,17 +1004,17 @@ export function DeckPresenterModal({
         {showNotes && (
           <aside
             data-testid="deck-presenter-notes-drawer"
-            className="flex w-full h-32 shrink-0 border-t border-[#2a2a2e] bg-[#141416] flex-col p-3.5 gap-2 lg:w-[240px] xl:w-[270px] lg:h-auto lg:border-t-0 lg:border-l lg:p-5 lg:gap-4"
+            className="flex w-full h-32 shrink-0 border-t border-zinc-800 bg-zinc-900 flex-col p-3.5 gap-2 lg:w-[240px] xl:w-[270px] lg:h-auto lg:border-t-0 lg:border-l lg:p-5 lg:gap-4"
           >
-            <div className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-60">
+            <div className="tabular-nums text-[11px] uppercase tracking-[0.06em] opacity-60">
               Speaker Notes · Slide {slideIdx + 1} of {presentable.length}
             </div>
             <div className="flex-1 overflow-y-auto velum-thin-scroll text-[14px] leading-relaxed opacity-90 whitespace-pre-wrap">
               {currentSlide.speakerNotes.trim() || 'No speaker notes for this slide.'}
             </div>
             {presentable[slideIdx + 1] && (
-              <div className="pt-2.5 border-t border-[#2a2a2e] hidden lg:block">
-                <div className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-55">
+              <div className="pt-2.5 border-t border-zinc-800 hidden lg:block">
+                <div className="tabular-nums text-[11px] uppercase tracking-[0.06em] opacity-55">
                   Up Next
                 </div>
                 <div className="text-[13px] font-semibold mt-1">
@@ -1027,8 +1027,8 @@ export function DeckPresenterModal({
       </div>
 
       {/* Bottom Navigation Bar */}
-      <div className="h-14 shrink-0 px-4 sm:px-6 border-t border-[#2a2a2e] flex items-center justify-between gap-3">
-        <div className="font-mono text-[11.5px] opacity-65 tabular-nums">
+      <div className="h-14 shrink-0 px-4 sm:px-6 border-t border-zinc-800 flex items-center justify-between gap-3">
+        <div className="text-[11.5px] opacity-65 tabular-nums">
           Slide {slideIdx + 1} / {presentable.length}
           {maxBuild > 1 ? ` · Build step ${buildStep} / ${maxBuild}` : ''}
           {isLaserActive ? ' · Laser active' : ''}
@@ -1040,7 +1040,7 @@ export function DeckPresenterModal({
             data-testid="deck-presenter-prev"
             onClick={() => stepBy(-1)}
             disabled={slideIdx === 0 && buildStep === 1}
-            className="h-8 px-3.5 rounded-[8px] border border-[#52525b] bg-[#18181b] text-[#f4f4f5] hover:border-[#ffffff] hover:bg-[#27272a] disabled:border-[#3f3f46] disabled:bg-[#141416] disabled:text-[#a1a1aa] disabled:opacity-80 disabled:cursor-not-allowed text-[12px] font-medium cursor-pointer transition-colors"
+            className="h-8 px-3.5 rounded-[8px] border border-zinc-600 bg-zinc-900 text-zinc-100 hover:border-white hover:bg-zinc-800 disabled:border-zinc-700 disabled:bg-zinc-900 disabled:text-zinc-400 disabled:opacity-80 disabled:cursor-not-allowed text-[12px] font-medium cursor-pointer transition-colors"
           >
             ← Prev
           </button>
@@ -1049,7 +1049,7 @@ export function DeckPresenterModal({
             data-testid="deck-presenter-next"
             onClick={() => stepBy(1)}
             disabled={slideIdx === presentable.length - 1 && buildStep === maxBuild}
-            className="h-8 px-4 rounded-[8px] bg-[#ffffff] text-[#000000] hover:opacity-90 disabled:bg-[#27272a] disabled:text-[#a1a1aa] disabled:opacity-80 disabled:cursor-not-allowed text-[12px] font-semibold cursor-pointer transition-colors"
+            className="h-8 px-4 rounded-[8px] bg-white text-black hover:opacity-90 disabled:bg-zinc-800 disabled:text-zinc-400 disabled:opacity-80 disabled:cursor-not-allowed text-[12px] font-semibold cursor-pointer transition-colors"
           >
             Next →
           </button>

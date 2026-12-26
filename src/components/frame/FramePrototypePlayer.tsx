@@ -12,7 +12,9 @@ import {
   resolveActiveTokenPalette,
 } from '../../utils/frameEngine';
 import { IconClose, IconComment } from '../icons/VelumIcons';
+import { getChildNodes, getRootNodes } from '../../utils/frameStudioPro';
 import { FrameNodeRenderer } from './FrameNodeRenderer';
+import { Select } from '@/src/components/ui';
 
 interface FramePrototypePlayerProps {
   state: FrameState;
@@ -271,35 +273,32 @@ export function FramePrototypePlayer({
       role="dialog"
       aria-modal="true"
       aria-label="Interactive Prototype Player"
-      className="fixed inset-0 z-50 bg-[#0a0a0b] text-[#ffffff] flex flex-col overflow-hidden"
+      className="fixed inset-0 z-50 bg-zinc-950 text-white flex flex-col overflow-hidden"
     >
       {/* Top Prototype Player Chrome */}
-      <header className="h-[44px] shrink-0 border-b border-[#2a2a2e] bg-[#141416] px-3.5 flex items-center justify-between gap-2 overflow-x-auto">
+      <header className="h-[44px] shrink-0 border-b border-zinc-800 bg-zinc-900 px-3.5 flex items-center justify-between gap-2 overflow-x-auto">
         <div className="flex items-center gap-2 min-w-0 shrink-0">
-          <span className="font-mono text-[11px] uppercase tracking-[0.06em] px-2 py-0.5 rounded-[4px] bg-[#ffffff] text-[#000000] shrink-0 whitespace-nowrap font-semibold">
+          <span className="tabular-nums text-[11px] uppercase tracking-[0.06em] px-2 py-0.5 rounded-[4px] bg-white text-black shrink-0 whitespace-nowrap font-semibold">
             Prototype
           </span>
-          <select
-            aria-label="Jump to prototype screen"
+          <Select
+            ariaLabel="Jump to prototype screen"
             value={currentArtboard.id}
-            onChange={(e) => navigateTo(e.target.value, 'fade')}
-            className="h-8 rounded-[8px] border border-[#2a2a2e] bg-[#1b1b1f] px-2.5 text-[12.5px] font-medium max-w-[190px]"
-          >
-            {state.artboards.map((ab) => (
-              <option key={ab.id} value={ab.id}>
-                {ab.name}
-              </option>
-            ))}
-          </select>
-          <span className="hidden xl:inline font-mono text-[11px] opacity-60 whitespace-nowrap tabular-nums">
+            onChange={(val) => navigateTo(val, 'fade')}
+            options={state.artboards.map((ab) => ({ value: ab.id, label: ab.name }))}
+            compact
+            tone="dark"
+            className="w-[170px] sm:w-[190px]"
+          />
+          <span className="hidden xl:inline text-[11px] opacity-60 whitespace-nowrap tabular-nums">
             {viewportSpec.shortLabel} · Step {history.length}
           </span>
           <span
             data-testid="player-wcag-gate"
-            className={`hidden md:inline font-mono text-[11px] px-2 py-0.5 rounded border whitespace-nowrap tabular-nums ${
+            className={`hidden md:inline text-[11px] px-2 py-0.5 rounded border whitespace-nowrap tabular-nums ${
               a11yReport.failCount === 0
-                ? 'border-[#16a34a]/40 bg-[#16a34a]/15 text-[#4ade80]'
-                : 'border-[#d97706]/40 bg-[#d97706]/15 text-[#fbbf24]'
+                ? 'border-emerald-600/40 bg-emerald-600/15 text-emerald-400'
+                : 'border-amber-600/40 bg-amber-600/15 text-amber-400'
             }`}
           >
             WCAG {a11yReport.score}%
@@ -312,14 +311,14 @@ export function FramePrototypePlayer({
             disabled={history.length <= 1 && !overlayArtboardId}
             onClick={handleBack}
             data-testid="player-back-btn"
-            className="h-8 px-2.5 rounded-[8px] border border-[#2a2a2e] hover:bg-[#1f1f23] disabled:opacity-40 text-[12px] cursor-pointer whitespace-nowrap"
+            className="h-8 px-2.5 rounded-[8px] border border-zinc-800 hover:bg-zinc-800 disabled:opacity-40 text-[12px] cursor-pointer whitespace-nowrap"
           >
             ← Back
           </button>
           <button
             type="button"
             onClick={handleRestart}
-            className="h-8 px-2.5 rounded-[8px] border border-[#2a2a2e] hover:bg-[#1f1f23] text-[12px] cursor-pointer whitespace-nowrap"
+            className="h-8 px-2.5 rounded-[8px] border border-zinc-800 hover:bg-zinc-800 text-[12px] cursor-pointer whitespace-nowrap"
           >
             Restart
           </button>
@@ -333,8 +332,8 @@ export function FramePrototypePlayer({
             aria-pressed={recordHeatmap}
             className={`h-8 px-2.5 rounded-[8px] border text-[12px] cursor-pointer hidden md:inline-flex items-center gap-1.5 whitespace-nowrap ${
               recordHeatmap
-                ? 'border-[#dc2626] bg-[#dc2626]/20 text-[#fca5a5]'
-                : 'border-[#2a2a2e] opacity-80 hover:opacity-100'
+                ? 'border-red-600 bg-red-600/20 text-red-300'
+                : 'border-zinc-800 opacity-80 hover:opacity-100'
             }`}
           >
             <span>{recordHeatmap ? `Recording (${clickLog.length})` : 'Click-Test'}</span>
@@ -343,7 +342,7 @@ export function FramePrototypePlayer({
             <button
               type="button"
               onClick={() => setShowHeatmap((v) => !v)}
-              className="h-8 px-2.5 rounded-[8px] border border-[#2a2a2e] text-[11.5px] font-mono cursor-pointer hidden md:inline-flex items-center whitespace-nowrap"
+              className="h-8 px-2.5 rounded-[8px] border border-zinc-800 text-[11.5px] tabular-nums cursor-pointer hidden md:inline-flex items-center whitespace-nowrap"
             >
               Heatmap {showHeatmap ? 'On' : 'Off'}
             </button>
@@ -354,8 +353,8 @@ export function FramePrototypePlayer({
             aria-pressed={showHotspots}
             className={`h-8 px-3 rounded-[6px] border text-[12px] cursor-pointer hidden sm:inline-flex items-center whitespace-nowrap transition-colors ${
               showHotspots
-                ? 'border-[#ffffff] bg-[#ffffff] text-[#000000] font-medium'
-                : 'border-[#2a2a2e] opacity-75'
+                ? 'border-white bg-white text-black font-medium'
+                : 'border-zinc-800 opacity-75'
             }`}
           >
             Hotspots {showHotspots ? 'On' : 'Off'}
@@ -367,8 +366,8 @@ export function FramePrototypePlayer({
             aria-pressed={showComments}
             className={`h-8 px-3 rounded-[6px] border text-[12px] cursor-pointer inline-flex items-center whitespace-nowrap tabular-nums transition-colors ${
               showComments
-                ? 'border-[#ffffff] bg-[#ffffff] text-[#000000] font-medium'
-                : 'border-[#2a2a2e] opacity-80 hover:opacity-100'
+                ? 'border-white bg-white text-black font-medium'
+                : 'border-zinc-800 opacity-80 hover:opacity-100'
             }`}
           >
             Comments: {showComments ? 'On' : 'Off'}
@@ -383,8 +382,8 @@ export function FramePrototypePlayer({
             aria-pressed={commentPinMode}
             className={`h-8 px-2.5 rounded-[6px] border text-[12px] flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
               commentPinMode
-                ? 'border-[#ffffff] bg-[#ffffff] text-[#000000] font-semibold'
-                : 'border-[#2a2a2e] hover:bg-[#1f1f23]'
+                ? 'border-white bg-white text-black font-semibold'
+                : 'border-zinc-800 hover:bg-zinc-800'
             }`}
           >
             <IconComment size={13} />
@@ -395,7 +394,7 @@ export function FramePrototypePlayer({
             onClick={onClose}
             data-testid="player-close-btn"
             aria-label="Close prototype player"
-            className="w-8 h-8 rounded-[6px] border border-[#2a2a2e] hover:bg-[#1f1f23] flex items-center justify-center cursor-pointer shrink-0"
+            className="w-8 h-8 rounded-[6px] border border-zinc-800 hover:bg-zinc-800 flex items-center justify-center cursor-pointer shrink-0"
           >
             <IconClose size={15} />
           </button>
@@ -406,17 +405,17 @@ export function FramePrototypePlayer({
       {varEntries.length > 0 && (
         <div
           data-testid="player-variables-bar"
-          className="shrink-0 border-b border-[#2a2a2e] bg-[#111113] px-4 py-1.5 flex items-center gap-3 overflow-x-auto text-[11px] font-mono"
+          className="shrink-0 border-b border-zinc-800 bg-zinc-950 px-4 py-1.5 flex items-center gap-3 overflow-x-auto text-[11px] tabular-nums"
         >
           <span className="uppercase opacity-55 shrink-0">State Variables:</span>
           {varEntries.map(([name, val]) => (
             <span
               key={name}
               data-testid={`player-var-${name}`}
-              className="px-2 py-0.5 rounded bg-[#1b1b1f] border border-[#2a2a2e] whitespace-nowrap tabular-nums"
+              className="px-2 py-0.5 rounded bg-zinc-900 border border-zinc-800 whitespace-nowrap tabular-nums"
             >
               <span className="opacity-70">{name}</span>={' '}
-              <strong className={val === true ? 'text-[#4ade80]' : 'text-[#ffffff]'}>
+              <strong className={val === true ? 'text-emerald-400' : 'text-white'}>
                 {String(val)}
               </strong>
             </span>
@@ -450,11 +449,11 @@ export function FramePrototypePlayer({
               transformOrigin: 'top left',
               backgroundColor: palette.surface,
             }}
-            className={`relative rounded-[24px] shadow-[0_12px_32px_rgba(0,0,0,0.18)] border-4 border-[#2a2a2e] ${
+            className={`relative rounded-[24px] shadow-[0_12px_32px_rgba(0,0,0,0.18)] border-4 border-zinc-800 ${
               isScrollable ? 'overflow-y-auto overflow-x-hidden' : 'overflow-hidden'
             } ${commentPinMode ? 'cursor-crosshair' : ''} ${
               lastTransition === 'modal-sheet' || lastTransition === 'smart-morph'
-                ? 'ring-2 ring-[#2563eb]/50'
+                ? 'ring-2 ring-blue-600/50'
                 : ''
             }`}
           >
@@ -465,9 +464,9 @@ export function FramePrototypePlayer({
                 height: Math.max(viewportHeight, currentArtboard.height),
               }}
             >
-              {currentArtboard.nodes
-                .filter((n) => !n.hidden)
-                .map((node) => {
+              {(() => {
+                const renderPlayerNode = (node: typeof currentArtboard.nodes[number], isRoot: boolean): React.ReactNode => {
+                  if (node.hidden) return null;
                   const hasEdge = wiredNodeIds.has(node.id);
                   const hoverEdge = state.edges.some(
                     (e) =>
@@ -475,13 +474,17 @@ export function FramePrototypePlayer({
                       e.sourceNodeId === node.id &&
                       e.trigger === 'hover'
                   );
-                  const isStickyTop = node.sticky === 'top';
-                  const isStickyBottom = node.sticky === 'bottom';
+                  const isStickyTop = isRoot && node.sticky === 'top';
+                  const isStickyBottom = isRoot && node.sticky === 'bottom';
                   const computedTop = isStickyTop
                     ? Math.max(node.y, scrollTop + node.y)
                     : isStickyBottom
                     ? Math.max(0, scrollTop + viewportHeight - node.height - 12)
                     : node.y;
+                  const isContainer = Boolean(node.isContainer || node.type === 'container');
+                  const childNodes = isContainer
+                    ? getChildNodes(currentArtboard, node.id).filter((c) => !c.hidden)
+                    : [];
 
                   return (
                     <div
@@ -530,10 +533,16 @@ export function FramePrototypePlayer({
                             ? () => triggerNodeInteraction(currentArtboard.id, node.id, 'hover')
                             : undefined
                         }
-                      />
+                      >
+                        {childNodes.length > 0
+                          ? childNodes.map((child) => renderPlayerNode(child, false))
+                          : undefined}
+                      </FrameNodeRenderer>
                     </div>
                   );
-                })}
+                };
+                return getRootNodes(currentArtboard).map((node) => renderPlayerNode(node, true));
+              })()}
 
               {/* Click-Test Heatmap Dots */}
               {showHeatmap &&
@@ -543,8 +552,8 @@ export function FramePrototypePlayer({
                     style={{ left: `${pt.xPct}%`, top: `${pt.yPct}%` }}
                     className={`absolute -translate-x-1/2 -translate-y-1/2 w-8 h-8 rounded-full pointer-events-none z-25 ${
                       pt.hitHotspot
-                        ? 'bg-[#16a34a]/35 border border-[#16a34a]'
-                        : 'bg-[#dc2626]/35 border border-[#dc2626]'
+                        ? 'bg-emerald-600/35 border border-emerald-600'
+                        : 'bg-red-600/35 border border-red-600'
                     }`}
                   />
                 ))}
@@ -559,16 +568,16 @@ export function FramePrototypePlayer({
                     className="absolute -translate-x-1/2 -translate-y-1/2 group z-30"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <div className="w-6 h-6 rounded-full bg-[#2563eb] text-[#ffffff] border-2 border-[#ffffff] font-mono text-[11px] font-bold flex items-center justify-center shadow">
+                    <div className="w-6 h-6 rounded-full bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] border-2 border-[var(--velum-surface)] text-[11px] font-semibold tabular-nums flex items-center justify-center shadow-sm">
                       {idx + 1}
                     </div>
-                    <div className="hidden group-hover:block absolute left-7 top-0 w-56 rounded-[8px] bg-[#141416] text-[#ffffff] border border-[#2a2a2e] p-2.5 shadow-[0_4px_16px_rgba(0,0,0,0.06)] text-[11.5px]">
+                    <div className="hidden group-hover:block absolute left-7 top-0 w-56 rounded-[8px] bg-zinc-900 text-white border border-zinc-800 p-2.5 shadow-[0_4px_16px_rgba(0,0,0,0.06)] text-[11.5px]">
                       <div className="flex items-center justify-between gap-2 mb-1">
                         <span className="font-semibold">{comment.author}</span>
                         <button
                           type="button"
                           onClick={() => onResolveComment(comment.id)}
-                          className="font-mono text-[11px] underline opacity-75 hover:opacity-100 cursor-pointer"
+                          className="tabular-nums text-[11px] underline opacity-75 hover:opacity-100 cursor-pointer"
                         >
                           Resolve
                         </button>
@@ -587,7 +596,7 @@ export function FramePrototypePlayer({
                   e.stopPropagation();
                   setOverlayArtboardId(null);
                 }}
-                className="sticky bottom-0 inset-0 h-full z-35 bg-[#000000]/55 flex items-end justify-center p-4"
+                className="sticky bottom-0 inset-0 h-full z-35 bg-black/55 flex items-end justify-center p-4"
               >
                 <div
                   onClick={(e) => e.stopPropagation()}
@@ -599,7 +608,7 @@ export function FramePrototypePlayer({
                     <button
                       type="button"
                       onClick={() => setOverlayArtboardId(null)}
-                      className="font-mono text-[11px] opacity-70 hover:opacity-100 cursor-pointer"
+                      className="tabular-nums text-[11px] opacity-70 hover:opacity-100 cursor-pointer"
                     >
                       Close ✕
                     </button>
@@ -646,9 +655,9 @@ export function FramePrototypePlayer({
                   left: `${Math.min(62, Math.max(8, pendingPin.xPct))}%`,
                   top: `${Math.min(72, Math.max(10, pendingPin.yPct))}%`,
                 }}
-                className="absolute z-40 w-60 rounded-[10px] bg-[#141416] text-[#ffffff] border border-[#2a2a2e] p-3 shadow-[var(--shadow-l3)] space-y-2"
+                className="absolute z-40 w-60 rounded-[10px] bg-zinc-900 text-white border border-zinc-800 p-3 shadow-[var(--shadow-l3)] space-y-2"
               >
-                <div className="font-mono text-[11px] uppercase opacity-65">
+                <div className="tabular-nums text-[11px] uppercase opacity-65">
                   Pin Review Comment
                 </div>
                 <input
@@ -658,7 +667,7 @@ export function FramePrototypePlayer({
                   value={commentDraft}
                   onChange={(e) => setCommentDraft(e.target.value)}
                   placeholder="Leave feedback on this screen…"
-                  className="w-full rounded-[8px] border border-[#2a2a2e] bg-[#1b1b1f] px-2.5 py-1.5 text-[12px] text-[#ffffff]"
+                  className="w-full rounded-[8px] border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-[12px] text-white"
                 />
                 <div className="flex items-center justify-end gap-1.5">
                   <button
@@ -671,7 +680,7 @@ export function FramePrototypePlayer({
                   <button
                     type="submit"
                     data-testid="player-comment-submit"
-                    className="px-3 py-1 rounded-[6px] bg-[#ffffff] text-[#000000] text-[11px] font-medium cursor-pointer hover:opacity-90"
+                    className="px-3 py-1 rounded-[6px] bg-white text-black text-[11px] font-medium cursor-pointer hover:opacity-90"
                   >
                     Post
                   </button>
@@ -683,7 +692,7 @@ export function FramePrototypePlayer({
       </div>
 
       {/* Bottom Hint Bar */}
-      <footer className="h-10 shrink-0 border-t border-[#2a2a2e] bg-[#141416] px-4 flex items-center justify-between text-[11.5px] font-mono opacity-75">
+      <footer className="h-10 shrink-0 border-t border-zinc-800 bg-zinc-900 px-4 flex items-center justify-between text-[11.5px] tabular-nums opacity-75">
         <span>
           {commentPinMode
             ? 'Click anywhere on the device screen to pin a reviewer note'

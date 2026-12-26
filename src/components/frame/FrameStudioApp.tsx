@@ -18,7 +18,6 @@ import {
   PrototypeEdge,
   alignArtboardNodes,
   applyFrameAiEditPatch,
-  applyLayoutToArtboard,
   arrangeArtboardsGrid,
   auditArtboardAccessibility,
   bringNodeToFront,
@@ -538,7 +537,7 @@ export function FrameStudioApp({
         const nextArtboards = frameState.artboards.map((ab) => {
           if (ab.id !== selectedArtboard.id) return ab;
           const trimmed = { ...ab, nodes: ab.nodes.filter((n) => !toDelete.has(n.id)) };
-          return trimmed.layoutMode !== 'free' ? applyLayoutToArtboard(trimmed) : trimmed;
+          return applyNestedLayoutToArtboard(trimmed);
         });
         const nextEdges = frameState.edges.filter(
           (ed) => !(ed.sourceArtboardId === selectedArtboard.id && toDelete.has(ed.sourceNodeId))
@@ -607,7 +606,7 @@ export function FrameStudioApp({
         e.preventDefault();
         const nextArtboards = frameState.artboards.map((ab) =>
           ab.id === selectedArtboard.id
-            ? applyLayoutToArtboard({ ...ab, layoutMode: 'auto-vertical' })
+            ? applyNestedLayoutToArtboard({ ...ab, layoutMode: 'auto-vertical' })
             : ab
         );
         commitFrameState({ ...frameState, artboards: nextArtboards });
@@ -733,7 +732,7 @@ export function FrameStudioApp({
     const nextArtboards = frameState.artboards.map((ab) => {
       if (ab.id !== selectedArtboard.id) return ab;
       const updated = { ...ab, nodes: [...ab.nodes, newNode] };
-      return updated.layoutMode !== 'free' ? applyLayoutToArtboard(updated) : updated;
+      return applyNestedLayoutToArtboard(updated);
     });
     commitFrameState({ ...frameState, artboards: nextArtboards });
     setSelectedNodeId(newNode.id);
@@ -747,7 +746,7 @@ export function FrameStudioApp({
       if (ab.id !== artboardId) return ab;
       const merged = { ...ab, ...patch };
       return merged.layoutMode !== 'free' && (patch.gap !== undefined || patch.padding !== undefined)
-        ? applyLayoutToArtboard(merged)
+        ? applyNestedLayoutToArtboard(merged)
         : merged;
     });
     commitFrameState({ ...frameState, artboards: nextArtboards });
@@ -765,7 +764,7 @@ export function FrameStudioApp({
         layoutMode: mode,
         gridColumns: gridColumns || ab.gridColumns || 2,
       };
-      return mode === 'free' ? updated : applyLayoutToArtboard(updated);
+      return mode === 'free' ? applyNestedLayoutToArtboard(updated) : applyNestedLayoutToArtboard(updated);
     });
     commitFrameState({ ...frameState, artboards: nextArtboards });
     showToast(`Layout switched to ${mode}`);
@@ -825,9 +824,30 @@ export function FrameStudioApp({
           if (n.id !== nodeId) return n;
           const nextOverrides = new Set(n.instanceOverrides || []);
           if (n.masterId && !n.isMaster) {
-            if (patch.label !== undefined) nextOverrides.add('label');
-            if (patch.sublabel !== undefined) nextOverrides.add('sublabel');
-            if (patch.stateVariant !== undefined) nextOverrides.add('stateVariant');
+            const overrideKeys = [
+              'label',
+              'sublabel',
+              'stateVariant',
+              'variant',
+              'sizeVariant',
+              'fill',
+              'textColor',
+              'strokeColor',
+              'strokeWidth',
+              'radius',
+              'cornerRadii',
+              'padding',
+              'fontSize',
+              'fontWeight',
+              'fontFamily',
+              'lineHeight',
+              'letterSpacing',
+              'shadow',
+              'customShadow',
+            ] as const;
+            for (const key of overrideKeys) {
+              if (patch[key] !== undefined) nextOverrides.add(key);
+            }
           }
           return {
             ...n,
@@ -838,9 +858,12 @@ export function FrameStudioApp({
           };
         }),
       };
-      return updated.layoutMode !== 'free' &&
-        (patch.height !== undefined || patch.hidden !== undefined)
-        ? applyLayoutToArtboard(updated)
+      return patch.height !== undefined ||
+        patch.width !== undefined ||
+        patch.hidden !== undefined ||
+        patch.sizingH !== undefined ||
+        patch.sizingV !== undefined
+        ? applyNestedLayoutToArtboard(updated)
         : updated;
     });
     commitFrameState({ ...frameState, artboards: nextArtboards });
@@ -850,7 +873,7 @@ export function FrameStudioApp({
     const nextArtboards = frameState.artboards.map((ab) => {
       if (ab.id !== artboardId) return ab;
       const trimmed = { ...ab, nodes: ab.nodes.filter((n) => n.id !== nodeId) };
-      return trimmed.layoutMode !== 'free' ? applyLayoutToArtboard(trimmed) : trimmed;
+      return applyNestedLayoutToArtboard(trimmed);
     });
     const nextEdges = frameState.edges.filter(
       (e) => !(e.sourceArtboardId === artboardId && e.sourceNodeId === nodeId)
@@ -1809,11 +1832,12 @@ export function FrameStudioApp({
               onClick={onBackToWorkspace}
               data-testid="frame-back-workspace"
               aria-label="Back to Workspace"
-              className="calque-btn-secondary !h-[28px] !px-2"
+              title="Back to Workspace"
+              className="calque-icon-btn shrink-0"
             >
               <IconArrowLeft size={14} />
-              <span className="hidden xl:inline">Workspace</span>
             </button>
+            <span className="studio-header-divider" aria-hidden="true" />
 
             <DropdownMenu open={boardMenuOpen} onOpenChange={setBoardMenuOpen}>
               <DropdownMenuTrigger asChild>
@@ -1827,15 +1851,15 @@ export function FrameStudioApp({
                     size={18}
                     tileMode={appTheme === 'dark' ? 'dark' : 'light'}
                   />
-                  <span className="font-mono text-[11px] uppercase tracking-[0.06em] font-semibold hidden sm:inline">
+                  <span className="text-[12px] font-semibold tracking-[-0.01em] hidden sm:inline">
                     Frame
                   </span>
                   <IconChevronDown size={12} className="opacity-60" />
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-64 p-1.5 text-[12px]">
-                <DropdownMenuLabel className="px-2.5 py-1.5 font-mono text-[11px]">
-                  Frame Files ({frameBoards.length})
+                <DropdownMenuLabel className="px-2.5 py-1.5 normal-case tracking-normal font-medium">
+                  Frame files ({frameBoards.length})
                 </DropdownMenuLabel>
                 <div className="max-h-56 overflow-y-auto space-y-0.5">
                   {frameBoards.map((board) => (
@@ -1870,8 +1894,8 @@ export function FrameStudioApp({
                 {onPromoteBoard && (
                   <>
                     <DropdownMenuSeparator />
-                    <DropdownMenuLabel className="px-2.5 py-1 font-mono text-[11px]">
-                      Promote To…
+                    <DropdownMenuLabel className="px-2.5 py-1 normal-case tracking-normal font-medium">
+                      Promote to…
                     </DropdownMenuLabel>
                     <DropdownMenuItem
                       data-testid="studio-promote-frame-to-trace"
@@ -1933,29 +1957,37 @@ export function FrameStudioApp({
             </DropdownMenu>
 
             <h1 className="sr-only">Calque Frame — {scene.title}</h1>
-            <input
-              type="text"
-              aria-label="Frame file title"
-              value={titleDraft}
-              onFocus={() => {
-                isEditingTitleRef.current = true;
-              }}
-              onChange={(e) => setTitleDraft(e.target.value)}
-              onBlur={() => {
-                isEditingTitleRef.current = false;
-                handleCommitTitle();
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  (e.currentTarget as HTMLInputElement).blur();
-                } else if (e.key === 'Escape') {
+            <div className="hidden sm:inline-grid items-center min-w-0 max-w-[240px]">
+              <span
+                aria-hidden="true"
+                className="invisible whitespace-pre px-1.5 text-[13px] font-semibold col-start-1 row-start-1 truncate pointer-events-none"
+              >
+                {titleDraft || 'Untitled'}
+              </span>
+              <input
+                type="text"
+                aria-label="Frame file title"
+                value={titleDraft}
+                onFocus={() => {
+                  isEditingTitleRef.current = true;
+                }}
+                onChange={(e) => setTitleDraft(e.target.value)}
+                onBlur={() => {
                   isEditingTitleRef.current = false;
-                  setTitleDraft(scene.title);
-                  (e.currentTarget as HTMLInputElement).blur();
-                }
-              }}
-              className="hidden sm:block w-36 lg:w-44 min-w-0 bg-transparent px-2 h-[28px] rounded-[6px] text-[13px] font-semibold truncate border border-transparent hover:border-[var(--velum-border)] focus:border-[var(--velum-accent-brand)] focus:bg-[var(--velum-surface-muted)] focus:outline-none"
-            />
+                  handleCommitTitle();
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    (e.currentTarget as HTMLInputElement).blur();
+                  } else if (e.key === 'Escape') {
+                    isEditingTitleRef.current = false;
+                    setTitleDraft(scene.title);
+                    (e.currentTarget as HTMLInputElement).blur();
+                  }
+                }}
+                className="col-start-1 row-start-1 w-full min-w-0 bg-transparent px-1.5 h-[28px] rounded-[6px] text-[13px] font-semibold text-[var(--velum-ink)] truncate border border-transparent hover:bg-[var(--velum-surface-muted)]/70 focus:border-[var(--velum-accent-brand)] focus:bg-[var(--velum-surface-muted)] focus:outline-none transition-colors"
+              />
+            </div>
 
             <StudioSyncIndicator
               localSaveStatus={localSaveStatus}
@@ -1978,6 +2010,31 @@ export function FrameStudioApp({
         }
         right={
           <>
+            <div className="hidden xl:inline-flex items-center gap-0.5">
+              <button
+                type="button"
+                onClick={handleUndo}
+                disabled={undoStack.length === 0}
+                data-testid="frame-undo-btn"
+                title="Undo (⌘Z)"
+                aria-label="Undo"
+                className="calque-icon-btn disabled:opacity-35"
+              >
+                <IconUndo size={13} />
+              </button>
+              <button
+                type="button"
+                onClick={handleRedo}
+                disabled={redoStack.length === 0}
+                data-testid="frame-redo-btn"
+                title="Redo (⌘⇧Z)"
+                aria-label="Redo"
+                className="calque-icon-btn disabled:opacity-35"
+              >
+                <IconRedo size={13} />
+              </button>
+            </div>
+            <span className="studio-header-divider hidden xl:inline-block" aria-hidden="true" />
             <div className="hidden sm:inline-flex">
               <StudioBrandGraphButton
                 allScenes={allScenes}
@@ -1986,38 +2043,6 @@ export function FrameStudioApp({
                 compact
               />
             </div>
-            <button
-              type="button"
-              onClick={handleUndo}
-              disabled={undoStack.length === 0}
-              data-testid="frame-undo-btn"
-              title="Undo (⌘Z)"
-              aria-label="Undo"
-              className="hidden sm:inline-flex calque-icon-btn !h-[28px] !w-[28px] disabled:opacity-35"
-            >
-              <IconUndo size={13} />
-            </button>
-            <button
-              type="button"
-              onClick={handleRedo}
-              disabled={redoStack.length === 0}
-              data-testid="frame-redo-btn"
-              title="Redo (⌘⇧Z)"
-              aria-label="Redo"
-              className="hidden sm:inline-flex calque-icon-btn !h-[28px] !w-[28px] disabled:opacity-35"
-            >
-              <IconRedo size={13} />
-            </button>
-            <button
-              type="button"
-              onClick={handleToggleArtboardTheme}
-              data-testid="frame-artboard-theme-toggle"
-              aria-pressed={effectiveArtboardIsDark}
-              title="Toggle artboard preview surface between Light and Dark"
-              className="hidden md:inline-flex calque-btn-secondary !h-[28px] !px-2 whitespace-nowrap"
-            >
-              <span>Screens: {effectiveArtboardIsDark ? 'Dark' : 'Light'}</span>
-            </button>
 
             <button
               type="button"
@@ -2027,11 +2052,7 @@ export function FrameStudioApp({
               }}
               data-testid="frame-tokens-toggle"
               aria-pressed={tokensDrawerOpen}
-              className={`hidden sm:inline-flex calque-btn-secondary !h-[28px] ${
-                tokensDrawerOpen
-                  ? '!border-[var(--velum-accent-brand)] !bg-[var(--velum-accent-soft)] !text-[var(--velum-accent-ink)]'
-                  : ''
-              }`}
+              className="hidden xl:inline-flex calque-btn-secondary"
             >
               <IconGridPattern size={13} />
               <span>Tokens</span>
@@ -2045,15 +2066,11 @@ export function FrameStudioApp({
               }}
               data-testid="frame-a11y-toggle"
               aria-pressed={a11yDrawerOpen}
-              className={`hidden sm:inline-flex calque-btn-secondary !h-[28px] ${
-                a11yDrawerOpen
-                  ? '!border-[var(--velum-accent-brand)] !bg-[var(--velum-accent-soft)] !text-[var(--velum-accent-ink)]'
-                  : ''
-              }`}
+              className="hidden sm:inline-flex calque-btn-secondary"
             >
               <span>A11y</span>
               {a11yAlertCount > 0 && (
-                <span className="font-mono text-[11px] font-semibold text-[var(--velum-danger)] tabular-nums">
+                <span className="text-[11px] font-semibold text-[var(--velum-danger)] tabular-nums">
                   {a11yAlertCount}
                 </span>
               )}
@@ -2067,34 +2084,23 @@ export function FrameStudioApp({
               }}
               data-testid="frame-ai-open-btn"
               aria-label="Open AI UI generator"
-              className="calque-btn-secondary !h-[28px]"
+              className="calque-btn-secondary"
             >
               <IconSpark size={13} className="text-[var(--velum-accent-brand)]" />
               <span className="hidden md:inline">AI UI</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => setExportModalOpen(true)}
-              data-testid="frame-export-open-btn"
-              aria-label="Export HTML, SVG, React, or Tokens"
-              className="hidden sm:inline-flex calque-btn-secondary !h-[28px]"
-            >
-              <IconDownload size={13} />
-              <span className="hidden xl:inline">Export</span>
-            </button>
-
-            <div className="sm:hidden">
+            <div>
               <DropdownMenu open={mobileToolsOpen} onOpenChange={setMobileToolsOpen}>
                 <DropdownMenuTrigger asChild>
                   <button
                     type="button"
                     data-testid="frame-mobile-tools-btn"
                     aria-label="Frame Tools"
-                    className="calque-btn-secondary !h-[28px] !px-2"
+                    className="calque-btn-secondary"
                   >
-                    <span>Tools</span>
-                    <IconChevronDown size={11} />
+                    <span>More</span>
+                    <IconChevronDown size={11} className="opacity-60" />
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
@@ -2127,6 +2133,7 @@ export function FrameStudioApp({
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
+                    data-testid="frame-artboard-theme-toggle"
                     onSelect={() => {
                       setMobileToolsOpen(false);
                       handleToggleArtboardTheme();
@@ -2134,7 +2141,9 @@ export function FrameStudioApp({
                     className="justify-between px-2.5 py-1.5 text-[12px]"
                   >
                     <span>Screen Preview</span>
-                    <span className="text-[11px] font-mono">{effectiveArtboardIsDark ? 'Dark' : 'Light'}</span>
+                    <span className="text-[11px] font-medium text-[var(--velum-ink-muted)]">
+                      {effectiveArtboardIsDark ? 'Dark' : 'Light'}
+                    </span>
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onSelect={() => {
@@ -2145,7 +2154,9 @@ export function FrameStudioApp({
                     className="justify-between px-2.5 py-1.5 text-[12px]"
                   >
                     <span>Design Tokens</span>
-                    {tokensDrawerOpen && <span className="text-[11px] font-mono">Open</span>}
+                    {tokensDrawerOpen && (
+                      <span className="text-[11px] font-medium text-[var(--velum-accent-ink)]">Open</span>
+                    )}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onSelect={() => {
@@ -2157,19 +2168,22 @@ export function FrameStudioApp({
                   >
                     <span>Accessibility Audit</span>
                     {a11yAlertCount > 0 && (
-                      <span className="font-mono text-[11px] font-semibold text-[var(--velum-danger)]">
+                      <span className="text-[11px] font-semibold text-[var(--velum-danger)] tabular-nums">
                         {a11yAlertCount}
                       </span>
                     )}
                   </DropdownMenuItem>
+                  <DropdownMenuSeparator />
                   <DropdownMenuItem
+                    data-testid="frame-export-open-btn"
                     onSelect={() => {
                       setMobileToolsOpen(false);
                       setExportModalOpen(true);
                     }}
                     className="px-2.5 py-1.5 text-[12px]"
                   >
-                    Export HTML / SVG / React
+                    <IconDownload size={13} />
+                    <span>Export HTML / SVG / React</span>
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>

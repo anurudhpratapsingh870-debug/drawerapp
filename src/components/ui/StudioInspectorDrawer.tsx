@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import { IconClose, IconMoreHorizontal } from '../icons/VelumIcons';
 import { StudioPopover } from './StudioPopover';
 
@@ -37,6 +38,7 @@ export function StudioInspectorDrawer({
   children,
 }: StudioInspectorDrawerProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const reducedMotion = useReducedMotion();
 
   useEffect(() => {
     if (!open) {
@@ -67,16 +69,23 @@ export function StudioInspectorDrawer({
   if (!open) return null;
 
   return (
-    <aside
+    <motion.aside
       role="complementary"
       aria-label={ariaLabel}
       data-testid={testId}
       onPointerDown={(e) => e.stopPropagation()}
-      className={`fixed right-0 top-[48px] bottom-0 md:right-3.5 md:top-[58px] md:bottom-3.5 z-40 ${widthClass} oc-floating-paper md:rounded-[20px] border-l md:border border-[var(--velum-border)] shadow-[var(--velum-shadow-lg)] flex flex-col overflow-hidden velum-animate-in ${className}`}
+      initial={reducedMotion ? false : { opacity: 0.6, x: 20 }}
+      animate={{ opacity: 1, x: 0 }}
+      transition={
+        reducedMotion
+          ? { duration: 0 }
+          : { type: 'spring', stiffness: 460, damping: 36, mass: 0.75 }
+      }
+      className={`fixed right-0 top-[44px] bottom-0 md:right-3 md:top-[52px] md:bottom-3 z-40 ${widthClass} oc-floating-paper md:rounded-[12px] border-l md:border border-[var(--velum-border)] shadow-[var(--shadow-l2)] flex flex-col overflow-hidden ${className}`}
     >
       {/* Compact Header: Breadcrumb + Extra + Overflow Menu + Close */}
-      <div className="h-[46px] shrink-0 px-4 border-b border-[var(--velum-border)] flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 min-w-0 font-mono text-[11px] text-[var(--velum-ink-muted)] truncate">
+      <div className="h-[44px] shrink-0 px-4 border-b border-[var(--velum-border)] flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 min-w-0 text-[12px] font-medium text-[var(--velum-ink-muted)] truncate">
           {breadcrumb}
         </div>
         <div className="flex items-center gap-1 shrink-0">
@@ -110,7 +119,7 @@ export function StudioInspectorDrawer({
                       setMenuOpen(false);
                       act.onClick();
                     }}
-                    className={`w-full text-left px-3 py-2 rounded-[10px] flex items-center gap-2 cursor-pointer transition-colors ${
+                    className={`w-full text-left px-2.5 py-1.5 rounded-[8px] flex items-center gap-2 cursor-pointer transition-colors ${
                       act.tone === 'danger'
                         ? 'text-[var(--velum-danger)] hover:bg-[var(--velum-danger-soft)] font-medium'
                         : 'text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
@@ -136,6 +145,6 @@ export function StudioInspectorDrawer({
 
       {/* Scrollable Body (auto-saves immediately, no Done footer) */}
       <div className="flex-1 min-h-0 overflow-y-auto velum-thin-scroll">{children}</div>
-    </aside>
+    </motion.aside>
   );
 }

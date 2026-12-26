@@ -580,7 +580,7 @@ export function ContextAiAssistantPanel({
                 <button
                   type="button"
                   onClick={onOpenAiSettings}
-                  className="text-[11px] font-semibold text-[#3957a6] dark:text-[#8fa8f0] hover:underline cursor-pointer"
+                  className="text-[11px] font-semibold text-[var(--velum-accent-brand)] hover:underline cursor-pointer"
                 >
                   Open AI Settings →
                 </button>
@@ -702,7 +702,7 @@ export function ContextAiAssistantPanel({
                       className={`h-7 px-2.5 rounded-[7px] text-[11.5px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
                         turn.applied
                           ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
-                          : 'bg-[#3957a6] hover:opacity-90 text-white'
+                          : 'bg-[var(--velum-accent-brand)] hover:opacity-90 text-[var(--velum-on-accent-brand)]'
                       }`}
                     >
                       {turn.applied ? 'Applied to canvas' : 'Apply patch'}

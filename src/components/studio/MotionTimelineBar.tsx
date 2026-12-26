@@ -12,6 +12,7 @@ import {
   sampleMotionTransformAtTime,
 } from '../../utils/creativeVectorEngine';
 import { IconClose, IconPlay } from '../icons/VelumIcons';
+import { Select } from '@/src/components/ui';
 
 export interface MotionTimelineBarProps {
   open: boolean;
@@ -217,25 +218,28 @@ export function MotionTimelineBar({
 
         {primary && (
           <div className="flex items-center gap-1.5 text-[11px]">
-            <label className="inline-flex items-center gap-1">
+            <div className="inline-flex items-center gap-1.5">
               <span className="text-[var(--velum-ink-muted)]">Ease</span>
-              <select
-                aria-label="Motion easing"
+              <Select
+                ariaLabel="Motion easing"
                 value={activeTrack.easing}
-                onChange={(e) =>
+                onChange={(val) =>
                   onPatchMotionTrack({
                     ...activeTrack,
-                    easing: e.target.value as MotionTrackConfig['easing'],
+                    easing: val as MotionTrackConfig['easing'],
                   })
                 }
-                className="h-6.5 px-1.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-bg)] text-[11px]"
-              >
-                <option value="ease-out">Ease Out</option>
-                <option value="cubic-spring">Spring</option>
-                <option value="ease-in-out">Smooth</option>
-                <option value="linear">Linear</option>
-              </select>
-            </label>
+                compact
+                preferUp
+                className="w-[112px]"
+                options={[
+                  { value: 'ease-out', label: 'Ease Out' },
+                  { value: 'cubic-spring', label: 'Spring' },
+                  { value: 'ease-in-out', label: 'Smooth' },
+                  { value: 'linear', label: 'Linear' },
+                ]}
+              />
+            </div>
             <label className="inline-flex items-center gap-1">
               <span className="text-[var(--velum-ink-muted)]">Delay</span>
               <input

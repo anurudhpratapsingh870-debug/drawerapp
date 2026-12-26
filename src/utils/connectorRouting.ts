@@ -402,19 +402,32 @@ export function computeConnectorGeometry(
   obstacles?: ExcalidrawElement[],
   laneOffset = 0
 ): ConnectorCurveGeometry {
+  const baseX = typeof el.x === 'number' && Number.isFinite(el.x) ? el.x : 0;
+  const baseY = typeof el.y === 'number' && Number.isFinite(el.y) ? el.y : 0;
+  const baseW = typeof el.width === 'number' && Number.isFinite(el.width) ? el.width : 0;
+  const baseH = typeof el.height === 'number' && Number.isFinite(el.height) ? el.height : 0;
   const pts =
     el.points && el.points.length >= 2
-      ? el.points
+      ? el.points.map((pt) => ({
+          x: typeof pt?.x === 'number' && Number.isFinite(pt.x) ? pt.x : 0,
+          y: typeof pt?.y === 'number' && Number.isFinite(pt.y) ? pt.y : 0,
+        }))
       : [
           { x: 0, y: 0 },
-          { x: el.width, y: el.height },
+          { x: baseW, y: baseH },
         ];
-  const start = { x: el.x + pts[0].x, y: el.y + pts[0].y };
-  const end = { x: el.x + pts[pts.length - 1].x, y: el.y + pts[pts.length - 1].y };
+  const start = { x: baseX + pts[0].x, y: baseY + pts[0].y };
+  const end = { x: baseX + pts[pts.length - 1].x, y: baseY + pts[pts.length - 1].y };
 
   let control: Point;
-  if (el.controlPoint) {
-    control = { x: el.x + el.controlPoint.x, y: el.y + el.controlPoint.y };
+  if (
+    el.controlPoint &&
+    typeof el.controlPoint.x === 'number' &&
+    Number.isFinite(el.controlPoint.x) &&
+    typeof el.controlPoint.y === 'number' &&
+    Number.isFinite(el.controlPoint.y)
+  ) {
+    control = { x: baseX + el.controlPoint.x, y: baseY + el.controlPoint.y };
   } else if (el.arrowRouting === 'curved') {
     const dx = end.x - start.x;
     const dy = end.y - start.y;

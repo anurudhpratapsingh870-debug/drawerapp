@@ -200,7 +200,7 @@ export function PlanItemInspector({
       headerExtra={
         sla.status !== 'none' ? (
           <span
-            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[5px] text-[11px] font-mono font-semibold ${
+            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[6px] text-[11px] font-semibold tabular-nums ${
               sla.status === 'breached'
                 ? 'bg-[var(--velum-danger-soft)] text-[var(--velum-danger)]'
                 : sla.status === 'at_risk'
@@ -358,7 +358,7 @@ export function PlanItemInspector({
               <button
                 type="button"
                 onClick={() => setCustomOwnerMode((v) => !v)}
-                className="font-mono text-[11px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] px-1.5 py-0.5 rounded hover:bg-[var(--velum-surface-muted)] shrink-0 cursor-pointer"
+                className="text-[11px] font-medium text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] px-1.5 py-0.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] shrink-0 cursor-pointer"
               >
                 {customOwnerMode ? 'List' : 'Edit'}
               </button>
@@ -368,7 +368,7 @@ export function PlanItemInspector({
           <StudioPropertyRow label="Points">
             <div className="flex items-center gap-1.5 w-full">
               <div className="flex items-center gap-1 flex-1">
-                <span className="font-mono text-[11px] text-[var(--velum-ink-muted)]">Est</span>
+                <span className="text-[11px] font-medium text-[var(--velum-ink-muted)]">Est</span>
                 <input
                   type="number"
                   aria-label="Estimated points"
@@ -378,11 +378,11 @@ export function PlanItemInspector({
                   onChange={(e) =>
                     onUpdate({ points: Math.max(0, parseInt(e.target.value || '0', 10) || 0) })
                   }
-                  className="w-full h-7 rounded-[6px] border border-transparent hover:border-[var(--velum-border)] focus:border-[var(--velum-accent-brand)] bg-transparent hover:bg-[var(--velum-surface-muted)]/60 px-2 font-mono text-[12px] tabular-nums focus:outline-none"
+                  className="w-full h-7 rounded-[6px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] focus:border-[var(--velum-accent-brand)] focus:ring-2 focus:ring-[var(--velum-accent-ring)] px-2 text-[12px] tabular-nums focus:outline-none transition-colors"
                 />
               </div>
               <div className="flex items-center gap-1 flex-1">
-                <span className="font-mono text-[11px] text-[var(--velum-ink-muted)]">Act</span>
+                <span className="text-[11px] font-medium text-[var(--velum-ink-muted)]">Act</span>
                 <input
                   type="number"
                   aria-label="Actual points"
@@ -398,7 +398,7 @@ export function PlanItemInspector({
                           : Math.max(0, parseInt(e.target.value, 10) || 0),
                     })
                   }
-                  className="w-full h-7 rounded-[6px] border border-transparent hover:border-[var(--velum-border)] focus:border-[var(--velum-accent-brand)] bg-transparent hover:bg-[var(--velum-surface-muted)]/60 px-2 font-mono text-[12px] tabular-nums focus:outline-none"
+                  className="w-full h-7 rounded-[6px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] focus:border-[var(--velum-accent-brand)] focus:ring-2 focus:ring-[var(--velum-accent-ring)] px-2 text-[12px] tabular-nums focus:outline-none transition-colors"
                 />
               </div>
             </div>
@@ -427,7 +427,7 @@ export function PlanItemInspector({
           <StudioPropertyRow label="Schedule">
             <div className="flex items-center gap-1.5 w-full">
               <div className="flex items-center gap-1 flex-1">
-                <span className="font-mono text-[11px] text-[var(--velum-ink-muted)]">W</span>
+                <span className="text-[11px] font-medium text-[var(--velum-ink-muted)]">W</span>
                 <input
                   type="number"
                   aria-label="Start week"
@@ -439,11 +439,11 @@ export function PlanItemInspector({
                       startWeek: Math.max(0, (parseInt(e.target.value || '1', 10) || 1) - 1),
                     })
                   }
-                  className="w-full h-7 rounded-[6px] border border-transparent hover:border-[var(--velum-border)] focus:border-[var(--velum-accent-brand)] bg-transparent hover:bg-[var(--velum-surface-muted)]/60 px-1.5 font-mono text-[12px] tabular-nums focus:outline-none"
+                  className="w-full h-7 rounded-[6px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] focus:border-[var(--velum-accent-brand)] focus:ring-2 focus:ring-[var(--velum-accent-ring)] px-1.5 text-[12px] tabular-nums focus:outline-none transition-colors"
                 />
               </div>
               <div className="flex items-center gap-1 flex-1">
-                <span className="font-mono text-[11px] text-[var(--velum-ink-muted)]">Dur</span>
+                <span className="text-[11px] font-medium text-[var(--velum-ink-muted)]">Dur</span>
                 <input
                   type="number"
                   aria-label="Duration weeks"
@@ -455,10 +455,10 @@ export function PlanItemInspector({
                       durationWeeks: Math.max(1, parseInt(e.target.value || '1', 10) || 1),
                     })
                   }
-                  className="w-full h-7 rounded-[6px] border border-transparent hover:border-[var(--velum-border)] focus:border-[var(--velum-accent-brand)] bg-transparent hover:bg-[var(--velum-surface-muted)]/60 px-1.5 font-mono text-[12px] tabular-nums focus:outline-none"
+                  className="w-full h-7 rounded-[6px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] focus:border-[var(--velum-accent-brand)] focus:ring-2 focus:ring-[var(--velum-accent-ring)] px-1.5 text-[12px] tabular-nums focus:outline-none transition-colors"
                 />
               </div>
-              <span className="font-mono text-[11px] text-[var(--velum-ink-muted)] shrink-0 tabular-nums">
+              <span className="text-[11px] text-[var(--velum-ink-muted)] shrink-0 tabular-nums">
                 {formatWeekLabel(item.startWeek, state.quarterStartIso)}→{formatWeekLabel(item.startWeek + item.durationWeeks - 1, state.quarterStartIso)}
               </span>
             </div>
@@ -471,7 +471,7 @@ export function PlanItemInspector({
               data-testid="inspector-target-date"
               value={getItemTargetDateIso(item, state.quarterStartIso)}
               onChange={(e) => onUpdate({ targetDateIso: e.target.value || undefined })}
-              className="w-full h-7 rounded-[6px] border border-transparent hover:border-[var(--velum-border)] focus:border-[var(--velum-accent-brand)] bg-transparent hover:bg-[var(--velum-surface-muted)]/60 px-2 font-mono text-[12px] text-[var(--velum-ink)] focus:outline-none"
+              className="w-full h-7 rounded-[6px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] focus:border-[var(--velum-accent-brand)] focus:ring-2 focus:ring-[var(--velum-accent-ring)] px-2 text-[12px] tabular-nums text-[var(--velum-ink)] focus:outline-none transition-colors"
             />
           </StudioPropertyRow>
 
@@ -480,9 +480,9 @@ export function PlanItemInspector({
             return (
               <div
                 data-testid="inspector-milestone-readiness"
-                className="mt-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 p-2.5 space-y-1.5"
+                className="mt-2 rounded-[8px] bg-[var(--velum-surface-muted)]/70 p-2.5 space-y-1.5"
               >
-                <div className="flex items-center justify-between font-mono text-[11px] tabular-nums">
+                <div className="flex items-center justify-between text-[11px] tabular-nums">
                   <span
                     className={`font-semibold ${
                       cd.status === 'overdue'
@@ -517,9 +517,9 @@ export function PlanItemInspector({
             return (
               <div
                 data-testid="inspector-epic-rollup"
-                className="mt-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 p-2.5 space-y-1.5"
+                className="mt-2 rounded-[8px] bg-[var(--velum-surface-muted)]/70 p-2.5 space-y-1.5"
               >
-                <div className="flex items-center justify-between font-mono text-[11px] tabular-nums">
+                <div className="flex items-center justify-between text-[11px] tabular-nums">
                   <span className="font-semibold text-[var(--velum-ink)]">
                     Epic Rollup · {rollup.childCount} child{rollup.childCount === 1 ? '' : 'ren'}
                   </span>
@@ -533,7 +533,7 @@ export function PlanItemInspector({
                     style={{ width: `${rollup.completionPct}%` }}
                   />
                 </div>
-                <div className="font-mono text-[11px] text-[var(--velum-ink-muted)] tabular-nums">
+                <div className="text-[11px] text-[var(--velum-ink-muted)] tabular-nums">
                   Span: {formatWeekLabel(rollup.minStartWeek, state.quarterStartIso)} → {formatWeekLabel(Math.max(rollup.minStartWeek, rollup.maxEndWeek - 1), state.quarterStartIso)}
                 </div>
               </div>
@@ -548,7 +548,7 @@ export function PlanItemInspector({
               Sub-tasks ({subtaskProg.done}/{subtaskProg.total})
             </span>
             {subtaskProg.total > 0 && (
-              <span className="font-mono text-[11px] font-semibold tabular-nums text-[var(--velum-ink)]">
+              <span className="text-[11px] font-semibold tabular-nums text-[var(--velum-ink)]">
                 {subtaskProg.pct}%
               </span>
             )}
@@ -567,7 +567,7 @@ export function PlanItemInspector({
             {(item.subtasks || []).map((st) => (
               <div
                 key={st.id}
-                className="flex items-center justify-between gap-2 text-[12px] bg-[var(--velum-surface-muted)]/60 rounded-[7px] px-2.5 py-1.5 border border-[var(--velum-border)]"
+                className="flex items-center justify-between gap-2 text-[12px] bg-[var(--velum-surface-muted)]/60 rounded-[6px] px-2.5 py-1.5"
               >
                 <CalqueCheckbox
                   checked={st.done}
@@ -634,7 +634,7 @@ export function PlanItemInspector({
             <span className="text-[11.5px] font-medium text-[var(--velum-ink-muted)] inline-flex items-center gap-1">
               <DollarSign className="w-3 h-3 text-[var(--velum-pine)]" /> Customer demand
             </span>
-            <span className="font-mono text-[11px] font-semibold text-[var(--velum-pine)] tabular-nums">
+            <span className="text-[11px] font-semibold text-[var(--velum-pine)] tabular-nums">
               {formatUsdCompact(totalArr)} ARR · RICE {riceScore}
             </span>
           </div>
@@ -644,11 +644,11 @@ export function PlanItemInspector({
               {(item.customerRequests || []).map((req) => (
                 <div
                   key={req.id}
-                  className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 p-2 text-[11.5px]"
+                  className="rounded-[8px] bg-[var(--velum-surface-muted)]/70 p-2 text-[11.5px]"
                 >
                   <div className="flex items-center justify-between gap-2 font-semibold">
                     <span>{req.accountName}</span>
-                    <span className="font-mono text-[var(--velum-pine)] tabular-nums">
+                    <span className="text-[var(--velum-pine)] tabular-nums">
                       {formatUsdCompact(req.arrUsd)}
                     </span>
                   </div>
@@ -666,14 +666,14 @@ export function PlanItemInspector({
                 value={newAccountName}
                 onChange={(e) => setNewAccountName(e.target.value)}
                 placeholder="Account name"
-                className="col-span-2 h-7 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 px-2 text-[11.5px] focus:outline-none focus:border-[var(--velum-accent-brand)]"
+                className="col-span-2 h-7 rounded-[6px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] focus:border-[var(--velum-accent-brand)] focus:ring-2 focus:ring-[var(--velum-accent-ring)] px-2 text-[11.5px] focus:outline-none"
               />
               <input
                 type="number"
                 value={newAccountArr}
                 onChange={(e) => setNewAccountArr(e.target.value)}
                 placeholder="ARR $"
-                className="h-7 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 px-2 font-mono text-[11.5px] focus:outline-none focus:border-[var(--velum-accent-brand)]"
+                className="h-7 rounded-[6px] border border-transparent hover:border-[var(--velum-border)] focus:border-[var(--velum-accent-brand)] bg-[var(--velum-surface-muted)]/70 px-2 text-[11.5px] tabular-nums focus:outline-none"
               />
             </div>
             <div className="flex items-center gap-1.5">
@@ -682,7 +682,7 @@ export function PlanItemInspector({
                 value={newAccountQuote}
                 onChange={(e) => setNewAccountQuote(e.target.value)}
                 placeholder="Customer quote or deal blocker..."
-                className="flex-1 h-7 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 px-2 text-[11.5px] focus:outline-none focus:border-[var(--velum-accent-brand)]"
+                className="flex-1 h-7 rounded-[6px] border border-transparent hover:border-[var(--velum-border)] focus:border-[var(--velum-accent-brand)] bg-[var(--velum-surface-muted)]/70 px-2 text-[11.5px] focus:outline-none"
               />
               <button
                 type="submit"
@@ -706,13 +706,13 @@ export function PlanItemInspector({
               type="button"
               data-testid="inspector-copy-branch"
               onClick={handleCopyBranch}
-              className="inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded-[5px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-[6px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
             >
               {branchCopied ? <Check className="w-3 h-3 text-[var(--velum-pine)]" /> : <Copy className="w-3 h-3" />}
               {branchCopied ? 'Copied' : 'Copy Branch'}
             </button>
           </div>
-          <div className="px-2.5 py-1.5 rounded-[6px] bg-[var(--velum-surface-muted)] font-mono text-[11px] truncate text-[var(--velum-ink-secondary)]">
+          <div className="px-2.5 py-1.5 rounded-[6px] bg-[var(--velum-surface-muted)] tabular-nums text-[11px] truncate text-[var(--velum-ink-secondary)]">
             {gitBranch}
           </div>
 
@@ -722,7 +722,7 @@ export function PlanItemInspector({
               placeholder="v2.4.0"
               value={item.releaseVersion || ''}
               onChange={(e) => onUpdate({ releaseVersion: e.target.value || undefined })}
-              className="w-full h-7 rounded-[6px] border border-transparent hover:border-[var(--velum-border)] focus:border-[var(--velum-accent-brand)] bg-transparent hover:bg-[var(--velum-surface-muted)]/60 px-2 font-mono text-[12px] focus:outline-none"
+              className="w-full h-7 rounded-[6px] border border-transparent hover:border-[var(--velum-border)] focus:border-[var(--velum-accent-brand)] bg-transparent hover:bg-[var(--velum-surface-muted)]/60 px-2 tabular-nums text-[12px] focus:outline-none"
             />
           </StudioPropertyRow>
 
@@ -819,7 +819,7 @@ export function PlanItemInspector({
                     className={`rounded-[8px] border px-2.5 py-2 flex items-center justify-between gap-2 text-[12px] ${
                       edge
                         ? 'border-[var(--velum-danger)]/50 bg-[var(--velum-danger-soft)]'
-                        : 'border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60'
+                        : 'border-transparent bg-[var(--velum-surface-muted)]/70'
                     }`}
                   >
                     <div className="min-w-0">
@@ -827,7 +827,7 @@ export function PlanItemInspector({
                         {blocker.key} · {blocker.title}
                       </div>
                       {edge && (
-                        <div className="font-mono text-[11px] text-[var(--velum-danger)]">
+                        <div className="tabular-nums text-[11px] text-[var(--velum-danger)]">
                           Overlaps by {edge.overlapWeeks}w
                         </div>
                       )}
@@ -864,23 +864,25 @@ export function PlanItemInspector({
                     value={blockerSearch}
                     onChange={(e) => setBlockerSearch(e.target.value)}
                     placeholder="Filter blockers by key or title…"
-                    className="w-full h-6.5 rounded-[6px] border border-[var(--velum-border)] bg-transparent px-2 text-[11px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent-brand)]"
+                    className="w-full h-7 rounded-[6px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] px-2 text-[11px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent-brand)] focus:ring-2 focus:ring-[var(--velum-accent-ring)]"
                   />
                 )}
                 <div className="flex items-center gap-1.5">
-                  <select
-                    aria-label="Add upstream blocker"
+                  <VelumSelect
+                    ariaLabel="Add upstream blocker"
+                    compact
+                    className="flex-1 min-w-0"
+                    placeholder="Add blocker (cycle-safe)…"
                     value={blockerToAdd}
-                    onChange={(e) => setBlockerToAdd(e.target.value)}
-                    className="flex-1 min-w-0 h-7 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 px-2 text-[12px] text-[var(--velum-ink)]"
-                  >
-                    <option value="">Add blocker (cycle-safe)…</option>
-                    {filteredBlockers.map((cand) => (
-                      <option key={cand.id} value={cand.id}>
-                        {cand.key} · {cand.title}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setBlockerToAdd(val)}
+                    options={[
+                      { value: '', label: 'Add blocker (cycle-safe)…' },
+                      ...filteredBlockers.map((cand) => ({
+                        value: cand.id,
+                        label: `${cand.key} · ${cand.title}`,
+                      })),
+                    ]}
+                  />
                   <button
                     type="button"
                     disabled={!blockerToAdd}
@@ -909,7 +911,7 @@ export function PlanItemInspector({
                 {downstreamBlockedItems.map((down) => (
                   <div
                     key={down.id}
-                    className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 px-2.5 py-2 flex items-center justify-between gap-2 text-[12px]"
+                    className="rounded-[8px] border border-transparent bg-[var(--velum-surface-muted)]/70 px-2.5 py-2 flex items-center justify-between gap-2 text-[12px]"
                   >
                     <span className="font-medium truncate">
                       {down.key} · {down.title}
@@ -946,24 +948,26 @@ export function PlanItemInspector({
                       value={downstreamSearch}
                       onChange={(e) => setDownstreamSearch(e.target.value)}
                       placeholder="Filter downstream items by key or title…"
-                      className="w-full h-6.5 rounded-[6px] border border-[var(--velum-border)] bg-transparent px-2 text-[11px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent-brand)]"
+                      className="w-full h-7 rounded-[6px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] px-2 text-[11px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent-brand)] focus:ring-2 focus:ring-[var(--velum-accent-ring)]"
                     />
                   )}
                   <div className="flex items-center gap-1.5">
-                    <select
-                      aria-label="Add downstream item blocked by this item"
-                      data-testid="inspector-blocks-select"
+                    <VelumSelect
+                      ariaLabel="Add downstream item blocked by this item"
+                      testId="inspector-blocks-select"
+                      compact
+                      className="flex-1 min-w-0"
+                      placeholder="Blocks item (cycle-safe)…"
                       value={downstreamToAdd}
-                      onChange={(e) => setDownstreamToAdd(e.target.value)}
-                      className="flex-1 min-w-0 h-7 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 px-2 text-[12px] text-[var(--velum-ink)]"
-                    >
-                      <option value="">Blocks item (cycle-safe)…</option>
-                      {filteredTargets.map((cand) => (
-                        <option key={cand.id} value={cand.id}>
-                          {cand.key} · {cand.title}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(val) => setDownstreamToAdd(val)}
+                      options={[
+                        { value: '', label: 'Blocks item (cycle-safe)…' },
+                        ...filteredTargets.map((cand) => ({
+                          value: cand.id,
+                          label: `${cand.key} · ${cand.title}`,
+                        })),
+                      ]}
+                    />
                     <button
                       type="button"
                       data-testid="inspector-blocks-link-btn"

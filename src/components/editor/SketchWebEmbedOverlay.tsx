@@ -73,7 +73,7 @@ export function SketchWebEmbedOverlay({
             }}
             className={`absolute top-0 left-0 rounded-[16px] overflow-hidden border bg-[var(--velum-surface)] shadow-[0_4px_16px_rgba(0,0,0,0.06)] flex flex-col ${
               isSelected
-                ? 'border-[#000000] dark:border-[#ffffff] ring-2 ring-black/15 dark:ring-white/20'
+                ? 'border-[var(--velum-ink)] ring-2 ring-black/15 dark:ring-white/20'
                 : 'border-[var(--velum-border-strong)]'
             }`}
           >
@@ -144,7 +144,7 @@ export function SketchWebEmbedOverlay({
               />
               {!interactive && (
                 <div className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center">
-                  <span className="px-3 py-1 rounded-full bg-[#17191d]/80 text-white text-[11px] font-medium shadow-sm">
+                  <span className="px-3 py-1 rounded-full bg-zinc-950/80 text-white text-[11px] font-medium shadow-sm">
                     Drag to move · Click Interact to use embed
                   </span>
                 </div>

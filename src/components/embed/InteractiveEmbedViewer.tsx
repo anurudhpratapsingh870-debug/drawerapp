@@ -296,7 +296,7 @@ export function InteractiveEmbedViewer({
             <span className="text-xs font-semibold truncate">{scene.title}</span>
             <span
               data-testid="embed-footer-subtitle"
-              className="text-[11px] font-mono tabular-nums text-[var(--velum-ink-muted)] truncate"
+              className="text-[11px] tabular-nums text-[var(--velum-ink-muted)] truncate"
             >
               Calque Interactive Embed · {visibleElements.length} elements · Drag to pan
             </span>
@@ -333,7 +333,7 @@ export function InteractiveEmbedViewer({
                   type="text"
                   value={embedWidth}
                   onChange={(e) => setEmbedWidth(e.target.value)}
-                  className="font-mono text-xs"
+                  className="tabular-nums text-xs"
                 />
               </Field>
               <Field label="Height (px)">
@@ -341,7 +341,7 @@ export function InteractiveEmbedViewer({
                   type="text"
                   value={embedHeight}
                   onChange={(e) => setEmbedHeight(e.target.value)}
-                  className="font-mono text-xs"
+                  className="tabular-nums text-xs"
                 />
               </Field>
               <Field label="Theme">
@@ -358,7 +358,7 @@ export function InteractiveEmbedViewer({
             </div>
 
             <div className="space-y-1.5">
-              <div className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+              <div className="tabular-nums text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
                 HTML Snippet
               </div>
               <pre className="p-3 rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] font-mono text-[11px] text-[var(--velum-ink)] whitespace-pre-wrap break-all">

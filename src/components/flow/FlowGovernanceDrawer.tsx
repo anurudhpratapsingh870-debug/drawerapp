@@ -211,7 +211,7 @@ export function FlowGovernanceDrawer({
             <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-3.5 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">Lifecycle stage</span>
-                <span className="font-mono text-[11px] font-semibold">
+                <span className="tabular-nums text-[11px] font-semibold">
                   {approval.versionLabel}
                 </span>
               </div>
@@ -274,7 +274,7 @@ export function FlowGovernanceDrawer({
                   className="flex items-center justify-between px-2.5 py-1.5 rounded-[6px] border border-[var(--velum-border)] text-[11.5px]"
                 >
                   <span className="font-medium">{ack.roleOwner}</span>
-                  <span className="font-mono text-[11px] text-[var(--velum-ink-muted)]">
+                  <span className="tabular-nums text-[11px] text-[var(--velum-ink-muted)]">
                     {ack.versionLabel} · {ack.timestamp}
                   </span>
                 </div>
@@ -292,7 +292,7 @@ export function FlowGovernanceDrawer({
                   >
                     <div className="flex items-center justify-between text-[11px]">
                       <span className="font-semibold capitalize">{h.stage.replace(/-/g, ' ')}</span>
-                      <span className="font-mono text-[var(--velum-ink-muted)]">{h.timestamp}</span>
+                      <span className="tabular-nums text-[var(--velum-ink-muted)]">{h.timestamp}</span>
                     </div>
                     <div className="text-[12px]">{h.note}</div>
                   </div>
@@ -337,7 +337,7 @@ export function FlowGovernanceDrawer({
                       className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2 py-1 text-[11.5px] font-sans font-medium"
                     />
                   </label>
-                  <div className="grid grid-cols-3 gap-2 font-mono text-[11px]">
+                  <div className="grid grid-cols-3 gap-2 tabular-nums text-[11px]">
                     <label className="block">
                       <span className="font-sans text-[11px] font-medium text-[var(--velum-ink-secondary)]">Role</span>
                       <input
@@ -433,7 +433,7 @@ export function FlowGovernanceDrawer({
                     className="flex items-center justify-between px-2.5 py-1.5 rounded-[6px] border border-[var(--velum-border)] text-[12px]"
                   >
                     <span className="font-medium">{sys.name}</span>
-                    <span className="font-mono text-[11px] text-[var(--velum-ink-muted)]">{sys.category}</span>
+                    <span className="tabular-nums text-[11px] text-[var(--velum-ink-muted)]">{sys.category}</span>
                   </div>
                 ))}
               </div>
@@ -480,7 +480,7 @@ export function FlowGovernanceDrawer({
                 className="rounded-[8px] border border-[var(--velum-border)] p-3.5 space-y-3"
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-[11px] font-semibold truncate">
+                  <span className="tabular-nums text-[11px] font-semibold truncate">
                     {state.miningOverlay.fileName}
                   </span>
                   <button
@@ -492,7 +492,7 @@ export function FlowGovernanceDrawer({
                   </button>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 font-mono text-center">
+                <div className="grid grid-cols-3 gap-2 tabular-nums text-center">
                   <div className="rounded-[6px] bg-[var(--velum-surface-muted)] p-2">
                     <div className="text-[14px] font-bold tabular-nums">
                       {state.miningOverlay.totalCases}

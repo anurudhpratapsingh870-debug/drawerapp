@@ -136,10 +136,14 @@ export function createExcalidrawElement(
  * Normalizes bounding box coordinates even if width or height is negative during drag.
  */
 export function getNormalizedBounds(el: Pick<ExcalidrawElement, 'x' | 'y' | 'width' | 'height'>) {
-  const minX = el.width < 0 ? el.x + el.width : el.x;
-  const minY = el.height < 0 ? el.y + el.height : el.y;
-  const width = Math.abs(el.width);
-  const height = Math.abs(el.height);
+  const x = typeof el.x === 'number' && Number.isFinite(el.x) ? el.x : 0;
+  const y = typeof el.y === 'number' && Number.isFinite(el.y) ? el.y : 0;
+  const rawW = typeof el.width === 'number' && Number.isFinite(el.width) ? el.width : 0;
+  const rawH = typeof el.height === 'number' && Number.isFinite(el.height) ? el.height : 0;
+  const minX = rawW < 0 ? x + rawW : x;
+  const minY = rawH < 0 ? y + rawH : y;
+  const width = Math.abs(rawW);
+  const height = Math.abs(rawH);
   return {
     minX,
     minY,

@@ -596,7 +596,7 @@ export function FrameStageCanvas({
               <div
                 key={tick}
                 style={{ left: Math.round(tick * state.zoom) }}
-                className="absolute bottom-0 h-2 border-l border-[var(--velum-border-strong)] pl-1 font-mono text-[11px] leading-none text-[var(--velum-ink-muted)] tabular-nums"
+                className="absolute bottom-0 h-2 border-l border-[var(--velum-border-strong)] pl-1 tabular-nums text-[11px] leading-none text-[var(--velum-ink-muted)] "
               >
                 {tick}
               </div>
@@ -617,7 +617,7 @@ export function FrameStageCanvas({
               <div
                 key={tick}
                 style={{ top: Math.round(tick * state.zoom) }}
-                className="absolute left-0 w-2 border-t border-[var(--velum-border-strong)] pt-0.5 pl-0.5 font-mono text-[11px] leading-none text-[var(--velum-ink-muted)] tabular-nums"
+                className="absolute left-0 w-2 border-t border-[var(--velum-border-strong)] pt-0.5 pl-0.5 tabular-nums text-[11px] leading-none text-[var(--velum-ink-muted)] "
               >
                 {tick}
               </div>
@@ -643,7 +643,7 @@ export function FrameStageCanvas({
               e.stopPropagation();
               onCancelWiring();
             }}
-            className="underline font-mono text-[11px] cursor-pointer"
+            className="underline tabular-nums text-[11px] cursor-pointer"
           >
             Cancel
           </button>
@@ -679,7 +679,7 @@ export function FrameStageCanvas({
                   }}
                   title={`Vertical guide at ${g.pos}px (click to remove)`}
                   style={{ left: g.pos, top: 0, height: stageBounds.height }}
-                  className="absolute w-px bg-[var(--velum-accent-brand)]/70 z-25 cursor-pointer hover:bg-[#dc2626]"
+                  className="absolute w-px bg-[var(--velum-accent-brand)]/70 z-25 cursor-pointer hover:bg-red-600"
                 />
               ) : (
                 <div
@@ -690,7 +690,7 @@ export function FrameStageCanvas({
                   }}
                   title={`Horizontal guide at ${g.pos}px (click to remove)`}
                   style={{ top: g.pos, left: 0, width: stageBounds.width }}
-                  className="absolute h-px bg-[var(--velum-accent-brand)]/70 z-25 cursor-pointer hover:bg-[#dc2626]"
+                  className="absolute h-px bg-[var(--velum-accent-brand)]/70 z-25 cursor-pointer hover:bg-red-600"
                 />
               )
             )}
@@ -926,23 +926,23 @@ export function FrameStageCanvas({
                 <div className="h-8 flex items-center justify-between gap-2 px-1 mb-1">
                   <div className="flex items-center gap-1.5 min-w-0">
                     {ab.isStartScreen && (
-                      <span className="font-mono text-[11px] uppercase tracking-[0.06em] px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] font-semibold shrink-0">
+                      <span className="tabular-nums text-[11px] uppercase tracking-[0.06em] px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] font-semibold shrink-0">
                         Start
                       </span>
                     )}
                     {ab.devStatus === 'ready-for-dev' && (
-                      <span className="font-mono text-[11px] uppercase tracking-[0.04em] px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-pine)]/15 text-[var(--velum-pine)] font-semibold shrink-0">
+                      <span className="tabular-nums text-[11px] uppercase tracking-[0.04em] px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-pine)]/15 text-[var(--velum-pine)] font-semibold shrink-0">
                         Ready
                       </span>
                     )}
                     {ab.devStatus === 'in-review' && (
-                      <span className="font-mono text-[11px] uppercase tracking-[0.04em] px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-brass)]/15 text-[var(--velum-brass)] font-semibold shrink-0">
+                      <span className="tabular-nums text-[11px] uppercase tracking-[0.04em] px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-brass)]/15 text-[var(--velum-brass)] font-semibold shrink-0">
                         Review
                       </span>
                     )}
                     <span className="text-[12.5px] font-semibold text-[var(--velum-ink)] truncate">{ab.name}</span>
                   </div>
-                  <span className="font-mono text-[11px] text-[var(--velum-ink-muted)] shrink-0 tabular-nums whitespace-nowrap">
+                  <span className="tabular-nums text-[11px] text-[var(--velum-ink-muted)] shrink-0  whitespace-nowrap">
                     {DEVICE_PRESETS[ab.preset].shortLabel} · {ab.width}×{ab.height}
                   </span>
                 </div>
@@ -985,7 +985,7 @@ export function FrameStageCanvas({
                           (_, i) => (
                             <div
                               key={i}
-                              className="h-full bg-[#2563eb]/8 border-x border-[#2563eb]/15"
+                              className="h-full bg-blue-600/8 border-x border-blue-600/15"
                             />
                           )
                         )}
@@ -1018,9 +1018,9 @@ export function FrameStageCanvas({
                           top: 0,
                           height: selectedNodeInAb.y,
                         }}
-                        className="absolute w-px border-l border-dashed border-[#dc2626]"
+                        className="absolute w-px border-l border-dashed border-red-600"
                       >
-                        <span className="absolute left-1.5 top-1/2 -translate-y-1/2 bg-[#dc2626] text-[#ffffff] font-mono text-[11px] px-1 rounded tabular-nums whitespace-nowrap">
+                        <span className="absolute left-1.5 top-1/2 -translate-y-1/2 bg-red-600 text-white tabular-nums text-[11px] px-1 rounded  whitespace-nowrap">
                           {inspectGuides.top}px
                         </span>
                       </div>
@@ -1032,9 +1032,9 @@ export function FrameStageCanvas({
                             top: selectedNodeInAb.y + selectedNodeInAb.height,
                             height: inspectGuides.bottom,
                           }}
-                          className="absolute w-px border-l border-dashed border-[#dc2626]"
+                          className="absolute w-px border-l border-dashed border-red-600"
                         >
-                          <span className="absolute left-1.5 top-1/2 -translate-y-1/2 bg-[#dc2626] text-[#ffffff] font-mono text-[11px] px-1 rounded tabular-nums whitespace-nowrap">
+                          <span className="absolute left-1.5 top-1/2 -translate-y-1/2 bg-red-600 text-white tabular-nums text-[11px] px-1 rounded  whitespace-nowrap">
                             {inspectGuides.bottom}px
                           </span>
                         </div>
@@ -1046,9 +1046,9 @@ export function FrameStageCanvas({
                           top: selectedNodeInAb.y + selectedNodeInAb.height / 2,
                           width: selectedNodeInAb.x,
                         }}
-                        className="absolute h-px border-t border-dashed border-[#dc2626]"
+                        className="absolute h-px border-t border-dashed border-red-600"
                       >
-                        <span className="absolute -top-4 left-1/2 -translate-x-1/2 bg-[#dc2626] text-[#ffffff] font-mono text-[11px] px-1 rounded tabular-nums whitespace-nowrap">
+                        <span className="absolute -top-4 left-1/2 -translate-x-1/2 bg-red-600 text-white tabular-nums text-[11px] px-1 rounded  whitespace-nowrap">
                           {inspectGuides.left}px
                         </span>
                       </div>
@@ -1059,9 +1059,9 @@ export function FrameStageCanvas({
                           top: selectedNodeInAb.y + selectedNodeInAb.height / 2,
                           width: inspectGuides.right,
                         }}
-                        className="absolute h-px border-t border-dashed border-[#dc2626]"
+                        className="absolute h-px border-t border-dashed border-red-600"
                       >
-                        <span className="absolute -top-4 left-1/2 -translate-x-1/2 bg-[#dc2626] text-[#ffffff] font-mono text-[11px] px-1 rounded tabular-nums whitespace-nowrap">
+                        <span className="absolute -top-4 left-1/2 -translate-x-1/2 bg-red-600 text-white tabular-nums text-[11px] px-1 rounded  whitespace-nowrap">
                           {inspectGuides.right}px
                         </span>
                       </div>
@@ -1074,9 +1074,9 @@ export function FrameStageCanvas({
                               top: selectedNodeInAb.y - inspectGuides.nearestAboveGap,
                               height: inspectGuides.nearestAboveGap,
                             }}
-                            className="absolute w-px bg-[#dc2626]"
+                            className="absolute w-px bg-red-600"
                           >
-                            <span className="absolute left-1.5 top-1/2 -translate-y-1/2 bg-[#dc2626] text-[#ffffff] font-mono text-[11px] px-1 rounded tabular-nums whitespace-nowrap">
+                            <span className="absolute left-1.5 top-1/2 -translate-y-1/2 bg-red-600 text-white tabular-nums text-[11px] px-1 rounded  whitespace-nowrap">
                               gap {inspectGuides.nearestAboveGap}px
                             </span>
                           </div>
@@ -1120,12 +1120,12 @@ export function FrameStageCanvas({
                                 top: seg.y1,
                                 height: Math.max(1, seg.y2 - seg.y1),
                               }}
-                              className="absolute w-px bg-[#dc2626]"
+                              className="absolute w-px bg-red-600"
                             >
                               <span
                                 data-testid={`frame-alt-pill-${i}`}
                                 style={{ left: pillLeft }}
-                                className="absolute top-1/2 -translate-y-1/2 bg-[#dc2626] text-[#ffffff] font-mono text-[11px] px-1 rounded tabular-nums whitespace-nowrap shadow-sm"
+                                className="absolute top-1/2 -translate-y-1/2 bg-red-600 text-white font-mono text-[11px] px-1 rounded tabular-nums whitespace-nowrap shadow-sm"
                               >
                                 {seg.distancePx}px
                               </span>
@@ -1145,12 +1145,12 @@ export function FrameStageCanvas({
                               top: seg.y1,
                               width: Math.max(1, seg.x2 - seg.x1),
                             }}
-                            className="absolute h-px bg-[#dc2626]"
+                            className="absolute h-px bg-red-600"
                           >
                             <span
                               data-testid={`frame-alt-pill-${i}`}
                               style={{ top: nearDim ? 6 : -16 }}
-                              className="absolute left-1/2 -translate-x-1/2 bg-[#dc2626] text-[#ffffff] font-mono text-[11px] px-1 rounded tabular-nums whitespace-nowrap shadow-sm"
+                              className="absolute left-1/2 -translate-x-1/2 bg-red-600 text-white font-mono text-[11px] px-1 rounded tabular-nums whitespace-nowrap shadow-sm"
                             >
                               {seg.distancePx}px
                             </span>
@@ -1221,12 +1221,12 @@ export function FrameStageCanvas({
                             className={`w-full h-full rounded-[8px] ${
                               isNodeSelected
                                 ? state.mode === 'inspect'
-                                  ? 'ring-2 ring-[#dc2626]'
+                                  ? 'ring-2 ring-red-600'
                                   : 'ring-2 ring-[var(--velum-accent-brand)]'
                                 : isAltHovered
-                                ? 'ring-1 ring-[#dc2626]'
+                                ? 'ring-1 ring-red-600'
                                 : isBatchHighlighted
-                                ? 'ring-2 ring-[#d97706]'
+                                ? 'ring-2 ring-amber-600'
                                 : hasEdge && state.mode === 'prototype'
                                 ? 'ring-1 ring-[var(--velum-accent-brand)]'
                                 : ''
@@ -1240,7 +1240,7 @@ export function FrameStageCanvas({
                           {(node.isMaster || node.masterId) && (
                             <span
                               title={node.isMaster ? 'Master Component' : 'Linked Instance'}
-                              className="absolute -top-2 -left-1.5 px-1 rounded bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] font-mono text-[11px] leading-tight pointer-events-none z-20"
+                              className="absolute -top-2 -left-1.5 px-1 rounded bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] tabular-nums text-[11px] leading-tight pointer-events-none z-20"
                             >
                               {node.isMaster ? '◆' : '◇'}
                             </span>
@@ -1249,7 +1249,7 @@ export function FrameStageCanvas({
                           {state.showTabOrder && (
                             <span
                               data-testid={`frame-tab-badge-${node.id}`}
-                              className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-[#0f172a] text-[#ffffff] border border-[#ffffff] font-mono text-[11px] font-bold flex items-center justify-center shadow pointer-events-none z-30 tabular-nums"
+                              className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-slate-900 text-white border border-white font-mono text-[11px] font-bold flex items-center justify-center shadow pointer-events-none z-30 tabular-nums"
                             >
                               {tabIdx + 1}
                             </span>
@@ -1261,7 +1261,7 @@ export function FrameStageCanvas({
                                 title={`Dev Spec: ${
                                   node.devAnnotation.endpoint || node.devAnnotation.rule
                                 }`}
-                                className="absolute -top-2 right-1 px-1.5 py-0.5 rounded bg-[#0f172a] text-[#ffffff] font-mono text-[10.5px] pointer-events-none z-20"
+                                className="absolute -top-2 right-1 px-1.5 py-0.5 rounded bg-slate-900 text-white tabular-nums text-[10.5px] pointer-events-none z-20"
                               >
                                 Spec
                               </span>
@@ -1273,7 +1273,7 @@ export function FrameStageCanvas({
                               onPointerDown={(e) => handleNodePointerDown(e, ab, node, 'resize')}
                               onPointerMove={handleNodePointerMove}
                               onPointerUp={handleNodePointerUp}
-                              className="absolute -right-1.5 -bottom-1.5 w-3.5 h-3.5 rounded-full bg-[var(--velum-accent-brand)] border-2 border-[#ffffff] cursor-nwse-resize z-30"
+                              className="absolute -right-1.5 -bottom-1.5 w-3.5 h-3.5 rounded-full bg-[var(--velum-accent-brand)] border-2 border-white cursor-nwse-resize z-30"
                             />
                           )}
 
@@ -1286,7 +1286,7 @@ export function FrameStageCanvas({
                               onPointerMove={handlePortPointerMove}
                               onPointerUp={handlePortPointerUp}
                               onClick={(e) => e.stopPropagation()}
-                              className={`absolute -right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full border-2 border-[#ffffff] text-[var(--velum-on-accent-brand)] text-[11px] font-bold flex items-center justify-center shadow cursor-crosshair z-30 transition-opacity ${
+                              className={`absolute -right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full border-2 border-white text-[var(--velum-on-accent-brand)] text-[11px] font-bold flex items-center justify-center shadow cursor-crosshair z-30 transition-opacity ${
                                 isNodeSelected || hasEdge
                                   ? 'bg-[var(--velum-accent-brand)] opacity-100'
                                   : 'bg-[var(--velum-accent-brand)]/85 opacity-0 group-hover:opacity-100'
@@ -1309,7 +1309,7 @@ export function FrameStageCanvas({
                         key={comment.id}
                         title={`${comment.author}: ${comment.text}`}
                         style={{ left: `${comment.xPct}%`, top: `${comment.yPct}%` }}
-                        className="absolute -translate-x-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-[#000000] text-[#ffffff] border-2 border-[#ffffff] font-mono text-[11px] font-bold flex items-center justify-center shadow z-[12] pointer-events-none"
+                        className="absolute -translate-x-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] border-2 border-[var(--velum-surface)] text-[11px] font-semibold tabular-nums flex items-center justify-center shadow-sm z-[12] pointer-events-none"
                       >
                         {idx + 1}
                       </div>
@@ -1333,12 +1333,12 @@ export function FrameStageCanvas({
                     <div
                       className={`w-1.5 h-12 rounded-full transition-colors ${
                         resizingArtboardId === ab.id
-                          ? 'bg-[#2563eb]'
-                          : 'bg-[#000000]/25 dark:bg-[#ffffff]/30 group-hover:bg-[#2563eb]'
+                          ? 'bg-blue-600'
+                          : 'bg-black/25 dark:bg-white/30 group-hover:bg-blue-600'
                       }`}
                     />
                     {resizingArtboardId === ab.id && (
-                      <span className="absolute left-5 px-1.5 py-0.5 rounded bg-[#000000] text-[#ffffff] font-mono text-[11px] tabular-nums whitespace-nowrap shadow">
+                      <span className="absolute left-5 px-1.5 py-0.5 rounded bg-black text-white font-mono text-[11px] tabular-nums whitespace-nowrap shadow">
                         {ab.width}px
                       </span>
                     )}
@@ -1370,7 +1370,7 @@ export function FrameStageCanvas({
                 className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between cursor-pointer"
               >
                 <span>Duplicate</span>
-                <span className="font-mono text-[11px] text-[var(--velum-ink-muted)]">⌘D</span>
+                <span className="tabular-nums text-[11px] text-[var(--velum-ink-muted)]">⌘D</span>
               </button>
               <button
                 type="button"
@@ -1381,7 +1381,7 @@ export function FrameStageCanvas({
                 className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between cursor-pointer"
               >
                 <span>Create Component</span>
-                <span className="font-mono text-[11px] text-[var(--velum-ink-muted)]">⌥⌘K</span>
+                <span className="tabular-nums text-[11px] text-[var(--velum-ink-muted)]">⌥⌘K</span>
               </button>
               <button
                 type="button"
@@ -1392,7 +1392,7 @@ export function FrameStageCanvas({
                 className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between cursor-pointer"
               >
                 <span>Group Selection</span>
-                <span className="font-mono text-[11px] text-[var(--velum-ink-muted)]">⌘G</span>
+                <span className="tabular-nums text-[11px] text-[var(--velum-ink-muted)]">⌘G</span>
               </button>
               <button
                 type="button"
@@ -1403,7 +1403,7 @@ export function FrameStageCanvas({
                 className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between cursor-pointer"
               >
                 <span>Bring to Front</span>
-                <span className="font-mono text-[11px] text-[var(--velum-ink-muted)]">]</span>
+                <span className="tabular-nums text-[11px] text-[var(--velum-ink-muted)]">]</span>
               </button>
               <div className="my-1 border-t border-[var(--velum-border)]" />
             </>
@@ -1417,7 +1417,7 @@ export function FrameStageCanvas({
             className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between cursor-pointer"
           >
             <span>Wrap in Auto-Layout</span>
-            <span className="font-mono text-[11px] text-[var(--velum-ink-muted)]">⇧A</span>
+            <span className="tabular-nums text-[11px] text-[var(--velum-ink-muted)]">⇧A</span>
           </button>
           {contextMenu.nodeId && (
             <>

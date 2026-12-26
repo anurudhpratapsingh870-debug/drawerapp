@@ -595,7 +595,7 @@ export function FloatingTextToolbar({
                 <button
                   type="submit"
                   data-testid="ftb-link-apply-btn"
-                  className="h-7 px-3 rounded-full bg-[var(--velum-accent)] text-white dark:text-[#0b0b0c] text-[11px] font-semibold cursor-pointer"
+                  className="h-7 px-3 rounded-full bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-[11px] font-semibold cursor-pointer"
                 >
                   Apply
                 </button>

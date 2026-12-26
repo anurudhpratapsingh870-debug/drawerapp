@@ -46,6 +46,16 @@ export function StudioSegmentedControl<T extends string = string>({
       setIndicator((prev) => (prev.visible ? { ...prev, visible: false } : prev));
       return;
     }
+    if (activeBtn.offsetParent === track) {
+      setIndicator({
+        left: activeBtn.offsetLeft,
+        top: activeBtn.offsetTop,
+        width: activeBtn.offsetWidth,
+        height: activeBtn.offsetHeight,
+        visible: activeBtn.offsetWidth > 0 && activeBtn.offsetHeight > 0,
+      });
+      return;
+    }
     const next = computeIndicatorMetrics(
       track.getBoundingClientRect(),
       activeBtn.getBoundingClientRect(),
@@ -126,7 +136,7 @@ export function StudioSegmentedControl<T extends string = string>({
           >
             <span>{opt.label}</span>
             {opt.badge !== undefined && opt.badge !== 0 && opt.badge !== '' && (
-              <span className={`font-mono text-[11px] font-semibold tabular-nums ${badgeColor}`}>
+              <span className={`text-[11px] font-semibold tabular-nums ${badgeColor}`}>
                 {opt.badge}
               </span>
             )}

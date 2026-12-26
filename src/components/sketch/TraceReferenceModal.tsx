@@ -550,7 +550,7 @@ export function TraceReferenceModal({
                   </div>
                 )}
 
-                <div className="relative h-56 rounded-[8px] border border-[var(--velum-border)] bg-white dark:bg-[#111318] flex items-center justify-center overflow-auto p-3">
+                <div className="relative h-56 rounded-[8px] border border-[var(--velum-border)] bg-white dark:bg-zinc-950 flex items-center justify-center overflow-auto p-3">
                   {bitmap ? (
                     previewStrokes.length > 0 ? (
                       <div
@@ -612,7 +612,7 @@ export function TraceReferenceModal({
                 />
               </div>
 
-              <div className="h-56 rounded-[8px] border border-[var(--velum-border)] bg-[#FAF7F2] dark:bg-[#111318] flex items-center justify-center overflow-hidden p-3">
+              <div className="h-56 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-canvas-bg)] dark:bg-zinc-950 flex items-center justify-center overflow-hidden p-3">
                 {bitmap ? (
                   <img
                     src={bitmap.dataUrl}

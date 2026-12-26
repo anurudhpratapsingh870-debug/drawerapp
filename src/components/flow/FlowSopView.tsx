@@ -184,7 +184,7 @@ export function FlowSopView({
               {state.approvalState?.versionLabel || 'v1.0'})
             </div>
             <h1 className="text-[24px] font-bold tracking-tight">{title}</h1>
-            <div className="flex flex-wrap items-center gap-3 font-mono text-[11.5px] text-[var(--velum-ink-secondary)] pt-1 tabular-nums">
+            <div className="flex flex-wrap items-center gap-3 text-[12px] font-medium text-[var(--velum-ink-secondary)] pt-1 tabular-nums">
               <span>Health {lint.healthScore}/100</span>
               <span aria-hidden="true">·</span>
               <span>Cycle Time {simulation.totalDurationMinutes} min</span>
@@ -276,12 +276,12 @@ export function FlowSopView({
                   <table className="w-full min-w-[560px] text-left text-[13px] border-collapse">
                     <thead>
                       <tr className="bg-[var(--velum-surface-muted)] border-b border-[var(--velum-border)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
-                        <th className="px-4 py-2.5">Actor swimlane</th>
-                        <th className="px-4 py-2.5">Responsible role</th>
-                        <th className="px-4 py-2.5">Staff</th>
-                        <th className="px-4 py-2.5">Steps owned</th>
-                        <th className="px-4 py-2.5">Total duration</th>
-                        <th className="px-4 py-2.5">Direct cost</th>
+                        <th className="px-4 py-2.5 whitespace-nowrap">Actor swimlane</th>
+                        <th className="px-4 py-2.5 whitespace-nowrap">Responsible role</th>
+                        <th className="px-4 py-2.5 whitespace-nowrap text-right">Staff</th>
+                        <th className="px-4 py-2.5 whitespace-nowrap text-right">Steps owned</th>
+                        <th className="px-4 py-2.5 whitespace-nowrap text-right">Total duration</th>
+                        <th className="px-4 py-2.5 whitespace-nowrap text-right">Direct cost</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--velum-border)]">
@@ -291,18 +291,18 @@ export function FlowSopView({
                         const cost = owned.reduce((s, n) => s + n.costAmount, 0);
                         return (
                           <tr key={lane.id} className="hover:bg-[var(--velum-surface-muted)]/40 transition-colors">
-                            <td className="px-4 py-2.5 font-semibold flex items-center gap-2">
+                            <td className="px-4 py-2.5 font-semibold whitespace-nowrap flex items-center gap-2">
                               <span
                                 className="w-2.5 h-2.5 rounded-full shrink-0 border border-[var(--velum-border-strong)]"
                                 style={{ backgroundColor: lane.color }}
                               />
                               <span>{lane.name}</span>
                             </td>
-                            <td className="px-4 py-2.5 text-[var(--velum-ink-secondary)]">{lane.role}</td>
-                            <td className="px-4 py-2.5 font-mono tabular-nums">{lane.staffCount ?? 2}</td>
-                            <td className="px-4 py-2.5 font-mono tabular-nums">{owned.length}</td>
-                            <td className="px-4 py-2.5 font-mono tabular-nums">{mins} min</td>
-                            <td className="px-4 py-2.5 font-mono tabular-nums">${cost}</td>
+                            <td className="px-4 py-2.5 text-[var(--velum-ink-secondary)] whitespace-nowrap">{lane.role}</td>
+                            <td className="px-4 py-2.5 text-right whitespace-nowrap tabular-nums">{lane.staffCount ?? 2}</td>
+                            <td className="px-4 py-2.5 text-right whitespace-nowrap tabular-nums">{owned.length}</td>
+                            <td className="px-4 py-2.5 text-right whitespace-nowrap tabular-nums">{mins} min</td>
+                            <td className="px-4 py-2.5 text-right whitespace-nowrap tabular-nums">${cost}</td>
                           </tr>
                         );
                       })}
@@ -453,7 +453,7 @@ export function FlowSopView({
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <h2 className="text-[16px] font-bold">{activeRun.runName}</h2>
-                    <div className="font-mono text-[11px] text-[var(--velum-ink-muted)] tabular-nums">
+                    <div className="text-[11.5px] text-[var(--velum-ink-muted)] tabular-nums">
                       Operator: {activeRun.actor} · Started {activeRun.startedAt} · Elapsed{' '}
                       {activeRun.totalActualMinutes}m · Status: {activeRun.status}
                     </div>
@@ -463,7 +463,7 @@ export function FlowSopView({
                       type="button"
                       data-testid="flow-sop-complete-run-btn"
                       onClick={() => handleCompleteRun(activeRun.id)}
-                      className="calque-btn-secondary !border-[var(--velum-pine)]/50 text-[#166534] dark:text-[#86efac]"
+                      className="calque-btn-secondary !border-[var(--velum-pine)]/50 text-emerald-800 dark:text-emerald-300"
                     >
                       Finish &amp; Archive Run
                     </button>
@@ -479,7 +479,7 @@ export function FlowSopView({
                         key={sl.nodeId}
                         className={`rounded-[8px] border p-3.5 space-y-2 ${
                           sl.completed
-                            ? 'border-[var(--velum-pine)]/35 bg-[#dcfce7]/35 dark:bg-[#14532d]/20'
+                            ? 'border-[var(--velum-pine)]/35 bg-emerald-100/35 dark:bg-emerald-950/25'
                             : activeRun.currentNodeId === sl.nodeId
                             ? 'border-[var(--velum-border-strong)] bg-[var(--velum-surface-muted)]'
                             : 'border-[var(--velum-border)] bg-[var(--velum-surface)]'
@@ -495,7 +495,7 @@ export function FlowSopView({
                             }}
                             label={
                               <span className="inline-flex items-center gap-2">
-                                <span className="font-mono text-[11px] text-[var(--velum-ink-muted)]">
+                                <span className="text-[11.5px] text-[var(--velum-ink-muted)] tabular-nums">
                                   {String(idx + 1).padStart(2, '0')}.
                                 </span>
                                 <span className={`font-semibold text-[13px] ${sl.completed ? 'line-through opacity-75' : ''}`}>
@@ -504,7 +504,7 @@ export function FlowSopView({
                               </span>
                             }
                           />
-                          <div className="flex items-center gap-2 font-mono text-[11px]">
+                          <div className="flex items-center gap-2 text-[11.5px] text-[var(--velum-ink-secondary)] tabular-nums">
                             <span>Actual min:</span>
                             <input
                               type="number"
@@ -521,7 +521,7 @@ export function FlowSopView({
                         </div>
 
                         {node?.auditEvidence && (
-                          <div className="font-mono text-[11px] text-[var(--velum-ink-secondary)]">
+                          <div className="text-[11.5px] text-[var(--velum-ink-secondary)]">
                             Required Evidence: {node.auditEvidence}
                           </div>
                         )}
@@ -586,7 +586,7 @@ export function FlowSopView({
               </div>
             ) : (
               <div className="space-y-3">
-                <div className="font-mono text-[11px] text-[var(--velum-ink-secondary)]">
+                <div className="text-[11.5px] text-[var(--velum-ink-secondary)] tabular-nums">
                   Comparing live working process against <strong>{latestSnapshot.versionLabel}</strong> ({latestSnapshot.createdAt})
                 </div>
                 <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] divide-y divide-[var(--velum-border)]">
@@ -597,7 +597,7 @@ export function FlowSopView({
                     >
                       <div>
                         <span className="font-semibold">{item.label}</span>
-                        <div className="font-mono text-[11px] text-[var(--velum-ink-muted)]">{item.detail}</div>
+                        <div className="text-[11.5px] text-[var(--velum-ink-muted)] tabular-nums">{item.detail}</div>
                       </div>
                       <span
                         className={`text-[11px] capitalize font-semibold ${

@@ -88,6 +88,10 @@ Structure comes from spacing and `1px` hairline borders first — **never stack 
 - **Iconography & Restraint (Locked User Preference)**:
   - **Keep the crisp pixel-snapped solid HD colored icon badges (`src/components/icons/HdUiIcons.tsx`: `HdNavBadge`, `HdStudioBadge`, `HdFolderGlyph`, `HdProjectBadge`, `HdWorkflowIcon`, `HdIntegrationBadge`, `HdStyleBadge`)** across the sidebar nav, studio tabs, folder chips, file table rows, AI workflows, and command palette — **do NOT revert these to monochrome thin Lucide outlines**.
   - **Never** repeat generic `Sparkles` icons or place giant pastel icon boxes next to page titles.
+  - **3-Tier Icon Split (Mandatory)**:
+    1. **Identity & Nav (`src/components/icons/HdUiIcons.tsx`)** — solid pixel-snapped HD studio badges, folder glyphs, AI workflows, and integration marks.
+    2. **Canvas Tools (`src/components/studio/TactileCanvasDock.tsx`)** — tactile SVG drawing/engineering dock glyphs shared across Architect, Huddle, and Sketch.
+    3. **Standard UI Actions (`lucide-react`)** — crisp `16px` / `strokeWidth={1.75}` outline glyphs for generic actions, menus, chevrons, close buttons, and status rows (do not introduce new icons in `VelumIcons.tsx`).
   - Pair the vibrant solid HD icons with calm neutral surfaces (`#f6f7f9` canvas, `#f2f4f7` soft tinted thumbnail wells, single-row toolbars, and crisp `1px` hairlines) so the workspace reads sharply like ClickUp HD × Figma × Claude.
 - **Type Scale**:
   - `11px` / `16px` (`--text-label`, `500–600`, uppercase tracking `+0.06em`): section micro-labels & keycaps

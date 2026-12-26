@@ -25,6 +25,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
+  Select,
 } from '@/src/components/ui';
 
 // ============================================================================
@@ -74,7 +75,7 @@ export function DeckSlashCommandModal({
               }
             }}
             placeholder="Type /chart, /metric, /poll, /wordcloud, /quote…"
-            className="flex-1 h-9 px-3 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] font-mono text-[12.5px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
+            className="flex-1 h-9 px-3 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] tabular-nums text-[12.5px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
           />
           <button
             type="button"
@@ -98,7 +99,7 @@ export function DeckSlashCommandModal({
                 <div className="text-[13px] font-semibold">{item.label}</div>
                 <div className="text-[11.5px] text-[var(--velum-ink-muted)] truncate">{item.description}</div>
               </div>
-              <span className="font-mono text-[11px] px-2 py-0.5 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[var(--velum-ink-secondary)] shrink-0">
+              <span className="tabular-nums text-[11px] px-2 py-0.5 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[var(--velum-ink-secondary)] shrink-0">
                 {item.command}
               </span>
             </button>
@@ -154,7 +155,7 @@ export function DeckBrandKitModal({
         <div className="p-5 overflow-y-auto velum-thin-scroll space-y-6 text-[13px]">
           <section className="space-y-3">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+              <span className="tabular-nums text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 Deck Brand Kit
               </span>
               <CalqueCheckbox
@@ -170,7 +171,7 @@ export function DeckBrandKitModal({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="block space-y-1">
-                <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Logo Wordmark</span>
+                <span className="tabular-nums text-[11px] uppercase text-[var(--velum-ink-muted)]">Logo Wordmark</span>
                 <input
                   type="text"
                   aria-label="Logo Wordmark"
@@ -183,27 +184,28 @@ export function DeckBrandKitModal({
                 />
               </label>
 
-              <label className="block space-y-1">
-                <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Heading Font</span>
-                <select
-                  aria-label="Heading Font"
+              <div className="block space-y-1">
+                <span className="tabular-nums text-[11px] uppercase text-[var(--velum-ink-muted)] block">Heading Font</span>
+                <Select
+                  ariaLabel="Heading Font"
                   value={brandKit.headingFont}
-                  onChange={(e) =>
+                  onChange={(val) =>
                     onUpdateBrandKit({
                       ...brandKit,
-                      headingFont: e.target.value as DeckBrandKit['headingFont'],
+                      headingFont: val as DeckBrandKit['headingFont'],
                     })
                   }
-                  className="w-full h-9 px-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] focus:border-[var(--velum-accent-brand)] focus:outline-none"
-                >
-                  <option value="geometric">Geometric Sans</option>
-                  <option value="editorial">Editorial Serif</option>
-                  <option value="mono">Technical Mono</option>
-                </select>
-              </label>
+                  options={[
+                    { value: 'geometric', label: 'Geometric Sans' },
+                    { value: 'editorial', label: 'Editorial Serif' },
+                    { value: 'mono', label: 'Technical Mono' },
+                  ]}
+                  className="w-full"
+                />
+              </div>
 
               <label className="block space-y-1 sm:col-span-2">
-                <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Locked Slide Footer</span>
+                <span className="tabular-nums text-[11px] uppercase text-[var(--velum-ink-muted)]">Locked Slide Footer</span>
                 <input
                   type="text"
                   aria-label="Locked Slide Footer"
@@ -218,7 +220,7 @@ export function DeckBrandKitModal({
           </section>
 
           <section className="space-y-3 pt-4 border-t border-[var(--velum-border)]">
-            <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+            <div className="tabular-nums text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
               Team Master Slides Library ({masters.length})
             </div>
             <div className="space-y-2">
@@ -229,7 +231,7 @@ export function DeckBrandKitModal({
                   className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/35 p-3 flex items-center justify-between gap-3"
                 >
                   <div className="min-w-0">
-                    <div className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
+                    <div className="tabular-nums text-[11px] uppercase text-[var(--velum-ink-muted)]">
                       {m.category} · {m.slide.layout} · {m.savedAt}
                     </div>
                     <div className="font-semibold truncate">{m.name}</div>
@@ -322,7 +324,7 @@ export function DeckReadabilityModal({
                 }}
                 className="w-full text-left rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-muted)] p-3 space-y-1 cursor-pointer transition-colors"
               >
-                <div className="flex items-center justify-between font-mono text-[11px] uppercase">
+                <div className="flex items-center justify-between tabular-nums text-[11px] uppercase">
                   <span
                     className={
                       issue.severity === 'warning'
@@ -469,7 +471,7 @@ export function DeckNarrationRecorder({
       className="w-full max-w-4xl rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] p-4 flex flex-wrap items-center justify-between gap-3"
     >
       <div className="space-y-0.5 min-w-0">
-        <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+        <div className="tabular-nums text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
           Async Slide Narration · Slide Voiceover / Camera PiP
         </div>
         <div className="text-[12.5px] text-[var(--velum-ink-secondary)] truncate">
@@ -668,7 +670,7 @@ export function DeckAnalyticsAndRoomView({
       <div className="max-w-5xl mx-auto space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+            <div className="tabular-nums text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
               Slide Engagement Telemetry &amp; Branded Review Rooms
             </div>
             <h2 className="text-[20px] font-bold mt-0.5">{scene.title}</h2>
@@ -717,13 +719,13 @@ export function DeckAnalyticsAndRoomView({
               key={label}
               className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-4"
             >
-              <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+              <div className="tabular-nums text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 {label}
               </div>
               {loading ? (
                 <Skeleton className="h-7 w-16 mt-2" />
               ) : (
-                <div className="font-mono text-[26px] font-bold tabular-nums mt-1">
+                <div className="tabular-nums text-[26px] font-bold mt-1">
                   {val}
                 </div>
               )}
@@ -734,7 +736,7 @@ export function DeckAnalyticsAndRoomView({
 
         {/* Per-Slide Retention & Dwell Table */}
         <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] overflow-hidden">
-          <div className="px-4 py-3 border-b border-[var(--velum-border)] font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+          <div className="px-4 py-3 border-b border-[var(--velum-border)] tabular-nums text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
             Per-Slide Views, Avg Dwell &amp; Drop-Off
           </div>
           {loading ? (
@@ -754,7 +756,7 @@ export function DeckAnalyticsAndRoomView({
           ) : (
             <div className="overflow-x-auto velum-thin-scroll">
               <table className="w-full text-left text-[12.5px]">
-                <thead className="border-b border-[var(--velum-border)] font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
+                <thead className="border-b border-[var(--velum-border)] tabular-nums text-[11px] uppercase text-[var(--velum-ink-muted)]">
                   <tr>
                     <th className="px-4 py-2.5">Slide</th>
                     <th className="px-4 py-2.5 text-right">Unique Views</th>
@@ -769,9 +771,9 @@ export function DeckAnalyticsAndRoomView({
                       className="border-t border-[var(--velum-border)]"
                     >
                       <td className="px-4 py-2.5 font-medium">{row.slideTitle}</td>
-                      <td className="px-4 py-2.5 text-right font-mono tabular-nums">{row.views}</td>
-                      <td className="px-4 py-2.5 text-right font-mono tabular-nums">{row.avgDwellSec}s</td>
-                      <td className="px-4 py-2.5 text-right font-mono tabular-nums">{row.dropoffPct}%</td>
+                      <td className="px-4 py-2.5 text-right tabular-nums ">{row.views}</td>
+                      <td className="px-4 py-2.5 text-right tabular-nums ">{row.avgDwellSec}s</td>
+                      <td className="px-4 py-2.5 text-right tabular-nums ">{row.dropoffPct}%</td>
                     </tr>
                   ))}
                 </tbody>
@@ -787,7 +789,7 @@ export function DeckAnalyticsAndRoomView({
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+              <div className="tabular-nums text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 Branded Client Review Room (/room/:roomId)
               </div>
               <h3 className="text-[15px] font-semibold mt-0.5">
@@ -818,7 +820,7 @@ export function DeckAnalyticsAndRoomView({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[12.5px]">
             <label className="block space-y-1">
-              <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Room Headline</span>
+              <span className="tabular-nums text-[11px] uppercase text-[var(--velum-ink-muted)]">Room Headline</span>
               <input
                 type="text"
                 aria-label="Review room headline"
@@ -830,7 +832,7 @@ export function DeckAnalyticsAndRoomView({
               />
             </label>
             <label className="block space-y-1">
-              <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Primary CTA Label</span>
+              <span className="tabular-nums text-[11px] uppercase text-[var(--velum-ink-muted)]">Primary CTA Label</span>
               <input
                 type="text"
                 aria-label="Primary CTA label"
@@ -845,7 +847,7 @@ export function DeckAnalyticsAndRoomView({
 
           {otherBoards.length > 0 && (
             <div className="space-y-1.5">
-              <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
+              <span className="tabular-nums text-[11px] uppercase text-[var(--velum-ink-muted)]">
                 Bundle Connected Workspace Boards ({deckState.reviewRoom.linkedBoardIds.length} selected)
               </span>
               <div className="flex flex-wrap gap-2">

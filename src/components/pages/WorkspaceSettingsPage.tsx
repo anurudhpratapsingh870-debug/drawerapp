@@ -11,7 +11,6 @@ import type { WorkspacePlanTier } from '../../utils/workspaceHubEngine';
 import {
   Badge,
   Button,
-  CalqueGlidingTabs,
   EmptyState,
   ErrorState,
   Field,
@@ -217,10 +216,50 @@ export function WorkspaceSettingsPage({
 
             {activeTab === 'workspace' && (
               <div className="space-y-6">
-                <section className="p-5 rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface)] space-y-3">
-                  <h2 className="text-[14px] font-semibold text-[var(--velum-ink)]">
-                    Workspace Plan Tier
-                  </h2>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 tabular-nums">
+                  <div className="p-3.5 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] flex items-center justify-between">
+                    <div>
+                      <div className="text-[11px] font-medium text-[var(--velum-ink-muted)]">Active Files</div>
+                      <div className="text-[18px] font-semibold text-[var(--velum-ink)]">
+                        {data.scenes.filter((s) => !s.isTrashed).length}
+                      </div>
+                    </div>
+                    <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: 'var(--studio-schema)' }} aria-hidden="true" />
+                  </div>
+                  <div className="p-3.5 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] flex items-center justify-between">
+                    <div>
+                      <div className="text-[11px] font-medium text-[var(--velum-ink-muted)]">Projects</div>
+                      <div className="text-[18px] font-semibold text-[var(--velum-ink)]">
+                        {data.projectSpaces.length}
+                      </div>
+                    </div>
+                    <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: 'var(--studio-plan)' }} aria-hidden="true" />
+                  </div>
+                  <div className="p-3.5 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] flex items-center justify-between">
+                    <div>
+                      <div className="text-[11px] font-medium text-[var(--velum-ink-muted)]">Vault Storage</div>
+                      <div className="text-[18px] font-semibold text-[var(--velum-ink)]">
+                        {data.vaultSizeLabel}
+                      </div>
+                    </div>
+                    <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: 'var(--studio-frame)' }} aria-hidden="true" />
+                  </div>
+                </div>
+
+                <section className="p-5 rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface)] space-y-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-[14px] font-semibold text-[var(--velum-ink)]">
+                        Workspace Plan Tier
+                      </h2>
+                      <p className="text-[12px] text-[var(--velum-ink-muted)]">
+                        Local vault capabilities and multi-seat studio allowances.
+                      </p>
+                    </div>
+                    <Badge variant="accent" className="capitalize">
+                      {data.workspacePlan} plan
+                    </Badge>
+                  </div>
                   <ToggleGroup
                     type="single"
                     aria-label="Workspace plan tier"
@@ -241,6 +280,32 @@ export function WorkspaceSettingsPage({
                       </ToggleGroupItem>
                     ))}
                   </ToggleGroup>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1 text-[12px]">
+                    {(
+                      [
+                        { id: 'free', title: 'Free', desc: 'Unlimited local scenes, all 8 studios, JSON vault export.' },
+                        { id: 'plus', title: 'Plus', desc: 'Shared templates, custom diagram styles, and AI briefs.' },
+                        { id: 'team', title: 'Team', desc: 'Team directory, project portfolios, and MCP routes.' },
+                      ] as const
+                    ).map((card) => {
+                      const active = data.workspacePlan === card.id;
+                      return (
+                        <div
+                          key={card.id}
+                          className={`p-3 rounded-[8px] border transition-colors ${
+                            active
+                              ? 'border-[var(--velum-accent-brand)] bg-[var(--velum-accent-brand-soft)]'
+                              : 'border-[var(--velum-border)] bg-[var(--velum-surface-subtle)]'
+                          }`}
+                        >
+                          <div className="font-semibold text-[var(--velum-ink)]">{card.title}</div>
+                          <p className="text-[11.5px] text-[var(--velum-ink-secondary)] mt-0.5 leading-snug">
+                            {card.desc}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </section>
 
                 <section className="p-5 rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface)] space-y-4">
@@ -305,7 +370,14 @@ export function WorkspaceSettingsPage({
                               {m.email}
                             </TableCell>
                             <TableCell numeric>
-                              <Badge variant="neutral" className="capitalize">
+                              <Badge
+                                variant={
+                                  m.role.toLowerCase() === 'owner' || m.role.toLowerCase() === 'admin'
+                                    ? 'accent'
+                                    : 'neutral'
+                                }
+                                className="capitalize"
+                              >
                                 {m.role}
                               </Badge>
                             </TableCell>

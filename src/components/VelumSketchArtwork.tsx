@@ -365,7 +365,7 @@ export function VelumSketchArtwork({ variant, className = '' }: VelumSketchArtwo
 
   return (
     <div
-      className={`relative w-full h-full overflow-hidden velum-paper-vellum text-[#000000] dark:text-[#ffffff] ${className}`}
+      className={`relative w-full h-full overflow-hidden velum-paper-vellum text-[var(--velum-ink)] ${className}`}
       aria-hidden="true"
     >
       <svg
@@ -398,7 +398,7 @@ export function VelumHeroSketchBackdrop() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none select-none absolute inset-0 overflow-hidden text-[#000000] dark:text-[#ffffff]"
+      className="pointer-events-none select-none absolute inset-0 overflow-hidden text-[var(--velum-ink)]"
     >
       <svg
         viewBox="0 0 1440 620"

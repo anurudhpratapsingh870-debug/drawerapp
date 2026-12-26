@@ -459,7 +459,7 @@ export function WorkspaceConnectorsPanel({ scenes = [] }: WorkspaceConnectorsPan
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-subtle)] p-3.5">
-              <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+              <div className="text-[11px] tabular-nums uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 API Requests
               </div>
               <div className="font-mono-tabular tabular-nums text-lg font-semibold mt-1 text-[var(--velum-ink)]">
@@ -470,7 +470,7 @@ export function WorkspaceConnectorsPanel({ scenes = [] }: WorkspaceConnectorsPan
               </div>
             </div>
             <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-subtle)] p-3.5">
-              <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+              <div className="text-[11px] tabular-nums uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 p50 / p95 Latency
               </div>
               <div className="font-mono-tabular tabular-nums text-lg font-semibold mt-1 text-[var(--velum-ink)]">
@@ -481,7 +481,7 @@ export function WorkspaceConnectorsPanel({ scenes = [] }: WorkspaceConnectorsPan
               </div>
             </div>
             <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-subtle)] p-3.5">
-              <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+              <div className="text-[11px] tabular-nums uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 Realtime WS
               </div>
               <div className="font-mono-tabular tabular-nums text-lg font-semibold mt-1 text-[var(--velum-ink)]">
@@ -492,7 +492,7 @@ export function WorkspaceConnectorsPanel({ scenes = [] }: WorkspaceConnectorsPan
               </div>
             </div>
             <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-subtle)] p-3.5">
-              <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+              <div className="text-[11px] tabular-nums uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 Sync &amp; Blobs
               </div>
               <div className="font-mono-tabular tabular-nums text-lg font-semibold mt-1 text-[var(--velum-ink)]">

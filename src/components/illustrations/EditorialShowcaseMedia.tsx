@@ -56,7 +56,7 @@ export function EditorialShowcaseMedia({
   return (
     <div data-testid={`editorial-showcase-${variant}`} className={className}>
       <ProductWindowFrame
-        src={meta.src}
+        previewKey={mapped.key}
         alt={meta.alt}
         title={captionLeft || meta.title}
         studioIcon={mapped.studioIcon}

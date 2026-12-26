@@ -6,11 +6,12 @@ import type {
 } from './workspacePageTypes';
 import { AppWorkspaceShell } from '../layout/AppWorkspaceShell';
 import { HdStudioBadge } from '../icons/HdUiIcons';
+import { SceneThumbnailSVG } from '../SceneThumbnailSVG';
+import { StudioIdentityBadge } from '../../utils/studioIdentity';
 import { COMMUNITY_LIBRARY_CATALOG } from '../../utils/workspaceHubEngine';
 import {
   Badge,
   Button,
-  CalqueGlidingTabs,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -28,6 +29,14 @@ import {
   emitCalqueToast,
 } from '../ui';
 import { Check, Layers, MoreHorizontal, Plus, Search, Trash2 } from 'lucide-react';
+
+function resolveLibraryAppType(category: string): 'architect' | 'frame' | 'flow' | 'sketch' {
+  const c = category.toLowerCase();
+  if (c.includes('arch') || c.includes('cloud') || c.includes('infra') || c.includes('system')) return 'architect';
+  if (c.includes('wire') || c.includes('ui') || c.includes('frame')) return 'frame';
+  if (c.includes('flow') || c.includes('seq') || c.includes('process')) return 'flow';
+  return 'sketch';
+}
 
 interface WorkspaceLibraryPageProps {
   router: WorkspaceRouterContext;
@@ -162,89 +171,94 @@ export function WorkspaceLibraryPage({
                   }}
                 />
               ) : (
-                <div className="divide-y divide-[var(--velum-border)] border-t border-b border-[var(--velum-border)]">
-                  {filteredInstalled.map((lib) => (
-                    <article
-                      key={lib.id}
-                      className="py-3.5 px-1 flex items-center justify-between gap-4 hover:bg-[var(--velum-surface-subtle)]/70 transition-colors"
-                    >
-                      <div className="flex items-center gap-3 min-w-0 flex-1">
-                        <HdStudioBadge
-                          appType={
-                            lib.category.toLowerCase().includes('arch')
-                              ? 'architect'
-                              : lib.category.toLowerCase().includes('wire')
-                                ? 'frame'
-                                : lib.category.toLowerCase().includes('flow')
-                                  ? 'flow'
-                                  : 'sketch'
-                          }
-                          size={20}
-                        />
-                        <div className="min-w-0 flex-1">
-                          <h2 className="text-[13.5px] font-medium text-[var(--velum-ink)] truncate">
-                            {lib.name}
-                          </h2>
-                          <div className="text-[12px] text-[var(--velum-ink-muted)] tabular-nums truncate">
-                            {lib.category} · {lib.elements.length} {lib.elements.length === 1 ? 'item' : 'items'}
-                          </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {filteredInstalled.map((lib) => {
+                    const appType = resolveLibraryAppType(lib.category);
+                    const previewEls = lib.elements.filter((e) => !e.isDeleted);
+                    return (
+                      <article
+                        key={lib.id}
+                        className="rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-4 flex flex-col gap-3 hover:border-[var(--velum-border-strong)] hover:shadow-[var(--velum-shadow-sm)] transition-[border-color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]"
+                      >
+                        <div className="aspect-[16/7] w-full rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-canvas-bg)] overflow-hidden p-1.5">
+                          <SceneThumbnailSVG
+                            elements={previewEls}
+                            backgroundColor="var(--velum-canvas-bg)"
+                            theme={data.theme}
+                            staticPreview
+                          />
                         </div>
-                      </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <Button
-                          variant="ghost"
-                          size="xs"
-                          onClick={() => {
-                            actions.onInsertLibraryToScene(lib, 'active');
-                            emitCalqueToast({
-                              title: `Inserted "${lib.name}" into active board`,
-                              tone: 'success',
-                            });
-                          }}
-                        >
-                          Insert
-                        </Button>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                            <HdStudioBadge appType={appType} size={20} className="mt-0.5" />
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <h2 className="text-[14px] font-semibold text-[var(--velum-ink)] truncate">
+                                {lib.name}
+                              </h2>
+                              <div className="flex items-center gap-2 text-[12px] text-[var(--velum-ink-muted)] tabular-nums">
+                                <StudioIdentityBadge appType={appType} size="xs" />
+                                <span className="truncate">{lib.category}</span>
+                                <span>· {lib.elements.length} {lib.elements.length === 1 ? 'item' : 'items'}</span>
+                              </div>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
                             <Button
-                              variant="ghost"
-                              size="icon"
-                              aria-label={`More actions for ${lib.name}`}
-                            >
-                              <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem
-                              onSelect={() => {
-                                actions.onInsertLibraryToScene(lib, 'new');
+                              variant="secondary"
+                              size="xs"
+                              onClick={() => {
+                                actions.onInsertLibraryToScene(lib, 'active');
                                 emitCalqueToast({
-                                  title: `Created board with "${lib.name}"`,
+                                  title: `Inserted "${lib.name}" into active board`,
                                   tone: 'success',
                                 });
                               }}
                             >
-                              Open in new board
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              variant="destructive"
-                              onSelect={() => {
-                                actions.onRemoveCommunityPack(lib.id);
-                                emitCalqueToast({
-                                  title: `Removed "${lib.name}" pack`,
-                                  tone: 'info',
-                                });
-                              }}
-                            >
-                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                              <span>Remove pack</span>
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
-                    </article>
-                  ))}
+                              Insert
+                            </Button>
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  aria-label={`More actions for ${lib.name}`}
+                                >
+                                  <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuItem
+                                  onSelect={() => {
+                                    actions.onInsertLibraryToScene(lib, 'new');
+                                    emitCalqueToast({
+                                      title: `Created board with "${lib.name}"`,
+                                      tone: 'success',
+                                    });
+                                  }}
+                                >
+                                  Open in new board
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem
+                                  variant="destructive"
+                                  onSelect={() => {
+                                    actions.onRemoveCommunityPack(lib.id);
+                                    emitCalqueToast({
+                                      title: `Removed "${lib.name}" pack`,
+                                      tone: 'info',
+                                    });
+                                  }}
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <span>Remove pack</span>
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
                 </div>
               )
             ) : filteredCatalog.length === 0 ? (
@@ -259,24 +273,39 @@ export function WorkspaceLibraryPage({
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {filteredCatalog.map((pack) => {
                   const isInstalled = installedIds.has(pack.id);
+                  const appType = resolveLibraryAppType(pack.category);
+                  const previewEls = pack.elements.filter((e) => !e.isDeleted);
                   return (
                     <article
                       key={pack.id}
-                      className="rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-4 flex flex-col justify-between gap-3 hover:border-[var(--velum-border-strong)] transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]"
+                      className="rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-4 flex flex-col justify-between gap-3 hover:border-[var(--velum-border-strong)] hover:shadow-[var(--velum-shadow-sm)] transition-[border-color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]"
                     >
-                      <div className="space-y-1.5 min-w-0">
-                        <div className="flex items-center justify-between gap-2 text-[11px] font-mono-tabular text-[var(--velum-ink-muted)]">
-                          <Badge variant="neutral">{pack.category}</Badge>
-                          <span className="tabular-nums">
-                            {pack.elements.length} {pack.elements.length === 1 ? 'item' : 'items'}
-                          </span>
+                      <div className="space-y-3 min-w-0">
+                        <div className="aspect-[16/8] w-full rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-canvas-bg)] overflow-hidden p-1.5">
+                          <SceneThumbnailSVG
+                            elements={previewEls}
+                            backgroundColor="var(--velum-canvas-bg)"
+                            theme={data.theme}
+                            staticPreview
+                          />
                         </div>
-                        <h2 className="text-[14px] font-semibold text-[var(--velum-ink)] truncate">
-                          {pack.name}
-                        </h2>
-                        <p className="text-[12.5px] text-[var(--velum-ink-secondary)] leading-relaxed line-clamp-2">
-                          {pack.description}
-                        </p>
+                        <div className="space-y-1.5 min-w-0">
+                          <div className="flex items-center justify-between gap-2 text-[11px] font-mono-tabular text-[var(--velum-ink-muted)]">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <StudioIdentityBadge appType={appType} size="xs" />
+                              <Badge variant="neutral">{pack.category}</Badge>
+                            </div>
+                            <span className="tabular-nums shrink-0">
+                              {pack.elements.length} {pack.elements.length === 1 ? 'item' : 'items'}
+                            </span>
+                          </div>
+                          <h2 className="text-[14px] font-semibold text-[var(--velum-ink)] truncate">
+                            {pack.name}
+                          </h2>
+                          <p className="text-[12.5px] text-[var(--velum-ink-secondary)] leading-relaxed line-clamp-2">
+                            {pack.description}
+                          </p>
+                        </div>
                       </div>
                       <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-[var(--velum-border)]">
                         <span className="text-[11.5px] text-[var(--velum-ink-muted)] truncate min-w-0">

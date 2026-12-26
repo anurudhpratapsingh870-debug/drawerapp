@@ -66,7 +66,7 @@ export function SketchProductLanding({
   const [sampleFill, setSampleFill] = useState<'hachure' | 'cross-hatch' | 'solid'>('hachure');
 
   return (
-    <main className="bg-[#ffffff] dark:bg-[#0a0a0b] text-[#000000] dark:text-[#ffffff]">
+    <main className="bg-[var(--velum-bg)] text-[var(--velum-ink)]">
       {/* ---------------------------------------------------------------------
        * 1. HERO (Monochrome Editorial White Canvas + Live Interactive Canvas)
        * --------------------------------------------------------------------- */}
@@ -79,14 +79,14 @@ export function SketchProductLanding({
                 Calque Trace · Hand-Drawn Visual Whiteboard
               </p>
             </div>
-            <h1 className="figma-display-xl text-[#000000] dark:text-[#ffffff]">
+            <h1 className="figma-display-xl text-[var(--velum-ink)]">
               Online{' '}
               <span className="velum-mark-underline font-editorial-italic text-[var(--velum-accent-brand)] px-1">
                 Whiteboarding
               </span>{' '}
               made effortless.
             </h1>
-            <p className="text-[18px] sm:text-[20px] font-normal leading-[1.4] tracking-[-0.14px] text-[#000000] dark:text-[#ffffff] max-w-2xl">
+            <p className="text-[18px] sm:text-[20px] font-normal leading-[1.4] tracking-[-0.14px] text-[var(--velum-ink)] max-w-2xl">
               Draft wireframes, rough flows, and annotated reviews with authentic hand-drawn strokes, hachure fills, and threaded comments—synced across your Calque workspace.
             </p>
 
@@ -118,18 +118,18 @@ export function SketchProductLanding({
 
             <div
               data-testid="sketch-real-app-strip"
-              className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-3 border-t border-[#e6e6e6] dark:border-[#2a2a2e] text-[12px] font-mono uppercase tracking-[0.06em] text-[#525d6d] dark:text-[#a1a1aa]"
+              className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-3 border-t border-[var(--velum-border)] text-[12px] tabular-nums uppercase tracking-[0.06em] text-[var(--velum-ink-secondary)]"
             >
               <span>Works cleanly with</span>
-              <span className="inline-flex items-center gap-1.5 text-[#000000] dark:text-[#ffffff] font-medium">
+              <span className="inline-flex items-center gap-1.5 text-[var(--velum-ink)] font-medium">
                 <RealAppIcon app="excalidraw" size={14} />
                 .excalidraw
               </span>
-              <span className="inline-flex items-center gap-1.5 text-[#000000] dark:text-[#ffffff] font-medium">
+              <span className="inline-flex items-center gap-1.5 text-[var(--velum-ink)] font-medium">
                 <RealAppIcon app="notion" size={14} />
                 Notion
               </span>
-              <span className="inline-flex items-center gap-1.5 text-[#000000] dark:text-[#ffffff] font-medium">
+              <span className="inline-flex items-center gap-1.5 text-[var(--velum-ink)] font-medium">
                 <RealAppIcon app="github" size={14} />
                 GitHub PRs
               </span>
@@ -155,18 +155,18 @@ export function SketchProductLanding({
         {/* Lilac Color Block: Rough-Ink & Fill Engine */}
         <div className="figma-color-block figma-color-block-bleed figma-block-lilac grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           <div className="lg:col-span-5 space-y-4">
-            <p className="font-mono text-[12px] uppercase tracking-[0.60px] text-[#000000] opacity-75">
+            <p className="tabular-nums text-[12px] uppercase tracking-[0.60px] text-zinc-950 opacity-75">
               01 — Rough-Ink &amp; Fill Engine
             </p>
-            <h2 className="font-sans font-semibold text-[clamp(1.75rem,3vw,2.5rem)] leading-[1.12] tracking-[-0.025em] text-[#000000]">
+            <h2 className="font-sans font-semibold text-[clamp(1.75rem,3vw,2.5rem)] leading-[1.12] tracking-[-0.025em] text-zinc-950">
               Switch from architectural lines to expressive hand-drawn sketches in one click.
             </h2>
-            <p className="text-[17px] font-normal leading-[1.45] tracking-[-0.14px] text-[#000000]">
+            <p className="text-[17px] font-normal leading-[1.45] tracking-[-0.14px] text-zinc-950">
               Dial in stroke weight, sloppiness, corner roundness, and hachure patterns from the slim floating style inspector without leaving your canvas.
             </p>
           </div>
 
-          <div className="lg:col-span-7 rounded-[12px] bg-[#ffffff] text-[#000000] p-6 space-y-5">
+          <div className="lg:col-span-7 rounded-[12px] bg-white text-zinc-950 p-6 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <CalqueGlidingTabs
                 ariaLabel="Roughness preset"
@@ -289,8 +289,8 @@ export function SketchProductLanding({
           </div>
 
           <div className="lg:col-span-6 space-y-5">
-            <div className="rounded-[12px] bg-[#ffffff] text-[#000000] p-6 sm:p-7 space-y-3.5">
-              <div className="flex items-center gap-2 font-mono text-[12px] uppercase tracking-[0.60px] opacity-75">
+            <div className="rounded-[12px] bg-white text-zinc-950 p-6 sm:p-7 space-y-3.5">
+              <div className="flex items-center gap-2 tabular-nums text-[12px] uppercase tracking-[0.60px] opacity-75">
                 <IconComment size={15} />
                 <span>02 — Threaded Canvas Comments</span>
               </div>
@@ -302,8 +302,8 @@ export function SketchProductLanding({
               </p>
             </div>
 
-            <div className="rounded-[12px] bg-[#ffffff] text-[#000000] p-6 sm:p-7 space-y-3.5">
-              <div className="flex items-center gap-2 font-mono text-[12px] uppercase tracking-[0.60px] opacity-75">
+            <div className="rounded-[12px] bg-white text-zinc-950 p-6 sm:p-7 space-y-3.5">
+              <div className="flex items-center gap-2 tabular-nums text-[12px] uppercase tracking-[0.60px] opacity-75">
                 <IconLayers size={15} />
                 <span>03 — Local Vault + Cloud Sync</span>
               </div>
@@ -330,13 +330,13 @@ export function SketchProductLanding({
        * --------------------------------------------------------------------- */}
       <section
         id="sketch-templates"
-        className="border-t border-[#e6e6e6] dark:border-[#2a2a2e] py-20 lg:py-24 scroll-mt-20"
+        className="border-t border-[var(--velum-border)] py-20 lg:py-24 scroll-mt-20"
       >
         <div className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-12 space-y-10">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="space-y-3 max-w-xl">
               <p className="figma-eyebrow">Start fast</p>
-              <h2 className="figma-display-lg text-[#000000] dark:text-[#ffffff]">
+              <h2 className="figma-display-lg text-[var(--velum-ink)]">
                 Launch straight into a Trace template.
               </h2>
             </div>
@@ -357,7 +357,7 @@ export function SketchProductLanding({
             {SKETCH_TEMPLATES.map((tpl) => (
               <CalqueGlareCard
                 key={tpl.id}
-                className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#141416] hover:border-[#000000] dark:hover:border-[#ffffff] transition-colors"
+                className="rounded-[12px] border border-[var(--velum-border)] bg-zinc-100/80 dark:bg-zinc-900 hover:border-[var(--velum-ink)] transition-colors"
               >
                 <button
                   type="button"
@@ -370,13 +370,13 @@ export function SketchProductLanding({
                 >
                   <div className="space-y-3">
                     <div
-                      className="h-24 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 flex items-end justify-between"
+                      className="h-24 rounded-[6px] border border-[var(--velum-border)] p-3 flex items-end justify-between"
                       style={{ backgroundColor: tpl.swatch }}
                     >
-                      <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#000000] opacity-75">
+                      <span className="tabular-nums text-[11px] uppercase tracking-[0.06em] text-zinc-950 opacity-75">
                         {tpl.meta}
                       </span>
-                      <IconPen size={14} className="text-[#000000]" />
+                      <IconPen size={14} className="text-zinc-950" />
                     </div>
                     <div className="font-sans text-[18px] font-semibold tracking-[-0.015em]">
                       {tpl.title}

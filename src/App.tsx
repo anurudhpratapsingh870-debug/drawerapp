@@ -207,6 +207,9 @@ import {
   loadUnifiedGraphState,
   subscribeUnifiedGraphState,
 } from './utils/unifiedGraphEngine';
+import { createDefaultPlanState, syncPlanToPreviewElements } from './utils/planEngine';
+import { createDefaultFrameState, syncFrameToPreviewElements } from './utils/frameEngine';
+import { createDefaultFlowState, syncFlowToPreviewElements } from './utils/flowEngine';
 
 const WorkspaceDashboard = lazyWithRetry(() =>
   import('./components/WorkspaceDashboard').then((m) => ({ default: m.WorkspaceDashboard }))
@@ -2456,20 +2459,17 @@ function AppShell() {
         let starterElements: ExcalidrawElement[] = [];
 
         if (app === 'plan') {
-          const m = await import('./utils/planEngine');
-          const initial = m.createDefaultPlanState(options?.templateId);
+          const initial = createDefaultPlanState(options?.templateId);
           studioData = { plan: initial };
-          starterElements = m.syncPlanToPreviewElements(sceneTitle, initial);
+          starterElements = syncPlanToPreviewElements(sceneTitle, initial);
         } else if (app === 'frame') {
-          const m = await import('./utils/frameEngine');
-          const initial = m.createDefaultFrameState(options?.templateId);
+          const initial = createDefaultFrameState(options?.templateId);
           studioData = { frame: initial };
-          starterElements = m.syncFrameToPreviewElements(sceneTitle, initial);
+          starterElements = syncFrameToPreviewElements(sceneTitle, initial);
         } else if (app === 'flow') {
-          const m = await import('./utils/flowEngine');
-          const initial = m.createDefaultFlowState(options?.templateId);
+          const initial = createDefaultFlowState(options?.templateId);
           studioData = { flow: initial };
-          starterElements = m.syncFlowToPreviewElements(sceneTitle, initial);
+          starterElements = syncFlowToPreviewElements(sceneTitle, initial);
         } else if (app === 'atlas') {
           const m = await import('./utils/atlasEngine');
           const initial = m.createDefaultAtlasState(options?.templateId);
@@ -4622,6 +4622,7 @@ function AppShell() {
         <Suspense fallback={<StudioCanvasSkeleton label={SUB_APP_DEFINITIONS[activeSubApp].name} />}>
         <WhiteboardEditor
           key={activeScene.id}
+          workspaceId={workspaceId}
           scene={activeScene}
           allScenes={scenes}
           onSwitchScene={(id, focusElId) => {

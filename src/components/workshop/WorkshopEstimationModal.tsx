@@ -7,6 +7,7 @@ import {
   computeRiceScore,
 } from '../../utils/workshopPhase2Engine';
 import { IconCheck, IconClose, IconPlus, IconTrash } from '../icons/VelumIcons';
+import { Select } from '@/src/components/ui';
 
 type PokerDeckId = 'fibonacci' | 'tshirt' | 'powers2';
 
@@ -173,7 +174,7 @@ export function WorkshopEstimationModal({
             <h2 className="text-[14px] font-semibold text-[var(--velum-ink)]">
               Estimation &amp; Prioritization
             </h2>
-            <div className="inline-flex p-0.5 rounded-full bg-[var(--velum-surface-muted)] border border-[var(--velum-border)]">
+            <div className="inline-flex p-0.5 rounded-full bg-[var(--velum-surface-muted)]">
               <button
                 type="button"
                 data-testid="estimation-tab-poker"
@@ -214,7 +215,7 @@ export function WorkshopEstimationModal({
         <div className="p-4 overflow-y-auto velum-thin-scroll space-y-4">
           {activeTab === 'poker' ? (
             <>
-              <div className="px-3.5 py-2.5 rounded-[12px] bg-[var(--velum-surface-muted)]/60 border border-[var(--velum-border)] flex items-center justify-between gap-2">
+              <div className="px-3.5 py-2.5 rounded-[12px] bg-[var(--velum-surface-muted)]/60 flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                     Estimating Target
@@ -249,7 +250,7 @@ export function WorkshopEstimationModal({
                   <div className="text-[11px] font-semibold text-[var(--velum-ink-secondary)]">
                     Your Estimate ({peers[0]})
                   </div>
-                  <div className="inline-flex p-0.5 rounded-full bg-[var(--velum-surface-muted)] border border-[var(--velum-border)]">
+                  <div className="inline-flex p-0.5 rounded-full bg-[var(--velum-surface-muted)]">
                     {(['fibonacci', 'tshirt', 'powers2'] as PokerDeckId[]).map((id) => (
                       <button
                         key={id}
@@ -333,19 +334,21 @@ export function WorkshopEstimationModal({
                         </div>
                         <div className="flex items-center gap-1.5">
                           {idx > 0 && (
-                            <select
-                              aria-label={`Set estimate for ${peer}`}
+                            <Select
+                              ariaLabel={`Set estimate for ${peer}`}
                               value={pVote}
-                              onChange={(e) => setVotes((prev) => ({ ...prev, [peer]: e.target.value }))}
-                              className="h-6.5 px-2 rounded-full border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11px] font-mono-tabular text-[var(--velum-ink)]"
-                            >
-                              <option value="">Pending</option>
-                              {activeDeck.cards.map((v) => (
-                                <option key={v} value={v}>
-                                  {deckId === 'tshirt' ? v : `${v} pts`}
-                                </option>
-                              ))}
-                            </select>
+                              onChange={(val) => setVotes((prev) => ({ ...prev, [peer]: val }))}
+                              compact
+                              align="right"
+                              className="w-[100px]"
+                              options={[
+                                { value: '', label: 'Pending' },
+                                ...activeDeck.cards.map((v) => ({
+                                  value: v,
+                                  label: deckId === 'tshirt' ? v : `${v} pts`,
+                                })),
+                              ]}
+                            />
                           )}
                           <span className="w-12 text-right font-mono-tabular font-bold text-[var(--velum-ink)]">
                             {pVote ? (revealed ? (deckId === 'tshirt' ? pVote : `${pVote} pt`) : '••') : '—'}
@@ -370,7 +373,7 @@ export function WorkshopEstimationModal({
 
               {/* Consensus Bar */}
               <div className="grid grid-cols-3 gap-2">
-                <div className="p-2.5 rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40">
+                <div className="p-2.5 rounded-[12px] bg-[var(--velum-surface-muted)]/40">
                   <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                     Average
                   </div>
@@ -378,7 +381,7 @@ export function WorkshopEstimationModal({
                     {revealed && pokerSummary.average !== null ? `${pokerSummary.average} pts` : '—'}
                   </div>
                 </div>
-                <div className="p-2.5 rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40">
+                <div className="p-2.5 rounded-[12px] bg-[var(--velum-surface-muted)]/40">
                   <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                     Nearest Card
                   </div>
@@ -392,7 +395,7 @@ export function WorkshopEstimationModal({
                       : '—'}
                   </div>
                 </div>
-                <div className="p-2.5 rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40">
+                <div className="p-2.5 rounded-[12px] bg-[var(--velum-surface-muted)]/40">
                   <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                     Alignment
                   </div>
@@ -501,21 +504,24 @@ export function WorkshopEstimationModal({
                                 />
                               </td>
                               <td className="px-1.5 py-1.5">
-                                <select
-                                  value={row.impact}
-                                  onChange={(e) =>
+                                <Select
+                                  ariaLabel={`Impact for ${row.initiative || `row ${idx + 1}`}`}
+                                  value={String(row.impact)}
+                                  onChange={(val) =>
                                     setRiceRows((prev) =>
-                                      prev.map((r, i) => (i === idx ? { ...r, impact: Number(e.target.value) } : r))
+                                      prev.map((r, i) => (i === idx ? { ...r, impact: Number(val) } : r))
                                     )
                                   }
-                                  className="w-full h-7 px-1.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] font-mono-tabular text-[11.5px] text-[var(--velum-ink)]"
-                                >
-                                  <option value={0.25}>0.25×</option>
-                                  <option value={0.5}>0.5×</option>
-                                  <option value={1}>1×</option>
-                                  <option value={2}>2×</option>
-                                  <option value={3}>3×</option>
-                                </select>
+                                  compact
+                                  className="w-full min-w-[74px]"
+                                  options={[
+                                    { value: '0.25', label: '0.25×' },
+                                    { value: '0.5', label: '0.5×' },
+                                    { value: '1', label: '1×' },
+                                    { value: '2', label: '2×' },
+                                    { value: '3', label: '3×' },
+                                  ]}
+                                />
                               </td>
                               <td className="px-1.5 py-1.5">
                                 <input

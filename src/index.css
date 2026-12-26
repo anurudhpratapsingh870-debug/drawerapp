@@ -644,10 +644,15 @@
     background-color: var(--velum-bg);
     color: var(--velum-ink);
     font-feature-settings: "kern" 1;
-    text-rendering: optimizeLegibility;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
     letter-spacing: normal;
+  }
+
+  @media (-webkit-min-device-pixel-ratio: 2), (min-resolution: 192dpi) {
+    body {
+      text-rendering: optimizeLegibility;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
   }
 
   h1, h2, h3, .font-display {
@@ -692,12 +697,18 @@
 [data-testid="app-workspace-shell"] {
   --font-display: var(--sans);
   font-family: var(--sans);
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
 }
 
-[data-testid="app-workspace-shell"] svg {
+@media (-webkit-min-device-pixel-ratio: 2), (min-resolution: 192dpi) {
+  [data-testid="app-workspace-shell"] {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+}
+
+[data-testid="app-workspace-shell"] svg,
+.schema-eraser-studio svg {
   shape-rendering: geometricPrecision;
 }
 
@@ -1141,7 +1152,7 @@
 
   /* Unified Calque Chrome Primitives Across Studios (Figma UI3 Capsules & Gentle Surfaces) */
   .calque-header {
-    height: 48px;
+    height: 44px;
     flex-shrink: 0;
     display: flex;
     align-items: center;
@@ -2263,6 +2274,12 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+}
+
+.dark .figma-promo-banner {
+  background: linear-gradient(135deg, rgba(79, 70, 229, 0.16) 0%, rgba(30, 41, 59, 0.72) 55%, rgba(131, 24, 67, 0.16) 100%);
+  color: var(--velum-ink);
+  border-color: rgba(129, 140, 248, 0.24);
 }
 
 /* Primary / Secondary Action Buttons (8px radius, crisp hairline fit) */
@@ -3640,6 +3657,137 @@
   border-radius: 7px;
   box-shadow: none;
   gap: 6px;
+}
+
+/* ── Precision design system scoped to Calque Deck (matching Flow/Plan/Frame/Atlas) ── */
+.deck-studio-precision {
+  --velum-accent-brand: #3957a6;
+  --velum-accent-brand-hover: #2f498f;
+  --velum-accent-brand-soft: rgba(57, 87, 166, 0.1);
+  --velum-accent-soft: rgba(57, 87, 166, 0.1);
+  --velum-accent-ink: #3957a6;
+  --velum-selection-halo: #3957a6;
+  --velum-on-accent-brand: #ffffff;
+}
+.dark .deck-studio-precision {
+  --velum-accent-brand: #4b6fd1;
+  --velum-accent-brand-hover: #5b7ee0;
+  --velum-accent-brand-soft: rgba(91, 126, 224, 0.18);
+  --velum-accent-soft: rgba(91, 126, 224, 0.18);
+  --velum-accent-ink: #9cb4f5;
+  --velum-selection-halo: #4b6fd1;
+  --velum-on-accent-brand: #ffffff;
+}
+.deck-studio-precision .calque-btn-primary,
+.deck-studio-precision .calque-btn-secondary,
+.deck-studio-precision .calque-icon-btn {
+  border-radius: 7px;
+  box-shadow: none;
+}
+.deck-studio-precision .calque-btn-primary:hover {
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.14);
+}
+.deck-studio-precision .calque-btn-secondary:hover {
+  box-shadow: none;
+}
+.deck-studio-precision .calque-segment-track,
+.deck-studio-precision .oc-sliding-tabs {
+  border-radius: 7px;
+  padding: 2px;
+}
+.deck-studio-precision .calque-segment-btn,
+.deck-studio-precision .oc-sliding-tabs [data-slot="tabs-indicator"],
+.deck-studio-precision .oc-sliding-tabs button {
+  border-radius: 5px !important;
+}
+
+/* ── Unified 28px/7px geometry inside all 5 StudioTopBar headers ── */
+.studio-topbar .calque-btn-primary,
+.studio-topbar .calque-btn-secondary {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: none;
+}
+.studio-topbar .calque-btn-secondary {
+  background-color: transparent;
+  border-color: transparent;
+  color: var(--velum-ink-secondary);
+}
+.studio-topbar .calque-btn-secondary:hover {
+  background-color: var(--velum-surface-muted);
+  border-color: var(--velum-border);
+  color: var(--velum-ink);
+  box-shadow: none;
+}
+.studio-topbar .calque-btn-secondary[data-bordered="true"],
+.studio-topbar .calque-btn-secondary[aria-pressed="true"] {
+  background-color: var(--velum-surface-muted);
+  border-color: var(--velum-border);
+  color: var(--velum-ink);
+}
+.studio-topbar .calque-btn-secondary[aria-pressed="true"] {
+  background-color: var(--velum-accent-soft);
+  border-color: color-mix(in srgb, var(--velum-accent-brand) 30%, transparent);
+  color: var(--velum-accent-ink);
+}
+.studio-topbar .calque-icon-btn {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  border-radius: 7px;
+  background-color: transparent;
+  border-color: transparent;
+  color: var(--velum-ink-secondary);
+  box-shadow: none;
+}
+@media (max-width: 639px) {
+  .studio-topbar .calque-btn-primary,
+  .studio-topbar .calque-btn-secondary {
+    height: 30px;
+    min-height: 30px;
+    padding: 0 8px;
+  }
+  .studio-topbar .calque-icon-btn {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    min-height: 30px;
+  }
+}
+.studio-topbar .calque-icon-btn:hover {
+  background-color: var(--velum-surface-muted);
+  border-color: var(--velum-border);
+  color: var(--velum-ink);
+}
+.studio-topbar .calque-btn-primary:focus-visible,
+.studio-topbar .calque-btn-secondary:focus-visible,
+.studio-topbar .calque-icon-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--velum-accent-ring);
+}
+.studio-topbar .oc-sliding-tabs {
+  height: 30px;
+  border-radius: 7px;
+  padding: 2px;
+  background-color: var(--velum-surface-muted);
+  border-color: var(--velum-border);
+}
+.studio-topbar .oc-sliding-tabs [data-slot="tabs-indicator"],
+.studio-topbar .oc-sliding-tabs button {
+  border-radius: 5px !important;
+  height: 24px;
+}
+.studio-header-divider {
+  width: 1px;
+  height: 16px;
+  background-color: var(--velum-border-strong);
+  opacity: 0.7;
+  flex-shrink: 0;
 }
 .atlas-studio-precision .calque-btn-primary:hover {
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.14);

@@ -82,6 +82,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  Select,
 } from '@/src/components/ui';
 import { StudioBrandGraphButton } from '../studio/StudioBrandGraphButton';
 import { authorizedFetch } from '../../services/clientAuth';
@@ -1097,11 +1098,12 @@ export function PlanStudioApp({
               onClick={onBackToWorkspace}
               data-testid="plan-back-workspace"
               aria-label="Back to Workspace"
-              className="calque-btn-secondary !h-[28px] !px-2"
+              title="Back to Workspace"
+              className="calque-icon-btn shrink-0"
             >
               <IconArrowLeft size={14} />
-              <span className="hidden xl:inline">Workspace</span>
             </button>
+            <span className="studio-header-divider" aria-hidden="true" />
 
             <DropdownMenu open={boardMenuOpen} onOpenChange={setBoardMenuOpen}>
               <DropdownMenuTrigger asChild>
@@ -1197,29 +1199,37 @@ export function PlanStudioApp({
               </DropdownMenuContent>
             </DropdownMenu>
 
-            <input
-              type="text"
-              aria-label="Plan board title"
-              value={titleDraft}
-              onFocus={() => {
-                isEditingTitleRef.current = true;
-              }}
-              onChange={(e) => setTitleDraft(e.target.value)}
-              onBlur={() => {
-                isEditingTitleRef.current = false;
-                handleCommitTitle();
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  (e.currentTarget as HTMLInputElement).blur();
-                } else if (e.key === 'Escape') {
-                  setTitleDraft(scene.title);
+            <div className="hidden sm:inline-grid items-center min-w-0 max-w-[240px]">
+              <span
+                aria-hidden="true"
+                className="invisible whitespace-pre px-1.5 text-[13px] font-semibold col-start-1 row-start-1 truncate pointer-events-none"
+              >
+                {titleDraft || 'Untitled'}
+              </span>
+              <input
+                type="text"
+                aria-label="Plan board title"
+                value={titleDraft}
+                onFocus={() => {
+                  isEditingTitleRef.current = true;
+                }}
+                onChange={(e) => setTitleDraft(e.target.value)}
+                onBlur={() => {
                   isEditingTitleRef.current = false;
-                  (e.currentTarget as HTMLInputElement).blur();
-                }
-              }}
-              className="hidden sm:block sm:w-40 xl:w-48 2xl:w-60 min-w-0 bg-transparent px-2 h-[28px] rounded-[6px] text-[13px] font-semibold truncate border border-transparent hover:border-[var(--velum-border)] focus:border-[var(--velum-accent-brand)] focus:bg-[var(--velum-surface-muted)] focus:outline-none"
-            />
+                  handleCommitTitle();
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    (e.currentTarget as HTMLInputElement).blur();
+                  } else if (e.key === 'Escape') {
+                    setTitleDraft(scene.title);
+                    isEditingTitleRef.current = false;
+                    (e.currentTarget as HTMLInputElement).blur();
+                  }
+                }}
+                className="col-start-1 row-start-1 w-full min-w-0 bg-transparent px-1.5 h-[28px] rounded-[6px] text-[13px] font-semibold text-[var(--velum-ink)] truncate border border-transparent hover:bg-[var(--velum-surface-muted)]/70 focus:border-[var(--velum-accent-brand)] focus:bg-[var(--velum-surface-muted)] focus:outline-none transition-colors"
+              />
+            </div>
 
             <StudioSyncIndicator
               localSaveStatus={localSaveStatus}
@@ -1243,6 +1253,8 @@ export function PlanStudioApp({
         }
         right={
           <>
+            <LinkedSuiteSwitcher scene={scene} allScenes={allScenes} onSwitchScene={onSwitchScene} />
+            <span className="studio-header-divider hidden 2xl:inline-block" aria-hidden="true" />
             <div className="hidden sm:inline-flex">
               <StudioBrandGraphButton
                 allScenes={allScenes}
@@ -1251,15 +1263,16 @@ export function PlanStudioApp({
                 compact
               />
             </div>
-            <LinkedSuiteSwitcher scene={scene} allScenes={allScenes} onSwitchScene={onSwitchScene} />
             <button
               type="button"
               onClick={handleOpenAiModal}
               data-testid="plan-ai-open-btn"
-              className="calque-btn-secondary !h-[28px]"
+              aria-label="AI Plan"
+              title="AI Plan"
+              className="calque-btn-secondary"
             >
               <IconSpark size={13} className="text-[var(--velum-accent-brand)]" />
-              <span className="hidden sm:inline">AI Plan</span>
+              <span className="hidden xl:inline">AI Plan</span>
             </button>
 
             <button
@@ -1270,18 +1283,18 @@ export function PlanStudioApp({
               }}
               data-testid="plan-export-open-btn"
               aria-label="Export or import plan"
-              className="hidden sm:inline-flex calque-btn-secondary !h-[28px]"
+              className="hidden sm:inline-flex calque-btn-secondary"
             >
               <IconDownload size={13} />
               <span className="hidden xl:inline">Export</span>
             </button>
 
-            <div className="flex items-center">
+            <div className="flex items-center shrink-0">
               <button
                 type="button"
                 onClick={() => handleCreateItem()}
                 data-testid="plan-new-item-btn"
-                className="calque-btn-primary !rounded-r-none !pl-2.5 !pr-2"
+                className="calque-btn-primary !rounded-r-none !pl-2.5 !pr-2.5"
               >
                 <IconPlus size={13} />
                 <span className="hidden sm:inline">New</span>
@@ -1298,7 +1311,7 @@ export function PlanStudioApp({
                     aria-label="New item from template"
                     aria-expanded={templateMenuOpen}
                     onClick={() => setTemplateMenuOpen((v) => !v)}
-                    className="min-h-[44px] sm:min-h-[28px] h-[28px] px-1.5 rounded-r-[6px] border-l border-white/20 bg-[var(--velum-accent-brand)] hover:bg-[var(--velum-accent-brand-hover)] text-[var(--velum-on-accent-brand)] flex items-center justify-center cursor-pointer transition-colors"
+                    className="min-h-[44px] sm:min-h-[28px] h-[28px] w-[24px] rounded-r-[8px] border-l border-white/20 bg-[var(--velum-accent-brand)] hover:bg-[var(--velum-accent-brand-hover)] text-[var(--velum-on-accent-brand)] flex items-center justify-center cursor-pointer transition-colors"
                   >
                     <IconChevronDown size={12} />
                   </button>
@@ -1332,11 +1345,13 @@ export function PlanStudioApp({
               </StudioPopover>
             </div>
 
+            <span className="studio-header-divider" aria-hidden="true" />
             <button
               type="button"
               onClick={onToggleTheme}
               aria-label={appTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-              className="calque-icon-btn !h-[28px] !w-[28px]"
+              title={appTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+              className="calque-icon-btn"
             >
               {appTheme === 'dark' ? <IconSun size={14} /> : <IconMoon size={14} />}
             </button>
@@ -1362,18 +1377,18 @@ export function PlanStudioApp({
           />
         </div>
 
-        {/* SLIM 44px PROGRESSIVE UTILITY STRIP */}
-        <div className="h-[44px] shrink-0 border-b border-[var(--velum-border)] bg-[var(--velum-bg)] px-3 sm:px-3.5 flex items-center justify-between gap-2 select-none">
-        <div className="flex items-center gap-1.5 min-w-0">
+        {/* SLIM 40px PROGRESSIVE UTILITY STRIP */}
+        <div className="min-h-[40px] py-1 sm:py-0 sm:h-[40px] shrink-0 border-b border-[var(--velum-border)] bg-[var(--velum-surface)]/65 px-3 sm:px-3.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 select-none">
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             data-testid="plan-filters-toggle-btn"
             aria-pressed={filtersOpen || hasActiveFilters}
             onClick={() => setFiltersOpen((v) => !v)}
-            className={`h-8 px-2.5 rounded-[6px] border text-[11.5px] font-medium whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors ${
+            className={`h-7 px-2.5 rounded-[6px] border text-[11.5px] font-medium whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors ${
               filtersOpen || hasActiveFilters
-                ? 'border-[var(--velum-accent-brand)]/40 bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] font-semibold'
-                : 'border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                ? 'border-[var(--velum-accent-brand)]/35 bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] font-semibold'
+                : 'border-transparent bg-[var(--velum-surface-muted)]/65 hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
             }`}
           >
             <IconSearch size={12} />
@@ -1392,10 +1407,10 @@ export function PlanStudioApp({
               data-testid="plan-critical-path-toggle"
               aria-pressed={planState.showCriticalPath}
               title="Toggle Critical Path analysis on timeline"
-              className={`h-8 px-2.5 rounded-[6px] border text-[11.5px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+              className={`h-7 px-2.5 rounded-[6px] border text-[11.5px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                 planState.showCriticalPath
-                  ? 'border-[var(--velum-accent-brand)]/40 bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] font-semibold'
-                  : 'border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                  ? 'border-[var(--velum-accent-brand)]/35 bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] font-semibold'
+                  : 'border-transparent bg-[var(--velum-surface-muted)]/65 hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
               }`}
             >
               Critical Path
@@ -1425,12 +1440,16 @@ export function PlanStudioApp({
             data-testid="plan-triage-open-btn"
             title="Open Triage Inbox (Shortcut: T)"
             onClick={() => setTriageOpen(true)}
-            className="h-8 px-2.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] text-[11.5px] font-medium whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+            className={`h-7 px-2.5 rounded-[6px] border text-[11.5px] font-medium whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors ${
+              hasBreachedTriageSla
+                ? 'border-[var(--velum-danger)]/35 bg-[var(--velum-danger-soft)] text-[var(--velum-danger)]'
+                : 'border-transparent bg-[var(--velum-surface-muted)]/65 hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+            }`}
           >
             {hasBreachedTriageSla ? (
               <span className="w-1.5 h-1.5 rounded-full bg-[var(--velum-danger)] shrink-0" aria-hidden="true" />
             ) : (
-              <Inbox className="w-3.5 h-3.5 opacity-75" />
+              <Inbox className="w-3.5 h-3.5 text-[var(--studio-plan)]" />
             )}
             <span>Triage</span>
             <span
@@ -1450,9 +1469,9 @@ export function PlanStudioApp({
               setOpsHubTab('updates');
               setOpsHubOpen(true);
             }}
-            className="h-8 px-2.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] text-[11.5px] font-medium whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+            className="h-7 px-2.5 rounded-[6px] border border-transparent bg-[var(--velum-surface-muted)]/65 hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] text-[11.5px] font-medium whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
           >
-            <Layers className="w-3.5 h-3.5 opacity-75" />
+            <Layers className="w-3.5 h-3.5 text-[var(--velum-accent-brand)]" />
             <span className="hidden sm:inline">Updates</span>
           </button>
 
@@ -1544,7 +1563,7 @@ export function PlanStudioApp({
                 type="button"
                 data-testid="plan-more-ops-btn"
                 aria-label="More plan operations"
-                className="h-8 px-2.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] text-[11.5px] font-medium inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
+                className="h-7 px-2.5 rounded-[6px] border border-transparent bg-[var(--velum-surface-muted)]/65 hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] text-[11.5px] font-medium inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
               >
                 <span>Ops</span>
                 <IconChevronDown size={11} className="opacity-60" />
@@ -1593,63 +1612,58 @@ export function PlanStudioApp({
               placeholder="Filter items…"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="h-6.5 w-32 sm:w-40 pl-7 pr-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[12px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)]"
+              className="h-7 w-32 sm:w-40 pl-7 pr-2 rounded-[6px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-[12px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent-brand)] focus:ring-2 focus:ring-[var(--velum-accent-ring)]"
             />
           </label>
 
-          <select
-            aria-label="Filter by squad"
-            data-testid="plan-squad-filter"
+          <Select
+            ariaLabel="Filter by squad"
+            testId="plan-squad-filter"
+            compact
             value={squadFilter}
-            onChange={(e) => {
-              setSquadFilter(e.target.value);
+            onChange={(val) => {
+              setSquadFilter(val);
               setActiveSavedViewId('');
             }}
-            className="h-6.5 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[11.5px] text-[var(--velum-ink)] cursor-pointer"
-          >
-            <option value="all">All squads</option>
-            {planState.squads.map((sq) => (
-              <option key={sq.id} value={sq.id}>
-                {sq.name}
-              </option>
-            ))}
-          </select>
+            options={[
+              { value: 'all', label: 'All squads' },
+              ...planState.squads.map((sq) => ({ value: sq.id, label: sq.name })),
+            ]}
+          />
 
-          <select
-            aria-label="Filter by priority"
-            data-testid="plan-priority-filter"
+          <Select
+            ariaLabel="Filter by priority"
+            testId="plan-priority-filter"
+            compact
             value={priorityFilter}
-            onChange={(e) => {
-              setPriorityFilter(e.target.value as PlanPriority | 'all');
+            onChange={(val) => {
+              setPriorityFilter(val as PlanPriority | 'all');
               setActiveSavedViewId('');
             }}
-            className="h-6.5 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[11.5px] text-[var(--velum-ink)] cursor-pointer"
-          >
-            <option value="all">All priorities</option>
-            {(['p0', 'p1', 'p2', 'p3'] as PlanPriority[]).map((p) => (
-              <option key={p} value={p}>
-                {PLAN_PRIORITY_LABELS[p]}
-              </option>
-            ))}
-          </select>
+            options={[
+              { value: 'all', label: 'All priorities' },
+              ...(['p0', 'p1', 'p2', 'p3'] as PlanPriority[]).map((p) => ({
+                value: p,
+                label: PLAN_PRIORITY_LABELS[p],
+              })),
+            ]}
+          />
 
-          <select
-            aria-label="Filter by assignee"
-            data-testid="plan-owner-filter"
+          <Select
+            ariaLabel="Filter by assignee"
+            testId="plan-owner-filter"
+            compact
+            className="max-w-[140px]"
             value={ownerFilter}
-            onChange={(e) => {
-              setOwnerFilter(e.target.value);
+            onChange={(val) => {
+              setOwnerFilter(val);
               setActiveSavedViewId('');
             }}
-            className="h-6.5 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[11.5px] text-[var(--velum-ink)] cursor-pointer max-w-[130px]"
-          >
-            <option value="all">All owners</option>
-            {ownerOptions.map((owner) => (
-              <option key={owner} value={owner}>
-                {owner}
-              </option>
-            ))}
-          </select>
+            options={[
+              { value: 'all', label: 'All owners' },
+              ...ownerOptions.map((owner) => ({ value: owner, label: owner })),
+            ]}
+          />
 
           {hasActiveFilters && (
             <div className="flex items-center gap-1">
@@ -1743,6 +1757,7 @@ export function PlanStudioApp({
                   dimNonMatching={hasActiveFilters && filterDisplayMode === 'dim'}
                   onSelectItem={setSelectedItemId}
                   onUpdateItem={handleUpdateItem}
+                  onUpdateState={commitPlanState}
                   onQuickAdd={(squadId, startWeek) => handleCreateItem({ squadId, startWeek })}
                 />
               )}

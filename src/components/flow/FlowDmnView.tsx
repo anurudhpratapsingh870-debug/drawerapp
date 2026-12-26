@@ -9,6 +9,7 @@ import {
 } from '../../utils/flowEngine';
 import { IconCheck, IconDownload, IconPlus, IconSpark, IconTrash } from '../icons/VelumIcons';
 import { authorizedFetch } from '../../services/clientAuth';
+import { Select } from '../ui';
 
 interface FlowDmnViewProps {
   title: string;
@@ -333,7 +334,7 @@ export function FlowDmnView({
                       className="calque-segment-btn"
                     >
                       <span>{t.name}</span>
-                      <span className="font-mono text-[11px] opacity-70">{t.hitPolicy}</span>
+                      <span className="tabular-nums text-[11px] opacity-70">{t.hitPolicy}</span>
                     </button>
                   );
                 })}
@@ -385,50 +386,53 @@ export function FlowDmnView({
                       />
                     </label>
 
-                    <label className="sm:col-span-6 block space-y-1">
-                      <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
+                    <div className="sm:col-span-6 space-y-1">
+                      <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)] block">
                         Hit policy
                       </span>
-                      <select
-                        aria-label="DMN hit policy"
+                      <Select
+                        compact
+                        ariaLabel="DMN hit policy"
                         value={activeTable.hitPolicy}
-                        onChange={(e) =>
+                        onChange={(val) =>
                           updateTable(activeTable.id, (t) => ({
                             ...t,
-                            hitPolicy: e.target.value as DmnHitPolicy,
+                            hitPolicy: val as DmnHitPolicy,
                           }))
                         }
-                        className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] px-2 py-1.5 text-[12px] font-mono focus:outline-none focus:border-[var(--velum-accent-brand)]"
-                      >
-                        <option value="FIRST">FIRST (Priority)</option>
-                        <option value="UNIQUE">UNIQUE (Strict)</option>
-                        <option value="COLLECT">COLLECT (All)</option>
-                      </select>
-                    </label>
+                        options={[
+                          { value: 'FIRST', label: 'FIRST (Priority)' },
+                          { value: 'UNIQUE', label: 'UNIQUE (Strict)' },
+                          { value: 'COLLECT', label: 'COLLECT (All)' },
+                        ]}
+                        className="w-full"
+                      />
+                    </div>
 
-                    <label className="sm:col-span-6 block space-y-1">
-                      <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
+                    <div className="sm:col-span-6 space-y-1">
+                      <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)] block">
                         Linked step
                       </span>
-                      <select
-                        aria-label="Linked BPMN step"
+                      <Select
+                        compact
+                        ariaLabel="Linked BPMN step"
                         value={activeTable.linkedNodeId || ''}
-                        onChange={(e) =>
+                        onChange={(val) =>
                           updateTable(activeTable.id, (t) => ({
                             ...t,
-                            linkedNodeId: e.target.value || undefined,
+                            linkedNodeId: val || undefined,
                           }))
                         }
-                        className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] px-2 py-1.5 text-[12px] focus:outline-none focus:border-[var(--velum-accent)]"
-                      >
-                        <option value="">Unlinked</option>
-                        {ruleNodes.map((n) => (
-                          <option key={n.id} value={n.id}>
-                            {n.label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                        options={[
+                          { value: '', label: 'Unlinked' },
+                          ...ruleNodes.map((n) => ({
+                            value: n.id,
+                            label: n.label,
+                          })),
+                        ]}
+                        className="w-full"
+                      />
+                    </div>
                   </div>
 
                   {/* Decision Table Grid */}
@@ -456,7 +460,7 @@ export function FlowDmnView({
                                       ),
                                     }))
                                   }
-                                  className="min-w-[132px] w-full bg-transparent border border-transparent hover:border-[var(--velum-border-strong)] focus:border-[var(--velum-accent-brand)] rounded-[4px] px-1 py-0.5 font-mono text-[11px] normal-case font-semibold text-[var(--velum-ink)] focus:outline-none"
+                                  className="min-w-[132px] w-full bg-transparent border border-transparent hover:border-[var(--velum-border-strong)] focus:border-[var(--velum-accent-brand)] rounded-[4px] px-1 py-0.5 tabular-nums text-[11px] normal-case font-semibold text-[var(--velum-ink)] focus:outline-none"
                                 />
                               </div>
                             </th>
@@ -480,7 +484,7 @@ export function FlowDmnView({
                                       ),
                                     }))
                                   }
-                                  className="min-w-[120px] w-full bg-transparent border border-transparent hover:border-[var(--velum-border-strong)] focus:border-[var(--velum-accent-brand)] rounded-[4px] px-1 py-0.5 font-mono text-[11px] normal-case font-semibold focus:outline-none"
+                                  className="min-w-[120px] w-full bg-transparent border border-transparent hover:border-[var(--velum-border-strong)] focus:border-[var(--velum-accent-brand)] rounded-[4px] px-1 py-0.5 tabular-nums text-[11px] normal-case font-semibold focus:outline-none"
                                 />
                               </div>
                             </th>
@@ -500,17 +504,17 @@ export function FlowDmnView({
                               data-dmn-fired={isMatched ? 'true' : 'false'}
                               className={`transition-colors ${
                                 isMatched
-                                  ? 'bg-[#dcfce7]/70 dark:bg-[#14532d]/40 ring-1 ring-inset ring-[var(--velum-pine)]/50'
+                                  ? 'bg-emerald-100/70 dark:bg-emerald-950/40 ring-1 ring-inset ring-[var(--velum-pine)]/50'
                                   : 'hover:bg-[var(--velum-surface-muted)]/60'
                               }`}
                             >
-                              <td className="px-3 py-2 font-mono text-[11px] tabular-nums text-[var(--velum-ink-secondary)]">
+                              <td className="px-3 py-2 text-[11px] font-medium tabular-nums text-[var(--velum-ink-secondary)]">
                                 <div className="flex items-center gap-1.5">
                                   <span>{rIdx + 1}</span>
                                   {isMatched && (
                                     <span
                                       key={`${rule.id}-${simPulseTick}`}
-                                      className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-pine)] text-[#ffffff] text-[10.5px] font-semibold"
+                                      className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-pine)] text-white text-[10.5px] font-semibold"
                                     >
                                       Fired
                                     </span>
@@ -541,7 +545,7 @@ export function FlowDmnView({
                                         ),
                                       }))
                                     }
-                                    className="w-full rounded-[6px] border border-transparent hover:border-[var(--velum-border)] focus:border-[var(--velum-accent)] bg-transparent px-2 py-1 font-mono text-[11.5px] focus:outline-none"
+                                    className="w-full rounded-[6px] border border-transparent hover:border-[var(--velum-border)] focus:border-[var(--velum-accent)] bg-transparent px-2 py-1 tabular-nums text-[11.5px] focus:outline-none"
                                   />
                                 </td>
                               ))}
@@ -682,7 +686,7 @@ export function FlowDmnView({
                   <div className="space-y-2.5">
                     {activeTable.inputs.map((inp) => (
                       <label key={inp.id} className="block space-y-1">
-                        <span className="font-mono text-[11px] text-[var(--velum-ink-secondary)]">
+                        <span className="tabular-nums text-[11px] text-[var(--velum-ink-secondary)]">
                           {inp.name} ({inp.type})
                         </span>
                         <input
@@ -697,7 +701,7 @@ export function FlowDmnView({
                             }))
                           }
                           placeholder={inp.type === 'number' ? 'e.g. 25' : 'e.g. Tier1'}
-                          className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] px-2.5 py-1.5 font-mono text-[12px] focus:outline-none focus:border-[var(--velum-accent)]"
+                          className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] px-2.5 py-1.5 tabular-nums text-[12px] focus:outline-none focus:border-[var(--velum-accent)]"
                         />
                       </label>
                     ))}
@@ -717,16 +721,16 @@ export function FlowDmnView({
                       Evaluated decision output
                     </div>
                     {evalResult?.conflictWarning && (
-                      <div className="rounded-[8px] border border-[var(--velum-brass)]/50 bg-[#f4ecd6] dark:bg-[#78350f]/30 p-2.5 text-[11.5px] text-[#92400e] dark:text-[#fcd34d]">
+                      <div className="rounded-[8px] border border-[var(--velum-brass)]/50 bg-[var(--velum-brass-soft)] p-2.5 text-[11.5px] text-amber-800 dark:text-amber-300">
                         {evalResult.conflictWarning}
                       </div>
                     )}
                     {evalResult && evalResult.outputs.length > 0 ? (
                       <div
                         data-testid="dmn-eval-output"
-                        className="rounded-[8px] border border-[var(--velum-pine)]/40 bg-[#dcfce7]/60 dark:bg-[#14532d]/30 p-3 space-y-1.5"
+                        className="rounded-[8px] border border-[var(--velum-pine)]/40 bg-emerald-100/60 dark:bg-emerald-950/35 p-3 space-y-1.5"
                       >
-                        <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[#166534] dark:text-[#86efac]">
+                        <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-emerald-800 dark:text-emerald-300">
                           <IconCheck size={13} />
                           <span>
                             Matched {evalResult.matchedRuleIds.length} rule
@@ -734,7 +738,7 @@ export function FlowDmnView({
                           </span>
                         </div>
                         {evalResult.outputs.map((outObj, idx) => (
-                          <div key={idx} className="font-mono text-[11.5px] space-y-0.5">
+                          <div key={idx} className="tabular-nums text-[11.5px] space-y-0.5">
                             {Object.entries(outObj).map(([k, v]) => (
                               <div key={k} className="flex justify-between gap-2">
                                 <span className="opacity-70">{k}:</span>

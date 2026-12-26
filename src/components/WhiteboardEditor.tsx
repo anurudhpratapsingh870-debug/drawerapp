@@ -107,6 +107,27 @@ import { CollabRoomClient } from '../services/collabClient';
 import { authorizedFetch } from '../services/clientAuth';
 import { uploadBlobToServer } from '../services/workspaceApi';
 import { CanvasSpatialIndex } from '../utils/spatialIndex';
+import {
+  serializeCanvasClipboard,
+  materializePastedElements,
+} from '../utils/canvasClipboardSerializer';
+import {
+  computeEqualGapSnaps,
+  type EqualGapIndicator,
+} from '../utils/canvasEqualGapEngine';
+import {
+  buildSceneGraph,
+  findEnclosingFrameId,
+  reparentElements,
+} from '../utils/canvasSceneGraph';
+import { drawSnapAndEqualGapOverlay } from '../utils/canvasSnapOverlay';
+import {
+  createHistoryState,
+  pushHistorySnapshot,
+  undoHistory,
+  redoHistory,
+  type HistoryState,
+} from '../utils/canvasHistoryManager';
 import type { AIStudioTabId, ScopedAISubMode } from './AIStudioDrawer';
 import { AuditFinding, applyAuditSuggestedFix } from '../utils/aiCanvasBuilders';
 import { importAnyDeveloperFile } from '../utils/interoperabilityImporters';
@@ -192,6 +213,11 @@ const ArchitectProposalsView = lazy(() =>
 );
 const ArchitectReviewsView = lazy(() =>
   import('./architect/ArchitectReviewsView').then((m) => ({ default: m.ArchitectReviewsView }))
+);
+const SchemaGovernanceWorkspace = lazy(() =>
+  import('./architect/governance/SchemaGovernanceWorkspace').then((m) => ({
+    default: m.SchemaGovernanceWorkspace,
+  }))
 );
 import { SchemaLogoMark } from './architect/eraser/SchemaIllustrations';
 import {
@@ -691,6 +717,7 @@ interface WhiteboardEditorProps {
   activeStyle?: CustomStyleRecord | null;
   contextRefs?: AiContextRef[];
   onOpenAiSettings?: () => void;
+  workspaceId?: string | null;
 }
 
 const STROKE_COLORS = [
@@ -820,6 +847,7 @@ export function WhiteboardEditor({
   activeStyle,
   contextRefs,
   onOpenAiSettings,
+  workspaceId,
 }: WhiteboardEditorProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -945,6 +973,17 @@ export function WhiteboardEditor({
   const [hoveredHandle, setHoveredHandle] = useState<ResizeHandle | ConnectorEndpointHandle | null>(null);
   const [hoveredBindTargetId, setHoveredBindTargetId] = useState<string | null>(null);
   const [snapGuides, setSnapGuides] = useState<SnapGuide[]>([]);
+  const [equalGapOverlay, setEqualGapOverlay] = useState<{
+    indicators: EqualGapIndicator[];
+    midlineSnapX: number | null;
+    midlineSnapY: number | null;
+    midlineFrameBounds: BoundsRect | null;
+  }>({
+    indicators: [],
+    midlineSnapX: null,
+    midlineSnapY: null,
+    midlineFrameBounds: null,
+  });
   const [interaction, setInteraction] = useState<InteractionMode>({ type: 'idle' });
   const [draftElement, setDraftElement] = useState<ExcalidrawElement | null>(null);
   const draftElementRef = useRef<ExcalidrawElement | null>(null);
@@ -975,9 +1014,18 @@ export function WhiteboardEditor({
   const [clipboardElements, setClipboardElements] = useState<ExcalidrawElement[]>([]);
   const [copiedStyle, setCopiedStyle] = useState<Partial<ExcalidrawElement> | null>(null);
 
-  // History stack + Persistent Visual Undo/Redo Timeline checkpoints & Milestones
-  const [undoStack, setUndoStack] = useState<ExcalidrawElement[][]>([]);
-  const [redoStack, setRedoStack] = useState<ExcalidrawElement[][]>([]);
+  // History stack (coalesced, depth 80) + Persistent Visual Undo/Redo Timeline checkpoints & Milestones
+  const [historyState, setHistoryState] = useState<HistoryState<ExcalidrawElement[]>>(() =>
+    createHistoryState<ExcalidrawElement[]>(80)
+  );
+  const recordUndoSnapshot = useCallback(
+    (snapshot: ExcalidrawElement[], label = 'Canvas Edit', coalesceKey?: string) => {
+      setHistoryState((prev) =>
+        pushHistorySnapshot(prev, snapshot, label, { coalesceKey, coalesceWindowMs: 450 })
+      );
+    },
+    []
+  );
   const [historyCheckpoints, setHistoryCheckpoints] = useState<HistoryCheckpoint[]>(() => [
     createHistoryCheckpoint('Initial Board', scene.elements),
   ]);
@@ -1174,6 +1222,7 @@ export function WhiteboardEditor({
   const [archRightTab, setArchRightTab] = useState<ArchitectRightTab>('dsl');
   const [selectionAiLoading, setSelectionAiLoading] = useState<SelectionAiActionKind | null>(null);
   const [architectView, setArchitectView] = useState<ArchitectWorkspaceView>('maps');
+  const [archMapExplorerOpen, setArchMapExplorerOpen] = useState(false);
   const [archLayoutMode, setArchLayoutMode] = useState<ArchitectLayoutMode>(
     initialArchLayoutMode || 'canvas'
   );
@@ -1800,9 +1849,25 @@ export function WhiteboardEditor({
     const ro = new ResizeObserver(syncSize);
     ro.observe(container);
     window.addEventListener('resize', syncSize);
+    let dprMql: MediaQueryList | null = null;
+    const attachDprWatcher = () => {
+      try {
+        if (dprMql) dprMql.removeEventListener('change', onDprChange);
+        dprMql = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+        dprMql.addEventListener('change', onDprChange);
+      } catch {
+        // ignore unsupported dppx media queries
+      }
+    };
+    const onDprChange = () => {
+      syncSize();
+      attachDprWatcher();
+    };
+    attachDprWatcher();
     return () => {
       ro.disconnect();
       window.removeEventListener('resize', syncSize);
+      if (dprMql) dprMql.removeEventListener('change', onDprChange);
     };
   }, [
     canvasContainerEl,
@@ -2115,8 +2180,7 @@ export function WhiteboardEditor({
     (nextElements: ExcalidrawElement[], pushHistory = true, historyLabel = 'Canvas Edit') => {
       const safeElements = sanitizeSceneElements(nextElements);
       if (pushHistory) {
-        setUndoStack((prev) => [...prev.slice(-40), scene.elements]);
-        setRedoStack([]);
+        recordUndoSnapshot(scene.elements, historyLabel);
         setHistoryCheckpoints((prev) => {
           const pinnedTail = prev.slice(activeHistoryIndex + 1).filter((c) => c.pinned);
           const base = prev.slice(0, activeHistoryIndex + 1);
@@ -2141,7 +2205,7 @@ export function WhiteboardEditor({
         collabRef.current?.sendElements(safeElements);
       }
     },
-    [onUpdateScene, scene, activeHistoryIndex, activePageId]
+    [onUpdateScene, scene, activeHistoryIndex, activePageId, recordUndoSnapshot]
   );
 
   const commitElementsAndAppState = useCallback(
@@ -2151,8 +2215,7 @@ export function WhiteboardEditor({
       historyLabel = 'Canvas Edit'
     ) => {
       const safeElements = sanitizeSceneElements(nextElements);
-      setUndoStack((prev) => [...prev.slice(-40), scene.elements]);
-      setRedoStack([]);
+      recordUndoSnapshot(scene.elements, historyLabel);
       setHistoryCheckpoints((prev) => {
         const pinnedTail = prev.slice(activeHistoryIndex + 1).filter((c) => c.pinned);
         const base = prev.slice(0, activeHistoryIndex + 1);
@@ -2177,7 +2240,7 @@ export function WhiteboardEditor({
         collabRef.current?.sendElements(safeElements);
       }
     },
-    [onUpdateScene, scene, activeHistoryIndex, activePageId]
+    [onUpdateScene, scene, activeHistoryIndex, activePageId, recordUndoSnapshot]
   );
 
   const handleRestoreHistoryCheckpoint = useCallback(
@@ -2274,6 +2337,7 @@ export function WhiteboardEditor({
     setEraserHoverPt(null);
     setEyedropperLoupe(null);
     setSnapGuides([]);
+    setEqualGapOverlay({ indicators: [], midlineSnapX: null, midlineSnapY: null, midlineFrameBounds: null });
   }, []);
 
   useEffect(() => {
@@ -3460,23 +3524,21 @@ export function WhiteboardEditor({
   }, [recognizedShape, scene.elements, commitElements, triggerToast]);
 
   const handleUndo = useCallback(() => {
-    if (undoStack.length === 0) return;
-    const previous = undoStack[undoStack.length - 1];
-    setUndoStack((prev) => prev.slice(0, -1));
-    setRedoStack((prev) => [...prev, scene.elements]);
-    onUpdateScene({ ...scene, elements: previous, updatedAt: 'Just now' });
-    collabRef.current?.sendElements(previous);
-  }, [onUpdateScene, scene, undoStack]);
+    const result = undoHistory(historyState, scene.elements);
+    if (!result.snapshot) return;
+    setHistoryState(result.state);
+    onUpdateScene({ ...scene, elements: result.snapshot, updatedAt: 'Just now' });
+    collabRef.current?.sendElements(result.snapshot);
+  }, [historyState, onUpdateScene, scene]);
   handleUndoRef.current = handleUndo;
 
   const handleRedo = useCallback(() => {
-    if (redoStack.length === 0) return;
-    const next = redoStack[redoStack.length - 1];
-    setRedoStack((prev) => prev.slice(0, -1));
-    setUndoStack((prev) => [...prev, scene.elements]);
-    onUpdateScene({ ...scene, elements: next, updatedAt: 'Just now' });
-    collabRef.current?.sendElements(next);
-  }, [onUpdateScene, redoStack, scene]);
+    const result = redoHistory(historyState, scene.elements);
+    if (!result.snapshot) return;
+    setHistoryState(result.state);
+    onUpdateScene({ ...scene, elements: result.snapshot, updatedAt: 'Just now' });
+    collabRef.current?.sendElements(result.snapshot);
+  }, [historyState, onUpdateScene, scene]);
 
   const screenToWorld = useCallback(
     (clientX: number, clientY: number): Point => {
@@ -5171,8 +5233,7 @@ export function WhiteboardEditor({
         const nextPages = scene.pages
           ? scene.pages.map((p) => (p.id === activePageId ? { ...p, elements: finalEls } : p))
           : undefined;
-        setUndoStack((prev) => [...prev.slice(-40), scene.elements]);
-        setRedoStack([]);
+        recordUndoSnapshot(scene.elements, 'Update Connector');
         onUpdateScene({
           ...scene,
           elements: finalEls,
@@ -5728,7 +5789,7 @@ export function WhiteboardEditor({
 
   const handleCopySelected = useCallback(() => {
     if (selectedElements.length === 0) return;
-    setClipboardElements(selectedElements.map((el) => ({ ...el })));
+    setClipboardElements(serializeCanvasClipboard(selectedElements).elements);
     lastCopyTokenRef.current = selectedElements
       .map((el) => (el.text && el.text.trim() ? el.text.trim() : el.id))
       .join('\n');
@@ -5738,7 +5799,7 @@ export function WhiteboardEditor({
 
   const handleCutSelected = useCallback(() => {
     if (selectedElements.length === 0) return;
-    setClipboardElements(selectedElements.map((el) => ({ ...el })));
+    setClipboardElements(serializeCanvasClipboard(selectedElements).elements);
     lastCopyTokenRef.current = selectedElements
       .map((el) => (el.text && el.text.trim() ? el.text.trim() : el.id))
       .join('\n');
@@ -5757,17 +5818,14 @@ export function WhiteboardEditor({
       const offsetX = atPoint && refBounds ? atPoint.x - refBounds.centerX : 32;
       const offsetY = atPoint && refBounds ? atPoint.y - refBounds.centerY : 32;
 
-      const pasted = clipboardElements.map((el) =>
-        createExcalidrawElement({
-          ...el,
-          id: `paste_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-          x: el.x + offsetX,
-          y: el.y + offsetY,
-          locked: false,
-          startBinding: null,
-          endBinding: null,
-        })
-      );
+      const pasted = materializePastedElements(clipboardElements, {
+        offsetX,
+        offsetY,
+        dropExternalBindings: true,
+        unlockPasted: true,
+        idFactory: (prefix = 'paste') =>
+          `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      }).map((el) => createExcalidrawElement(el));
       commitElements([...scene.elements, ...pasted]);
       setSelectedIds(pasted.map((p) => p.id));
       triggerToast(`Pasted ${pasted.length} element${pasted.length > 1 ? 's' : ''}`);
@@ -8140,10 +8198,13 @@ export function WhiteboardEditor({
     if (!canvas || !container) return;
 
     const dpr = computeCanvasHdDpr(window.devicePixelRatio);
-    const width = Math.max(1, Math.round(container.clientWidth || viewportSize.width));
-    const height = Math.max(1, Math.round(container.clientHeight || viewportSize.height));
-    const targetBackingW = Math.round(width * dpr);
-    const targetBackingH = Math.round(height * dpr);
+    const canvasRect = canvas.getBoundingClientRect();
+    const cssW = Math.max(1, canvasRect.width || container.clientWidth || viewportSize.width);
+    const cssH = Math.max(1, canvasRect.height || container.clientHeight || viewportSize.height);
+    const width = Math.max(1, Math.round(cssW));
+    const height = Math.max(1, Math.round(cssH));
+    const targetBackingW = Math.max(1, Math.round(cssW * dpr));
+    const targetBackingH = Math.max(1, Math.round(cssH * dpr));
     if (canvas.width !== targetBackingW || canvas.height !== targetBackingH) {
       canvas.width = targetBackingW;
       canvas.height = targetBackingH;
@@ -8174,7 +8235,7 @@ export function WhiteboardEditor({
     const snapPinkHex = resolvedSnapToken || (theme === 'dark' ? '#F472B6' : '#FF3D8B');
     const brassHex = theme === 'dark' ? '#FBBF24' : '#F59E0B';
     ctx.save();
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.setTransform(targetBackingW / cssW, 0, 0, targetBackingH / cssH, 0, 0);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
 
@@ -8274,19 +8335,22 @@ export function WhiteboardEditor({
         }
         ctx.restore();
       } else if (activeGridStyle === 'blueprint') {
+        const snapHair = (v: number) => (Math.round(v * dpr) + 0.5) / dpr;
         ctx.save();
         ctx.globalAlpha = Math.min(1, 0.92 * lod.minorAlphaScale);
         ctx.strokeStyle =
           theme === 'dark' ? 'rgba(59, 130, 246, 0.10)' : 'rgba(37, 99, 235, 0.08)';
-        ctx.lineWidth = 1;
+        ctx.lineWidth = 1 / dpr;
         ctx.beginPath();
         for (let x = offX; x < width; x += gs) {
-          ctx.moveTo(x, 0);
-          ctx.lineTo(x, height);
+          const sx = snapHair(x);
+          ctx.moveTo(sx, 0);
+          ctx.lineTo(sx, height);
         }
         for (let y = offY; y < height; y += gs) {
-          ctx.moveTo(0, y);
-          ctx.lineTo(width, y);
+          const sy = snapHair(y);
+          ctx.moveTo(0, sy);
+          ctx.lineTo(width, sy);
         }
         ctx.stroke();
 
@@ -8297,16 +8361,19 @@ export function WhiteboardEditor({
           theme === 'dark' ? 'rgba(59, 130, 246, 0.20)' : 'rgba(37, 99, 235, 0.16)';
         ctx.beginPath();
         for (let x = mOffX; x < width; x += majorGs) {
-          ctx.moveTo(x, 0);
-          ctx.lineTo(x, height);
+          const sx = snapHair(x);
+          ctx.moveTo(sx, 0);
+          ctx.lineTo(sx, height);
         }
         for (let y = mOffY; y < height; y += majorGs) {
-          ctx.moveTo(0, y);
-          ctx.lineTo(width, y);
+          const sy = snapHair(y);
+          ctx.moveTo(0, sy);
+          ctx.lineTo(width, sy);
         }
         ctx.stroke();
         ctx.restore();
       } else if (activeGridStyle === 'grid') {
+        const snapHair = (v: number) => (Math.round(v * dpr) + 0.5) / dpr;
         ctx.save();
         ctx.globalAlpha = Math.min(1, (isWorkshopCanvas ? 0.65 : 0.9) * lod.minorAlphaScale);
         ctx.strokeStyle = isWorkshopCanvas
@@ -8316,15 +8383,17 @@ export function WhiteboardEditor({
           : theme === 'dark'
           ? 'rgba(148, 163, 184, 0.06)'
           : 'rgba(15, 23, 42, 0.04)';
-        ctx.lineWidth = 1;
+        ctx.lineWidth = 1 / dpr;
         ctx.beginPath();
         for (let x = offX; x < width; x += gs) {
-          ctx.moveTo(x, 0);
-          ctx.lineTo(x, height);
+          const sx = snapHair(x);
+          ctx.moveTo(sx, 0);
+          ctx.lineTo(sx, height);
         }
         for (let y = offY; y < height; y += gs) {
-          ctx.moveTo(0, y);
-          ctx.lineTo(width, y);
+          const sy = snapHair(y);
+          ctx.moveTo(0, sy);
+          ctx.lineTo(width, sy);
         }
         ctx.stroke();
 
@@ -8335,12 +8404,14 @@ export function WhiteboardEditor({
           theme === 'dark' ? 'rgba(148, 163, 184, 0.11)' : 'rgba(15, 23, 42, 0.075)';
         ctx.beginPath();
         for (let x = mOffX; x < width; x += majorGs) {
-          ctx.moveTo(x, 0);
-          ctx.lineTo(x, height);
+          const sx = snapHair(x);
+          ctx.moveTo(sx, 0);
+          ctx.lineTo(sx, height);
         }
         for (let y = mOffY; y < height; y += majorGs) {
-          ctx.moveTo(0, y);
-          ctx.lineTo(width, y);
+          const sy = snapHair(y);
+          ctx.moveTo(0, sy);
+          ctx.lineTo(width, sy);
         }
         ctx.stroke();
         ctx.restore();
@@ -8682,13 +8753,13 @@ export function WhiteboardEditor({
       }
 
       if (el.shadow === 'subtle' || (workspaceMode === 'pro' && el.iconKey && el.type === 'rectangle' && !el.shadow)) {
-        ctx.shadowColor = theme === 'dark' ? 'rgba(0,0,0,0.44)' : 'rgba(15,23,42,0.075)';
-        ctx.shadowBlur = 14;
-        ctx.shadowOffsetY = 4;
+        ctx.shadowColor = theme === 'dark' ? 'rgba(0,0,0,0.34)' : 'rgba(15,23,42,0.06)';
+        ctx.shadowBlur = 6;
+        ctx.shadowOffsetY = 2;
       } else if (el.shadow === 'lifted') {
-        ctx.shadowColor = theme === 'dark' ? 'rgba(0,0,0,0.58)' : 'rgba(15,23,42,0.13)';
-        ctx.shadowBlur = 22;
-        ctx.shadowOffsetY = 8;
+        ctx.shadowColor = theme === 'dark' ? 'rgba(0,0,0,0.46)' : 'rgba(15,23,42,0.10)';
+        ctx.shadowBlur = 10;
+        ctx.shadowOffsetY = 4;
       }
 
       const isPartialFillAlpha = el.fillOpacity !== undefined && el.fillOpacity < 95;
@@ -8711,45 +8782,42 @@ export function WhiteboardEditor({
       };
 
       const makeGradientFill = () => {
+        const cx = Number.isFinite(b.centerX) ? b.centerX : 0;
+        const cy = Number.isFinite(b.centerY) ? b.centerY : 0;
+        const bw = Number.isFinite(b.width) ? Math.max(1, b.width) : 100;
+        const bh = Number.isFinite(b.height) ? Math.max(1, b.height) : 100;
         if (el.gradientConfig && el.gradientConfig.stops.length >= 2) {
           const cfg = el.gradientConfig;
+          const safeAngle = Number.isFinite(cfg.angle) ? (cfg.angle as number) : 135;
           let grad: CanvasGradient;
           if (cfg.kind === 'radial') {
             grad = ctx.createRadialGradient(
-              b.centerX,
-              b.centerY,
+              cx,
+              cy,
               4,
-              b.centerX,
-              b.centerY,
-              Math.max(b.width, b.height) * 0.65
+              cx,
+              cy,
+              Math.max(bw, bh) * 0.65
             );
           } else if (cfg.kind === 'conic' && typeof ctx.createConicGradient === 'function') {
-            grad = ctx.createConicGradient(((cfg.angle ?? 0) * Math.PI) / 180, b.centerX, b.centerY);
+            grad = ctx.createConicGradient((safeAngle * Math.PI) / 180, cx, cy);
           } else {
-            const angRad = ((cfg.angle ?? 135) * Math.PI) / 180;
-            const dx = Math.cos(angRad) * (b.width / 2);
-            const dy = Math.sin(angRad) * (b.height / 2);
-            grad = ctx.createLinearGradient(
-              b.centerX - dx,
-              b.centerY - dy,
-              b.centerX + dx,
-              b.centerY + dy
-            );
+            const angRad = (safeAngle * Math.PI) / 180;
+            const dx = Math.cos(angRad) * (bw / 2);
+            const dy = Math.sin(angRad) * (bh / 2);
+            grad = ctx.createLinearGradient(cx - dx, cy - dy, cx + dx, cy + dy);
           }
           for (const st of cfg.stops) {
-            grad.addColorStop(Math.max(0, Math.min(1, st.offset)), st.color);
+            const offset = Number.isFinite(st.offset) ? Math.max(0, Math.min(1, st.offset)) : 0;
+            grad.addColorStop(offset, st.color);
           }
           return grad;
         }
-        const angRad = ((el.gradientAngle ?? 135) * Math.PI) / 180;
-        const dx = Math.cos(angRad) * (b.width / 2);
-        const dy = Math.sin(angRad) * (b.height / 2);
-        const grad = ctx.createLinearGradient(
-          b.centerX - dx,
-          b.centerY - dy,
-          b.centerX + dx,
-          b.centerY + dy
-        );
+        const safeGradAngle = Number.isFinite(el.gradientAngle) ? (el.gradientAngle as number) : 135;
+        const angRad = (safeGradAngle * Math.PI) / 180;
+        const dx = Math.cos(angRad) * (bw / 2);
+        const dy = Math.sin(angRad) * (bh / 2);
+        const grad = ctx.createLinearGradient(cx - dx, cy - dy, cx + dx, cy + dy);
         const endCol = el.gradientEndColor
           ? adaptColorForTheme(el.gradientEndColor, theme, 'fill')
           : theme === 'dark'
@@ -8820,7 +8888,7 @@ export function WhiteboardEditor({
           ]
             .filter(Boolean)
             .join(' · ');
-          ctx.font = '700 13px "Plus Jakarta Sans", "DM Sans", sans-serif';
+          ctx.font = '700 13px "IBM Plex Sans", "Plus Jakarta Sans", "DM Sans", sans-serif';
           const pillW = Math.min(b.width - 28, Math.max(88, ctx.measureText(badgeLabel).width + 26));
           const pillX = b.minX + 12;
           const pillY = b.minY + 10;
@@ -8850,7 +8918,7 @@ export function WhiteboardEditor({
             ctx.roundRect(b.minX + 12, b.minY + 46, Math.max(40, b.width - 24), Math.max(36, b.height - 58), 12);
             ctx.fill();
             ctx.fillStyle = theme === 'dark' ? '#94A3B8' : '#475569';
-            ctx.font = '600 12.5px "Plus Jakarta Sans", sans-serif';
+            ctx.font = '600 12.5px "IBM Plex Sans", "Plus Jakarta Sans", sans-serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.fillText(
@@ -8867,7 +8935,7 @@ export function WhiteboardEditor({
           ctx.strokeRect(b.minX, b.minY, b.width, b.height);
           ctx.setLineDash([]);
           ctx.fillStyle = theme === 'dark' ? '#9ba3b4' : '#535f75';
-          ctx.font = '600 13px "Outfit", "Plus Jakarta Sans", sans-serif';
+          ctx.font = '600 13px "IBM Plex Sans", "Plus Jakarta Sans", sans-serif';
           ctx.fillText(el.frameName || 'Slide Frame', b.minX + 2, b.minY - 10);
         }
         ctx.restore();
@@ -9183,9 +9251,9 @@ export function WhiteboardEditor({
           ctx.save();
           if (workspaceMode === 'workshop') {
             const rad = el.borderRadius !== undefined && el.borderRadius <= 8 ? el.borderRadius : 6;
-            ctx.shadowColor = theme === 'dark' ? 'rgba(0,0,0,0.48)' : 'rgba(15,23,42,0.11)';
-            ctx.shadowBlur = 18;
-            ctx.shadowOffsetY = 7;
+            ctx.shadowColor = theme === 'dark' ? 'rgba(0,0,0,0.38)' : 'rgba(15,23,42,0.08)';
+            ctx.shadowBlur = 8;
+            ctx.shadowOffsetY = 3;
             ctx.fillStyle = fill || (theme === 'dark' ? '#3B2F16' : '#FFE066');
             ctx.beginPath();
             ctx.roundRect(b.minX, b.minY, b.width, b.height, rad);
@@ -9195,9 +9263,9 @@ export function WhiteboardEditor({
             ctx.lineWidth = 1;
             ctx.stroke();
           } else {
-            ctx.shadowColor = theme === 'dark' ? 'rgba(0,0,0,0.45)' : 'rgba(20,23,26,0.12)';
-            ctx.shadowBlur = 14;
-            ctx.shadowOffsetY = 6;
+            ctx.shadowColor = theme === 'dark' ? 'rgba(0,0,0,0.34)' : 'rgba(20,23,26,0.08)';
+            ctx.shadowBlur = 6;
+            ctx.shadowOffsetY = 3;
             const stickyKey = buildRoughDrawableKey([
               'sticky',
               el.id,
@@ -9266,12 +9334,13 @@ export function WhiteboardEditor({
               roughOpts.bowing,
               roughOpts.hachureGap,
             ]);
-            const roundRectDrawable = roughCacheRef.current.getOrCreate(roundRectKey, () =>
-              roughGenRef.current.path(
-                buildAdaptiveRoundedRectPath(b.minX, b.minY, b.width, b.height, cornerRad),
-                roughOpts
-              )
-            );
+            const roundRectDrawable = roughCacheRef.current.getOrCreate(roundRectKey, () => {
+              const pathStr = buildAdaptiveRoundedRectPath(b.minX, b.minY, b.width, b.height, cornerRad);
+              if (pathStr && !/NaN|Infinity/i.test(pathStr) && b.width > 0 && b.height > 0) {
+                return roughGenRef.current.path(pathStr, roughOpts);
+              }
+              return roughGenRef.current.rectangle(b.minX, b.minY, b.width, b.height, roughOpts);
+            });
             rc.draw(roundRectDrawable);
           } else {
             const rectKey = buildRoughDrawableKey([
@@ -9493,17 +9562,19 @@ export function WhiteboardEditor({
             el.strokeStyle,
             el.roughness,
           ]);
-          const elbowDrawable = roughCacheRef.current.getOrCreate(elbowKey, () =>
-            el.roundness !== false && geom.elbowPoints.length > 2
-              ? roughGenRef.current.path(
-                  buildRoundedElbowPath(geom.elbowPoints, 16),
-                  connectorRoughOpts
-                )
-              : roughGenRef.current.linearPath(
-                  geom.elbowPoints.map((p) => [p.x, p.y] as [number, number]),
-                  connectorRoughOpts
-                )
-          );
+          const elbowDrawable = roughCacheRef.current.getOrCreate(elbowKey, () => {
+            const safePts = geom.elbowPoints.map((p) => [
+              Number.isFinite(p?.x) ? p.x : 0,
+              Number.isFinite(p?.y) ? p.y : 0,
+            ] as [number, number]);
+            if (el.roundness !== false && geom.elbowPoints.length > 2) {
+              const elbowPath = buildRoundedElbowPath(geom.elbowPoints, 16);
+              if (elbowPath && !/NaN|Infinity/i.test(elbowPath)) {
+                return roughGenRef.current.path(elbowPath, connectorRoughOpts);
+              }
+            }
+            return roughGenRef.current.linearPath(safePts, connectorRoughOpts);
+          });
           rc.draw(elbowDrawable);
           const endPt = geom.elbowPoints[geom.elbowPoints.length - 1];
           const startPt = geom.elbowPoints[0];
@@ -9827,7 +9898,7 @@ export function WhiteboardEditor({
         const hasDesc = Boolean(el.description);
 
         if (!(isEditingThisEl && editingTextSlot === 'main') && renderEl.text) {
-          ctx.font = `${titleStyle}${titleWeight} ${Math.min(14, Math.max(12.5, fSize))}px "Plus Jakarta Sans", ${fontName}`;
+          ctx.font = `${titleStyle}${titleWeight} ${Math.min(14, Math.max(12.5, fSize))}px "IBM Plex Sans", "Plus Jakarta Sans", ${fontName}`;
           ctx.fillStyle = primaryTitleCol;
           const titleY = hasDesc ? contentCenterY - 15 : el.subtitle ? contentCenterY - 8.5 : contentCenterY;
           ctx.fillText(renderEl.text.split('\n')[0], textStartX, titleY, maxTextW);
@@ -9965,7 +10036,7 @@ export function WhiteboardEditor({
           ctx.fill();
           ctx.stroke();
           ctx.fillStyle = isCollapsed ? '#FFFFFF' : theme === 'dark' ? '#E2E8F0' : '#334155';
-          ctx.font = '700 10.5px "Plus Jakarta Sans", system-ui, sans-serif';
+          ctx.font = '700 10.5px "IBM Plex Sans", "Plus Jakarta Sans", system-ui, sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(badgeLabel, pillX, pillY + 0.5);
@@ -10255,25 +10326,17 @@ export function WhiteboardEditor({
       ctx.restore();
     }
 
-    // Smart alignment snap guides (Studio Pink #EC4899)
-    if (snapGuides.length > 0) {
-      ctx.save();
-      ctx.strokeStyle = snapPinkHex;
-      ctx.lineWidth = 1.2 / scene.appState.zoom;
-      ctx.setLineDash([4 / scene.appState.zoom, 4 / scene.appState.zoom]);
-      for (const g of snapGuides) {
-        ctx.beginPath();
-        if (g.orientation === 'vertical') {
-          ctx.moveTo(g.position, g.start);
-          ctx.lineTo(g.position, g.end);
-        } else {
-          ctx.moveTo(g.start, g.position);
-          ctx.lineTo(g.end, g.position);
-        }
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
+    // Smart alignment snap guides, frame midline guides & equal-gap spacing pills
+    drawSnapAndEqualGapOverlay({
+      ctx,
+      zoom: scene.appState.zoom,
+      accentHex: snapPinkHex,
+      snapGuides,
+      equalGapIndicators: equalGapOverlay.indicators,
+      midlineSnapX: equalGapOverlay.midlineSnapX,
+      midlineSnapY: equalGapOverlay.midlineSnapY,
+      midlineFrameBounds: equalGapOverlay.midlineFrameBounds,
+    });
 
     // Hover-only magnetic connector ports offset +10px cleanly outside the node edge
     const portHostId =
@@ -10538,7 +10601,7 @@ export function WhiteboardEditor({
         ctx.setLineDash([]);
         const label = polishPrefs.swapMode === 'realtime' ? 'Release to swap' : 'Drop to swap';
         const fPx = 11 / scene.appState.zoom;
-        ctx.font = `600 ${fPx}px "Plus Jakarta Sans", sans-serif`;
+        ctx.font = `600 ${fPx}px "IBM Plex Sans", "Plus Jakarta Sans", sans-serif`;
         const pw = ctx.measureText(label).width + 16 / scene.appState.zoom;
         const ph = 22 / scene.appState.zoom;
         const bx = tb.centerX - pw / 2;
@@ -10720,7 +10783,7 @@ export function WhiteboardEditor({
         if (rem.text) {
           ctx.setLineDash([]);
           ctx.fillStyle = '#d13b3b';
-          ctx.font = `600 12px "Plus Jakarta Sans", sans-serif`;
+          ctx.font = `600 12px "IBM Plex Sans", "Plus Jakarta Sans", sans-serif`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(`- ${rem.text.split('\n')[0].slice(0, 26)}`, b.centerX, b.centerY);
@@ -10733,7 +10796,7 @@ export function WhiteboardEditor({
     if (isPresenting && spotlightEnabled && frames[activeSlideIndex]) {
       const fb = getNormalizedBounds(frames[activeSlideIndex]);
       ctx.save();
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.setTransform(targetBackingW / cssW, 0, 0, targetBackingH / cssH, 0, 0);
       const sx = fb.minX * scene.appState.zoom + scene.appState.scrollX;
       const sy = fb.minY * scene.appState.zoom + scene.appState.scrollY;
       const sw = fb.width * scene.appState.zoom;
@@ -10833,6 +10896,7 @@ export function WhiteboardEditor({
     selectedElements,
     selectedIds,
     snapGuides,
+    equalGapOverlay,
     spotlightEnabled,
     tool,
     viewportSize,
@@ -12417,9 +12481,41 @@ export function WhiteboardEditor({
             return b.maxX >= vMinX && b.minX <= vMaxX && b.maxY >= vMinY && b.minY <= vMaxY;
           });
           const tol = 4 / z;
+          const lockX = e.shiftKey && Math.abs(rawDx) < Math.abs(rawDy);
+          const lockY = e.shiftKey && Math.abs(rawDy) < Math.abs(rawDx);
           const snap = computeSmartSnapGuides(movingBounds, nearbyOthers, tol);
-          snapDx = e.shiftKey && Math.abs(rawDx) < Math.abs(rawDy) ? 0 : snap.snapDx;
-          snapDy = e.shiftKey && Math.abs(rawDy) < Math.abs(rawDx) ? 0 : snap.snapDy;
+          snapDx = lockX ? 0 : snap.snapDx;
+          snapDy = lockY ? 0 : snap.snapDy;
+
+          // Equal-gap spacing pills & parent-frame midline snapping (fills axes not snapped by edge guides)
+          let parentFrameBounds: BoundsRect | null = null;
+          const sceneGraph = buildSceneGraph(scene.elements);
+          const primaryMoved = tempMoved.find((el) => movingIds.has(el.id));
+          if (primaryMoved) {
+            const enclosingId =
+              primaryMoved.frameId ??
+              findEnclosingFrameId(sceneGraph, primaryMoved, movingIds);
+            const frameEl = enclosingId ? sceneGraph.byId.get(enclosingId) : null;
+            if (frameEl && frameEl.type === 'frame') {
+              parentFrameBounds = getNormalizedBounds(frameEl);
+            }
+          }
+          const eqSnap = computeEqualGapSnaps(movingBounds, nearbyOthers, {
+            threshold: tol * 1.6,
+            parentFrameBounds,
+          });
+          if (!lockX && snapDx === 0 && eqSnap.snappedX) {
+            snapDx = eqSnap.dx;
+          }
+          if (!lockY && snapDy === 0 && eqSnap.snappedY) {
+            snapDy = eqSnap.dy;
+          }
+          setEqualGapOverlay({
+            indicators: eqSnap.indicators,
+            midlineSnapX: eqSnap.midlineSnapX,
+            midlineSnapY: eqSnap.midlineSnapY,
+            midlineFrameBounds: parentFrameBounds,
+          });
 
           for (const g of activeGuides) {
             if (g.axis === 'x' && snapDx === 0) {
@@ -12439,11 +12535,17 @@ export function WhiteboardEditor({
             }
           }
           setSnapGuides(snap.guides);
-        } else if (snapGuides.length > 0) {
-          setSnapGuides([]);
+        } else {
+          if (snapGuides.length > 0) setSnapGuides([]);
+          if (equalGapOverlay.indicators.length > 0 || equalGapOverlay.midlineSnapX !== null || equalGapOverlay.midlineSnapY !== null) {
+            setEqualGapOverlay({ indicators: [], midlineSnapX: null, midlineSnapY: null, midlineFrameBounds: null });
+          }
         }
-      } else if (snapGuides.length > 0) {
-        setSnapGuides([]);
+      } else {
+        if (snapGuides.length > 0) setSnapGuides([]);
+        if (equalGapOverlay.indicators.length > 0 || equalGapOverlay.midlineSnapX !== null || equalGapOverlay.midlineSnapY !== null) {
+          setEqualGapOverlay({ indicators: [], midlineSnapX: null, midlineSnapY: null, midlineFrameBounds: null });
+        }
       }
 
       const finalDx = rawDx + snapDx;
@@ -13155,8 +13257,7 @@ export function WhiteboardEditor({
           );
         }
         setLiveSceneOverride(null);
-        setUndoStack((prev) => [...prev.slice(-40), preSnapshot]);
-        setRedoStack([]);
+        recordUndoSnapshot(preSnapshot, 'Alignment Vote');
         onUpdateScene({ ...sceneRef.current, elements: committedElements, updatedAt: 'Just now' });
         collabRef.current?.sendElements(committedElements);
         triggerToast(shouldClear ? 'Cleared alignment vote' : `Aligned on ${interaction.lastScore}/5`);
@@ -13380,14 +13481,44 @@ export function WhiteboardEditor({
               }
             }
           }
+          // Cycle-safe frame container drag-reparenting via SceneGraph
+          if (movedIds.size > 0) {
+            const sgAfterMove = buildSceneGraph(finalElements);
+            const reparentableIds = Array.from(movedIds).filter((id) => {
+              const el = sgAfterMove.byId.get(id);
+              return el && el.type !== 'arrow' && el.type !== 'line';
+            });
+            if (reparentableIds.length > 0) {
+              let attachedCount = 0;
+              let detachedCount = 0;
+              let updated = finalElements;
+              const movedSet = new Set(reparentableIds);
+              for (const id of reparentableIds) {
+                const el = sgAfterMove.byId.get(id);
+                if (!el) continue;
+                const enclosingFrameId = findEnclosingFrameId(sgAfterMove, el, movedSet);
+                const prevFrameId = el.frameId ?? null;
+                if (enclosingFrameId !== prevFrameId) {
+                  updated = reparentElements(updated, [id], enclosingFrameId);
+                  if (enclosingFrameId) attachedCount += 1;
+                  else detachedCount += 1;
+                }
+              }
+              if (updated !== finalElements) {
+                finalElements = updated;
+                if (attachedCount > 0 && detachedCount === 0) {
+                  triggerToast(`Added ${attachedCount} item${attachedCount > 1 ? 's' : ''} to frame`);
+                }
+              }
+            }
+          }
         }
 
         if (interaction.type === 'dragging') {
           canvasAudio.play('thud');
         }
 
-        setUndoStack((prev) => [...prev.slice(-40), preSnapshot]);
-        setRedoStack([]);
+        recordUndoSnapshot(preSnapshot, actionLabel);
         setHistoryCheckpoints((prev) => {
           const sliced = prev.slice(0, activeHistoryIndex + 1);
           const next = [...sliced.slice(-29), createHistoryCheckpoint(actionLabel, finalElements)];
@@ -13422,6 +13553,7 @@ export function WhiteboardEditor({
     setDragSwapTargetId(null);
     setSplitCandidateArrowId(null);
     setSnapGuides([]);
+    setEqualGapOverlay({ indicators: [], midlineSnapX: null, midlineSnapY: null, midlineFrameBounds: null });
     setRotationReadout(null);
     setHoveredBindTargetId(null);
     setHoveredPort(null);
@@ -13704,8 +13836,7 @@ export function WhiteboardEditor({
           Math.abs(preEl.height - postEl.height) > 0.5;
 
         if (didChange && preSnap && preSnap.elementId === currentId) {
-          setUndoStack((prev) => [...prev.slice(-40), preSnap.elements]);
-          setRedoStack([]);
+          recordUndoSnapshot(preSnap.elements, 'Edit Text', `text:${currentId}`);
           setHistoryCheckpoints((prev) => {
             const sliced = prev.slice(0, activeHistoryIndex + 1);
             const nextCk = [...sliced.slice(-29), createHistoryCheckpoint('Edit Text', next)];
@@ -15444,11 +15575,7 @@ export function WhiteboardEditor({
         className="block w-full h-full touch-none"
       />
 
-      {/* Tactile Cotton Vellum Micro-Grain & Corner Registration Marks Overlay */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-[1] velum-vellum-field opacity-35 dark:opacity-20"
-      />
+      {/* Corner Registration Marks Overlay (zero hazy scrim over canvas) */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-2 z-[1] hidden sm:block opacity-30"
@@ -17273,13 +17400,13 @@ export function WhiteboardEditor({
       {/* ===================================================================== */}
       {/* DEDICATED MOBILE-FIRST STUDIO SHELL (< 640px)                         */}
       {/* ===================================================================== */}
-      {!isPresenting && (
+      {!isPresenting && !(workspaceMode === 'pro' && (architectView !== 'maps' || archMapExplorerOpen)) && (
         <MobileStudioChrome
           title={scene.title}
           onChangeTitle={(nextTitle) => onUpdateScene({ ...scene, title: nextTitle })}
           onOpenMainMenu={() => toggleMainMenu()}
-          canUndo={undoStack.length > 0}
-          canRedo={redoStack.length > 0}
+          canUndo={historyState.past.length > 0}
+          canRedo={historyState.future.length > 0}
           onUndo={handleUndo}
           onRedo={handleRedo}
           tool={tool}
@@ -17703,7 +17830,7 @@ export function WhiteboardEditor({
         <header
           data-testid="workshop-top-bar"
           onPointerDown={(e) => e.stopPropagation()}
-          className={`hidden sm:flex calque-header !px-2.5 transition-opacity duration-200 ${
+          className={`hidden sm:flex calque-header !h-[44px] !px-3 transition-opacity duration-200 ${
             zenFadeActive ? 'opacity-0 pointer-events-none' : 'opacity-100'
           }`}
         >
@@ -17755,7 +17882,7 @@ export function WhiteboardEditor({
                     type="button"
                     aria-label="Undo"
                     title="Undo (⌘Z)"
-                    disabled={undoStack.length === 0}
+                    disabled={historyState.past.length === 0}
                     onClick={handleUndo}
                     className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] disabled:opacity-35 cursor-pointer"
                   >
@@ -17765,7 +17892,7 @@ export function WhiteboardEditor({
                     type="button"
                     aria-label="Redo"
                     title="Redo (⇧⌘Z)"
-                    disabled={redoStack.length === 0}
+                    disabled={historyState.future.length === 0}
                     onClick={handleRedo}
                     className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] disabled:opacity-35 cursor-pointer"
                   >
@@ -18779,7 +18906,7 @@ export function WhiteboardEditor({
         <header
           data-testid="architect-top-bar"
           onPointerDown={(e) => e.stopPropagation()}
-          className={`hidden sm:flex calque-header schema-eraser-studio !h-12 !px-3.5 transition-opacity duration-200 ${
+          className={`hidden sm:flex calque-header schema-eraser-studio !h-[44px] !px-3 transition-opacity duration-200 ${
             zenFadeActive ? 'opacity-0 pointer-events-none' : 'opacity-100'
           }`}
         >
@@ -18831,41 +18958,56 @@ export function WhiteboardEditor({
           {/* Zone 2: Single Center Mode Toggle (Doc | Both | Canvas) — zero second canvas row */}
           {!scene.appState.zenModeEnabled && (
             <div className="flex items-center justify-center min-w-0">
-              {architectView === 'maps' ? (
-                <StudioSegmentedControl<ArchitectLayoutMode>
-                  ariaLabel="Document and Canvas Layout"
-                  size="sm"
-                  value={archLayoutMode}
-                  onChange={(nextMode) => {
-                    setArchLayoutMode(nextMode);
-                    if (nextMode === 'split') {
-                      setArchRightOpen(false);
-                    }
-                    if (nextMode !== 'doc' && visibleElements.length > 0) {
-                      window.requestAnimationFrame(() => {
-                        window.setTimeout(() => {
-                          fitElementsViewport(visibleElements);
-                        }, 80);
-                      });
-                    }
-                  }}
-                  options={[
-                    { id: 'doc', label: 'Document', testId: 'architect-layout-doc' },
-                    { id: 'split', label: 'Both', testId: 'architect-layout-split' },
-                    { id: 'canvas', label: 'Canvas', testId: 'architect-layout-canvas' },
-                  ]}
-                />
+              {architectView === 'maps' && !archMapExplorerOpen ? (
+                <div className="flex items-center gap-1.5">
+                  <StudioSegmentedControl<ArchitectLayoutMode>
+                    ariaLabel="Document and Canvas Layout"
+                    size="sm"
+                    value={archLayoutMode}
+                    onChange={(nextMode) => {
+                      setArchLayoutMode(nextMode);
+                      if (nextMode === 'split') {
+                        setArchRightOpen(false);
+                      }
+                      if (nextMode !== 'doc' && visibleElements.length > 0) {
+                        window.requestAnimationFrame(() => {
+                          window.setTimeout(() => {
+                            fitElementsViewport(visibleElements);
+                          }, 80);
+                        });
+                      }
+                    }}
+                    options={[
+                      { id: 'doc', label: 'Document', testId: 'architect-layout-doc' },
+                      { id: 'split', label: 'Both', testId: 'architect-layout-split' },
+                      { id: 'canvas', label: 'Canvas', testId: 'architect-layout-canvas' },
+                    ]}
+                  />
+                  <button
+                    type="button"
+                    data-testid="architect-open-governance-btn"
+                    onClick={() => {
+                      closeAllTransientPopovers();
+                      setArchMapExplorerOpen(true);
+                    }}
+                    className="h-7 px-2.5 rounded-full border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium text-[var(--velum-ink)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  >
+                    Governance
+                  </button>
+                </div>
               ) : (
                 <nav
                   aria-label="Architect Views"
-                  className="flex items-center gap-1"
+                  className="flex items-center gap-0.5 overflow-x-auto"
                 >
                   {(
                     [
                       { id: 'maps' as ArchitectWorkspaceView, label: 'Maps' },
                       { id: 'models' as ArchitectWorkspaceView, label: 'Models' },
+                      { id: 'rules' as ArchitectWorkspaceView, label: 'Rules' },
                       { id: 'proposals' as ArchitectWorkspaceView, label: 'Proposals' },
                       { id: 'reviews' as ArchitectWorkspaceView, label: 'Reviews' },
+                      { id: 'approvals' as ArchitectWorkspaceView, label: 'Approvals' },
                     ] as const
                   ).map((tab) => {
                     const active = architectView === tab.id;
@@ -18878,8 +19020,9 @@ export function WhiteboardEditor({
                         onClick={() => {
                           closeAllTransientPopovers();
                           setArchitectView(tab.id);
+                          setArchMapExplorerOpen(tab.id === 'maps');
                         }}
-                        className={`h-7.5 px-3 rounded-full text-[12px] transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                        className={`h-7.5 px-2.5 rounded-full text-[12px] transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                           active
                             ? 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] font-semibold'
                             : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] font-medium'
@@ -18906,7 +19049,7 @@ export function WhiteboardEditor({
                   closeAllTransientPopovers();
                   setShowCommandPalette(true);
                 }}
-                className="w-8 h-8 rounded-full text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                className="w-7 h-7 rounded-full text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] flex items-center justify-center shrink-0 cursor-pointer transition-colors"
               >
                 <IconSearch size={15} className="w-4 h-4 shrink-0" />
               </button>
@@ -18922,7 +19065,7 @@ export function WhiteboardEditor({
                   setShowSlideOverview(false);
                   setIsPresenting(true);
                 }}
-                className="h-8 px-2.5 rounded-full text-[12px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                className="h-7 px-2.5 rounded-full text-[12px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               >
                 <IconPlay className="w-3.5 h-3.5" />
                 <span className="hidden lg:inline">Present</span>
@@ -18937,7 +19080,7 @@ export function WhiteboardEditor({
                   closeAllTransientPopovers();
                   setShowShareModal(true);
                 }}
-                className="calque-btn-primary !h-8 !px-3.5"
+                className="calque-btn-primary !h-7 !px-3"
               >
                 <IconShare className="w-3.5 h-3.5" />
                 <span className="hidden lg:inline">Share</span>
@@ -18992,23 +19135,26 @@ export function WhiteboardEditor({
                   </div>
                   {(
                     [
-                      { id: 'maps' as ArchitectWorkspaceView, label: 'Maps & Canvas' },
-                      { id: 'models' as ArchitectWorkspaceView, label: 'Domain Models' },
-                      { id: 'proposals' as ArchitectWorkspaceView, label: 'Proposals & RFCs' },
-                      { id: 'reviews' as ArchitectWorkspaceView, label: 'Reviews & Rules' },
+                      { id: 'maps' as ArchitectWorkspaceView, label: 'Maps & Hierarchy' },
+                      { id: 'models' as ArchitectWorkspaceView, label: 'Models & CMDB' },
+                      { id: 'rules' as ArchitectWorkspaceView, label: 'Governance Rules' },
+                      { id: 'proposals' as ArchitectWorkspaceView, label: 'Proposals & BOM' },
+                      { id: 'reviews' as ArchitectWorkspaceView, label: 'Reviews (8-Category)' },
+                      { id: 'approvals' as ArchitectWorkspaceView, label: 'Approvals & Merge' },
                     ] as const
                   ).map((tab) => {
-                    const active = architectView === tab.id;
+                    const active = architectView === tab.id && (tab.id !== 'maps' || archMapExplorerOpen);
                     return (
                       <button
                         key={tab.id}
                         type="button"
-                        data-testid={architectView === 'maps' ? `architect-view-${tab.id}` : undefined}
+                        data-testid={architectView === 'maps' && !archMapExplorerOpen ? `architect-view-${tab.id}` : undefined}
                         aria-current={active ? 'page' : undefined}
                         onClick={() => {
                           setShowArchMoreMenu(false);
                           closeAllTransientPopovers();
                           setArchitectView(tab.id);
+                          setArchMapExplorerOpen(tab.id === 'maps');
                         }}
                         className={`w-full h-8 px-2.5 rounded-[10px] flex items-center justify-between text-left cursor-pointer transition-colors ${
                           active
@@ -19021,6 +19167,25 @@ export function WhiteboardEditor({
                       </button>
                     );
                   })}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowArchMoreMenu(false);
+                      closeAllTransientPopovers();
+                      setArchitectView('maps');
+                      setArchMapExplorerOpen(false);
+                    }}
+                    className={`w-full h-8 px-2.5 rounded-[10px] flex items-center justify-between text-left cursor-pointer transition-colors ${
+                      architectView === 'maps' && !archMapExplorerOpen
+                        ? 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] font-semibold'
+                        : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]/70'
+                    }`}
+                  >
+                    <span>Freeform Canvas</span>
+                    {architectView === 'maps' && !archMapExplorerOpen && (
+                      <span className="w-1.5 h-1.5 rounded-full bg-[var(--velum-accent)]" />
+                    )}
+                  </button>
 
                   <div className="h-px bg-[var(--velum-border)] my-1" />
 
@@ -19066,7 +19231,7 @@ export function WhiteboardEditor({
                   <div className="grid grid-cols-2 gap-1">
                     <button
                       type="button"
-                      disabled={undoStack.length === 0}
+                      disabled={historyState.past.length === 0}
                       onClick={() => {
                         handleUndo();
                         setShowArchMoreMenu(false);
@@ -19078,7 +19243,7 @@ export function WhiteboardEditor({
                     </button>
                     <button
                       type="button"
-                      disabled={redoStack.length === 0}
+                      disabled={historyState.future.length === 0}
                       onClick={() => {
                         handleRedo();
                         setShowArchMoreMenu(false);
@@ -19302,8 +19467,8 @@ export function WhiteboardEditor({
               setBackgroundColor(hex);
               if (selectedIds.length > 0) applyPropertyToSelected({ backgroundColor: hex });
             }}
-            canUndo={undoStack.length > 0}
-            canRedo={redoStack.length > 0}
+            canUndo={historyState.past.length > 0}
+            canRedo={historyState.future.length > 0}
             onUndo={handleUndo}
             onRedo={handleRedo}
             zoomPct={Math.round(scene.appState.zoom * 100)}
@@ -19530,60 +19695,23 @@ export function WhiteboardEditor({
           >
             {canvasViewportNode}
           </WorkshopBoardShell>
-        ) : architectView === 'models' ? (
-          <div className="schema-eraser-studio flex-1 min-h-0 flex flex-col overflow-hidden bg-[var(--bg-page)]">
-          <ArchitectModelsView
-            boardTitle={scene.title}
-            elements={allPageElements}
-            onPatchElement={handlePatchElementById}
-            onApplyDataLinkElements={(nextEls, summary) => {
-              commitElements(nextEls, true, 'Bind Telemetry Data');
-              triggerToast(summary);
+        ) : architectView !== 'maps' || archMapExplorerOpen ? (
+          <SchemaGovernanceWorkspace
+            activeView={architectView}
+            onSelectView={(nextView) => {
+              setArchitectView(nextView);
+              setArchMapExplorerOpen(nextView === 'maps');
             }}
-            onJumpToMap={handleJumpToMapElement}
-            onLoadSample={() => {
+            onOpenCanvasMap={() => {
               setArchitectView('maps');
-              handleLoadModeSamplePage('pro');
+              setArchMapExplorerOpen(false);
             }}
-          />
-          </div>
-        ) : architectView === 'proposals' ? (
-          <div className="schema-eraser-studio flex-1 min-h-0 flex flex-col overflow-hidden bg-[var(--bg-page)]">
-          <ArchitectProposalsView
-            boardTitle={scene.title}
+            workspaceId={workspaceId}
+            sceneId={scene.id}
             elements={allPageElements}
-            proposalMarkdown={scene.proposalMarkdown}
-            onUpdateProposalMarkdown={(md) =>
-              onUpdateScene({
-                ...scene,
-                proposalMarkdown: md,
-                updatedAt: 'Just now',
-              })
-            }
-            onJumpToMap={handleJumpToMapElement}
+            actorName={currentUserName}
+            onToast={triggerToast}
           />
-          </div>
-        ) : architectView === 'reviews' ? (
-          <div className="schema-eraser-studio flex-1 min-h-0 flex flex-col overflow-hidden bg-[var(--bg-page)]">
-          <ArchitectReviewsView
-            elements={allPageElements}
-            reviewState={scene.architectureReview}
-            reviewerDefaultName={currentUserName}
-            onUpdateReviewState={(next: ArchitectureReviewState) => {
-              onUpdateScene({
-                ...scene,
-                architectureReview: next,
-                updatedAt: 'Just now',
-              });
-              triggerToast(`Review status updated → ${next.status.replace(/_/g, ' ')}`);
-            }}
-            onJumpToMap={handleJumpToMapElement}
-            onAutoInsertLegend={() => {
-              handleGenerateDiagramLegend();
-              setArchitectView('maps');
-            }}
-          />
-          </div>
         ) : (
           <ArchitectWorkbenchShell
             theme={effectiveTheme}
@@ -20078,6 +20206,21 @@ export function WhiteboardEditor({
             onClick={(e) => e.stopPropagation()}
             className="fixed top-16 left-2.5 right-2.5 max-h-[75dvh] overflow-y-auto velum-thin-scroll oc-floating-paper oc-popover-panel !rounded-[20px] velum-menu-surface p-2 text-xs space-y-1"
           >
+            {workspaceMode === 'pro' && (
+              <button
+                type="button"
+                data-testid="mobile-open-governance-btn"
+                onClick={() => {
+                  setShowMainMenu(false);
+                  closeAllTransientPopovers();
+                  setArchMapExplorerOpen(true);
+                }}
+                className="w-full min-h-[44px] flex items-center gap-2.5 px-3 rounded-[12px] bg-[var(--velum-accent-soft)]/70 hover:bg-[var(--velum-accent-soft)] font-semibold text-[var(--velum-accent)] cursor-pointer"
+              >
+                <IconLayers className="w-4 h-4" />
+                <span>Architecture Governance (6 Pillars)</span>
+              </button>
+            )}
             {onOpenTemplateStudio && (
               <button
                 type="button"

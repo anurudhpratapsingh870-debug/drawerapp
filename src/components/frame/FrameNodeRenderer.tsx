@@ -8,6 +8,7 @@ import {
   sanitizeCustomFrameHtml,
 } from '../../utils/frameEngine';
 import { resolveNodeWithTokenBindings } from '../../utils/frameStudioPro';
+import { buildVectorNodeSvgSpec } from '../../utils/frameDepthPro';
 
 interface FrameNodeRendererProps {
   node: FrameNode;
@@ -110,7 +111,16 @@ export function FrameNodeRenderer({
       node.type === 'tabbar' ||
       node.type === 'list');
 
-  const wrapClass = `w-full h-full overflow-hidden flex flex-col justify-center text-left transition-all duration-150 ${
+  const scrollClass =
+    node.scrollOverflow === 'vertical'
+      ? 'overflow-y-auto overflow-x-hidden justify-start'
+      : node.scrollOverflow === 'horizontal'
+      ? 'overflow-x-auto overflow-y-hidden justify-start'
+      : node.type === 'container'
+      ? 'overflow-hidden justify-start'
+      : 'overflow-hidden justify-center';
+
+  const wrapClass = `w-full h-full ${scrollClass} flex flex-col text-left transition-all duration-150 ${
     isClickableInteractive
       ? 'cursor-pointer'
       : interactive && isDisabled
@@ -136,7 +146,7 @@ export function FrameNodeRenderer({
               </span>
             </div>
             {node.sublabel && (
-              <span className="font-mono text-[11px] truncate" style={{ color: subFg }}>
+              <span className="tabular-nums text-[11px] truncate"style={{ color: subFg }}>
                 {node.sublabel}
               </span>
             )}
@@ -193,7 +203,7 @@ export function FrameNodeRenderer({
         return (
           <div className="w-full h-full px-3 py-2 flex flex-col justify-center gap-1">
             <span
-              className="font-mono text-[11px] uppercase tracking-[0.04em]"
+              className="tabular-nums text-[11px] uppercase tracking-[0.04em]"
               style={{ color: subFg }}
             >
               {displayLabel}
@@ -253,7 +263,7 @@ export function FrameNodeRenderer({
               {node.label}
             </div>
             {node.sublabel && (
-              <div className="text-[11px] font-mono truncate" style={{ color: subFg }}>
+              <div className="text-[11px] tabular-nums truncate"style={{ color: subFg }}>
                 {node.sublabel}
               </div>
             )}
@@ -265,7 +275,7 @@ export function FrameNodeRenderer({
         return (
           <div className="w-full h-full p-3.5 flex flex-col gap-2">
             <div
-              className="font-mono text-[11px] uppercase tracking-[0.05em]"
+              className="tabular-nums text-[11px] uppercase tracking-[0.05em]"
               style={{ color: subFg }}
             >
               {node.label}
@@ -293,7 +303,7 @@ export function FrameNodeRenderer({
         return (
           <div className="w-full h-full p-3 flex flex-col gap-2">
             <div
-              className="font-mono text-[11px] uppercase tracking-[0.05em] px-1.5"
+              className="tabular-nums text-[11px] uppercase tracking-[0.05em] px-1.5"
               style={{ color: subFg }}
             >
               {node.label}
@@ -327,12 +337,12 @@ export function FrameNodeRenderer({
             <div className="flex items-center justify-between gap-2 pb-1.5 border-b" style={{ borderColor: borderCol }}>
               <span className="text-[12px] font-semibold truncate">{node.label}</span>
               {node.sublabel && (
-                <span className="font-mono text-[11px] truncate" style={{ color: subFg }}>
+                <span className="tabular-nums text-[11px] truncate"style={{ color: subFg }}>
                   {node.sublabel}
                 </span>
               )}
             </div>
-            <div className="space-y-1.5 overflow-hidden font-mono text-[11px] tabular-nums">
+            <div className="space-y-1.5 overflow-hidden text-[11px] tabular-nums">
               {rows.map((row, idx) => (
                 <div
                   key={`${row}-${idx}`}
@@ -353,12 +363,12 @@ export function FrameNodeRenderer({
             <div className="min-w-0">
               <div className="text-[12px] font-semibold truncate">{node.label}</div>
               {node.sublabel && (
-                <div className="font-mono text-[11px] truncate" style={{ color: subFg }}>
+                <div className="tabular-nums text-[11px] truncate"style={{ color: subFg }}>
                   {node.sublabel}
                 </div>
               )}
             </div>
-            <span className="font-mono text-[11px] uppercase shrink-0 opacity-75">OK</span>
+            <span className="tabular-nums text-[11px] uppercase shrink-0 opacity-75">OK</span>
           </div>
         );
 
@@ -377,7 +387,7 @@ export function FrameNodeRenderer({
                   className="w-2 h-2 rounded-full"
                   style={{ backgroundColor: idx === 0 ? fg : subFg }}
                 />
-                <span className="font-mono text-[11px] font-medium truncate">{tab}</span>
+                <span className="tabular-nums text-[11px] font-medium truncate">{tab}</span>
               </div>
             ))}
           </div>
@@ -388,7 +398,7 @@ export function FrameNodeRenderer({
         return (
           <div className="w-full h-full px-3.5 flex items-center gap-3">
             <div
-              className="w-9 h-9 rounded-full flex items-center justify-center font-mono text-[12px] font-bold shrink-0"
+              className="w-9 h-9 rounded-full flex items-center justify-center tabular-nums text-[12px] font-bold shrink-0"
               style={{
                 backgroundColor: palette.surfaceAlt,
                 color: palette.textPrimary,
@@ -414,6 +424,32 @@ export function FrameNodeRenderer({
         );
 
       case 'icon': {
+        const vectorSpec = buildVectorNodeSvgSpec(node);
+        const iconSize = Math.max(18, Math.min(44, Math.round(Math.min(node.width, node.height) * 0.56 * sizeScale)));
+        if (vectorSpec) {
+          const clipId = `frame-vec-clip-${node.id.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+          return (
+            <div className="w-full h-full flex items-center justify-center" aria-label={node.label}>
+              <svg width={iconSize} height={iconSize} viewBox="0 0 100 100">
+                {vectorSpec.clipPathD && (
+                  <defs>
+                    <clipPath id={clipId}>
+                      <path d={vectorSpec.clipPathD} />
+                    </clipPath>
+                  </defs>
+                )}
+                <path
+                  d={vectorSpec.d}
+                  fill={vectorSpec.filled ? fg : 'none'}
+                  stroke={fg}
+                  strokeWidth={vectorSpec.filled ? 3 : 6}
+                  fillRule={vectorSpec.fillRule}
+                  clipPath={vectorSpec.clipPathD ? `url(#${clipId})` : undefined}
+                />
+              </svg>
+            </div>
+          );
+        }
         const iconKey = (node.sublabel || 'star').toLowerCase();
         const glyph =
           iconKey === 'check' ? (
@@ -430,7 +466,6 @@ export function FrameNodeRenderer({
           ) : (
             <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
           );
-        const iconSize = Math.max(16, Math.min(28, Math.round(Math.min(node.width, node.height) * 0.48 * sizeScale)));
         return (
           <div className="w-full h-full flex items-center justify-center" aria-label={node.label}>
             <svg
@@ -449,24 +484,39 @@ export function FrameNodeRenderer({
         );
       }
 
-      case 'container':
+      case 'container': {
+        const vectorSpec = buildVectorNodeSvgSpec(node);
         return (
           <div className="relative w-full h-full">
             {children ? (
               children
+            ) : vectorSpec ? (
+              <div className="w-full h-full flex items-center justify-center p-2">
+                <svg className="w-3/4 h-3/4" viewBox="0 0 100 100" aria-label={displayLabel}>
+                  <path
+                    d={vectorSpec.d}
+                    fill={fg}
+                    fillOpacity={0.14}
+                    stroke={fg}
+                    strokeWidth={3}
+                    fillRule={vectorSpec.fillRule}
+                  />
+                </svg>
+              </div>
             ) : (
               <div
                 className="w-full h-full flex flex-col items-center justify-center p-3 text-center gap-1 border border-dashed rounded-[inherit]"
                 style={{ borderColor: borderCol, color: subFg }}
               >
                 <span className="text-[11px] font-medium truncate max-w-full">{displayLabel}</span>
-                <span className="font-mono text-[10px] opacity-75">
+                <span className="tabular-nums text-[10px] opacity-75">
                   {node.layoutMode || 'auto-vertical'} · empty frame
                 </span>
               </div>
             )}
           </div>
         );
+      }
 
       case 'modal':
       case 'card':
@@ -521,7 +571,7 @@ export function FrameNodeRenderer({
               className="w-full h-full p-3.5 flex flex-col justify-center gap-1"
               style={cssVars}
             >
-              <span className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-65">
+              <span className="tabular-nums text-[11px] uppercase tracking-[0.06em] opacity-65">
                 ✦ AI Custom Widget
               </span>
               <div className="text-[13px] font-semibold truncate">{displayLabel}</div>
@@ -543,21 +593,32 @@ export function FrameNodeRenderer({
     }
   })();
 
-  const cornerRadiiStyle: React.CSSProperties = node.cornerRadii
-    ? {
-        borderTopLeftRadius: node.cornerRadii.tl,
-        borderTopRightRadius: node.cornerRadii.tr,
-        borderBottomRightRadius: node.cornerRadii.br,
-        borderBottomLeftRadius: node.cornerRadii.bl,
-      }
-    : { borderRadius: radius };
+  const cornerRadiiStyle: React.CSSProperties =
+    node.maskClip === 'circle'
+      ? { borderRadius: '50%' }
+      : node.maskClip === 'pill'
+      ? { borderRadius: 9999 }
+      : node.maskClip === 'rounded'
+      ? { borderRadius: 20 }
+      : node.cornerRadii
+      ? {
+          borderTopLeftRadius: node.cornerRadii.tl,
+          borderTopRightRadius: node.cornerRadii.tr,
+          borderBottomRightRadius: node.cornerRadii.br,
+          borderBottomLeftRadius: node.cornerRadii.bl,
+        }
+      : { borderRadius: radius };
 
   const customShadowCss = node.customShadow
     ? `${node.customShadow.x}px ${node.customShadow.y}px ${node.customShadow.blur}px ${node.customShadow.spread}px rgba(0,0,0,0.14)`
     : SHADOW_STYLES[node.shadow || 'none'];
 
+  const blurFilter =
+    node.layerBlur && node.layerBlur > 0 ? `blur(${Math.round(node.layerBlur)}px)` : undefined;
+  const combinedFilter = [stateFilter, blurFilter].filter(Boolean).join(' ') || undefined;
+
   const sharedStyle: React.CSSProperties = {
-    backgroundColor: bg,
+    backgroundColor: node.backdropBlur && node.backdropBlur > 0 ? `${bg}cc` : bg,
     color: fg,
     ...cornerRadiiStyle,
     fontFamily: node.fontFamily || undefined,
@@ -571,7 +632,11 @@ export function FrameNodeRenderer({
       showHotspot && hasEdge && !isDisabled
         ? '0 0 0 2px var(--velum-accent-brand, #3957a6), 0 0 0 4px rgba(57, 87, 166, 0.22)'
         : customShadowCss,
-    filter: stateFilter,
+    filter: combinedFilter,
+    backdropFilter:
+      node.backdropBlur && node.backdropBlur > 0
+        ? `blur(${Math.round(node.backdropBlur)}px)`
+        : undefined,
   };
 
   if (interactive && !isDisabled && (hasEdge || isClickableInteractive)) {

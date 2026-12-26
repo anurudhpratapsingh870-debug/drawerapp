@@ -214,7 +214,7 @@ export function HomeMarketingView({
 
             {/* Circular Pigment Palette Strip & Atelier Jump Link */}
             <div className="mt-4 flex flex-wrap items-center justify-center gap-3 text-xs text-[var(--velum-ink-muted)] velum-stagger-3">
-              <span className="font-mono-tabular text-[11px] uppercase tracking-wider font-semibold text-[var(--velum-ink-secondary)]">
+              <span className="tabular-nums text-[11px] uppercase tracking-wider font-semibold text-[var(--velum-ink-secondary)]">
                 Studio Ink
               </span>
               <div className="inline-flex items-center gap-2" role="group" aria-label="Studio color palette">
@@ -229,7 +229,7 @@ export function HomeMarketingView({
                   />
                 ))}
               </div>
-              <span className="font-mono-tabular text-[11px] text-[var(--velum-ink-secondary)]">
+              <span className="tabular-nums text-[11px] text-[var(--velum-ink-secondary)]">
                 {STUDIO_PALETTE_OPTIONS.find((p) => p.id === stylePrefs.palette)?.label}
               </span>
               <span className="text-[var(--velum-border-strong)]" aria-hidden="true">·</span>
@@ -249,7 +249,7 @@ export function HomeMarketingView({
                 text="Drag any node, double-click to edit text, or glide for a live ink trail"
                 direction="down-right"
               />
-              <span className="text-xs font-mono-tabular text-[var(--velum-ink-muted)] hidden md:inline">
+              <span className="text-xs tabular-nums text-[var(--velum-ink-muted)] hidden md:inline">
                 Interactive Vellum Stage · Light &amp; Obsidian Adaptive
               </span>
             </div>
@@ -284,7 +284,7 @@ export function HomeMarketingView({
         <div className="max-w-7xl mx-auto space-y-8">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div className="space-y-1.5">
-              <div className="font-mono-tabular text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--velum-accent)]">
+              <div className="tabular-nums text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--velum-accent)]">
                 Crafted directly in Calque
               </div>
               <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-[var(--velum-ink)]">
@@ -312,12 +312,12 @@ export function HomeMarketingView({
               </div>
               <div className="px-6 py-4 border-t border-[var(--velum-border)] bg-[var(--velum-surface)] flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
                 <div className="flex items-baseline gap-2.5">
-                  <span className="font-mono-tabular text-[11px] font-semibold text-[var(--velum-accent)]">01</span>
+                  <span className="tabular-nums text-[11px] font-semibold text-[var(--velum-accent)]">01</span>
                   <span className="font-display text-base font-bold text-[var(--velum-ink)]">
                     Connected topology &amp; smart arrows
                   </span>
                 </div>
-                <span className="text-xs font-mono-tabular text-[var(--velum-ink-muted)]">
+                <span className="text-xs tabular-nums text-[var(--velum-ink-muted)]">
                   Multi-plane ink · brass calipers
                 </span>
               </div>
@@ -335,12 +335,12 @@ export function HomeMarketingView({
                 </div>
                 <div className="px-5 py-3.5 border-t border-[var(--velum-border)] bg-[var(--velum-surface)] rounded-b-[17px] flex items-baseline justify-between gap-3">
                   <div className="flex items-baseline gap-2">
-                    <span className="font-mono-tabular text-[11px] font-semibold text-[var(--velum-accent)]">02</span>
+                    <span className="tabular-nums text-[11px] font-semibold text-[var(--velum-accent)]">02</span>
                     <span className="font-display text-[15px] font-bold text-[var(--velum-ink)]">
                       One-click Untangle &amp; Harmonize
                     </span>
                   </div>
-                  <span className="text-[11px] font-mono-tabular text-[var(--velum-ink-muted)] hidden sm:inline">
+                  <span className="text-[11px] tabular-nums text-[var(--velum-ink-muted)] hidden sm:inline">
                     Zero-Skill Polish
                   </span>
                 </div>
@@ -356,12 +356,12 @@ export function HomeMarketingView({
                 </div>
                 <div className="px-5 py-3.5 border-t border-white/10 bg-white/[0.03] flex items-baseline justify-between gap-3">
                   <div className="flex items-baseline gap-2 min-w-0">
-                    <span className="font-mono-tabular text-[11px] font-semibold text-white/80 shrink-0">03</span>
+                    <span className="tabular-nums text-[11px] font-semibold text-white/80 shrink-0">03</span>
                     <span className="font-display text-[15px] font-bold text-white truncate">
                       Sketch wireframes to clean TSX
                     </span>
                   </div>
-                  <span className="text-[11px] font-mono-tabular text-white/65 hidden sm:inline shrink-0">
+                  <span className="text-[11px] tabular-nums text-white/65 hidden sm:inline shrink-0">
                     AST Synthesis
                   </span>
                 </div>
@@ -383,7 +383,7 @@ export function HomeMarketingView({
                   paused={pencilPaused}
                   label="Kinetic Drafting Pencil and Eraser Loader"
                 />
-                <div className="flex items-center gap-2 text-[11px] font-mono-tabular text-[var(--velum-ink-muted)]">
+                <div className="flex items-center gap-2 text-[11px] tabular-nums text-[var(--velum-ink-muted)]">
                   <span>720° Orbit</span>
                   <span aria-hidden="true">·</span>
                   <span>3-Arc Barrel</span>
@@ -395,14 +395,14 @@ export function HomeMarketingView({
               <div className="lg:col-span-8 space-y-4">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <div className="flex items-baseline gap-2.5">
-                    <span className="font-mono-tabular text-[11px] font-semibold text-[var(--velum-accent)]">
+                    <span className="tabular-nums text-[11px] font-semibold text-[var(--velum-accent)]">
                       04
                     </span>
                     <h3 className="font-display text-lg sm:text-xl font-bold text-[var(--velum-ink)]">
                       Kinetic drafting instrument &amp; synthesis loader
                     </h3>
                   </div>
-                  <span className="text-xs font-mono-tabular text-[var(--velum-ink-muted)]">
+                  <span className="text-xs tabular-nums text-[var(--velum-ink-muted)]">
                     8 synchronized SVG keyframe channels
                   </span>
                 </div>
@@ -491,15 +491,15 @@ export function HomeMarketingView({
               {/* Quantitative Craft Metrics directly adjacent to claim */}
               <div className="grid grid-cols-3 gap-3 sm:gap-4 pt-3 pb-1 border-y border-[var(--velum-border)]">
                 <div>
-                  <div className="font-mono-tabular text-lg font-bold text-[var(--velum-ink)]">60fps</div>
+                  <div className="tabular-nums text-lg font-bold text-[var(--velum-ink)]">60fps</div>
                   <div className="text-[11px] text-[var(--velum-ink-muted)]">Canvas Render</div>
                 </div>
                 <div>
-                  <div className="font-mono-tabular text-lg font-bold text-[var(--velum-ink)]">4 Grids</div>
+                  <div className="tabular-nums text-lg font-bold text-[var(--velum-ink)]">4 Grids</div>
                   <div className="text-[11px] text-[var(--velum-ink-muted)]">Drafting Papers</div>
                 </div>
                 <div>
-                  <div className="font-mono-tabular text-lg font-bold text-[var(--velum-ink)]">6 Fonts</div>
+                  <div className="tabular-nums text-lg font-bold text-[var(--velum-ink)]">6 Fonts</div>
                   <div className="text-[11px] text-[var(--velum-ink-muted)]">Serif to Script</div>
                 </div>
               </div>
@@ -535,11 +535,11 @@ export function HomeMarketingView({
                 <div className="relative z-10 rounded-[17px] overflow-hidden">
                   <div className="px-4 py-2.5 border-b border-[var(--velum-border)] bg-[var(--velum-surface)]/95 flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="font-mono-tabular text-[11px] font-semibold text-[var(--velum-accent)] truncate">
+                      <span className="tabular-nums text-[11px] font-semibold text-[var(--velum-accent)] truncate">
                         {archScene.title}
                       </span>
                       <span className="text-[var(--velum-border-strong)]">·</span>
-                      <span className="font-mono-tabular text-[11px] text-[var(--velum-ink-muted)]">
+                      <span className="tabular-nums text-[11px] text-[var(--velum-ink-muted)]">
                         {archScene.elements.length} objects
                       </span>
                     </div>
@@ -567,7 +567,7 @@ export function HomeMarketingView({
               >
                 {/* Live AST Flow inside Obsidian Console */}
                 <div className="p-5 sm:p-6">
-                  <div className="flex items-center justify-between text-[11px] font-mono-tabular text-white/65 mb-3">
+                  <div className="flex items-center justify-between text-[11px] tabular-nums text-white/65 mb-3">
                     <span>Topological Wireframe AST Flow</span>
                     <span className="font-cursive text-sm text-white/90">Live compiler pulses</span>
                   </div>
@@ -583,7 +583,7 @@ export function HomeMarketingView({
                   >
                     <div className="flex items-center gap-2 text-white/90 mb-2">
                       <IconSpark size={16} />
-                      <span className="font-mono-tabular text-[11px] uppercase tracking-[0.06em] opacity-85">Prompt</span>
+                      <span className="tabular-nums text-[11px] uppercase tracking-[0.06em] opacity-85">Prompt</span>
                     </div>
                     <div className="text-sm font-semibold text-white group-hover:underline transition-colors">
                       Text to Diagram
@@ -600,7 +600,7 @@ export function HomeMarketingView({
                   >
                     <div className="flex items-center gap-2 text-white/90 mb-2">
                       <IconFlowGraph size={16} />
-                      <span className="font-mono-tabular text-[11px] uppercase tracking-[0.06em] opacity-85">Graph</span>
+                      <span className="tabular-nums text-[11px] uppercase tracking-[0.06em] opacity-85">Graph</span>
                     </div>
                     <div className="text-sm font-semibold text-white group-hover:underline transition-colors">
                       Mermaid Parser
@@ -617,7 +617,7 @@ export function HomeMarketingView({
                   >
                     <div className="flex items-center gap-2 text-white/90 mb-2">
                       <IconCode size={16} />
-                      <span className="font-mono-tabular text-[11px] uppercase tracking-[0.06em] opacity-85">Compile</span>
+                      <span className="tabular-nums text-[11px] uppercase tracking-[0.06em] opacity-85">Compile</span>
                     </div>
                     <div className="text-sm font-semibold text-white group-hover:underline transition-colors">
                       Wireframe to Code
@@ -663,15 +663,15 @@ export function HomeMarketingView({
               <div className="divide-y divide-[var(--velum-border)] border-y border-[var(--velum-border)] text-xs">
                 <div className="py-3 flex items-baseline justify-between gap-4">
                   <span className="font-semibold text-[var(--velum-ink)]">Output targets</span>
-                  <span className="font-mono-tabular text-[var(--velum-ink-muted)]">React · Vue · Python · SVG</span>
+                  <span className="tabular-nums text-[var(--velum-ink-muted)]">React · Vue · Python · SVG</span>
                 </div>
                 <div className="py-3 flex items-baseline justify-between gap-4">
                   <span className="font-semibold text-[var(--velum-ink)]">Routing engine</span>
-                  <span className="font-mono-tabular text-[var(--velum-ink-muted)]">Deterministic Sugiyama</span>
+                  <span className="tabular-nums text-[var(--velum-ink-muted)]">Deterministic Sugiyama</span>
                 </div>
                 <div className="py-3 flex items-baseline justify-between gap-4">
                   <span className="font-semibold text-[var(--velum-ink)]">Editability</span>
-                  <span className="font-mono-tabular text-[var(--velum-ink-muted)]">100% native canvas nodes</span>
+                  <span className="tabular-nums text-[var(--velum-ink-muted)]">100% native canvas nodes</span>
                 </div>
               </div>
             </div>
@@ -824,10 +824,10 @@ export function HomeMarketingView({
               <div className="lg:col-span-5 flex flex-col justify-between gap-6">
                 <div className="space-y-4">
                   <div className="flex items-baseline justify-between gap-3 text-xs">
-                    <span className="font-mono-tabular uppercase tracking-wider font-semibold text-[var(--velum-accent)]">
+                    <span className="tabular-nums uppercase tracking-wider font-semibold text-[var(--velum-accent)]">
                       {activeSector.sectorLabel}
                     </span>
-                    <span className="font-mono-tabular text-[var(--velum-ink-muted)]">
+                    <span className="tabular-nums text-[var(--velum-ink-muted)]">
                       {activeSectorElements.length} spatial nodes
                     </span>
                   </div>
@@ -844,7 +844,7 @@ export function HomeMarketingView({
                     </div>
                     <div className="py-2.5 flex items-baseline justify-between gap-3">
                       <span className="font-semibold text-[var(--velum-pine)] shrink-0">Export &amp; Sync</span>
-                      <span className="font-mono-tabular text-[var(--velum-ink-secondary)] text-right">SVG · PNG · JSON · Cloud Vault</span>
+                      <span className="tabular-nums text-[var(--velum-ink-secondary)] text-right">SVG · PNG · JSON · Cloud Vault</span>
                     </div>
                   </div>
                 </div>
@@ -919,7 +919,7 @@ export function HomeMarketingView({
                 className="p-6 sm:p-7 flex flex-col justify-between gap-4"
               >
                 <div className="space-y-2">
-                  <div className="font-mono-tabular text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-accent-brand)]">
+                  <div className="tabular-nums text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-accent-brand)]">
                     {pillar.code}
                   </div>
                   <div className="text-sm font-semibold text-[var(--velum-ink)]">{pillar.title}</div>
@@ -1018,7 +1018,7 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
                   label: (
                     <span className="inline-flex items-center gap-2">
                       <span>Annual</span>
-                      <span className="font-mono text-[11px] uppercase tracking-[0.04em] opacity-85">-20%</span>
+                      <span className="tabular-nums text-[11px] uppercase tracking-[0.04em] opacity-85">-20%</span>
                     </span>
                   ),
                 },
@@ -1038,7 +1038,7 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
             className="rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-6 flex flex-col justify-between"
           >
             <div>
-              <div className="font-mono text-[11px] uppercase tracking-[0.60px] text-[var(--velum-ink-muted)] mb-3">
+              <div className="tabular-nums text-[11px] uppercase tracking-[0.60px] text-[var(--velum-ink-muted)] mb-3">
                 Solo Edition · Local Vault
               </div>
               <div className="flex items-baseline justify-between gap-3 pb-6 border-b border-[var(--velum-border)]">
@@ -1054,7 +1054,7 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
                   <div className="font-sans text-[32px] font-semibold tracking-[-0.5px] tabular-nums">
                     $0
                   </div>
-                  <div className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                  <div className="tabular-nums text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
                     free forever
                   </div>
                 </div>
@@ -1111,7 +1111,7 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
                   >
                     ${plusPrice}
                   </div>
-                  <div className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                  <div className="tabular-nums text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
                     / editor / mo {billingCycle === 'annual' ? 'yearly' : ''}
                   </div>
                 </div>
@@ -1144,7 +1144,7 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
                 <span>Start 14-day Plus Trial</span>
                 <IconArrowRight size={15} />
               </Button>
-              <p className="font-mono text-[11px] uppercase tracking-[0.05em] text-center text-[var(--velum-ink-muted)]">
+              <p className="tabular-nums text-[11px] uppercase tracking-[0.05em] text-center text-[var(--velum-ink-muted)]">
                 No credit card required · Guests join free
               </p>
             </div>
@@ -1156,7 +1156,7 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
             className="rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-6 flex flex-col justify-between md:col-span-2 min-[960px]:col-span-1"
           >
             <div>
-              <div className="font-mono text-[11px] uppercase tracking-[0.60px] text-[var(--velum-ink-muted)] mb-3">
+              <div className="tabular-nums text-[11px] uppercase tracking-[0.60px] text-[var(--velum-ink-muted)] mb-3">
                 Team &amp; Org · Governance
               </div>
               <div className="flex items-baseline justify-between gap-3 pb-6 border-b border-[var(--velum-border)]">
@@ -1175,7 +1175,7 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
                   >
                     ${teamPrice}
                   </div>
-                  <div className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                  <div className="tabular-nums text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
                     / editor / mo {billingCycle === 'annual' ? 'yearly' : ''}
                   </div>
                 </div>
@@ -1215,7 +1215,7 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
         <section className="mt-20 figma-color-block figma-color-block-bleed figma-block-cream space-y-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-black/15">
             <div className="space-y-2">
-              <p className="font-mono text-[12px] uppercase tracking-[0.60px] opacity-80">
+              <p className="tabular-nums text-[12px] uppercase tracking-[0.60px] opacity-80">
                 Interactive Seat Calculator
               </p>
               <h2 className="font-sans text-[26px] sm:text-[32px] font-semibold tracking-[-0.02em] leading-[1.15]">
@@ -1241,7 +1241,7 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
                 <label htmlFor="pricing-seats-range">
                   Active Plus Editors ({calcSector})
                 </label>
-                <span className="font-mono text-[18px] font-semibold tabular-nums">
+                <span className="tabular-nums text-[18px] font-semibold ">
                   {teamSeats} seats
                 </span>
               </div>
@@ -1254,7 +1254,7 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
                 onChange={(e) => setTeamSeats(Number(e.target.value))}
                 className="velum-slider"
               />
-              <div className="flex justify-between font-mono text-[11px] uppercase tracking-[0.06em] opacity-75 tabular-nums">
+              <div className="flex justify-between tabular-nums text-[11px] uppercase tracking-[0.06em] opacity-75 ">
                 <span>1 solo</span>
                 <span>25 pod</span>
                 <span>50 dept</span>
@@ -1264,21 +1264,21 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
 
             <div className="md:col-span-6 grid grid-cols-1 sm:grid-cols-3 gap-4 text-left">
               <div className="p-5 rounded-[16px] bg-[var(--velum-surface)] text-[var(--velum-ink)] border border-[var(--velum-border)]">
-                <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">Monthly Total</div>
+                <div className="tabular-nums text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">Monthly Total</div>
                 <div className="font-sans text-[28px] font-semibold tracking-[-0.02em] mt-1 tabular-nums">
                   ${monthlyTotal}
                 </div>
                 <div className="text-[12px] font-normal text-[var(--velum-ink-secondary)] mt-1">unlimited guests free</div>
               </div>
               <div className="p-5 rounded-[16px] bg-[var(--velum-surface)] text-[var(--velum-ink)] border border-[var(--velum-border)]">
-                <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">Annual Savings</div>
+                <div className="tabular-nums text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">Annual Savings</div>
                 <div className="font-sans text-[28px] font-semibold tracking-[-0.02em] text-[var(--velum-pine)] mt-1 tabular-nums">
                   ${annualSavings}
                 </div>
                 <div className="text-[12px] font-normal text-[var(--velum-ink-secondary)] mt-1">20% off monthly rate</div>
               </div>
               <div className="p-5 rounded-[16px] bg-[var(--velum-surface)] text-[var(--velum-ink)] border border-[var(--velum-border)]">
-                <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">Daily AI Quota</div>
+                <div className="tabular-nums text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">Daily AI Quota</div>
                 <div className="font-sans text-[28px] font-semibold tracking-[-0.02em] mt-1 tabular-nums">
                   {dailyAiAllowance.toLocaleString()}
                 </div>
@@ -1377,16 +1377,16 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
             <table className="w-full text-left border-collapse text-[15px]">
               <thead>
                 <tr className="border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]">
-                  <th className="py-4 px-6 font-mono text-[12px] uppercase tracking-[0.60px] font-medium">
+                  <th className="py-4 px-6 tabular-nums text-[12px] uppercase tracking-[0.60px] font-medium">
                     Capability
                   </th>
-                  <th className="py-4 px-5 text-center font-mono text-[12px] uppercase tracking-[0.60px] font-medium w-40">
+                  <th className="py-4 px-5 text-center tabular-nums text-[12px] uppercase tracking-[0.60px] font-medium w-40">
                     Solo
                   </th>
-                  <th className="py-4 px-5 text-center font-mono text-[12px] uppercase tracking-[0.60px] font-semibold w-40">
+                  <th className="py-4 px-5 text-center tabular-nums text-[12px] uppercase tracking-[0.60px] font-semibold w-40">
                     Plus
                   </th>
-                  <th className="py-4 px-5 text-center font-mono text-[12px] uppercase tracking-[0.60px] font-medium w-40">
+                  <th className="py-4 px-5 text-center tabular-nums text-[12px] uppercase tracking-[0.60px] font-medium w-40">
                     Team
                   </th>
                 </tr>
@@ -1397,7 +1397,7 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
                     <tr className="bg-[var(--velum-surface-subtle)] border-y border-[var(--velum-border)]">
                       <td
                         colSpan={4}
-                        className="py-3 px-6 font-mono text-[11px] uppercase tracking-[0.60px] font-medium text-[var(--velum-ink-muted)]"
+                        className="py-3 px-6 tabular-nums text-[11px] uppercase tracking-[0.60px] font-medium text-[var(--velum-ink-muted)]"
                       >
                         {cat.category}
                       </td>
@@ -1412,7 +1412,7 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
                           <td className="py-3.5 px-6 font-normal">
                             <span>{row.feature}</span>
                             {row.badge && (
-                              <span className="ml-2 inline-block px-2 py-0.5 rounded-[6px] bg-[var(--velum-surface-muted)] font-mono text-[11px] uppercase tracking-[0.05em]">
+                              <span className="ml-2 inline-block px-2 py-0.5 rounded-[6px] bg-[var(--velum-surface-muted)] tabular-nums text-[11px] uppercase tracking-[0.05em]">
                                 {row.badge}
                               </span>
                             )}
@@ -1422,10 +1422,10 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
                               row.freeValue ? (
                                 <span className="figma-checkmark mx-auto" aria-label="Included">✓</span>
                               ) : (
-                                <span className="font-mono text-[13px] opacity-35" aria-label="Not included">—</span>
+                                <span className="tabular-nums text-[13px] opacity-35" aria-label="Not included">—</span>
                               )
                             ) : (
-                              <span className="font-mono text-[12.5px]">{row.freeValue}</span>
+                              <span className="tabular-nums text-[12.5px]">{row.freeValue}</span>
                             )}
                           </td>
                           <td className="py-3.5 px-5 text-center tabular-nums">
@@ -1433,10 +1433,10 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
                               row.plusValue ? (
                                 <span className="figma-checkmark mx-auto" aria-label="Included">✓</span>
                               ) : (
-                                <span className="font-mono text-[13px] opacity-35" aria-label="Not included">—</span>
+                                <span className="tabular-nums text-[13px] opacity-35" aria-label="Not included">—</span>
                               )
                             ) : (
-                              <span className="font-mono text-[12.5px] font-medium">{row.plusValue}</span>
+                              <span className="tabular-nums text-[12.5px] font-medium">{row.plusValue}</span>
                             )}
                           </td>
                           <td className="py-3.5 px-5 text-center tabular-nums">
@@ -1444,10 +1444,10 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
                               teamVal ? (
                                 <span className="figma-checkmark mx-auto" aria-label="Included">✓</span>
                               ) : (
-                                <span className="font-mono text-[13px] opacity-35" aria-label="Not included">—</span>
+                                <span className="tabular-nums text-[13px] opacity-35" aria-label="Not included">—</span>
                               )
                             ) : (
-                              <span className="font-mono text-[12.5px] font-medium">{teamVal}</span>
+                              <span className="tabular-nums text-[12.5px] font-medium">{teamVal}</span>
                             )}
                           </td>
                         </tr>
@@ -1497,7 +1497,7 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
                     className="rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface)] overflow-hidden"
                     buttonClassName="px-5 py-4"
                     title={
-                      <span className="font-mono text-[12px] uppercase tracking-[0.60px] font-medium">
+                      <span className="tabular-nums text-[12px] uppercase tracking-[0.60px] font-medium">
                         {cat.category}
                       </span>
                     }
@@ -1523,10 +1523,10 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
                               rawVal ? (
                                 <span className="figma-checkmark" aria-label="Included">✓</span>
                               ) : (
-                                <span className="font-mono opacity-35">—</span>
+                                <span className="tabular-nums opacity-35">—</span>
                               )
                             ) : (
-                              <span className="font-mono text-[12px] font-medium">{rawVal}</span>
+                              <span className="tabular-nums text-[12px] font-medium">{rawVal}</span>
                             )}
                           </span>
                         </div>
@@ -1543,7 +1543,7 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
         <section className="mt-24 figma-color-block figma-color-block-bleed figma-block-lime">
           <div className="max-w-3xl mx-auto space-y-8">
             <div className="space-y-2">
-              <p className="font-mono text-[12px] uppercase tracking-[0.60px] opacity-80">
+              <p className="tabular-nums text-[12px] uppercase tracking-[0.60px] opacity-80">
                 FAQ · Everything you need to know
               </p>
               <h2 className="font-sans text-[32px] sm:text-[40px] font-semibold tracking-[-0.025em] leading-[1.1]">
@@ -1698,7 +1698,7 @@ export function RoadmapMarketingView() {
                         {col.subtitle}
                       </p>
                     </div>
-                    <span className="font-mono text-[12px] tabular-nums font-medium text-[var(--velum-ink-muted)] shrink-0">
+                    <span className="tabular-nums text-[12px] font-medium text-[var(--velum-ink-muted)] shrink-0">
                       {colItems.length}
                     </span>
                   </div>
@@ -1727,7 +1727,7 @@ export function RoadmapMarketingView() {
                               onClick={() => handleVote(item.id)}
                               aria-label={`${item.votes} votes — Upvote ${item.title}`}
                               aria-pressed={voted}
-                              className={`t-raise inline-flex items-center justify-center gap-1 min-h-[44px] sm:min-h-[32px] px-2.5 rounded-[6px] text-[12px] font-mono tabular-nums font-medium cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)] ${
+                              className={`t-raise inline-flex items-center justify-center gap-1 min-h-[44px] sm:min-h-[32px] px-2.5 rounded-[6px] text-[12px] tabular-nums font-medium cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)] ${
                                 voted
                                   ? 'bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)]'
                                   : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] border border-[var(--velum-border)] hover:text-[var(--velum-ink)] hover:border-[var(--velum-border-strong)]'

@@ -7,7 +7,7 @@ import type {
 import { AppWorkspaceShell } from '../layout/AppWorkspaceShell';
 import { HdStudioBadge } from '../icons/HdUiIcons';
 import { SceneThumbnailSVG } from '../SceneThumbnailSVG';
-import { StudioIdentityBadge, getStudioIdentity } from '../../utils/studioIdentity';
+import { StudioIdentityBadge } from '../../utils/studioIdentity';
 import {
   CANVAS_TEMPLATES,
   type CanvasTemplateDefinition,
@@ -218,8 +218,6 @@ export function WorkspaceTemplatesPage({
                           : tpl.category === 'sketch'
                             ? 'sketch'
                             : 'architect';
-                  const studioMeta = getStudioIdentity(previewApp);
-                  const StudioIcon = studioMeta.icon;
                   const tplEls = (tpl.previewElements || []).filter((e) => !e.isDeleted);
                   return (
                   <article
@@ -242,26 +240,24 @@ export function WorkspaceTemplatesPage({
                           />
                         </div>
                       ) : (
-                        <div className="flex flex-col items-center justify-center gap-1.5 w-full h-full rounded-[7px] bg-[radial-gradient(var(--velum-border-strong)_1px,transparent_1px)] [background-size:14px_14px]">
-                          <span className="inline-flex items-center justify-center w-8 h-8 rounded-[8px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-[var(--velum-ink-secondary)]">
-                            <Plus className="w-4 h-4" strokeWidth={2.2} aria-hidden="true" />
-                          </span>
-                          <span className="text-[11.5px] font-medium text-[var(--velum-ink-muted)]">
-                            Blank canvas
-                          </span>
+                        <div className="flex flex-col items-center justify-center gap-2 w-full h-full rounded-[7px] border border-dashed border-[var(--velum-border-strong)] bg-[var(--velum-surface)] bg-[radial-gradient(var(--velum-border)_1px,transparent_1px)] [background-size:14px_14px]">
+                          <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] shadow-[var(--shadow-l0)]">
+                            <HdStudioBadge appType={previewApp} size={18} />
+                            <Plus className="w-3.5 h-3.5 text-[var(--velum-ink-secondary)]" strokeWidth={2.2} aria-hidden="true" />
+                          </div>
+                          <Badge variant="neutral">Blank drafting canvas</Badge>
                         </div>
                       )}
                     </button>
 
                     <div className="flex items-start justify-between gap-2 min-w-0 px-0.5">
-                      <div className="min-w-0 flex-1 space-y-0.5">
-                        <h2 className="text-[13.5px] font-medium text-[var(--velum-ink)] leading-snug truncate group-hover:text-[var(--velum-accent-brand)] transition-colors">
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <h2 className="text-[13.5px] font-semibold text-[var(--velum-ink)] leading-snug truncate group-hover:text-[var(--velum-accent-brand)] transition-colors">
                           {tpl.title}
                         </h2>
                         <div className="flex items-center gap-1.5 text-[12px] text-[var(--velum-ink-muted)] truncate">
-                          <HdStudioBadge appType={previewApp} size={15} />
-                          <span className="font-medium text-[var(--velum-ink-secondary)]">{studioMeta.label}</span>
-                          <span>· {tpl.subcategory}</span>
+                          <StudioIdentityBadge appType={previewApp} size="xs" />
+                          <span className="truncate">{tpl.subcategory}</span>
                         </div>
                       </div>
                       <div className="flex items-center gap-1 shrink-0">

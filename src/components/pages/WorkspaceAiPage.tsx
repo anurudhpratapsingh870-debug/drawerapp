@@ -833,8 +833,25 @@ export function WorkspaceAiPage({ router, data, actions }: WorkspaceAiPageProps)
                     onAction={handleNewSession}
                   />
                 ) : activeSession.messages.length === 0 ? (
-                  <div className="space-y-5">
-                    <div className="text-center space-y-1.5">
+                  <div className="space-y-6">
+                    <div className="text-center space-y-2">
+                      <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
+                        <span
+                          className="w-1.5 h-1.5 rounded-full"
+                          style={{
+                            backgroundColor:
+                              configuredProviders.length > 0
+                                ? 'var(--studio-plan)'
+                                : 'var(--studio-schema)',
+                          }}
+                          aria-hidden="true"
+                        />
+                        <span>
+                          {configuredProviders.length > 0
+                            ? `${configuredProviders[0].label} Connected`
+                            : 'Offline Topology & RFC Engine Active'}
+                        </span>
+                      </div>
                       <h1 className="text-[26px] font-semibold tracking-[-0.03em] text-[var(--velum-ink)]">
                         What would you like to design?
                       </h1>
@@ -962,7 +979,7 @@ export function WorkspaceAiPage({ router, data, actions }: WorkspaceAiPageProps)
                     />
                       </div>
                     </div>
-                    <div className="flex flex-wrap items-center justify-center gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                       {AI_WORKFLOW_DEFINITIONS.map((wf) => (
                         <button
                           key={wf.id}
@@ -971,9 +988,17 @@ export function WorkspaceAiPage({ router, data, actions }: WorkspaceAiPageProps)
                             updateActiveSession((s) => ({ ...s, workflow: wf.id }));
                             setPrompt(wf.defaultPrompt);
                           }}
-                          className="h-8 px-3 rounded-full border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-subtle)] text-[12.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer transition-colors inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-brand)]"
+                          className="p-3 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-subtle)] text-left cursor-pointer transition-colors duration-150 flex items-start gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-brand)] min-w-0"
                         >
-                          <span>{wf.label}</span>
+                          <HdWorkflowIcon workflowId={wf.id} size={22} className="mt-0.5" />
+                          <div className="min-w-0 flex-1">
+                            <div className="text-[12.5px] font-semibold text-[var(--velum-ink)] truncate">
+                              {wf.label}
+                            </div>
+                            <p className="text-[11.5px] text-[var(--velum-ink-muted)] leading-snug line-clamp-2 mt-0.5">
+                              {wf.shortDesc}
+                            </p>
+                          </div>
                         </button>
                       ))}
                     </div>

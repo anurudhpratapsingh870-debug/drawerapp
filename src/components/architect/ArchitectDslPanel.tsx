@@ -13,6 +13,13 @@ import {
   serializeElementsToArchitectDsl,
 } from '../../utils/architectDslEngine';
 import {
+  analyzeDslDiagnostics,
+  computeDslLineDiff,
+  formatArchitectDsl,
+  getDslHoverDoc,
+  resolveElementIdAtDslLine,
+} from '../../utils/architectDslLsp';
+import {
   SAMPLE_OPENAPI_SPEC,
   detectInfraFileFormat,
   importInfraFileToDsl,
@@ -321,6 +328,10 @@ export function ArchitectDslPanel({
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
   const [showTemplatesStyleDrawer, setShowTemplatesStyleDrawer] = useState(false);
   const [wrapLines, setWrapLines] = useState(true);
+  const [showDslDiff, setShowDslDiff] = useState(false);
+  const [showDiagnosticsTray, setShowDiagnosticsTray] = useState(false);
+  const [baselineDslCode, setBaselineDslCode] = useState<string>(dslCode);
+  const [cursorPos, setCursorPos] = useState<{ line: number; col: number }>({ line: 1, col: 0 });
 
   const [sqlCode, setSqlCode] = useState('');
   const [schemaDialect, setSchemaDialect] = useState<'postgresql' | 'mysql' | 'sqlite'>('postgresql');
@@ -365,12 +376,64 @@ export function ArchitectDslPanel({
     };
   }, [openMenu]);
 
-  // Parse Calque DSL
+  // Parse Calque DSL + LSP diagnostics/hover/diff
   const parsed = useMemo(() => parseArchitectDsl(dslCode), [dslCode]);
-  const errorLineSet = useMemo(() => new Set(parsed.errors.map((e) => e.line)), [parsed.errors]);
+  const dslDiagnostics = useMemo(() => analyzeDslDiagnostics(dslCode, parsed), [dslCode, parsed]);
+  const diagErrorCount = useMemo(
+    () => dslDiagnostics.filter((d) => d.severity === 'error').length,
+    [dslDiagnostics]
+  );
+  const diagWarnCount = useMemo(
+    () => dslDiagnostics.filter((d) => d.severity === 'warning').length,
+    [dslDiagnostics]
+  );
+  const errorLineSet = useMemo(() => {
+    const s = new Set(parsed.errors.map((e) => e.line));
+    for (const d of dslDiagnostics) {
+      if (d.severity === 'error') s.add(d.line);
+    }
+    return s;
+  }, [parsed.errors, dslDiagnostics]);
+  const warnLineSet = useMemo(() => {
+    const s = new Set<number>();
+    for (const d of dslDiagnostics) {
+      if (d.severity === 'warning' && !errorLineSet.has(d.line)) s.add(d.line);
+    }
+    return s;
+  }, [dslDiagnostics, errorLineSet]);
+  const dslDiff = useMemo(
+    () => (showDslDiff ? computeDslLineDiff(baselineDslCode, dslCode) : null),
+    [showDslDiff, baselineDslCode, dslCode]
+  );
   const overrideCount = Object.keys(manualOverrides).length;
   const dslLines = useMemo(() => dslCode.split(/\r?\n/), [dslCode]);
   const lineCount = Math.max(12, dslLines.length);
+  const activeCursorLineText = dslLines[Math.max(0, cursorPos.line - 1)] ?? '';
+  const activeHoverDoc = useMemo(
+    () => getDslHoverDoc(activeCursorLineText, cursorPos.col, parsed),
+    [activeCursorLineText, cursorPos.col, parsed]
+  );
+  const activeCursorElementId = useMemo(
+    () => resolveElementIdAtDslLine(activeCursorLineText, liveElements),
+    [activeCursorLineText, liveElements]
+  );
+
+  const updateCursorFromTextarea = (ta: HTMLTextAreaElement) => {
+    const pos = ta.selectionStart ?? 0;
+    const before = ta.value.slice(0, pos);
+    const parts = before.split('\n');
+    setCursorPos({ line: parts.length, col: parts[parts.length - 1]?.length ?? 0 });
+  };
+
+  const handleFormatDsl = () => {
+    const formatted = formatArchitectDsl(dslCode);
+    if (formatted !== dslCode) {
+      onChangeDslCode(formatted);
+      setNotice('Formatted DSL indentation and spacing.', 'success');
+    } else {
+      setNotice('DSL is already cleanly formatted.', 'info');
+    }
+  };
 
   // Derive Schema Document from canvas elements
   const currentSchemaDoc = useMemo(() => {
@@ -1146,13 +1209,15 @@ model Team {
               <button
                 type="button"
                 data-testid="dsl-templates-styles-toggle"
+                aria-label="Templates & Styles"
+                title="Templates & Styles"
                 aria-expanded={showTemplatesStyleDrawer}
                 aria-controls="dsl-templates-styles-drawer"
                 onClick={() => {
                   setOpenMenu(null);
                   setShowTemplatesStyleDrawer((prev) => !prev);
                 }}
-                className={`${neutralBtnClass} h-7 px-2.5 gap-1.5 text-[11.5px] font-medium ${
+                className={`${neutralBtnClass} h-7 px-2 gap-1 text-[11.5px] font-medium shrink-0 ${
                   showTemplatesStyleDrawer
                     ? '!border-[var(--velum-accent)]/50 !bg-[var(--velum-accent-soft)] !text-[var(--velum-accent)]'
                     : ''
@@ -1160,7 +1225,7 @@ model Team {
               >
                 <span className={`w-2 h-2 rounded-full shrink-0 ${activeStyleDot}`} />
                 <IconLayers className="w-3.5 h-3.5 text-[var(--velum-ink-muted)] shrink-0" />
-                <span className="truncate">Templates &amp; Styles</span>
+                <span className="whitespace-nowrap">Styles</span>
                 <IconChevronDown
                   className={`w-3 h-3 text-[var(--velum-ink-muted)] shrink-0 transition-transform ${
                     showTemplatesStyleDrawer ? 'rotate-180' : ''
@@ -1194,20 +1259,47 @@ model Team {
               />
             </div>
 
-            <button
-              type="button"
-              data-testid="dsl-wrap-toggle"
-              aria-pressed={wrapLines}
-              title={wrapLines ? 'Disable line wrapping' : 'Wrap long lines inside the editor'}
-              onClick={() => setWrapLines((w) => !w)}
-              className={`h-7 px-2 rounded-[6px] border text-[11px] font-medium shrink-0 cursor-pointer whitespace-nowrap transition-colors ${
-                wrapLines
-                  ? 'border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-[var(--velum-ink)]'
-                  : 'border-transparent text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
-              }`}
-            >
-              Wrap
-            </button>
+            <div className="flex items-center gap-0.5 shrink-0">
+              <button
+                type="button"
+                data-testid="dsl-format-btn"
+                title="Format DSL indentation and spacing (Cmd/Ctrl+Shift+F)"
+                onClick={handleFormatDsl}
+                className="h-7 px-2 rounded-[6px] text-[11px] font-medium shrink-0 cursor-pointer whitespace-nowrap text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] transition-colors"
+              >
+                Format
+              </button>
+
+              <button
+                type="button"
+                data-testid="dsl-diff-toggle"
+                aria-pressed={showDslDiff}
+                title="Toggle line diff against last rendered baseline"
+                onClick={() => setShowDslDiff((v) => !v)}
+                className={`h-7 px-2 rounded-[6px] border text-[11px] font-medium shrink-0 cursor-pointer whitespace-nowrap transition-colors ${
+                  showDslDiff
+                    ? 'border-[var(--accent-blue)]/50 bg-[var(--accent-blue-soft)] text-[var(--accent-blue)]'
+                    : 'border-transparent text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
+                }`}
+              >
+                Diff
+              </button>
+
+              <button
+                type="button"
+                data-testid="dsl-wrap-toggle"
+                aria-pressed={wrapLines}
+                title={wrapLines ? 'Disable line wrapping' : 'Wrap long lines inside the editor'}
+                onClick={() => setWrapLines((w) => !w)}
+                className={`h-7 px-2 rounded-[6px] border text-[11px] font-medium shrink-0 cursor-pointer whitespace-nowrap transition-colors ${
+                  wrapLines
+                    ? 'border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-[var(--velum-ink)]'
+                    : 'border-transparent text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
+                }`}
+              >
+                Wrap
+              </button>
+            </div>
           </div>
 
           {/* Inline Collapsible Templates & Styles Drawer (Zero Popover Clipping) */}
@@ -1320,8 +1412,65 @@ model Team {
             </div>
           )}
 
-          {/* Code Editor — Spacious, readable, sub-pixel aligned gutter in both Wrap ON and OFF */}
-          {wrapLines ? (
+          {/* Code Editor or LCS Diff View */}
+          {showDslDiff && dslDiff ? (
+            <div
+              data-testid="dsl-diff-view"
+              className="flex-1 min-h-0 flex flex-col bg-[var(--velum-surface-muted)]/35 overflow-hidden"
+            >
+              <div className="px-3 py-1.5 border-b border-[var(--velum-border)] bg-[var(--velum-surface)] flex items-center justify-between gap-2 text-[11px] shrink-0">
+                <div className="flex items-center gap-2 tabular-nums">
+                  <span className="font-semibold text-[var(--velum-ink)]">DSL Diff vs Baseline</span>
+                  <span className="text-emerald-700 dark:text-emerald-400 font-medium">+{dslDiff.added}</span>
+                  <span className="text-rose-700 dark:text-rose-400 font-medium">-{dslDiff.removed}</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    data-testid="dsl-diff-set-baseline"
+                    onClick={() => {
+                      setBaselineDslCode(dslCode);
+                      setNotice('Updated DSL diff baseline.', 'success');
+                    }}
+                    className="h-6 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] text-[11px] font-medium cursor-pointer"
+                  >
+                    Set Baseline
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowDslDiff(false)}
+                    className="h-6 px-2 rounded-[6px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-border)]/50 text-[var(--velum-ink)] text-[11px] font-medium cursor-pointer"
+                  >
+                    Back to Editor
+                  </button>
+                </div>
+              </div>
+              <div className="flex-1 min-h-0 overflow-y-auto velum-thin-scroll py-2">
+                {dslDiff.lines.map((line, idx) => (
+                  <div
+                    key={idx}
+                    className={`grid grid-cols-[2.25rem_1.25rem_1fr] px-2 font-mono text-[11.5px] leading-[19px] ${
+                      line.kind === 'added'
+                        ? 'bg-emerald-500/12 text-emerald-900 dark:text-emerald-200'
+                        : line.kind === 'removed'
+                        ? 'bg-rose-500/12 text-rose-900 dark:text-rose-200 line-through decoration-rose-400/60'
+                        : 'text-[var(--velum-ink-secondary)]'
+                    }`}
+                  >
+                    <span className="text-right pr-2 text-[10px] tabular-nums text-[var(--velum-ink-muted)]/70 select-none">
+                      {line.newLine ?? line.oldLine ?? ''}
+                    </span>
+                    <span className="text-center select-none font-semibold">
+                      {line.kind === 'added' ? '+' : line.kind === 'removed' ? '−' : ' '}
+                    </span>
+                    <span className="whitespace-pre-wrap break-words pr-2">
+                      {line.text || ' '}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : wrapLines ? (
             <div
               ref={wrapScrollRef}
               className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden bg-[var(--velum-surface-muted)]/35 velum-thin-scroll"
@@ -1333,18 +1482,27 @@ model Team {
                     const ln = idx + 1;
                     const lineText = dslLines[idx] ?? '';
                     const hasError = errorLineSet.has(ln);
+                    const hasWarn = warnLineSet.has(ln);
                     return (
                       <div
                         key={ln}
                         data-dsl-line={ln}
                         className={`grid grid-cols-[2.5rem_1fr] ${
-                          hasError ? 'bg-rose-500/12 dark:bg-rose-500/15' : ''
+                          hasError
+                            ? 'bg-rose-500/12 dark:bg-rose-500/15'
+                            : hasWarn
+                            ? 'bg-amber-500/10 dark:bg-amber-500/12'
+                            : ln === cursorPos.line
+                            ? 'bg-[var(--accent-blue-soft)]/50'
+                            : ''
                         }`}
                       >
                         <span
-                          className={`pr-2.5 text-right font-mono-tabular text-[11px] leading-[19.8px] select-none border-r border-[var(--velum-border)] ${
+                          className={`pr-2.5 text-right tabular-nums text-[11px] leading-[19.8px] select-none border-r border-[var(--velum-border)] ${
                             hasError
                               ? 'text-rose-600 dark:text-rose-400 font-semibold'
+                              : hasWarn
+                              ? 'text-amber-600 dark:text-amber-400 font-semibold'
                               : 'text-[var(--velum-ink-muted)]/70'
                           }`}
                         >
@@ -1365,7 +1523,26 @@ model Team {
                   aria-label="Calque Architecture DSL Editor"
                   spellCheck={false}
                   value={dslCode}
-                  onChange={(e) => onChangeDslCode(e.target.value)}
+                  onChange={(e) => {
+                    onChangeDslCode(e.target.value);
+                    updateCursorFromTextarea(e.currentTarget);
+                  }}
+                  onClick={(e) => {
+                    updateCursorFromTextarea(e.currentTarget);
+                    if ((e.metaKey || e.ctrlKey) && onFocusElement) {
+                      const pos = e.currentTarget.selectionStart ?? 0;
+                      const lnText = e.currentTarget.value.slice(0, pos).split('\n').length - 1;
+                      const id = resolveElementIdAtDslLine(dslLines[lnText] ?? '', liveElements);
+                      if (id) onFocusElement(id);
+                    }
+                  }}
+                  onKeyUp={(e) => updateCursorFromTextarea(e.currentTarget)}
+                  onKeyDown={(e) => {
+                    if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
+                      e.preventDefault();
+                      handleFormatDsl();
+                    }
+                  }}
                   placeholder={`// Write Calque Architecture DSL\nVPC [color: indigo] {\n  API [icon: gateway, subtitle: "Envoy"]\n  DB [icon: postgres, subtitle: "PostgreSQL 16"]\n}\nAPI > DB: SQL`}
                   className="absolute top-0 bottom-0 left-[2.5rem] w-[calc(100%-2.5rem)] h-full resize-none px-3 py-3 bg-transparent font-mono text-[12px] leading-[19.8px] text-transparent caret-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none whitespace-pre-wrap break-words overflow-hidden"
                 />
@@ -1406,10 +1583,119 @@ model Team {
                     gutterRef.current.scrollTop = e.currentTarget.scrollTop;
                   }
                 }}
-                onChange={(e) => onChangeDslCode(e.target.value)}
+                onChange={(e) => {
+                  onChangeDslCode(e.target.value);
+                  updateCursorFromTextarea(e.currentTarget);
+                }}
+                onClick={(e) => updateCursorFromTextarea(e.currentTarget)}
+                onKeyUp={(e) => updateCursorFromTextarea(e.currentTarget)}
+                onKeyDown={(e) => {
+                  if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
+                    e.preventDefault();
+                    handleFormatDsl();
+                  }
+                }}
                 placeholder={`// Write Calque Architecture DSL\nVPC [color: indigo] {\n  API [icon: gateway, subtitle: "Envoy"]\n  DB [icon: postgres, subtitle: "PostgreSQL 16"]\n}\nAPI > DB: SQL`}
                 className="flex-1 w-full resize-none px-3 py-3 bg-transparent font-mono text-[12px] leading-[19.8px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none velum-thin-scroll whitespace-pre"
               />
+            </div>
+          )}
+
+          {/* Live LSP Hover Doc & Diagnostics Status Strip */}
+          <div
+            data-testid="dsl-lsp-hover-bar"
+            className="px-2.5 py-1.5 border-t border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/50 flex items-center justify-between gap-2 text-[11px] shrink-0"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="tabular-nums text-[var(--velum-ink-muted)] shrink-0">
+                Ln {cursorPos.line}, Col {cursorPos.col + 1}
+              </span>
+              {activeHoverDoc && (
+                <span
+                  className="min-w-0 truncate text-[var(--velum-ink-secondary)]"
+                  title={activeHoverDoc.detail ? `${activeHoverDoc.summary} — ${activeHoverDoc.detail}` : activeHoverDoc.summary}
+                >
+                  <strong className="font-semibold text-[var(--velum-ink)]">{activeHoverDoc.symbol}</strong>{' '}
+                  {activeHoverDoc.summary}
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {activeCursorElementId && onFocusElement && (
+                <button
+                  type="button"
+                  data-testid="dsl-jump-canvas-btn"
+                  onClick={() => onFocusElement(activeCursorElementId)}
+                  className="px-1.5 py-0.5 rounded-[6px] text-[10.5px] font-medium text-[var(--accent-blue)] hover:bg-[var(--accent-blue-soft)] cursor-pointer transition-colors whitespace-nowrap"
+                >
+                  Focus node
+                </button>
+              )}
+              <button
+                type="button"
+                data-testid="dsl-diagnostics-toggle"
+                aria-expanded={showDiagnosticsTray}
+                onClick={() => setShowDiagnosticsTray((v) => !v)}
+                className={`px-1.5 py-0.5 rounded-[6px] text-[10.5px] font-semibold tabular-nums cursor-pointer whitespace-nowrap transition-colors ${
+                  diagErrorCount > 0
+                    ? 'text-rose-700 dark:text-rose-300 bg-rose-500/12'
+                    : diagWarnCount > 0
+                    ? 'text-amber-700 dark:text-amber-300 bg-amber-500/12'
+                    : 'text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10'
+                }`}
+              >
+                {diagErrorCount > 0
+                  ? `${diagErrorCount} err${diagWarnCount > 0 ? ` · ${diagWarnCount} warn` : ''}`
+                  : diagWarnCount > 0
+                  ? `${diagWarnCount} warn`
+                  : 'Clean'}
+              </button>
+            </div>
+          </div>
+
+          {showDiagnosticsTray && dslDiagnostics.length > 0 && (
+            <div
+              data-testid="dsl-diagnostics-tray"
+              className="max-h-36 overflow-y-auto velum-thin-scroll border-t border-[var(--velum-border)] bg-[var(--velum-surface)] divide-y divide-[var(--velum-border)] shrink-0"
+            >
+              {dslDiagnostics.map((d, i) => (
+                <button
+                  key={`${d.code}-${d.line}-${i}`}
+                  type="button"
+                  onClick={() => {
+                    setShowDslDiff(false);
+                    handleJumpToDslLine(d.line);
+                  }}
+                  className="w-full px-3 py-1.5 flex items-start justify-between gap-2 text-left hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={`text-[10px] font-semibold uppercase tracking-wide shrink-0 ${
+                          d.severity === 'error'
+                            ? 'text-rose-600 dark:text-rose-400'
+                            : d.severity === 'warning'
+                            ? 'text-amber-600 dark:text-amber-400'
+                            : 'text-[var(--velum-ink-muted)]'
+                        }`}
+                      >
+                        {d.severity}
+                      </span>
+                      <span className="text-[11px] text-[var(--velum-ink)] truncate">
+                        {d.message}
+                      </span>
+                    </div>
+                    {d.suggestion && (
+                      <div className="text-[10.5px] text-[var(--velum-ink-muted)] truncate mt-0.5">
+                        {d.suggestion}
+                      </div>
+                    )}
+                  </div>
+                  <span className="text-[10.5px] tabular-nums text-[var(--velum-ink-muted)] shrink-0">
+                    Ln {d.line}
+                  </span>
+                </button>
+              ))}
             </div>
           )}
 

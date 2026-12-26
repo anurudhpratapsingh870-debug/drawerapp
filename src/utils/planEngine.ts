@@ -163,6 +163,16 @@ export interface PlanItem {
   targetDateIso?: string;
   tags?: string[];
   reporter?: string;
+  baselineStartWeek?: number;
+  baselineDurationWeeks?: number;
+}
+
+export interface PlanHoliday {
+  id: string;
+  label: string;
+  startWeek: number; // 0-based inclusive
+  endWeek: number;   // 0-based exclusive (startWeek + duration)
+  kind: 'holiday' | 'ooo' | 'freeze';
 }
 
 export interface PlanState {
@@ -186,6 +196,8 @@ export interface PlanState {
   completedSprintHistory?: PlanSprintSnapshot[];
   kanbanSwimlane?: PlanSwimlaneGroup;
   quarterStartIso?: string;
+  holidays?: PlanHoliday[];
+  baselineLockedAtIso?: string;
 }
 
 export interface PlanDependencyEdge {

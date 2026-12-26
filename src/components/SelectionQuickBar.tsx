@@ -42,6 +42,7 @@ import {
   IconUntangle,
 } from './icons/VelumIcons';
 import { CalqueAiDots } from './ui/VelumPrimitives';
+import { Select } from '@/src/components/ui';
 import { playTactileSound } from '../utils/tactileSound';
 
 interface SelectionQuickBarProps {
@@ -432,7 +433,7 @@ export function SelectionQuickBar({
             data-side="bottom"
             className="absolute top-10 right-0 z-50 w-56 !rounded-[18px] oc-floating-paper oc-popover-panel p-1.5 space-y-0.5 text-left"
           >
-            <div className="px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+            <div className="px-2.5 py-1 tabular-nums text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
               AI Selection Actions
             </div>
             {items
@@ -800,28 +801,29 @@ export function SelectionQuickBar({
             </button>
           )}
           {isKanbanColumn && onSetKanbanWipLimit && (
-            <label className="inline-flex items-center gap-1 px-1.5 text-[11px] font-semibold text-[var(--velum-ink-muted)]">
+            <div className="inline-flex items-center gap-1 px-1.5 text-[11px] font-semibold text-[var(--velum-ink-muted)]">
               <span>WIP</span>
-              <select
-                data-testid="quickbar-kanban-wip-select"
-                aria-label="Kanban column WIP limit"
+              <Select
+                testId="quickbar-kanban-wip-select"
+                ariaLabel="Kanban column WIP limit"
                 value={primary.kanbanWipLimit ? String(primary.kanbanWipLimit) : ''}
-                onChange={(e) =>
+                onChange={(val) =>
                   onSetKanbanWipLimit(
                     primary.id,
-                    e.target.value ? Number(e.target.value) : undefined
+                    val ? Number(val) : undefined
                   )
                 }
-                className="h-7 px-2 rounded-full border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[11px] font-mono-tabular text-[var(--velum-ink)] cursor-pointer"
-              >
-                <option value="">Off</option>
-                {[1, 2, 3, 4, 5, 6, 8].map((n) => (
-                  <option key={n} value={String(n)}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-            </label>
+                compact
+                className="w-[68px]"
+                options={[
+                  { value: '', label: 'Off' },
+                  ...[1, 2, 3, 4, 5, 6, 8].map((n) => ({
+                    value: String(n),
+                    label: String(n),
+                  })),
+                ]}
+              />
+            </div>
           )}
           {isTimelineWidget && onTimelineAction && (
             <>
@@ -857,20 +859,22 @@ export function SelectionQuickBar({
             </button>
           )}
           {isCodeBlock && onChangeCodeLanguage && (
-            <select
-              data-testid="quickbar-code-lang-select"
-              aria-label="Code block language"
+            <Select
+              testId="quickbar-code-lang-select"
+              ariaLabel="Code block language"
               value={primary.codeLanguage || 'typescript'}
-              onChange={(e) => onChangeCodeLanguage(e.target.value as NonNullable<ExcalidrawElement['codeLanguage']>)}
-              className="h-7 px-2 rounded-full bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[11px] font-mono text-[var(--velum-ink)] cursor-pointer focus:outline-none"
-            >
-              <option value="typescript">TypeScript</option>
-              <option value="javascript">JavaScript</option>
-              <option value="python">Python</option>
-              <option value="sql">SQL</option>
-              <option value="json">JSON</option>
-              <option value="bash">Bash</option>
-            </select>
+              onChange={(val) => onChangeCodeLanguage(val as NonNullable<ExcalidrawElement['codeLanguage']>)}
+              compact
+              className="w-[118px]"
+              options={[
+                { value: 'typescript', label: 'TypeScript' },
+                { value: 'javascript', label: 'JavaScript' },
+                { value: 'python', label: 'Python' },
+                { value: 'sql', label: 'SQL' },
+                { value: 'json', label: 'JSON' },
+                { value: 'bash', label: 'Bash' },
+              ]}
+            />
           )}
 
           {/* 3b. Structured Mind Map Tree Controls */}
@@ -987,29 +991,29 @@ export function SelectionQuickBar({
                               className="w-full h-7.5 px-2.5 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[11px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
                             />
                             <div className="flex items-center gap-1">
-                              <select
-                                data-testid="quickbar-table-filter-col"
-                                aria-label="Filter by column"
+                              <Select
+                                testId="quickbar-table-filter-col"
+                                ariaLabel="Filter by column"
                                 value={
                                   typeof primary.tableData.filterColumn === 'number'
                                     ? String(primary.tableData.filterColumn)
                                     : ''
                                 }
-                                onChange={(e) =>
+                                onChange={(val) =>
                                   onUpdateTableFilter(primary.id, {
-                                    filterColumn:
-                                      e.target.value === '' ? undefined : Number(e.target.value),
+                                    filterColumn: val === '' ? undefined : Number(val),
                                   })
                                 }
-                                className="w-24 h-7.5 px-1.5 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[11px] text-[var(--velum-ink)]"
-                              >
-                                <option value="">Column</option>
-                                {(primary.tableData.rows[0] || []).map((hdr, cIdx) => (
-                                  <option key={cIdx} value={String(cIdx)}>
-                                    {hdr || `Col ${cIdx + 1}`}
-                                  </option>
-                                ))}
-                              </select>
+                                compact
+                                className="w-[100px] shrink-0"
+                                options={[
+                                  { value: '', label: 'Column' },
+                                  ...(primary.tableData.rows[0] || []).map((hdr, cIdx) => ({
+                                    value: String(cIdx),
+                                    label: hdr || `Col ${cIdx + 1}`,
+                                  })),
+                                ]}
+                              />
                               <input
                                 type="text"
                                 data-testid="quickbar-table-filter-val"
@@ -1959,7 +1963,7 @@ export function SelectionQuickBar({
                   data-testid="quickbar-erd-cardinality-btn"
                   title="ERD Relationship Cardinality"
                   onClick={() => setOpenMenu((m) => (m === ('erdCard' as any) ? null : ('erdCard' as any)))}
-                  className={`h-7.5 px-2.5 rounded-full font-mono text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
+                  className={`h-7.5 px-2.5 rounded-full tabular-nums text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
                     openMenu === ('erdCard' as any)
                       ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                       : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
@@ -2013,7 +2017,7 @@ export function SelectionQuickBar({
                         className="w-full px-2.5 py-1.5 rounded-[10px] flex items-center justify-between text-[11.5px] font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
                       >
                         <span>{preset.label}</span>
-                        <span className="font-mono text-[11px] text-[var(--velum-accent)]">{preset.id}</span>
+                        <span className="tabular-nums text-[11px] text-[var(--velum-accent)]">{preset.id}</span>
                       </button>
                     ))}
                   </div>
@@ -2431,7 +2435,7 @@ export function SelectionQuickBar({
                   className="w-full px-2.5 py-1.5 rounded-[10px] text-[12px] font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] flex items-center justify-between cursor-pointer"
                 >
                   <span>Bring to Front</span>
-                  <span className="text-[11px] font-mono opacity-60">]</span>
+                  <span className="text-[11px] tabular-nums opacity-60">]</span>
                 </button>
               )}
               {onSendToBack && (
@@ -2445,7 +2449,7 @@ export function SelectionQuickBar({
                   className="w-full px-2.5 py-1.5 rounded-[10px] text-[12px] font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] flex items-center justify-between cursor-pointer"
                 >
                   <span>Send to Back</span>
-                  <span className="text-[11px] font-mono opacity-60">[</span>
+                  <span className="text-[11px] tabular-nums opacity-60">[</span>
                 </button>
               )}
               {onSelectSimilar && (

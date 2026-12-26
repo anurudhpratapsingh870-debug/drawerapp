@@ -338,7 +338,7 @@ export function DeckLiveAudiencePage({
           <VelumStudioEmblem size={16} app="deck" />
           <div className="min-w-0">
             <div className="text-[13px] font-semibold truncate">{session.deckTitle}</div>
-            <div className="font-mono text-[11px] text-[var(--velum-ink-muted)] tabular-nums truncate">
+            <div className="tabular-nums text-[11px] text-[var(--velum-ink-muted)] truncate">
               Live · Slide {session.activeSlideIndex + 1} / {session.slides.length} · {session.participantCount} joined
             </div>
           </div>
@@ -443,10 +443,10 @@ export function DeckLiveAudiencePage({
             className="rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-4 space-y-4"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+              <span className="tabular-nums text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 Mobile Presenter Remote
               </span>
-              <span className="font-mono text-[11px] tabular-nums text-[var(--velum-ink-muted)]">
+              <span className="tabular-nums text-[11px] text-[var(--velum-ink-muted)]">
                 Slide {session.activeSlideIndex + 1} of {session.slides.length}
               </span>
             </div>
@@ -487,7 +487,7 @@ export function DeckLiveAudiencePage({
             </div>
             {activeSlide?.speakerNotes && (
               <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-3 space-y-1">
-                <div className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                <div className="tabular-nums text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
                   Speaker Notes
                 </div>
                 <p className="text-[13px] leading-relaxed whitespace-pre-wrap">
@@ -512,7 +512,7 @@ export function DeckLiveAudiencePage({
           <div className="space-y-4">
             {/* Live Reactions Bar */}
             <div className="rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-3.5 flex items-center justify-between gap-2 flex-wrap">
-              <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+              <span className="tabular-nums text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 Live Reactions
               </span>
               <div className="flex items-center gap-2">
@@ -552,7 +552,7 @@ export function DeckLiveAudiencePage({
                 }}
                 className="rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-4 space-y-2.5"
               >
-                <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                <div className="tabular-nums text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                   Submit to Live Word Cloud
                 </div>
                 <div className="flex gap-2">
@@ -580,7 +580,7 @@ export function DeckLiveAudiencePage({
             {/* Audience Q&A Queue */}
             <section className="rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] tabular-nums">
+                <span className="tabular-nums text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] ">
                   Audience Q&amp;A ({sortedQuestions.length})
                 </span>
                 <Input
@@ -647,7 +647,7 @@ export function DeckLiveAudiencePage({
                       } ${q.answered ? 'opacity-60' : ''}`}
                     >
                       <div className="min-w-0 space-y-1">
-                        <div className="font-mono text-[11px] text-[var(--velum-ink-muted)] flex items-center gap-1.5 min-w-0">
+                        <div className="tabular-nums text-[11px] text-[var(--velum-ink-muted)] flex items-center gap-1.5 min-w-0">
                           <span className="truncate">{q.author}</span>
                           {q.pinned && <span className="text-[var(--velum-brass)] font-bold shrink-0">· PINNED</span>}
                           {q.answered && <span className="text-[var(--velum-pine)] font-bold shrink-0">· ANSWERED</span>}
@@ -662,7 +662,7 @@ export function DeckLiveAudiencePage({
                         onClick={() =>
                           void sendInteraction({ kind: 'upvote-question', questionId: q.id })
                         }
-                        className="font-mono !text-[11px] tabular-nums shrink-0"
+                        className="tabular-nums !text-[11px] shrink-0"
                       >
                         ▲ {q.upvotes}
                       </Button>
@@ -1008,7 +1008,7 @@ export function DeckReviewRoomPage({
         <div className="flex items-center gap-3 min-w-0">
           <VelumStudioEmblem size={20} app="deck" />
           <div className="min-w-0">
-            <div className="font-mono text-[11px] uppercase tracking-[0.07em] text-[var(--velum-ink-muted)] flex flex-wrap items-center gap-2">
+            <div className="tabular-nums text-[11px] uppercase tracking-[0.07em] text-[var(--velum-ink-muted)] flex flex-wrap items-center gap-2">
               <span className="truncate">{deckState.brandKit.logoLabel || 'CALQUE'} · Branded Review Room</span>
               <span
                 data-testid="deck-room-approval-status"
@@ -1113,7 +1113,7 @@ export function DeckReviewRoomPage({
                   onClick={handleStagePinClick}
                   className="absolute inset-0 z-20 cursor-crosshair bg-[var(--velum-accent-brand-soft)] border-2 border-dashed border-[var(--velum-accent-brand)] rounded-[10px] flex items-start justify-center pt-3"
                 >
-                  <span className="px-3 py-1 rounded-[6px] bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] font-mono text-[11px] font-semibold shadow-sm">
+                  <span className="px-3 py-1 rounded-[7px] bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] text-[11.5px] font-medium shadow-sm">
                     Click anywhere on the slide to place a comment pin
                   </span>
                 </div>
@@ -1129,7 +1129,7 @@ export function DeckReviewRoomPage({
                   onClick={() => setSelectedCommentId(c.id)}
                   style={{ left: `${c.xPct}%`, top: `${c.yPct}%` }}
                   title={`${c.author}: ${c.text}`}
-                  className={`absolute -translate-x-1/2 -translate-y-1/2 z-30 h-7 min-w-7 px-1.5 rounded-full font-mono text-[11px] tabular-nums font-bold shadow-md border-2 border-[var(--velum-surface)] cursor-pointer transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)] ${
+                  className={`absolute -translate-x-1/2 -translate-y-1/2 z-30 h-7 min-w-7 px-1.5 rounded-full text-[11px] tabular-nums font-semibold shadow-md border-2 border-[var(--velum-surface)] cursor-pointer transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)] ${
                     c.resolved
                       ? 'bg-[var(--velum-pine)] text-[var(--velum-on-accent-brand)] opacity-80'
                       : selectedCommentId === c.id
@@ -1146,7 +1146,7 @@ export function DeckReviewRoomPage({
                 <div
                   data-testid="deck-room-pending-pin"
                   style={{ left: `${pendingPin.xPct}%`, top: `${pendingPin.yPct}%` }}
-                  className="absolute -translate-x-1/2 -translate-y-1/2 z-30 h-7 w-7 rounded-full bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] border-2 border-[var(--velum-surface)] shadow-md flex items-center justify-center font-mono text-[12px] font-bold pointer-events-none"
+                  className="absolute -translate-x-1/2 -translate-y-1/2 z-30 h-7 w-7 rounded-full bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] border-2 border-[var(--velum-surface)] shadow-md flex items-center justify-center text-[13px] font-semibold pointer-events-none"
                 >
                   +
                 </div>
@@ -1155,7 +1155,7 @@ export function DeckReviewRoomPage({
 
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <span className="font-mono text-[11.5px] text-[var(--velum-ink-muted)] tabular-nums">
+                <span className="tabular-nums text-[11.5px] text-[var(--velum-ink-muted)] ">
                   Slide {slideIdx + 1} of {slides.length}
                 </span>
                 <Button
@@ -1194,11 +1194,11 @@ export function DeckReviewRoomPage({
             className="rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-4 space-y-3 min-w-0"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] tabular-nums">
+              <span className="tabular-nums text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] ">
                 Slide Comments ({slideComments.length})
               </span>
               {room.approval?.reviewer && room.approval.status !== 'pending' && (
-                <span className="font-mono text-[11px] text-[var(--velum-ink-muted)] truncate">
+                <span className="tabular-nums text-[11px] text-[var(--velum-ink-muted)] truncate">
                   by {room.approval.reviewer}
                 </span>
               )}
@@ -1214,7 +1214,7 @@ export function DeckReviewRoomPage({
                 className="!h-8 !min-h-[36px] sm:!min-h-[32px] !px-2.5 !text-[12px]"
               />
               {pendingPin && (
-                <div className="flex items-center justify-between px-2 py-1 rounded-[6px] bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] font-mono text-[11px] tabular-nums">
+                <div className="flex items-center justify-between px-2 py-1 rounded-[6px] bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] tabular-nums text-[11px] ">
                   <span>Pinned at {pendingPin.xPct}%, {pendingPin.yPct}%</span>
                   <button
                     type="button"
@@ -1273,7 +1273,7 @@ export function DeckReviewRoomPage({
                       } ${c.resolved ? 'opacity-60' : ''}`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <div className="font-mono text-[11px] font-semibold flex items-center gap-1.5 min-w-0">
+                        <div className="tabular-nums text-[11px] font-semibold flex items-center gap-1.5 min-w-0">
                           {pinNumber > 0 && (
                             <span className="inline-flex items-center justify-center h-4 min-w-4 px-1 rounded-full bg-[var(--velum-ink)] text-[var(--velum-bg)] text-[11px] tabular-nums">
                               #{pinNumber}
@@ -1288,7 +1288,7 @@ export function DeckReviewRoomPage({
                             ev.stopPropagation();
                             void handleToggleResolve(c.id);
                           }}
-                          className="font-mono text-[11px] px-1.5 py-0.5 rounded-[6px] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] cursor-pointer shrink-0 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)]"
+                          className="tabular-nums text-[11px] px-1.5 py-0.5 rounded-[6px] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] cursor-pointer shrink-0 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)]"
                         >
                           {c.resolved ? 'Reopen' : 'Resolve'}
                         </button>
@@ -1307,7 +1307,7 @@ export function DeckReviewRoomPage({
         {/* Connected Live Calque Boards Bundle */}
         {room.linkedBoards.length > 0 && (
           <section className="pt-4 border-t border-[var(--velum-border)] space-y-3">
-            <div className="font-mono text-[11px] uppercase tracking-[0.07em] text-[var(--velum-ink-muted)] tabular-nums">
+            <div className="tabular-nums text-[11px] uppercase tracking-[0.07em] text-[var(--velum-ink-muted)] ">
               Included Live Workspace Boards ({room.linkedBoards.length})
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -1318,11 +1318,11 @@ export function DeckReviewRoomPage({
                   onClick={() => onOpenBoard(board.id)}
                   className="text-left rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-border-strong)] p-3.5 space-y-1 cursor-pointer transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)] min-w-0"
                 >
-                  <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] truncate">
+                  <div className="tabular-nums text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] truncate">
                     {board.appName}
                   </div>
                   <div className="text-[13.5px] font-semibold truncate">{board.title}</div>
-                  <div className="font-mono text-[11px] text-[var(--velum-ink-muted)] truncate">{board.stats}</div>
+                  <div className="tabular-nums text-[11px] text-[var(--velum-ink-muted)] truncate">{board.stats}</div>
                 </button>
               ))}
             </div>

@@ -7,6 +7,7 @@ import {
   getMatchingFilterNodeIds,
 } from '../../utils/atlasEngine';
 import { IconCheck, IconCopy, IconPlus } from '../icons/VelumIcons';
+import { Select } from '../ui';
 
 interface AtlasDecisionMatrixViewProps {
   title: string;
@@ -93,7 +94,7 @@ export function AtlasDecisionMatrixView({
                 <span>Weighted recommendation · Rank #1</span>
               </div>
               <h2 className="text-[20px] font-bold tracking-tight">{winnerRow.title}</h2>
-              <div className="font-mono text-[11.5px] text-[var(--velum-ink-muted)]">
+              <div className="tabular-nums text-[11.5px] text-[var(--velum-ink-muted)]">
                 Owner: {winnerRow.owner} · {winnerRow.prosCount} pros / {winnerRow.consCount} cons
               </div>
             </div>
@@ -108,11 +109,11 @@ export function AtlasDecisionMatrixView({
                 <span>{copiedRationale ? 'Copied Memo' : 'Copy Rationale'}</span>
               </button>
               <div className="text-left sm:text-right">
-                <div className="font-mono text-[28px] font-bold tabular-nums leading-none">
+                <div className="text-[28px] font-bold tabular-nums leading-none">
                   {winnerRow.weightedAverage.toFixed(2)}
                   <span className="text-[14px] text-[var(--velum-ink-muted)]"> / 5.0</span>
                 </div>
-                <div className="font-mono text-[11px] text-[var(--velum-ink-muted)] mt-1 tabular-nums">
+                <div className="text-[11px] text-[var(--velum-ink-muted)] mt-1 tabular-nums">
                   {winnerRow.weightedPct}% weighted fit
                 </div>
               </div>
@@ -125,7 +126,7 @@ export function AtlasDecisionMatrixView({
           <div className="px-4 py-3 bg-[var(--velum-surface-muted)] border-b border-[var(--velum-border)] flex flex-wrap items-center justify-between gap-3">
             <div>
               <div className="text-[13px] font-semibold">Weighted Decision Matrix</div>
-              <div className="font-mono text-[11px] text-[var(--velum-ink-muted)]">
+              <div className="tabular-nums text-[11px] text-[var(--velum-ink-muted)]">
                 Score each branch 1–5 across weighted criteria · Click any row to edit Pros, Cons &amp; Notes
               </div>
             </div>
@@ -158,7 +159,7 @@ export function AtlasDecisionMatrixView({
                       <div className="font-semibold text-[var(--velum-ink)] truncate max-w-[140px]">
                         {crit.name}
                       </div>
-                      <div className="flex items-center gap-1 mt-1 font-mono text-[11px] font-normal text-[var(--velum-ink-muted)]">
+                      <div className="flex items-center gap-1 mt-1 tabular-nums text-[11px] font-normal text-[var(--velum-ink-muted)]">
                         <span>Wt</span>
                         <input
                           type="number"
@@ -169,7 +170,7 @@ export function AtlasDecisionMatrixView({
                           onChange={(e) =>
                             onUpdateWeight(crit.id, Number(e.target.value) || 0)
                           }
-                          className="w-12 h-7 px-1.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] font-mono text-[11px] tabular-nums focus:outline-none focus:border-[var(--velum-accent-brand)]"
+                          className="w-12 h-7 px-1.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[11px] tabular-nums focus:outline-none focus:border-[var(--velum-accent-brand)]"
                         />
                         <span className="tabular-nums text-[11px]">
                           {matrix.normalizedWeights[crit.id] ?? 0}%
@@ -200,7 +201,7 @@ export function AtlasDecisionMatrixView({
                           : 'hover:bg-[var(--velum-surface-muted)]/65'
                       } ${dimmed ? 'opacity-25' : 'opacity-100'}`}
                     >
-                      <td className="py-3 px-2.5 font-mono text-[11.5px] font-bold tabular-nums">
+                      <td className="py-3 px-2.5 text-[11.5px] font-bold tabular-nums">
                         #{row.rank}
                       </td>
                       <td className="py-3 px-3">
@@ -213,7 +214,7 @@ export function AtlasDecisionMatrixView({
                             {row.title}
                           </span>
                         </div>
-                        <div className="font-mono text-[11px] text-[var(--velum-ink-muted)] mt-0.5 flex items-center gap-1 flex-wrap">
+                        <div className="tabular-nums text-[11px] text-[var(--velum-ink-muted)] mt-0.5 flex items-center gap-1 flex-wrap">
                           <span>{row.owner}</span>
                           {node && node.pros.length > 0 && <span>· +{node.pros.length}p</span>}
                           {node && node.cons.length > 0 && <span>· −{node.cons.length}c</span>}
@@ -256,7 +257,7 @@ export function AtlasDecisionMatrixView({
                                   aria-label={`Score ${val} out of 5 for ${row.title} on ${crit.name}`}
                                   data-testid={`atlas-score-${row.nodeId}-${crit.id}-${val}`}
                                   onClick={() => onUpdateScore(row.nodeId, crit.id, val)}
-                                  className={`min-w-[32px] h-8 sm:min-w-[26px] sm:h-7 rounded-[5px] font-mono text-[11px] font-semibold tabular-nums cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--velum-accent-brand)] ${
+                                  className={`min-w-[32px] h-8 sm:min-w-[26px] sm:h-7 rounded-[5px] text-[11px] font-semibold tabular-nums cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--velum-accent-brand)] ${
                                     score === val
                                       ? 'bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] shadow-xs'
                                       : 'text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface)] hover:text-[var(--velum-ink)]'
@@ -270,7 +271,7 @@ export function AtlasDecisionMatrixView({
                         );
                       })}
 
-                      <td className="py-3 px-3 text-right font-mono tabular-nums whitespace-nowrap">
+                      <td className="py-3 px-3 text-right tabular-nums whitespace-nowrap">
                         <div className="text-[13.5px] font-bold">
                           {row.weightedAverage.toFixed(2)}
                         </div>
@@ -307,20 +308,19 @@ export function AtlasDecisionMatrixView({
                   )}
                 </div>
               </div>
-              <div className="flex items-center gap-2.5">
-                <select
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Select
+                  compact
+                  ariaLabel="Criterion to stress-test"
                   value={sensitivity.criterionId}
-                  aria-label="Criterion to stress-test"
-                  onChange={(e) => setSensCritId(e.target.value)}
-                  className="h-8 px-2.5 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[12px] focus:outline-none focus:border-[var(--velum-accent-brand)]"
-                >
-                  {state.criteria.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-                <label className="flex items-center gap-2 font-mono text-[11px] tabular-nums">
+                  onChange={(val) => setSensCritId(val)}
+                  options={state.criteria.map((c) => ({
+                    value: c.id,
+                    label: c.name,
+                  }))}
+                  className="min-w-[160px]"
+                />
+                <label className="flex items-center gap-2 text-[11.5px] font-medium tabular-nums">
                   <input
                     type="range"
                     aria-label="Criterion weight sensitivity multiplier"
@@ -355,7 +355,7 @@ export function AtlasDecisionMatrixView({
             data-testid="atlas-new-criterion-input"
             className="flex-1 min-w-[200px] h-8 px-3 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[12.5px] focus:outline-none focus:border-[var(--velum-accent-brand)]"
           />
-          <label className="flex items-center gap-1.5 font-mono text-[11px] text-[var(--velum-ink-secondary)]">
+          <label className="flex items-center gap-1.5 tabular-nums text-[11px] text-[var(--velum-ink-secondary)]">
             <span>Weight</span>
             <input
               type="number"
@@ -364,7 +364,7 @@ export function AtlasDecisionMatrixView({
               max={100}
               value={newCritWeight}
               onChange={(e) => setNewCritWeight(Number(e.target.value) || 10)}
-              className="w-16 h-8 px-2 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] font-mono text-[12px] tabular-nums focus:outline-none focus:border-[var(--velum-accent-brand)]"
+              className="w-16 h-8 px-2 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[12px] tabular-nums focus:outline-none focus:border-[var(--velum-accent-brand)]"
             />
           </label>
           <button

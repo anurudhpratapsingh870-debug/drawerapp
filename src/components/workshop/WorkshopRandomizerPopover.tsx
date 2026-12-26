@@ -20,6 +20,7 @@ import {
 import { WORKSHOP_STICKY_PALETTE } from '../../utils/workspaceModeEngine';
 import { CalqueCheckbox, CalqueGlidingTabs } from '../ui/VelumPrimitives';
 import { playTactileSound } from '../../utils/tactileSound';
+import { Select } from '@/src/components/ui';
 
 interface WorkshopRandomizerPopoverProps {
   theme: 'light' | 'dark';
@@ -196,25 +197,24 @@ export const WorkshopRandomizerPopover: React.FC<WorkshopRandomizerPopoverProps>
       {activeTab === 'idea' ? (
         <div className="space-y-2.5">
           <div className="flex items-center justify-between gap-2 text-[11px]">
-            <label htmlFor="randomizer-color-filter" className="text-[var(--velum-ink-muted)] font-medium">
+            <span className="text-[var(--velum-ink-muted)] font-medium">
               Sticky Color
-            </label>
-            <select
-              id="randomizer-color-filter"
+            </span>
+            <Select
+              ariaLabel="Sticky Color"
               value={colorFilter}
-              onChange={(e) => setColorFilter(e.target.value)}
-              className="h-7 px-2.5 rounded-full text-[11px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[var(--velum-ink)] outline-none"
-            >
-              <option value="all">All Colors ({stickyPoolCount})</option>
-              {WORKSHOP_STICKY_PALETTE.map((swatch) => {
-                const bg = theme === 'dark' ? swatch.darkBg : swatch.lightBg;
-                return (
-                  <option key={swatch.id} value={bg}>
-                    {swatch.label}
-                  </option>
-                );
-              })}
-            </select>
+              onChange={(val) => setColorFilter(val)}
+              compact
+              align="right"
+              className="w-[160px]"
+              options={[
+                { value: 'all', label: `All Colors (${stickyPoolCount})` },
+                ...WORKSHOP_STICKY_PALETTE.map((swatch) => ({
+                  value: theme === 'dark' ? swatch.darkBg : swatch.lightBg,
+                  label: swatch.label,
+                })),
+              ]}
+            />
           </div>
 
           <CalqueCheckbox
@@ -327,26 +327,25 @@ export const WorkshopRandomizerPopover: React.FC<WorkshopRandomizerPopoverProps>
 
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label htmlFor="breakout-group-count" className="block text-[11px] font-medium text-[var(--velum-ink-muted)] mb-1">
+              <span className="block text-[11px] font-medium text-[var(--velum-ink-muted)] mb-1">
                 Number of Groups
-              </label>
-              <select
-                id="breakout-group-count"
-                data-testid="breakout-group-count"
-                value={groupCount}
-                onChange={(e) => {
-                  const next = Number(e.target.value);
+              </span>
+              <Select
+                testId="breakout-group-count"
+                ariaLabel="Number of Groups"
+                value={String(groupCount)}
+                onChange={(val) => {
+                  const next = Number(val);
                   setGroupCount(next);
                   handleShuffleGroups(next);
                 }}
-                className="w-full h-8 px-2.5 rounded-[10px] text-[11px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[var(--velum-ink)] outline-none tabular-nums"
-              >
-                {[2, 3, 4, 5, 6, 7, 8].map((n) => (
-                  <option key={n} value={n}>
-                    {n} Breakout Groups
-                  </option>
-                ))}
-              </select>
+                compact
+                className="w-full"
+                options={[2, 3, 4, 5, 6, 7, 8].map((n) => ({
+                  value: String(n),
+                  label: `${n} Breakout Groups`,
+                }))}
+              />
             </div>
             <div>
               <label htmlFor="breakout-prompt-title" className="block text-[11px] font-medium text-[var(--velum-ink-muted)] mb-1">

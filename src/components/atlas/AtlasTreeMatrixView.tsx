@@ -12,6 +12,7 @@ import {
   getMatchingFilterNodeIds,
 } from '../../utils/atlasEngine';
 import { IconPlus } from '../icons/VelumIcons';
+import { Select } from '../ui';
 
 interface AtlasTreeMatrixViewProps {
   state: AtlasState;
@@ -74,18 +75,18 @@ export function AtlasTreeMatrixView({
               >
                 <div className="min-w-0">
                   <div className="text-[12px] font-semibold truncate">{team.team}</div>
-                  <div className="font-mono text-[11px] text-[var(--velum-ink-muted)] tabular-nums">
+                  <div className="text-[11px] font-medium text-[var(--velum-ink-muted)] tabular-nums">
                     {team.serviceCount} svc · ${team.monthlyCostUsd}/mo
                     {team.outageCount > 0 ? ` · ${team.outageCount} outage` : ''}
                   </div>
                 </div>
                 <span
-                  className={`px-1.5 py-0.5 rounded-[6px] font-mono text-[11px] font-bold shrink-0 tabular-nums ${
+                  className={`px-1.5 py-0.5 rounded-[6px] text-[11px] font-semibold shrink-0 tabular-nums ${
                     team.avgReadinessPct >= 80
-                      ? 'bg-[#fef3c7] text-[#92400e] dark:bg-[#451a03] dark:text-[#fde68a]'
+                      ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
                       : team.avgReadinessPct >= 50
-                      ? 'bg-[#e2e8f0] text-[#334155] dark:bg-[#1e293b] dark:text-[#cbd5e1]'
-                      : 'bg-[#ffedd5] text-[#9a3412] dark:bg-[#431407] dark:text-[#fdba74]'
+                      ? 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                      : 'bg-orange-100 text-orange-800 dark:bg-orange-950/60 dark:text-orange-300'
                   }`}
                 >
                   {team.avgReadinessPct}%
@@ -168,50 +169,47 @@ export function AtlasTreeMatrixView({
                         )}
                       </td>
                       <td className="py-2.5 px-2" onClick={(e) => e.stopPropagation()}>
-                        <select
+                        <Select
+                          compact
+                          ariaLabel={`Priority for ${row.title}`}
                           value={row.priority}
-                          aria-label={`Priority for ${row.title}`}
-                          onChange={(e) =>
-                            onUpdateNode(row.nodeId, { priority: e.target.value as AtlasPriority })
+                          onChange={(val) =>
+                            onUpdateNode(row.nodeId, { priority: val as AtlasPriority })
                           }
-                          className="h-7 px-1 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] font-mono text-[11px] font-semibold focus:outline-none focus:border-[var(--velum-accent-brand)]"
-                          style={{ color: ATLAS_PRIORITY_META[row.priority].color }}
-                        >
-                          {(['P1', 'P2', 'P3', 'P4', 'P5'] as AtlasPriority[]).map((p) => (
-                            <option key={p} value={p}>
-                              {p}
-                            </option>
-                          ))}
-                        </select>
+                          options={(['P1', 'P2', 'P3', 'P4', 'P5'] as AtlasPriority[]).map((p) => ({
+                            value: p,
+                            label: p,
+                          }))}
+                          className="w-[68px]"
+                        />
                       </td>
                       <td className="py-2.5 px-2" onClick={(e) => e.stopPropagation()}>
-                        <select
+                        <Select
+                          compact
+                          ariaLabel={`Status for ${row.title}`}
                           value={row.status}
-                          aria-label={`Status for ${row.title}`}
-                          onChange={(e) =>
-                            onUpdateNode(row.nodeId, { status: e.target.value as AtlasNodeStatus })
+                          onChange={(val) =>
+                            onUpdateNode(row.nodeId, { status: val as AtlasNodeStatus })
                           }
-                          className="h-7 px-1 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11px] focus:outline-none focus:border-[var(--velum-accent-brand)]"
-                        >
-                          {(Object.keys(ATLAS_STATUS_META) as AtlasNodeStatus[]).map((st) => (
-                            <option key={st} value={st}>
-                              {ATLAS_STATUS_META[st].label}
-                            </option>
-                          ))}
-                        </select>
+                          options={(Object.keys(ATLAS_STATUS_META) as AtlasNodeStatus[]).map((st) => ({
+                            value: st,
+                            label: ATLAS_STATUS_META[st].label,
+                          }))}
+                          className="min-w-[106px]"
+                        />
                       </td>
-                      <td className="py-2.5 px-2 font-mono text-[11px] text-[var(--velum-ink-secondary)] whitespace-nowrap max-w-[105px] truncate">
+                      <td className="py-2.5 px-2 text-[11.5px] font-medium text-[var(--velum-ink-secondary)] whitespace-nowrap max-w-[115px] truncate">
                         {row.owner}
                       </td>
                       <td className="py-2.5 px-2 whitespace-nowrap">
                         {readiness ? (
                           <span
-                            className={`px-1.5 py-0.5 rounded-[6px] font-mono text-[11px] font-semibold tabular-nums ${
+                            className={`px-1.5 py-0.5 rounded-[6px] text-[11px] font-semibold tabular-nums ${
                               readiness.tier === 'Gold'
-                                ? 'bg-[#fef3c7] text-[#92400e] dark:bg-[#451a03] dark:text-[#fde68a]'
+                                ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
                                 : readiness.tier === 'Silver'
-                                ? 'bg-[#e2e8f0] text-[#334155] dark:bg-[#1e293b] dark:text-[#cbd5e1]'
-                                : 'bg-[#ffedd5] text-[#9a3412] dark:bg-[#431407] dark:text-[#fdba74]'
+                                ? 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                                : 'bg-orange-100 text-orange-800 dark:bg-orange-950/60 dark:text-orange-300'
                             }`}
                           >
                             {readiness.scorePct}% {readiness.tier}
@@ -220,10 +218,10 @@ export function AtlasTreeMatrixView({
                           '—'
                         )}
                       </td>
-                      <td className="py-2.5 px-2 font-mono text-[11px] text-[var(--velum-ink-muted)] whitespace-nowrap">
+                      <td className="py-2.5 px-2 text-[11.5px] text-[var(--velum-ink-muted)] whitespace-nowrap">
                         {row.timeframe}
                       </td>
-                      <td className="py-2.5 px-2.5 text-right font-mono text-[11px] tabular-nums whitespace-nowrap">
+                      <td className="py-2.5 px-2.5 text-right text-[11.5px] font-medium tabular-nums whitespace-nowrap">
                         {row.progressPct !== null ? `${row.progressPct}%` : '—'}
                         {row.excerptCount > 0 ? ` · ${row.excerptCount}c` : ''}
                       </td>

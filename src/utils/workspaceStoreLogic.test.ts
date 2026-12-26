@@ -41,3 +41,29 @@ test('computeCanvasHdDpr matches physical display density (1x to 3x) to avoid bi
   assert.equal(computeCanvasHdDpr(2.5), 2.5);
   assert.equal(computeCanvasHdDpr(4), 3);
 });
+
+test('sanitizeWorkspacePayload heals missing or non-finite element geometry', () => {
+  const result = sanitizeWorkspacePayload({
+    scenes: [
+      {
+        id: 'scene_broken',
+        title: 'Recovered Scene',
+        elements: [
+          { id: 'el_1', type: 'rectangle', x: 120, width: 170, height: 84 },
+          { id: 'el_2', type: 'diamond', x: Number.NaN, y: undefined, width: 100, height: 60 },
+        ],
+      },
+    ],
+    folders: [],
+  });
+
+  assert.equal(result.ok, true);
+  if (result.ok) {
+    const firstScene = result.payload.scenes[0] as { elements: Array<Record<string, unknown>> };
+    const els = firstScene.elements;
+    assert.equal(els[0].x, 120);
+    assert.equal(els[0].y, 0);
+    assert.equal(els[1].x, 0);
+    assert.equal(els[1].y, 0);
+  }
+});

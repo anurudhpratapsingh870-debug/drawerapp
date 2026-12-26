@@ -192,7 +192,7 @@ export function applyNestedLayoutToArtboard(artboard: FrameArtboard): FrameArtbo
     wrap: boolean,
     gridCols: 1 | 2 | 3 | 4,
     alignItems: 'start' | 'center' | 'end' | 'stretch'
-  ): { contentHeight: number } => {
+  ): { contentHeight: number; contentWidth: number } => {
     const children = artboard.nodes
       .filter((n) => {
         const cur = nodeMap.get(n.id);
@@ -211,7 +211,7 @@ export function applyNestedLayoutToArtboard(artboard: FrameArtboard): FrameArtbo
       }
     }
 
-    // Recurse bottom-up so nested containers compute their hug heights first
+    // Recurse bottom-up so nested containers compute their hug sizes first
     const innerWidth = Math.max(80, boxWidth - pad.l - pad.r);
     for (const child of children) {
       if (child.isContainer || child.type === 'container') {
@@ -225,7 +225,7 @@ export function applyNestedLayoutToArtboard(artboard: FrameArtboard): FrameArtbo
           child.sizingH === 'fill'
             ? clampSize(innerWidth, child.minWidth, child.maxWidth)
             : clampSize(Math.min(child.width, innerWidth), child.minWidth, child.maxWidth);
-        const { contentHeight } = layoutContainerChildren(
+        const { contentHeight, contentWidth } = layoutContainerChildren(
           child.id,
           targetChildW,
           cMode,
@@ -235,7 +235,11 @@ export function applyNestedLayoutToArtboard(artboard: FrameArtboard): FrameArtbo
           cCols,
           cAlign
         );
-        child.width = targetChildW;
+        if (child.sizingH === 'hug' && cMode === 'auto-horizontal') {
+          child.width = clampSize(Math.min(contentWidth, innerWidth), child.minWidth, child.maxWidth);
+        } else {
+          child.width = targetChildW;
+        }
         if (child.sizingV === 'hug' || child.sizingV === undefined) {
           child.height = clampSize(contentHeight, child.minHeight, child.maxHeight);
         } else {
@@ -246,12 +250,17 @@ export function applyNestedLayoutToArtboard(artboard: FrameArtboard): FrameArtbo
 
     const flowChildren = children.filter((c) => !c.absoluteInAutoLayout && !c.hidden);
     if (layoutMode === 'free' || flowChildren.length === 0) {
+      const maxRight = flowChildren.reduce((m, c) => Math.max(m, c.x + c.width), 0);
       const maxBottom = flowChildren.reduce((m, c) => Math.max(m, c.y + c.height), 0);
-      return { contentHeight: Math.max(pad.t + pad.b + 40, maxBottom + pad.b) };
+      return {
+        contentWidth: Math.max(pad.l + pad.r + 48, maxRight + pad.r),
+        contentHeight: Math.max(pad.t + pad.b + 40, maxBottom + pad.b),
+      };
     }
 
     if (layoutMode === 'auto-vertical') {
       let cursorY = pad.t;
+      let maxChildW = 0;
       for (const child of flowChildren) {
         const fillH = child.sizingH === 'fill' || (!child.sizingH && child.type !== 'metric' && child.type !== 'icon');
         const nextW = fillH
@@ -267,9 +276,13 @@ export function applyNestedLayoutToArtboard(artboard: FrameArtboard): FrameArtbo
         child.y = cursorY;
         child.width = nextW;
         child.height = clampSize(child.height, child.minHeight, child.maxHeight);
+        maxChildW = Math.max(maxChildW, nextW);
         cursorY += child.height + gap;
       }
-      return { contentHeight: cursorY - gap + pad.b };
+      return {
+        contentWidth: pad.l + maxChildW + pad.r,
+        contentHeight: cursorY - gap + pad.b,
+      };
     }
 
     if (layoutMode === 'auto-horizontal') {
@@ -286,6 +299,7 @@ export function applyNestedLayoutToArtboard(artboard: FrameArtboard): FrameArtbo
       let cursorX = pad.l;
       let cursorY = pad.t;
       let rowMaxH = 0;
+      let maxRowW = pad.l;
       for (const child of flowChildren) {
         const nextW =
           child.sizingH === 'fill' && !wrap
@@ -300,10 +314,14 @@ export function applyNestedLayoutToArtboard(artboard: FrameArtboard): FrameArtbo
         child.y = cursorY;
         child.width = nextW;
         child.height = clampSize(child.height, child.minHeight, child.maxHeight);
+        maxRowW = Math.max(maxRowW, cursorX + nextW);
         cursorX += nextW + gap;
         rowMaxH = Math.max(rowMaxH, child.height);
       }
-      return { contentHeight: cursorY + rowMaxH + pad.b };
+      return {
+        contentWidth: maxRowW + pad.r,
+        contentHeight: cursorY + rowMaxH + pad.b,
+      };
     }
 
     // css-grid
@@ -339,7 +357,7 @@ export function applyNestedLayoutToArtboard(artboard: FrameArtboard): FrameArtbo
       }
     }
     const contentHeight = colIdx > 0 ? cursorY + rowMaxH + pad.b : cursorY - gap + pad.b;
-    return { contentHeight };
+    return { contentWidth: boxWidth, contentHeight };
   };
 
   const abPad = { t: artboard.padding, r: artboard.padding, b: artboard.padding, l: artboard.padding };

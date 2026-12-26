@@ -15,6 +15,8 @@ import {
   isTerminalEventType,
 } from '../../utils/flowEngine';
 import { IconPlus } from '../icons/VelumIcons';
+import { useIsDarkTheme } from '../../hooks/useIsDarkTheme';
+import { resolveAdaptiveSurface } from '../../utils/adaptiveCardColor';
 
 interface FlowSwimlaneCanvasProps {
   state: FlowState;
@@ -237,6 +239,7 @@ export function FlowSwimlaneCanvas({
   onCancelConnect,
   onDrillSubProcess,
 }: FlowSwimlaneCanvasProps) {
+  const isDark = useIsDarkTheme();
   const dragRef = useRef<{
     nodeId: string;
     startClientX: number;
@@ -589,7 +592,7 @@ export function FlowSwimlaneCanvas({
                   value={pool.name}
                   onClick={(e) => e.stopPropagation()}
                   onChange={(e) => onRenamePool(pool.id, e.target.value)}
-                  className="w-40 sm:w-48 bg-transparent px-1.5 py-0.5 rounded-[6px] text-[12px] font-semibold border border-transparent hover:border-[var(--velum-border-strong)] focus:border-[var(--velum-accent)] focus:bg-[var(--velum-surface)] focus:outline-none truncate"
+                  className="w-40 sm:w-48 bg-transparent px-1.5 py-0.5 rounded-[6px] text-[12px] font-semibold text-[var(--velum-ink)] border border-transparent hover:border-[var(--velum-border-strong)] focus:border-[var(--velum-accent)] focus:bg-[var(--velum-surface)] focus:outline-none truncate"
                 />
               ) : (
                 <span className="text-[12px] font-semibold truncate">{pool.name}</span>
@@ -611,7 +614,7 @@ export function FlowSwimlaneCanvas({
             </button>
           )}
 
-          <span className="font-mono text-[11px] text-[var(--velum-ink-muted)] hidden xl:inline">
+          <span className="tabular-nums text-[11px] text-[var(--velum-ink-muted)] hidden xl:inline">
             {state.lanes.length} Lane{state.lanes.length === 1 ? '' : 's'}
           </span>
         </div>
@@ -624,7 +627,7 @@ export function FlowSwimlaneCanvas({
               e.stopPropagation();
               setZoomMode((m) => (m === 'fit' ? 'actual' : 'fit'));
             }}
-            className="calque-btn-secondary !h-7 !px-2 !text-[11px] font-mono whitespace-nowrap shrink-0"
+            className="calque-btn-secondary !h-7 !px-2 !text-[11px] tabular-nums whitespace-nowrap shrink-0"
             title={zoomMode === 'fit' ? 'Switch to 100% actual scale' : 'Fit entire BPMN flow to canvas'}
           >
             {zoomMode === 'fit' ? `Fit · ${Math.round(renderScale * 100)}%` : '100%'}
@@ -646,7 +649,7 @@ export function FlowSwimlaneCanvas({
           {heatmapMode !== 'off' && (
             <div
               data-testid="flow-heatmap-banner"
-              className="px-2.5 py-1 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11px] font-mono flex items-center gap-2.5"
+              className="px-2.5 py-1 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11px] tabular-nums flex items-center gap-2.5"
             >
               <span className="font-semibold">Heatmap · {heatmapMode}</span>
               <span className="text-[var(--velum-pine)]">Nominal</span>
@@ -664,7 +667,7 @@ export function FlowSwimlaneCanvas({
                   e.stopPropagation();
                   onCancelConnect();
                 }}
-                className="underline font-mono text-[11px] cursor-pointer"
+                className="underline tabular-nums text-[11px] cursor-pointer"
               >
                 Cancel
               </button>
@@ -692,16 +695,16 @@ export function FlowSwimlaneCanvas({
                 data-testid={`flow-lane-${lane.id}`}
                 style={{ height: LANE_H }}
                 className={`px-2.5 sm:px-3 py-2.5 border-b border-[var(--velum-border)] flex flex-col justify-between transition-colors ${
-                  startsNewPool ? 'border-t-2 border-t-[#0f766e]/50' : ''
+                  startsNewPool ? 'border-t-2 border-t-teal-700/50' : ''
                 } ${
                   isDropTarget
-                    ? 'bg-[#dcfce7] dark:bg-[#14532d]/35 ring-2 ring-inset ring-[var(--velum-pine)]'
+                    ? 'bg-emerald-100 dark:bg-emerald-950/35 ring-2 ring-inset ring-[var(--velum-pine)]'
                     : ''
                 }`}
               >
                 <div className="space-y-1">
                   {pools.length > 1 && (
-                    <div className="text-[11px] font-medium text-[#0f766e] dark:text-[#5eead4] truncate">
+                    <div className="text-[11px] font-medium text-teal-700 dark:text-teal-300 truncate">
                       {poolNameMap.get(lane.poolId || pools[0].id)}
                     </div>
                   )}
@@ -749,7 +752,7 @@ export function FlowSwimlaneCanvas({
                       </button>
                     )}
                   </div>
-                  <div className="font-mono text-[11px] text-[var(--velum-ink-muted)] truncate tabular-nums">
+                  <div className="tabular-nums text-[11px] text-[var(--velum-ink-muted)] truncate ">
                     {lane.role} · {lane.staffCount ?? 2}× · {laneMins}m
                   </div>
                 </div>
@@ -781,7 +784,7 @@ export function FlowSwimlaneCanvas({
                             e.stopPropagation();
                             onMoveLane(lane.id, -1);
                           }}
-                          className="w-5 h-5 rounded-[4px] hover:bg-[var(--velum-surface-hover)] disabled:opacity-25 text-[11px] font-mono flex items-center justify-center cursor-pointer"
+                          className="w-5 h-5 rounded-[4px] hover:bg-[var(--velum-surface-hover)] disabled:opacity-25 text-[11px] tabular-nums flex items-center justify-center cursor-pointer"
                         >
                           ↑
                         </button>
@@ -794,7 +797,7 @@ export function FlowSwimlaneCanvas({
                             e.stopPropagation();
                             onMoveLane(lane.id, 1);
                           }}
-                          className="w-5 h-5 rounded-[4px] hover:bg-[var(--velum-surface-hover)] disabled:opacity-25 text-[11px] font-mono flex items-center justify-center cursor-pointer"
+                          className="w-5 h-5 rounded-[4px] hover:bg-[var(--velum-surface-hover)] disabled:opacity-25 text-[11px] tabular-nums flex items-center justify-center cursor-pointer"
                         >
                           ↓
                         </button>
@@ -809,7 +812,7 @@ export function FlowSwimlaneCanvas({
                           e.stopPropagation();
                           onDeleteLane(lane.id);
                         }}
-                        className="w-5 h-5 rounded-[4px] hover:bg-[#fee2e2] dark:hover:bg-[#3f1616] text-[var(--velum-danger)] text-[11px] font-mono flex items-center justify-center cursor-pointer"
+                        className="w-5 h-5 rounded-[4px] hover:bg-red-100 dark:hover:bg-red-950/50 text-[var(--velum-danger)] text-[11px] tabular-nums flex items-center justify-center cursor-pointer"
                       >
                         ×
                       </button>
@@ -848,10 +851,10 @@ export function FlowSwimlaneCanvas({
                 data-testid={`flow-lane-track-${lane.id}`}
                 style={{ top: idx * LANE_H, height: LANE_H }}
                 className={`absolute left-0 right-0 border-b border-[var(--velum-border)] transition-colors ${
-                  startsNewPool ? 'border-t-2 border-t-[#0f766e]/40' : ''
+                  startsNewPool ? 'border-t-2 border-t-teal-700/40' : ''
                 } ${
                   isDropTarget
-                    ? 'bg-[#dcfce7]/55 dark:bg-[#14532d]/25 ring-2 ring-inset ring-[var(--velum-pine)]'
+                    ? 'bg-emerald-100/55 dark:bg-emerald-950/25 ring-2 ring-inset ring-[var(--velum-pine)]'
                     : idx % 2 === 1
                     ? 'bg-[var(--velum-surface-muted)]/45'
                     : 'bg-[var(--velum-canvas-bg,var(--velum-bg))]'
@@ -1016,14 +1019,18 @@ export function FlowSwimlaneCanvas({
                         width={pillW}
                         height={19}
                         rx={6}
-                        fill={isSimActive ? '#2563eb' : '#ffffff'}
+                        fill={isSimActive ? '#2563eb' : isDark ? '#1e222a' : '#ffffff'}
                         stroke={
                           isSimActive
                             ? '#2563eb'
                             : isMessageFlow
-                            ? '#0f766e'
+                            ? isDark
+                              ? '#2dd4bf'
+                              : '#0f766e'
                             : route.isBackward
                             ? '#f59e0b'
+                            : isDark
+                            ? 'rgba(255,255,255,0.16)'
                             : '#d4d4d8'
                         }
                         strokeWidth={1}
@@ -1031,11 +1038,21 @@ export function FlowSwimlaneCanvas({
                       />
                       <text
                         x={clampedLabelX}
-                        y={route.labelY + 3}
+                        y={route.labelY + 3.5}
                         textAnchor="middle"
-                        fontSize="9.5"
-                        fontFamily="monospace"
-                        fill={isSimActive ? '#ffffff' : isMessageFlow ? '#0f766e' : '#18181b'}
+                        fontSize="10"
+                        fontWeight={500}
+                        fill={
+                          isSimActive
+                            ? '#ffffff'
+                            : isMessageFlow
+                            ? isDark
+                              ? '#5eead4'
+                              : '#0f766e'
+                            : isDark
+                            ? '#e4e7ec'
+                            : '#18181b'
+                        }
                         className="group-hover:opacity-0"
                       >
                         {labelText}
@@ -1050,9 +1067,15 @@ export function FlowSwimlaneCanvas({
                         y={route.labelY - 11}
                         width={fullPillW}
                         height={21}
-                        rx={7}
-                        fill={isSimActive ? '#2563eb' : '#18181b'}
-                        stroke={isMessageFlow ? '#0f766e' : '#18181b'}
+                        rx={6}
+                        fill={isSimActive ? '#2563eb' : isDark ? '#f4f6fa' : '#18181b'}
+                        stroke={
+                          isMessageFlow
+                            ? '#0f766e'
+                            : isDark
+                            ? '#f4f6fa'
+                            : '#18181b'
+                        }
                         strokeWidth={1}
                         className="opacity-0 group-hover:opacity-100 transition-opacity"
                       />
@@ -1061,11 +1084,11 @@ export function FlowSwimlaneCanvas({
                           8 + fullPillW / 2,
                           Math.min(canvasWidth - 8 - fullPillW / 2, clampedLabelX)
                         )}
-                        y={route.labelY + 3}
+                        y={route.labelY + 3.5}
                         textAnchor="middle"
                         fontSize="10"
-                        fontFamily="monospace"
-                        fill="#ffffff"
+                        fontWeight={500}
+                        fill={isSimActive ? '#ffffff' : isDark ? '#11141a' : '#ffffff'}
                         className="opacity-0 group-hover:opacity-100 transition-opacity"
                       >
                         {fullLabelText}
@@ -1125,6 +1148,12 @@ export function FlowSwimlaneCanvas({
                 ? `${heatMetric.slaBreachPct}% SLA`
                 : null;
 
+            const nodeSurface = resolveAdaptiveSurface(heatBg, isDark, {
+              tintPct: heatmapMode !== 'off' ? 28 : 20,
+              borderTintPct: 38,
+              isEmphasized: node.type === 'call_subprocess',
+            });
+
             const mined = miningStats?.[node.id];
 
             // 1. TRUE CIRCULAR BPMN 2.0 EVENT NODE (40x40 / 34x34 docked + detached bottom caption)
@@ -1137,16 +1166,16 @@ export function FlowSwimlaneCanvas({
               const hasInnerRing = !isStart && !isEnd && !isEndErr;
 
               const borderClass = isEnd
-                ? 'border-[3px] border-[#000000] text-[#000000]'
+                ? 'border-[2.5px] border-[var(--velum-ink)] text-[var(--velum-ink)]'
                 : isEndErr
-                ? 'border-[3px] border-[#dc2626] text-[#dc2626]'
+                ? 'border-[2.5px] border-[var(--velum-danger)] text-[var(--velum-danger)]'
                 : isBoundary
-                ? `border-[1.75px] border-[#dc2626] text-[#dc2626] ${
+                ? `border-[1.75px] border-[var(--velum-danger)] text-[var(--velum-danger)] ${
                     isNonInterrupting ? 'border-dashed' : ''
                   }`
                 : isStart
-                ? 'border-[1.5px] border-[#059669] text-[#059669]'
-                : 'border-[1.5px] border-[#d97706] text-[#b45309]';
+                ? 'border-[1.75px] border-emerald-600 dark:border-emerald-400 text-emerald-600 dark:text-emerald-400'
+                : 'border-[1.75px] border-amber-600 dark:border-amber-400 text-amber-700 dark:text-amber-300';
 
               return (
                 <div
@@ -1159,7 +1188,7 @@ export function FlowSwimlaneCanvas({
                     top: rect.y,
                     width: rect.w,
                     height: rect.h,
-                    backgroundColor: heatBg,
+                    backgroundColor: nodeSurface.backgroundColor,
                   }}
                   onPointerDown={(e) => handlePointerDown(e, node)}
                   onPointerMove={handlePointerMove}
@@ -1177,9 +1206,9 @@ export function FlowSwimlaneCanvas({
                     isDockedBoundary ? 'z-[24]' : 'z-20'
                   } group rounded-full flex items-center justify-center transition-shadow ${borderClass} ${
                     isSimToken
-                      ? 'ring-4 ring-[#2563eb] shadow-lg'
+                      ? 'ring-4 ring-[var(--velum-accent-brand)] shadow-lg'
                       : isSelected
-                      ? 'ring-2 ring-[#000000] dark:ring-[#ffffff] shadow-md'
+                      ? 'ring-2 ring-[var(--velum-accent-brand)] shadow-md'
                       : 'shadow-xs'
                   } ${
                     state.mode === 'model' ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
@@ -1190,8 +1219,8 @@ export function FlowSwimlaneCanvas({
                       aria-hidden="true"
                       className={`absolute inset-[3px] rounded-full border pointer-events-none ${
                         isBoundary
-                          ? `border-[#dc2626] ${isNonInterrupting ? 'border-dashed' : ''}`
-                          : 'border-[#d97706]'
+                          ? `border-[var(--velum-danger)] ${isNonInterrupting ? 'border-dashed' : ''}`
+                          : 'border-amber-600'
                       }`}
                     />
                   )}
@@ -1203,11 +1232,11 @@ export function FlowSwimlaneCanvas({
                       isDockedBoundary ? 'top-[36px]' : 'top-[43px]'
                     } left-1/2 -translate-x-1/2 w-32 text-center pointer-events-none select-none`}
                   >
-                    <div className="text-[11px] font-semibold leading-tight text-[#18181b] dark:text-[#f4f4f5] bg-[#ffffff]/90 dark:bg-[#141416]/90 px-1.5 py-0.5 rounded-[4px] line-clamp-2 shadow-2xs">
+                    <div className="text-[11px] font-semibold leading-tight text-[var(--velum-ink)] bg-[var(--velum-surface-elevated)]/92 px-1.5 py-0.5 rounded-[4px] line-clamp-2 shadow-2xs">
                       {node.label}
                     </div>
                     {(heatReadout || (state.showMetricsOverlay && node.durationMinutes > 0)) && (
-                      <div className="font-mono text-[11px] opacity-70 tabular-nums text-[#52525b] dark:text-[#a1a1aa]">
+                      <div className="tabular-nums text-[11px] text-[var(--velum-ink-secondary)]">
                         {heatReadout || `${node.durationMinutes}m`}
                       </div>
                     )}
@@ -1216,14 +1245,14 @@ export function FlowSwimlaneCanvas({
                   {hasLintIssue && (
                     <span
                       title="Process lint finding on this step"
-                      className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-[#dc2626] text-[#ffffff] font-mono text-[11px] font-bold flex items-center justify-center shadow"
+                      className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-[var(--velum-danger)] text-white text-[11px] font-bold flex items-center justify-center shadow"
                     >
                       !
                     </span>
                   )}
 
                   {isSimToken && (
-                    <span className="absolute -top-6 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-[#2563eb] text-[#ffffff] font-mono text-[11px] font-bold whitespace-nowrap shadow">
+                    <span className="absolute -top-6 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-[var(--velum-accent-brand)] text-white text-[11px] font-bold tabular-nums whitespace-nowrap shadow">
                       Token · {activeSimStepIdx + 1}
                     </span>
                   )}
@@ -1239,7 +1268,7 @@ export function FlowSwimlaneCanvas({
                         onSelectNode(node.id);
                         onStartConnect(node.id);
                       }}
-                      className={`absolute -right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-[#000000] text-[#ffffff] border-2 border-[#ffffff] text-[11px] font-bold flex items-center justify-center cursor-pointer transition-opacity ${
+                      className={`absolute -right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] border-2 border-[var(--velum-surface)] text-[11px] font-bold flex items-center justify-center shadow-sm cursor-pointer transition-opacity ${
                         isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
                       }`}
                     >
@@ -1275,7 +1304,7 @@ export function FlowSwimlaneCanvas({
                     }
                     onSelectNode(node.id);
                   }}
-                  className={`absolute z-20 group flex flex-col items-center justify-center text-[#000000] px-5 ${
+                  className={`absolute z-20 group flex flex-col items-center justify-center text-[var(--velum-ink)] px-5 ${
                     state.mode === 'model' ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
                   } ${draggingId === node.id ? 'z-[25] opacity-90' : ''}`}
                 >
@@ -1286,22 +1315,22 @@ export function FlowSwimlaneCanvas({
                   >
                     <polygon
                       points="68,3 133,43 68,83 3,43"
-                      fill={heatBg}
+                      fill={nodeSurface.backgroundColor}
                       stroke={
                         isSimToken
-                          ? '#2563eb'
+                          ? 'var(--velum-accent-brand)'
                           : isBottleneck
-                          ? '#dc2626'
+                          ? 'var(--velum-danger)'
                           : isSelected
-                          ? '#000000'
-                          : '#18181b'
+                          ? 'var(--velum-accent-brand)'
+                          : nodeSurface.borderColor
                       }
-                      strokeWidth={isSimToken ? 3.2 : isSelected ? 2.6 : 1.9}
+                      strokeWidth={isSimToken ? 2.6 : isSelected ? 2.2 : 1.5}
                     />
                   </svg>
 
                   <div className="relative z-10 flex flex-col items-center justify-center text-center gap-0.5 max-w-[92px]">
-                    <div className="flex items-center gap-1 font-mono text-[11px] uppercase font-bold opacity-85">
+                    <div className="flex items-center gap-1 tabular-nums text-[11px] uppercase font-bold opacity-85">
                       <BpmnGlyphIcon type={node.type} />
                       <span>{typeShort.split(' ')[0]}</span>
                     </div>
@@ -1309,7 +1338,7 @@ export function FlowSwimlaneCanvas({
                       {node.label}
                     </div>
                     {(heatReadout || state.showMetricsOverlay) && (
-                      <div className="font-mono text-[11px] opacity-70 tabular-nums">
+                      <div className="tabular-nums text-[11px] opacity-70 ">
                         {heatReadout || `${node.durationMinutes}m`}
                       </div>
                     )}
@@ -1318,14 +1347,14 @@ export function FlowSwimlaneCanvas({
                   {hasLintIssue && (
                     <span
                       title="Process lint finding on this step"
-                      className="absolute top-0 right-3 w-5 h-5 rounded-full bg-[#dc2626] text-[#ffffff] font-mono text-[11px] font-bold flex items-center justify-center shadow z-20"
+                      className="absolute top-0 right-3 w-5 h-5 rounded-full bg-[var(--velum-danger)] text-white text-[11px] font-bold flex items-center justify-center shadow z-20"
                     >
                       !
                     </span>
                   )}
 
                   {isSimToken && (
-                    <span className="absolute -top-3 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-[#2563eb] text-[#ffffff] font-mono text-[11px] font-bold whitespace-nowrap shadow z-20">
+                    <span className="absolute -top-3 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-[var(--velum-accent-brand)] text-white text-[11px] font-bold tabular-nums whitespace-nowrap shadow z-20">
                       Token · Step {activeSimStepIdx + 1}
                     </span>
                   )}
@@ -1341,7 +1370,7 @@ export function FlowSwimlaneCanvas({
                         onSelectNode(node.id);
                         onStartConnect(node.id);
                       }}
-                      className={`absolute -right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-[#000000] text-[#ffffff] border-2 border-[#ffffff] text-[11px] font-bold flex items-center justify-center cursor-pointer transition-opacity z-20 ${
+                      className={`absolute -right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] border-2 border-[var(--velum-surface)] text-[11px] font-bold flex items-center justify-center shadow-sm cursor-pointer transition-opacity z-20 ${
                         isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
                       }`}
                     >
@@ -1362,7 +1391,8 @@ export function FlowSwimlaneCanvas({
                   top: rect.y,
                   width: rect.w,
                   height: rect.h,
-                  backgroundColor: heatBg,
+                  backgroundColor: nodeSurface.backgroundColor,
+                  borderColor: nodeSurface.borderColor,
                 }}
                 onPointerDown={(e) => handlePointerDown(e, node)}
                 onPointerMove={handlePointerMove}
@@ -1376,19 +1406,19 @@ export function FlowSwimlaneCanvas({
                   }
                   onSelectNode(node.id);
                 }}
-                className={`absolute z-20 group px-3.5 py-2.5 flex flex-col justify-between text-[#000000] transition-shadow ${
+                className={`absolute z-20 group px-3 py-2 flex flex-col justify-between text-[var(--velum-ink)] transition-[box-shadow,border-color] duration-150 ${
                   node.type === 'call_subprocess'
-                    ? 'rounded-[8px] border-2 border-[#000000]'
-                    : 'rounded-[8px] border border-[#000000]/20'
+                    ? 'rounded-[9px] border-[1.5px] shadow-[0_2px_8px_-2px_rgba(15,23,42,0.08)]'
+                    : 'rounded-[9px] border shadow-[0_1px_2px_rgba(15,23,42,0.05)] hover:shadow-[0_4px_12px_-3px_rgba(15,23,42,0.10)]'
                 } ${
                   isSnapHost
-                    ? 'ring-2 ring-[#16a34a] shadow-lg'
+                    ? 'ring-2 ring-emerald-600 shadow-lg'
                     : isSimToken
-                    ? 'ring-2 ring-[#3957a6] shadow-md'
+                    ? 'ring-2 ring-[var(--velum-accent-brand)] shadow-md'
                     : isBottleneck
-                    ? 'ring-2 ring-[#dc2626]'
+                    ? 'ring-2 ring-[var(--velum-danger)]'
                     : isSelected
-                    ? 'ring-2 ring-[#3957a6] shadow-md'
+                    ? 'ring-2 ring-[var(--velum-accent-brand)] shadow-md'
                     : ''
                 } ${
                   state.mode === 'model' ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
@@ -1401,16 +1431,16 @@ export function FlowSwimlaneCanvas({
                     <span className="truncate">{typeShort}</span>
                   </span>
                   {heatReadout ? (
-                    <span className="font-mono font-semibold tabular-nums shrink-0">{heatReadout}</span>
+                    <span className="tabular-nums font-semibold shrink-0">{heatReadout}</span>
                   ) : state.showMetricsOverlay ? (
-                    <span className="font-mono tabular-nums shrink-0">
+                    <span className="tabular-nums shrink-0">
                       {node.durationMinutes}m{node.costAmount > 0 ? ` · $${node.costAmount}` : ''}
                     </span>
                   ) : null}
                 </div>
 
                 {/* Label */}
-                <div className="text-[11.5px] font-semibold leading-[1.28] line-clamp-2 text-left tracking-[-0.01em]">
+                <div className="text-[11.5px] font-semibold leading-[1.26] line-clamp-2 text-left tracking-[-0.01em]">
                   {node.label}
                 </div>
 
@@ -1418,25 +1448,25 @@ export function FlowSwimlaneCanvas({
                 {node.aiConfig && (
                   <div
                     data-testid={`flow-node-ai-badge-${node.id}`}
-                    className={`mt-0.5 inline-flex w-fit items-center gap-1 px-1.5 py-[1px] rounded-[4px] font-mono text-[11px] font-bold uppercase tracking-[0.04em] ${
+                    className={`mt-0.5 inline-flex w-fit items-center gap-1 px-1.5 py-[1px] rounded-[4px] tabular-nums text-[10.5px] font-semibold tracking-[0.02em] ${
                       node.aiConfig.mode === 'autonomous'
-                        ? 'bg-[#ede9fe] text-[#5b21b6] border border-[#c4b5fd]'
+                        ? 'bg-violet-500/12 text-violet-700 dark:text-violet-300 border border-violet-500/30'
                         : node.aiConfig.mode === 'copilot'
-                        ? 'bg-[#e0f2fe] text-[#075985] border border-[#7dd3fc]'
-                        : 'bg-[#fef3c7] text-[#92400e] border border-[#fcd34d]'
+                        ? 'bg-sky-500/12 text-sky-700 dark:text-sky-300 border border-sky-500/30'
+                        : 'bg-amber-500/12 text-amber-800 dark:text-amber-300 border border-amber-500/30'
                     }`}
                   >
                     {node.aiConfig.mode === 'autonomous'
-                      ? '✦ AI Agent'
+                      ? 'AI Agent'
                       : node.aiConfig.mode === 'copilot'
-                      ? '✦ AI Copilot'
+                      ? 'AI Copilot'
                       : 'Human Gate'}
                   </div>
                 )}
 
                 {/* Expanded Sub-Process Inline Preview */}
                 {node.type === 'call_subprocess' && node.expanded && (
-                  <div className="mt-1 pt-1 border-t border-[#000000]/15 text-[11px] font-mono opacity-80 truncate">
+                  <div className="mt-1 pt-1 border-t border-[var(--velum-border)] text-[11px] tabular-nums opacity-80 truncate">
                     {node.description || 'Inline Sub-Process Steps Active'}
                   </div>
                 )}
@@ -1452,7 +1482,7 @@ export function FlowSwimlaneCanvas({
                       e.stopPropagation();
                       onUpdateNode(node.id, { expanded: !node.expanded });
                     }}
-                    className="absolute -bottom-2.5 left-1/2 -translate-x-1/2 w-5 h-5 rounded-[6px] bg-[#ffffff] border border-[#000000] text-[#000000] font-mono text-[11px] font-bold flex items-center justify-center cursor-pointer shadow-xs"
+                    className="absolute -bottom-2.5 left-1/2 -translate-x-1/2 w-5 h-5 rounded-full bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] hover:border-[var(--velum-accent-brand)] text-[var(--velum-ink)] text-[11px] font-semibold flex items-center justify-center cursor-pointer shadow-xs transition-colors"
                   >
                     {node.expanded ? '−' : '+'}
                   </button>
@@ -1462,10 +1492,10 @@ export function FlowSwimlaneCanvas({
                 {mined && (
                   <div
                     data-testid={`flow-mined-${node.id}`}
-                    className={`absolute -top-2.5 left-2 px-1.5 py-0.5 rounded-[6px] font-mono text-[11px] font-bold shadow ${
+                    className={`absolute -top-2.5 left-2 px-1.5 py-0.5 rounded-[5px] text-[10.5px] font-semibold tabular-nums shadow-sm ${
                       mined.deviationCount > 0
-                        ? 'bg-[#d97706] text-[#ffffff]'
-                        : 'bg-[#000000] text-[#ffffff]'
+                        ? 'bg-amber-600 text-white'
+                        : 'bg-[var(--velum-ink)] text-[var(--velum-surface)]'
                     }`}
                   >
                     {mined.observedCount}× · {mined.avgObservedMinutes}m
@@ -1481,7 +1511,7 @@ export function FlowSwimlaneCanvas({
                       e.stopPropagation();
                       onDrillSubProcess(node.subProcessSceneId!);
                     }}
-                    className="absolute -bottom-2.5 right-2 px-2 py-0.5 rounded-[6px] bg-[#000000] text-[#ffffff] font-mono text-[11px] font-semibold cursor-pointer shadow"
+                    className="absolute -bottom-2.5 right-2 px-2 py-0.5 rounded-[5px] bg-[var(--velum-ink)] text-[var(--velum-surface)] text-[10.5px] font-semibold cursor-pointer shadow-sm"
                   >
                     Open Sub →
                   </button>
@@ -1491,7 +1521,7 @@ export function FlowSwimlaneCanvas({
                 {hasLintIssue && (
                   <span
                     title="Process lint finding on this step"
-                    className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-[#dc2626] text-[#ffffff] font-mono text-[11px] font-bold flex items-center justify-center shadow"
+                    className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-[var(--velum-danger)] text-white text-[11px] font-bold flex items-center justify-center shadow"
                   >
                     !
                   </span>
@@ -1499,14 +1529,14 @@ export function FlowSwimlaneCanvas({
 
                 {/* Active Simulation Token Badge */}
                 {isSimToken && (
-                  <span className="absolute -top-[22px] left-1/2 -translate-x-1/2 px-1.5 py-[1px] rounded-[5px] bg-[#3957a6] text-[#ffffff] font-mono text-[10px] font-semibold whitespace-nowrap shadow-xs">
+                  <span className="absolute -top-[22px] left-1/2 -translate-x-1/2 px-1.5 py-[1px] rounded-[5px] bg-[var(--velum-accent-brand)] text-white text-[10px] font-semibold tabular-nums whitespace-nowrap shadow-xs">
                     Token · Step {activeSimStepIdx + 1}
                   </span>
                 )}
 
                 {/* Bottleneck Badge */}
                 {isBottleneck && !isSimToken && (
-                  <span className="absolute -bottom-[19px] left-1/2 -translate-x-1/2 px-1.5 py-[1px] rounded-[5px] bg-[#dc2626] text-[#ffffff] text-[10px] font-semibold whitespace-nowrap shadow-xs">
+                  <span className="absolute -bottom-[19px] left-1/2 -translate-x-1/2 px-1.5 py-[1px] rounded-[5px] bg-[var(--velum-danger)] text-white text-[10px] font-semibold whitespace-nowrap shadow-xs">
                     Bottleneck
                   </span>
                 )}
@@ -1523,7 +1553,7 @@ export function FlowSwimlaneCanvas({
                       onSelectNode(node.id);
                       onStartConnect(node.id);
                     }}
-                    className={`absolute -right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-[#000000] text-[#ffffff] border-2 border-[#ffffff] text-[11px] font-bold flex items-center justify-center cursor-pointer transition-opacity ${
+                    className={`absolute -right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] border-2 border-[var(--velum-surface)] text-[11px] font-bold flex items-center justify-center shadow-sm cursor-pointer transition-opacity ${
                       isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
                     }`}
                   >
@@ -1558,7 +1588,7 @@ export function FlowSwimlaneCanvas({
                     onClick={() =>
                       setWrenchOpenForId((cur) => (cur === selectedNode.id ? null : selectedNode.id))
                     }
-                    className="h-6 px-1.5 rounded-[6px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] font-mono text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+                    className="h-6 px-1.5 rounded-[6px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] tabular-nums text-[11px] font-semibold cursor-pointer whitespace-nowrap"
                   >
                     Type ▾
                   </button>
@@ -1569,7 +1599,7 @@ export function FlowSwimlaneCanvas({
                         data-testid="flow-ctx-append-task"
                         title="Append connected Task"
                         onClick={() => onAppendNodeFrom(selectedNode.id, 'user_task')}
-                        className="h-6 px-1.5 rounded-[6px] bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] font-mono text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+                        className="h-6 px-1.5 rounded-[6px] bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] tabular-nums text-[11px] font-semibold cursor-pointer whitespace-nowrap"
                       >
                         +Task
                       </button>
@@ -1578,7 +1608,7 @@ export function FlowSwimlaneCanvas({
                         data-testid="flow-ctx-append-gateway"
                         title="Append connected XOR Gateway"
                         onClick={() => onAppendNodeFrom(selectedNode.id, 'xor_gateway')}
-                        className="h-6 px-1.5 rounded-[6px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] font-mono text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+                        className="h-6 px-1.5 rounded-[6px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] tabular-nums text-[11px] font-semibold cursor-pointer whitespace-nowrap"
                       >
                         +XOR
                       </button>
@@ -1587,7 +1617,7 @@ export function FlowSwimlaneCanvas({
                         data-testid="flow-ctx-append-end"
                         title="Append connected End Event"
                         onClick={() => onAppendNodeFrom(selectedNode.id, 'end')}
-                        className="h-6 px-1.5 rounded-[6px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] font-mono text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+                        className="h-6 px-1.5 rounded-[6px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] tabular-nums text-[11px] font-semibold cursor-pointer whitespace-nowrap"
                       >
                         +End
                       </button>

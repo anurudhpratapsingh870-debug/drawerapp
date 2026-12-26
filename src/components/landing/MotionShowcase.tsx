@@ -6,6 +6,7 @@ import { SUB_APP_DEFINITIONS, SUB_APP_ORDER } from '../../utils/subAppEngine';
 import { HdStudioBadge } from '../icons/HdUiIcons';
 import { cn } from '../../utils/cn';
 import { playTactileSound } from '../../utils/tactileSound';
+import { LiveStudioPreview, type LiveStudioPreviewKey } from './LiveStudioPreview';
 
 export const CALQUE_EASE: [number, number, number, number] = [0.23, 1, 0.32, 1];
 
@@ -13,7 +14,7 @@ export type ShowcaseAuraVariant = 'indigo' | 'lime' | 'coral' | 'sky' | 'aurora'
 
 export const REAL_STUDIO_SCREENSHOTS: Record<
   SubAppId | 'workspace' | 'ai',
-  { src: string; alt: string; title: string; routeLabel: string; aura: ShowcaseAuraVariant }
+  { src: string; alt: string; title: string; routeLabel: string; aura: ShowcaseAuraVariant; previewKey: LiveStudioPreviewKey }
 > = {
   sketch: {
     src: '/assets/showcase/studio-trace.jpg',
@@ -21,6 +22,7 @@ export const REAL_STUDIO_SCREENSHOTS: Record<
     title: 'Calque Trace · Impact vs. Effort Matrix',
     routeLabel: 'calque.app/app/sketch',
     aura: 'lime',
+    previewKey: 'sketch',
   },
   workshop: {
     src: '/assets/showcase/studio-huddle.jpg',
@@ -28,6 +30,7 @@ export const REAL_STUDIO_SCREENSHOTS: Record<
     title: 'Calque Huddle · Sprint Retrospective',
     routeLabel: 'calque.app/app/workshop',
     aura: 'indigo',
+    previewKey: 'workshop',
   },
   architect: {
     src: '/assets/showcase/studio-schema.jpg',
@@ -35,6 +38,7 @@ export const REAL_STUDIO_SCREENSHOTS: Record<
     title: 'Calque Schema · Cloud Topology & ERD',
     routeLabel: 'calque.app/app/architect',
     aura: 'coral',
+    previewKey: 'architect',
   },
   plan: {
     src: '/assets/showcase/studio-plan.jpg',
@@ -42,6 +46,7 @@ export const REAL_STUDIO_SCREENSHOTS: Record<
     title: 'Calque Plan · Q3 Billing Roadmap',
     routeLabel: 'calque.app/app/plan',
     aura: 'lime',
+    previewKey: 'plan',
   },
   frame: {
     src: '/assets/showcase/studio-frame.jpg',
@@ -49,6 +54,7 @@ export const REAL_STUDIO_SCREENSHOTS: Record<
     title: 'Calque Frame · Mobile UI & Dev Inspect',
     routeLabel: 'calque.app/app/frame',
     aura: 'indigo',
+    previewKey: 'frame',
   },
   flow: {
     src: '/assets/showcase/studio-flow.jpg',
@@ -56,6 +62,7 @@ export const REAL_STUDIO_SCREENSHOTS: Record<
     title: 'Calque Flow · Process SOP & Runbook',
     routeLabel: 'calque.app/app/flow',
     aura: 'sky',
+    previewKey: 'flow',
   },
   atlas: {
     src: '/assets/showcase/studio-atlas.jpg',
@@ -63,6 +70,7 @@ export const REAL_STUDIO_SCREENSHOTS: Record<
     title: 'Calque Atlas · Q4 Strategy Map',
     routeLabel: 'calque.app/app/atlas',
     aura: 'coral',
+    previewKey: 'atlas',
   },
   deck: {
     src: '/assets/showcase/studio-deck.jpg',
@@ -70,6 +78,7 @@ export const REAL_STUDIO_SCREENSHOTS: Record<
     title: 'Calque Deck · Live Architecture Deck',
     routeLabel: 'calque.app/app/deck',
     aura: 'indigo',
+    previewKey: 'deck',
   },
   workspace: {
     src: '/assets/showcase/workspace-home.jpg',
@@ -77,6 +86,7 @@ export const REAL_STUDIO_SCREENSHOTS: Record<
     title: 'Calque Workspace · Recents',
     routeLabel: 'calque.app/app/home',
     aura: 'aurora',
+    previewKey: 'workspace',
   },
   ai: {
     src: '/assets/showcase/workspace-ai.jpg',
@@ -84,6 +94,7 @@ export const REAL_STUDIO_SCREENSHOTS: Record<
     title: 'Calque AI Workspace',
     routeLabel: 'calque.app/app/ai',
     aura: 'indigo',
+    previewKey: 'ai',
   },
 };
 
@@ -160,6 +171,7 @@ export function ProductWindowFrame({
   title,
   routeLabel,
   studioIcon,
+  previewKey,
   aura = 'indigo',
   badgeLabel,
   className = '',
@@ -167,11 +179,12 @@ export function ProductWindowFrame({
   aspectClass = 'aspect-[16/10]',
   floatingSlot,
 }: {
-  src: string;
+  src?: string;
   alt: string;
   title?: string;
   routeLabel?: string;
   studioIcon?: SubAppId;
+  previewKey?: LiveStudioPreviewKey;
   aura?: ShowcaseAuraVariant;
   badgeLabel?: string;
   className?: string;
@@ -179,6 +192,7 @@ export function ProductWindowFrame({
   aspectClass?: string;
   floatingSlot?: React.ReactNode;
 }) {
+  const resolvedPreviewKey: LiveStudioPreviewKey | undefined = previewKey || studioIcon;
   const auraClass =
     aura === 'lime'
       ? 'calque-aura-frame calque-aura-lime'
@@ -193,7 +207,7 @@ export function ProductWindowFrame({
               : '';
 
   const innerWindow = (
-    <div className="relative rounded-[12px] border border-[rgba(16,24,40,0.09)] dark:border-[rgba(255,255,255,0.12)] bg-[var(--velum-surface)] shadow-[0_18px_46px_-14px_rgba(16,24,40,0.18),0_2px_6px_rgba(16,24,40,0.06)] overflow-hidden">
+    <div className="relative rounded-[12px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] shadow-[0_18px_46px_-14px_rgba(16,24,40,0.18),0_2px_6px_rgba(16,24,40,0.06)] overflow-hidden">
       {/* Crisp subtle window chrome bar */}
       <div className="h-8 px-3 border-b border-[var(--velum-border)] bg-[var(--velum-surface-subtle)] flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 shrink-0" aria-hidden="true">
@@ -217,18 +231,24 @@ export function ProductWindowFrame({
         </div>
       </div>
 
-      {/* Real high-DPI running product screenshot */}
+      {/* Crisp live React + SVG stage preview (falls back to raster image only if no previewKey) */}
       <div className={cn('relative w-full overflow-hidden bg-[var(--velum-surface)]', aspectClass)}>
-        <img
-          src={src}
-          alt={alt}
-          loading="eager"
-          decoding="sync"
-          className={cn(
-            'w-full h-full object-cover object-top transition-transform duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-[1.015]',
-            imgClassName
-          )}
-        />
+        {resolvedPreviewKey ? (
+          <div className="w-full h-full" role="img" aria-label={alt}>
+            <LiveStudioPreview previewKey={resolvedPreviewKey} />
+          </div>
+        ) : src ? (
+          <img
+            src={src}
+            alt={alt}
+            loading="eager"
+            decoding="sync"
+            className={cn(
+              'w-full h-full object-cover object-top transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-[1.01]',
+              imgClassName
+            )}
+          />
+        ) : null}
       </div>
     </div>
   );
@@ -336,9 +356,9 @@ export function HeroProductSwitcher({
                   <FloatingCollaboratorPill
                     label="Alex"
                     colorVar="var(--badge-emerald)"
-                    className="hidden sm:inline-flex absolute top-16 left-8 z-[2]"
+                    className="hidden sm:inline-flex absolute bottom-9 left-8 z-[2]"
                     driftX={10}
-                    driftY={6}
+                    driftY={-6}
                     duration={6.6}
                   />
                 </>

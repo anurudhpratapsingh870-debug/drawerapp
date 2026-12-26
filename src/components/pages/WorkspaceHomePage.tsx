@@ -6,6 +6,7 @@ import type {
 } from './workspacePageTypes';
 import { AppWorkspaceShell } from '../layout/AppWorkspaceShell';
 import {
+  HdFolderGlyph,
   HdNavBadge,
   HdProjectBadge,
   HdStarGlyph,
@@ -17,6 +18,7 @@ import {
   STUDIO_IDENTITY,
   STUDIO_ORDER,
   StudioIdentityBadge,
+  getFolderIdentityColors,
   getProjectStatusStyle,
 } from '../../utils/studioIdentity';
 import type { SubAppId } from '../../types/excalidraw';
@@ -36,11 +38,7 @@ import { cn } from '../../utils/cn';
 import {
   ArrowRight,
   FileText,
-  Folder,
-  FolderKanban,
-  LayoutTemplate,
   PenTool,
-  Sparkles,
   Star,
 } from 'lucide-react';
 
@@ -294,10 +292,9 @@ export function WorkspaceHomePage({
                         <div className="text-[13px] font-medium text-[var(--velum-ink)] truncate group-hover:text-[var(--velum-accent-brand)] transition-colors">
                           {scene.title}
                         </div>
-                        <div className="flex items-center gap-1.5 text-[12px] text-[var(--velum-ink-muted)] truncate mt-0.5 tabular-nums">
-                          <HdStudioBadge appType={scene.appType || 'architect'} size={15} />
-                          <span className="font-medium text-[var(--velum-ink-secondary)]">{studioMeta.label}</span>
-                          <span>· {folderLabel} · {activeEls.length}</span>
+                        <div className="flex items-center gap-1.5 text-[12px] text-[var(--velum-ink-muted)] truncate mt-1 tabular-nums">
+                          <StudioIdentityBadge appType={scene.appType || 'architect'} size="xs" />
+                          <span className="truncate">· {folderLabel} · {activeEls.length}</span>
                         </div>
                       </button>
                       <Button
@@ -386,11 +383,17 @@ export function WorkspaceHomePage({
                           </div>
                         </div>
                       </div>
-                      <div className="flex items-center gap-3 shrink-0">
+                      <div className="flex items-center gap-2.5 shrink-0">
                         <span className="text-[12px] tabular-nums text-[var(--velum-ink-muted)]">
                           {proj.boardIds.length} {proj.boardIds.length === 1 ? 'file' : 'files'}
                         </span>
-                        <span className="inline-flex items-center gap-1.5 text-[12px] text-[var(--velum-ink-secondary)] capitalize">
+                        <span
+                          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[6px] text-[11px] font-medium capitalize"
+                          style={{
+                            backgroundColor: statusStyle.softVar,
+                            color: statusStyle.textVar,
+                          }}
+                        >
                           <span
                             className="w-1.5 h-1.5 rounded-full"
                             style={{ backgroundColor: statusStyle.dotVar }}
@@ -449,7 +452,7 @@ export function WorkspaceHomePage({
                         onClick={() => actions.onOpenFile(doc.id, 'document')}
                         className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer rounded-[4px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-brand)]"
                       >
-                        <FileText className="w-4 h-4 shrink-0 text-[var(--velum-ink-muted)]" />
+                        <HdStudioBadge appType={doc.appType || 'architect'} size={18} />
                         <div className="min-w-0 flex-1">
                           <div className="text-[13px] font-medium text-[var(--velum-ink)] truncate">
                             {doc.title}
@@ -581,56 +584,73 @@ export function WorkspaceHomePage({
                 </Button>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {starterTemplates.map((tpl) => (
-                  <button
-                    key={tpl.id}
-                    type="button"
-                    onClick={() => {
-                      actions.onCreateCanvasFromTemplate({
-                        title: tpl.defaultCanvasTitle || tpl.title,
-                        folderId: data.folders[0]?.id || null,
-                        templateId: tpl.id,
-                        variant: 'populated',
-                      });
-                      emitCalqueToast({
-                        title: 'Template instantiated',
-                        description: tpl.title,
-                        tone: 'success',
-                      });
-                    }}
-                    className={cn(
-                      'p-3 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)]',
-                      'hover:border-[var(--velum-accent-brand)] hover:bg-[var(--velum-surface-muted)]/40 text-left cursor-pointer',
-                      'transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-brand)] min-w-0'
-                    )}
-                  >
-                    <div className="flex items-center gap-1.5 text-[12.5px] font-medium text-[var(--velum-ink)] min-w-0">
-                      <LayoutTemplate className="w-3.5 h-3.5 text-[var(--velum-ink-muted)] shrink-0" />
-                      <span className="truncate">{tpl.title}</span>
-                    </div>
-                    <div className="text-[11.5px] text-[var(--velum-ink-muted)] truncate mt-0.5">
-                      {tpl.subcategory}
-                    </div>
-                  </button>
-                ))}
+                {starterTemplates.map((tpl) => {
+                  const tplApp =
+                    tpl.category === 'workshop'
+                      ? 'workshop'
+                      : tpl.category === 'planning'
+                        ? 'plan'
+                        : tpl.category === 'flowchart'
+                          ? 'flow'
+                          : tpl.category === 'sketch'
+                            ? 'sketch'
+                            : 'architect';
+                  return (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      onClick={() => {
+                        actions.onCreateCanvasFromTemplate({
+                          title: tpl.defaultCanvasTitle || tpl.title,
+                          folderId: data.folders[0]?.id || null,
+                          templateId: tpl.id,
+                          variant: 'populated',
+                        });
+                        emitCalqueToast({
+                          title: 'Template instantiated',
+                          description: tpl.title,
+                          tone: 'success',
+                        });
+                      }}
+                      className={cn(
+                        'p-3 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)]',
+                        'hover:border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-muted)]/40 text-left cursor-pointer',
+                        'transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-brand)] min-w-0 flex items-start gap-2.5'
+                      )}
+                    >
+                      <HdStudioBadge appType={tplApp} size={18} className="mt-0.5" />
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[12.5px] font-medium text-[var(--velum-ink)] truncate">
+                          {tpl.title}
+                        </div>
+                        <div className="text-[11.5px] text-[var(--velum-ink-muted)] truncate mt-0.5">
+                          {tpl.subcategory}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             </section>
 
             <section className="space-y-2">
               <h2 className="text-[14px] font-semibold text-[var(--velum-ink)]">Folders</h2>
               <div className="flex flex-wrap gap-1.5">
-                {data.folders.slice(0, 6).map((f) => (
-                  <Button
-                    key={f.id}
-                    variant="secondary"
-                    size="xs"
-                    onClick={() => router.navigate('app-folder-detail', { resourceId: f.id })}
-                    className="max-w-full"
-                  >
-                    <Folder className="w-3.5 h-3.5 text-[var(--velum-ink-muted)] shrink-0" />
-                    <span className="truncate max-w-[160px]">{f.name}</span>
-                  </Button>
-                ))}
+                {data.folders.slice(0, 6).map((f) => {
+                  const fc = getFolderIdentityColors(f.name);
+                  return (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => router.navigate('app-folder-detail', { resourceId: f.id })}
+                      className="h-7 px-2.5 rounded-[7px] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] inline-flex items-center gap-1.5 text-[12px] font-medium cursor-pointer transition-colors max-w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-brand)]"
+                      style={{ backgroundColor: fc.soft, color: 'var(--velum-ink)' }}
+                    >
+                      <HdFolderGlyph colorVar={fc.color} size={14} />
+                      <span className="truncate max-w-[160px]">{f.name}</span>
+                    </button>
+                  );
+                })}
               </div>
             </section>
           </div>

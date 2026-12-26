@@ -277,6 +277,14 @@ export interface FrameNode {
     kind: 'text' | 'boolean' | 'instance-swap';
     value: string | boolean;
   }>;
+  // Effects, masking, scrolling & vector boolean depth
+  scrollOverflow?: 'hidden' | 'vertical' | 'horizontal';
+  maskClip?: 'none' | 'rounded' | 'pill' | 'circle';
+  layerBlur?: number;
+  backdropBlur?: number;
+  vectorPreset?: 'none' | 'badge' | 'starburst' | 'bubble' | 'crescent' | 'ring';
+  vectorPath?: string;
+  booleanOp?: 'none' | 'union' | 'subtract' | 'intersect';
 }
 
 export interface FrameArtboard {
@@ -2859,23 +2867,33 @@ export function propagateMasterToInstances(
         label: hasCustomLabel ? n.label : updatedMaster.defaultLabel,
         sublabel: hasCustomSublabel ? n.sublabel : updatedMaster.defaultSublabel,
         stateVariant: hasCustomState ? n.stateVariant : updatedMaster.stateVariant,
-        variant: updatedMaster.variant,
-        sizeVariant: updatedMaster.sizeVariant,
-        radius: updatedMaster.radius,
-        cornerRadii: updatedMaster.cornerRadii ? { ...updatedMaster.cornerRadii } : undefined,
-        padding: updatedMaster.padding ?? n.padding,
-        fill: updatedMaster.fill,
-        textColor: updatedMaster.textColor,
-        strokeColor: updatedMaster.strokeColor,
-        strokeWidth: updatedMaster.strokeWidth,
-        shadow: updatedMaster.shadow,
-        customShadow: updatedMaster.customShadow ? { ...updatedMaster.customShadow } : undefined,
-        fontSize: updatedMaster.fontSize,
-        fontWeight: updatedMaster.fontWeight,
-        fontFamily: updatedMaster.fontFamily,
-        lineHeight: updatedMaster.lineHeight,
-        letterSpacing: updatedMaster.letterSpacing,
-        codeConnect: updatedMaster.codeConnect,
+        variant: overrides.has('variant') ? n.variant : updatedMaster.variant,
+        sizeVariant: overrides.has('sizeVariant') ? n.sizeVariant : updatedMaster.sizeVariant,
+        radius: overrides.has('radius') ? n.radius : updatedMaster.radius,
+        cornerRadii: overrides.has('cornerRadii')
+          ? n.cornerRadii
+          : updatedMaster.cornerRadii
+          ? { ...updatedMaster.cornerRadii }
+          : undefined,
+        padding: overrides.has('padding') ? n.padding : updatedMaster.padding ?? n.padding,
+        fill: overrides.has('fill') ? n.fill : updatedMaster.fill,
+        textColor: overrides.has('textColor') ? n.textColor : updatedMaster.textColor,
+        strokeColor: overrides.has('strokeColor') ? n.strokeColor : updatedMaster.strokeColor,
+        strokeWidth: overrides.has('strokeWidth') ? n.strokeWidth : updatedMaster.strokeWidth,
+        shadow: overrides.has('shadow') ? n.shadow : updatedMaster.shadow,
+        customShadow: overrides.has('customShadow')
+          ? n.customShadow
+          : updatedMaster.customShadow
+          ? { ...updatedMaster.customShadow }
+          : undefined,
+        fontSize: overrides.has('fontSize') ? n.fontSize : updatedMaster.fontSize,
+        fontWeight: overrides.has('fontWeight') ? n.fontWeight : updatedMaster.fontWeight,
+        fontFamily: overrides.has('fontFamily') ? n.fontFamily : updatedMaster.fontFamily,
+        lineHeight: overrides.has('lineHeight') ? n.lineHeight : updatedMaster.lineHeight,
+        letterSpacing: overrides.has('letterSpacing')
+          ? n.letterSpacing
+          : updatedMaster.letterSpacing,
+        codeConnect: overrides.has('codeConnect') ? n.codeConnect : updatedMaster.codeConnect,
       };
     }),
   }));

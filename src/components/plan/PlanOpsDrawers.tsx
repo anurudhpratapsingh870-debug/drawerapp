@@ -36,6 +36,7 @@ import {
 } from '../../utils/planEngine';
 import { authorizedFetch } from '../../services/clientAuth';
 import { CalqueCheckbox } from '../ui/VelumPrimitives';
+import { Select } from '../ui';
 import { playTactileSound } from '../../utils/tactileSound';
 
 // ============================================================================
@@ -215,7 +216,7 @@ export const PlanTriageDrawer: React.FC<PlanTriageDrawerProps> = ({
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
           {showWebhookSnippet && (
-            <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-3 space-y-2">
+            <div className="rounded-[10px] bg-[var(--velum-surface-muted)] p-3 space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-semibold text-[var(--velum-ink)]">
                   Live Triage Webhook Endpoint
@@ -272,7 +273,7 @@ export const PlanTriageDrawer: React.FC<PlanTriageDrawerProps> = ({
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2 text-[11px] tabular-nums">
-                          <span className="font-mono font-semibold text-[var(--velum-ink-muted)]">
+                          <span className="tabular-nums font-semibold text-[var(--velum-ink-muted)]">
                             {item.key}
                           </span>
                           <span className="font-semibold text-[var(--velum-ink)] uppercase">
@@ -334,7 +335,7 @@ export const PlanTriageDrawer: React.FC<PlanTriageDrawerProps> = ({
 
                     {/* Gemini AI Triage Recommendation */}
                     {suggestion && (
-                      <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-3 space-y-2 text-xs">
+                      <div className="rounded-[8px] bg-[var(--velum-surface-muted)] p-3 space-y-2 text-xs">
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-semibold text-[var(--velum-ink)] inline-flex items-center gap-1">
                             <Zap className="w-3.5 h-3.5 text-[var(--velum-accent-brand)]" aria-hidden="true" /> Gemini Triage Recommendation
@@ -357,7 +358,7 @@ export const PlanTriageDrawer: React.FC<PlanTriageDrawerProps> = ({
                           </button>
                         </div>
                         <p className="text-[var(--velum-ink-secondary)]">{suggestion.rationale}</p>
-                        <div className="flex flex-wrap gap-3 text-[11px] text-[var(--velum-ink)] font-mono">
+                        <div className="flex flex-wrap gap-3 text-[11px] text-[var(--velum-ink)] tabular-nums">
                           <span>Squad: {squadMap.get(suggestion.recommendedSquadId)?.name || suggestion.recommendedSquadId}</span>
                           <span>Priority: {suggestion.recommendedPriority.toUpperCase()}</span>
                           <span>Points: {suggestion.recommendedPoints}</span>
@@ -403,7 +404,7 @@ export const PlanTriageDrawer: React.FC<PlanTriageDrawerProps> = ({
           {/* Quick Intake Form (Simulate Slack Ask / Customer Report) */}
           <form
             onSubmit={handleCreateIntake}
-            className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-4 space-y-3"
+            className="rounded-[10px] bg-[var(--velum-surface-muted)] p-4 space-y-3"
           >
             <h3 className="text-[11.5px] font-medium text-[var(--velum-ink-muted)]">
               Submit incoming ask / bug to triage
@@ -413,40 +414,40 @@ export const PlanTriageDrawer: React.FC<PlanTriageDrawerProps> = ({
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
               placeholder="e.g. Export CSV drops unicode quotes on Safari"
-              className="w-full px-3 py-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-xs text-[var(--velum-ink)]"
+              className="w-full px-3 py-2 rounded-[6px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-xs text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent-brand)] focus:ring-2 focus:ring-[var(--velum-accent-ring)]"
             />
             <textarea
               rows={2}
               value={newDesc}
               onChange={(e) => setNewDesc(e.target.value)}
               placeholder="Context, reproduction steps, or customer quote..."
-              className="w-full px-3 py-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-xs text-[var(--velum-ink)]"
+              className="w-full px-3 py-2 rounded-[6px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-xs text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent-brand)] focus:ring-2 focus:ring-[var(--velum-accent-ring)]"
             />
             <div className="grid grid-cols-3 gap-2">
-              <select
+              <Select
+                compact
+                ariaLabel="New triage item priority"
                 value={newPriority}
-                onChange={(e) => setNewPriority(e.target.value as PlanPriority)}
-                className="px-2.5 py-1.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-xs text-[var(--velum-ink)]"
-              >
-                {(['p0', 'p1', 'p2', 'p3'] as PlanPriority[]).map((p) => (
-                  <option key={p} value={p}>
-                    {PLAN_PRIORITY_LABELS[p]}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setNewPriority(val as PlanPriority)}
+                options={(['p0', 'p1', 'p2', 'p3'] as PlanPriority[]).map((p) => ({
+                  value: p,
+                  label: PLAN_PRIORITY_LABELS[p],
+                }))}
+                className="w-full"
+              />
               <input
                 type="text"
                 value={newAccount}
                 onChange={(e) => setNewAccount(e.target.value)}
                 placeholder="Customer account"
-                className="px-2.5 py-1.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-xs text-[var(--velum-ink)]"
+                className="px-2.5 py-1.5 rounded-[6px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-xs text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent-brand)] focus:ring-2 focus:ring-[var(--velum-accent-ring)]"
               />
               <input
                 type="number"
                 value={newArr}
                 onChange={(e) => setNewArr(e.target.value)}
                 placeholder="ARR ($)"
-                className="px-2.5 py-1.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-xs text-[var(--velum-ink)]"
+                className="px-2.5 py-1.5 rounded-[6px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-xs text-[var(--velum-ink)] tabular-nums focus:outline-none focus:border-[var(--velum-accent-brand)] focus:ring-2 focus:ring-[var(--velum-accent-ring)]"
               />
             </div>
             <button
@@ -655,7 +656,7 @@ export const PlanOpsHubModal: React.FC<PlanOpsHubModalProps> = ({
         <div className="flex-1 overflow-y-auto p-5">
           {tab === 'updates' && (
             <div className="space-y-5">
-              <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-4 space-y-3">
+              <div className="rounded-[10px] bg-[var(--velum-surface-muted)] p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-[13.5px] font-semibold text-[var(--velum-ink)]">
                     Post Weekly Project Health Update
@@ -797,13 +798,13 @@ export const PlanOpsHubModal: React.FC<PlanOpsHubModalProps> = ({
                 <div className="space-y-3">
                   <div
                     data-testid="release-readiness-bar"
-                    className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 px-3.5 py-2.5 space-y-1.5"
+                    className="rounded-[10px] bg-[var(--velum-surface-muted)]/60 px-3.5 py-2.5 space-y-1.5"
                   >
                     <div className="flex items-center justify-between text-xs tabular-nums">
                       <span className="font-semibold text-[var(--velum-ink)]">
                         {activeRelease.version} Readiness
                       </span>
-                      <span className="font-mono text-[11px] text-[var(--velum-ink-muted)]">
+                      <span className="tabular-nums text-[11px] text-[var(--velum-ink-muted)]">
                         {shippedCount}/{relItems.length} shipped ({readinessPct}%)
                       </span>
                     </div>
@@ -845,7 +846,7 @@ export const PlanOpsHubModal: React.FC<PlanOpsHubModalProps> = ({
                     </div>
                   </div>
 
-                  <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-3.5 flex flex-col">
+                  <div className="rounded-[10px] bg-[var(--velum-surface-muted)] p-3.5 flex flex-col">
                     <div className="flex items-center justify-between mb-2">
                       <h4 className="text-xs font-semibold text-[var(--velum-ink)]">
                         Compiled Release Changelog
@@ -907,7 +908,7 @@ export const PlanOpsHubModal: React.FC<PlanOpsHubModalProps> = ({
                           <div className="text-xs font-semibold text-[var(--velum-ink)]">
                             {rule.name}
                           </div>
-                          <div className="text-[11px] font-mono text-[var(--velum-ink-muted)] flex flex-wrap items-center gap-2">
+                          <div className="text-[11px] tabular-nums text-[var(--velum-ink-muted)] flex flex-wrap items-center gap-2">
                             <span>IF {rule.trigger} → THEN {rule.action}</span>
                           {(() => {
                             const matchCount = planState.items.filter((it) => {
@@ -939,7 +940,7 @@ export const PlanOpsHubModal: React.FC<PlanOpsHubModalProps> = ({
                 ))}
               </div>
 
-              <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-4 space-y-3">
+              <div className="rounded-[10px] bg-[var(--velum-surface-muted)] p-4 space-y-3">
                 <h4 className="text-xs font-semibold text-[var(--velum-ink)]">Add Automation Rule</h4>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <input
@@ -947,28 +948,34 @@ export const PlanOpsHubModal: React.FC<PlanOpsHubModalProps> = ({
                     value={newRuleName}
                     onChange={(e) => setNewRuleName(e.target.value)}
                     placeholder="Rule label (optional)"
-                    className="px-2.5 py-1.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-xs text-[var(--velum-ink)]"
+                    className="px-2.5 py-1.5 rounded-[6px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-xs text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent-brand)] focus:ring-2 focus:ring-[var(--velum-accent-ring)]"
                   />
-                  <select
+                  <Select
+                    compact
+                    ariaLabel="Automation rule trigger"
                     value={newRuleTrigger}
-                    onChange={(e) => setNewRuleTrigger(e.target.value as PlanAutomationTrigger)}
-                    className="px-2.5 py-1.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-xs text-[var(--velum-ink)]"
-                  >
-                    <option value="priority_p0">IF Priority = P0 Critical</option>
-                    <option value="all_subtasks_done">IF All Subtasks Complete</option>
-                    <option value="high_arr_50k">IF Customer ARR ≥ $100k</option>
-                    <option value="pr_linked">IF Git PR URL Linked</option>
-                  </select>
-                  <select
+                    onChange={(val) => setNewRuleTrigger(val as PlanAutomationTrigger)}
+                    options={[
+                      { value: 'priority_p0', label: 'IF Priority = P0 Critical' },
+                      { value: 'all_subtasks_done', label: 'IF All Subtasks Complete' },
+                      { value: 'high_arr_50k', label: 'IF Customer ARR ≥ $100k' },
+                      { value: 'pr_linked', label: 'IF Git PR URL Linked' },
+                    ]}
+                    className="w-full"
+                  />
+                  <Select
+                    compact
+                    ariaLabel="Automation rule action"
                     value={newRuleAction}
-                    onChange={(e) => setNewRuleAction(e.target.value as PlanAutomationAction)}
-                    className="px-2.5 py-1.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-xs text-[var(--velum-ink)]"
-                  >
-                    <option value="set_sla_4h">THEN Assign 4h SLA</option>
-                    <option value="move_to_review">THEN Move to Review</option>
-                    <option value="escalate_p0">THEN Escalate to P0</option>
-                    <option value="set_in_progress">THEN Move to In Progress</option>
-                  </select>
+                    onChange={(val) => setNewRuleAction(val as PlanAutomationAction)}
+                    options={[
+                      { value: 'set_sla_4h', label: 'THEN Assign 4h SLA' },
+                      { value: 'move_to_review', label: 'THEN Move to Review' },
+                      { value: 'escalate_p0', label: 'THEN Escalate to P0' },
+                      { value: 'set_in_progress', label: 'THEN Move to In Progress' },
+                    ]}
+                    className="w-full"
+                  />
                 </div>
                 <button
                   type="button"

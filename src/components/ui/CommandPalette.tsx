@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { Command } from 'cmdk';
+import { motion, useReducedMotion } from 'motion/react';
 import { Search, X } from 'lucide-react';
 import { cn } from '../../utils/cn';
 import { VelumKbd } from './VelumPrimitives';
@@ -55,6 +56,7 @@ export function CommandPalette({
 }: CommandPaletteProps) {
   const inputRef = React.useRef<HTMLInputElement | null>(null);
   const triggerRestoreRef = React.useRef<HTMLElement | null>(null);
+  const reducedMotion = useReducedMotion();
 
   React.useEffect(() => {
     if (isOpen) {
@@ -87,17 +89,27 @@ export function CommandPalette({
   if (!isOpen) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-[120] flex items-start justify-center pt-[10vh] sm:pt-[14vh] px-3 sm:px-4 bg-[var(--overlay-scrim)] backdrop-blur-[2px] oc-command-overlay"
+    <motion.div
+      initial={reducedMotion ? false : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={reducedMotion ? { duration: 0 } : { duration: 0.14, ease: [0.23, 1, 0.32, 1] }}
+      className="fixed inset-0 z-[120] flex items-start justify-center pt-[10vh] sm:pt-[14vh] px-3 sm:px-4 bg-[var(--overlay-scrim)] backdrop-blur-[2px]"
       onPointerDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div
+      <motion.div
         role="dialog"
         aria-modal="true"
         aria-label={ariaLabel}
         data-testid={dialogTestId}
+        initial={reducedMotion ? false : { opacity: 0, scale: 0.97, y: -8 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={
+          reducedMotion
+            ? { duration: 0 }
+            : { type: 'spring', stiffness: 520, damping: 38, mass: 0.7 }
+        }
         onPointerDown={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
           if (e.key === 'Escape') {
@@ -108,8 +120,7 @@ export function CommandPalette({
         }}
         className={cn(
           'w-full max-w-[560px] overflow-hidden rounded-[12px]',
-          'bg-[var(--velum-surface)] text-[var(--velum-ink)] border border-[var(--velum-border-strong)] shadow-[var(--shadow-l3)]',
-          'oc-command-dialog'
+          'bg-[var(--velum-surface)] text-[var(--velum-ink)] border border-[var(--velum-border)] shadow-[var(--shadow-l3)]'
         )}
       >
         <Command label={ariaLabel} shouldFilter={false} loop className="flex flex-col">
@@ -209,7 +220,7 @@ export function CommandPalette({
             </div>
           )}
         </Command>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }

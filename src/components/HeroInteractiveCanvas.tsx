@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import rough from 'roughjs';
 import { ExcalidrawElement, FillStyle, Point } from '../types/excalidraw';
 import { createExcalidrawElement, getNormalizedBounds, hitTestElement } from '../utils/excalidrawEngine';
+import { computeCanvasHdDpr } from '../utils/workspaceStoreLogic';
 import {
   adaptColorForTheme,
   applyResizeToElement,
@@ -182,16 +183,18 @@ export function HeroInteractiveCanvas({
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const dpr = Math.max(2, window.devicePixelRatio || 1);
-    if (canvas.width !== STAGE_W * dpr || canvas.height !== STAGE_H * dpr) {
-      canvas.width = STAGE_W * dpr;
-      canvas.height = STAGE_H * dpr;
+    const dpr = computeCanvasHdDpr(window.devicePixelRatio);
+    const targetW = Math.round(STAGE_W * dpr);
+    const targetH = Math.round(STAGE_H * dpr);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
     }
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
     ctx.save();
-    ctx.scale(dpr, dpr);
+    ctx.setTransform(targetW / STAGE_W, 0, 0, targetH / STAGE_H, 0, 0);
 
     // Paper surface background
     if (paperSurface === 'blueprint') {
@@ -470,10 +473,12 @@ export function HeroInteractiveCanvas({
   useEffect(() => {
     const trailCanvas = trailCanvasRef.current;
     if (!trailCanvas) return;
-    const dpr = Math.max(2, window.devicePixelRatio || 1);
-    if (trailCanvas.width !== STAGE_W * dpr || trailCanvas.height !== STAGE_H * dpr) {
-      trailCanvas.width = STAGE_W * dpr;
-      trailCanvas.height = STAGE_H * dpr;
+    const dpr = computeCanvasHdDpr(window.devicePixelRatio);
+    const targetW = Math.round(STAGE_W * dpr);
+    const targetH = Math.round(STAGE_H * dpr);
+    if (trailCanvas.width !== targetW || trailCanvas.height !== targetH) {
+      trailCanvas.width = targetW;
+      trailCanvas.height = targetH;
     }
     const ctx = trailCanvas.getContext('2d');
     if (!ctx) return;
@@ -488,7 +493,7 @@ export function HeroInteractiveCanvas({
     }
 
     ctx.save();
-    ctx.scale(dpr, dpr);
+    ctx.setTransform(targetW / STAGE_W, 0, 0, targetH / STAGE_H, 0, 0);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     for (let i = 1; i < cursorTrail.length; i++) {

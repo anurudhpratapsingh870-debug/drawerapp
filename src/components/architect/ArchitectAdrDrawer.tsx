@@ -9,6 +9,7 @@ import {
   IconShield,
   IconTrash,
 } from '../icons/VelumIcons';
+import { Select } from '../ui';
 
 export interface ArchitectAdrDrawerProps {
   adrs: ArchitectAdrItem[];
@@ -132,16 +133,18 @@ export function ArchitectAdrDrawer({
             <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--velum-ink-muted)]">
               Draft ADR-{String(adrs.length + 1).padStart(3, '0')}
             </span>
-            <select
-              aria-label="ADR Status"
+            <Select
+              compact
+              ariaLabel="ADR Status"
               value={status}
-              onChange={(e) => setStatus(e.target.value as ArchitectAdrItem['status'])}
-              className="h-6.5 px-2.5 rounded-full bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[11px] font-semibold"
-            >
-              <option value="Proposed">Proposed</option>
-              <option value="Accepted">Accepted</option>
-              <option value="Superseded">Superseded</option>
-            </select>
+              onChange={(val) => setStatus(val as ArchitectAdrItem['status'])}
+              options={[
+                { value: 'Proposed', label: 'Proposed' },
+                { value: 'Accepted', label: 'Accepted' },
+                { value: 'Superseded', label: 'Superseded' },
+              ]}
+              className="min-w-[110px]"
+            />
           </div>
           <input
             type="text"
@@ -230,18 +233,20 @@ export function ArchitectAdrDrawer({
                     </div>
                   </button>
                   <div className="flex items-center gap-1 shrink-0">
-                    <select
-                      aria-label={`Status for ${adr.code}`}
+                    <Select
+                      compact
+                      ariaLabel={`Status for ${adr.code}`}
                       value={adr.status}
-                      onChange={(e) =>
-                        onUpdateAdr(adr.id, { status: e.target.value as ArchitectAdrItem['status'] })
+                      onChange={(val) =>
+                        onUpdateAdr(adr.id, { status: val as ArchitectAdrItem['status'] })
                       }
-                      className="h-6.5 px-2 rounded-full bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[11px] font-medium"
-                    >
-                      <option value="Proposed">Proposed</option>
-                      <option value="Accepted">Accepted</option>
-                      <option value="Superseded">Superseded</option>
-                    </select>
+                      options={[
+                        { value: 'Proposed', label: 'Proposed' },
+                        { value: 'Accepted', label: 'Accepted' },
+                        { value: 'Superseded', label: 'Superseded' },
+                      ]}
+                      className="min-w-[106px]"
+                    />
                     <button
                       type="button"
                       aria-label={`Delete ${adr.code}`}

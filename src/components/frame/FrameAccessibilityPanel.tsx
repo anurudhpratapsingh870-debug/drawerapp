@@ -82,7 +82,7 @@ export function FrameAccessibilityPanel({
       <div className="px-4 py-3 border-b border-[var(--velum-border)] flex items-center justify-between gap-2">
         <div>
           <h2 className="text-[13.5px] font-semibold">WCAG 2.2 A11y &amp; Readiness Gate</h2>
-          <p className="font-mono text-[11px] text-[var(--velum-ink-muted)] truncate max-w-[280px]">
+          <p className="tabular-nums text-[11px] text-[var(--velum-ink-muted)] truncate max-w-[280px]">
             {artboard ? artboard.name : 'Select an artboard'}
           </p>
         </div>
@@ -101,10 +101,10 @@ export function FrameAccessibilityPanel({
         {report && (
           <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-3.5 space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Compliance Score</span>
+              <span className="tabular-nums text-[11px] uppercase text-[var(--velum-ink-muted)]">Compliance Score</span>
               <span
                 data-testid="frame-a11y-score"
-                className={`font-mono text-[18px] font-bold tabular-nums ${
+                className={`text-[18px] font-bold tabular-nums ${
                   report.failCount > 0
                     ? 'text-[var(--velum-danger)]'
                     : report.warnCount > 0
@@ -115,7 +115,7 @@ export function FrameAccessibilityPanel({
                 {report.score}%
               </span>
             </div>
-            <div className="grid grid-cols-3 gap-2 font-mono text-[11px] tabular-nums">
+            <div className="grid grid-cols-3 gap-2 text-[11px] tabular-nums">
               <div className="text-[var(--velum-pine)] font-semibold">{report.passCount} Pass</div>
               <div className="text-[var(--velum-brass)] font-semibold">{report.warnCount} Warn</div>
               <div className="text-[var(--velum-danger)] font-semibold">{report.failCount} Fail</div>
@@ -136,7 +136,7 @@ export function FrameAccessibilityPanel({
         {/* Cross-Studio Handoff Actions */}
         {onPromoteBoard && (
           <div className="rounded-[8px] border border-[var(--velum-border)] p-3 space-y-2">
-            <div className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+            <div className="tabular-nums text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
               Cross-Studio Handoff
             </div>
             <div className="grid grid-cols-1 gap-1.5">
@@ -150,7 +150,7 @@ export function FrameAccessibilityPanel({
                 className="calque-btn-secondary w-full !h-8 !justify-between !text-[11.5px]"
               >
                 <span>Promote to Sketch &amp; Annotate</span>
-                <span className="font-mono text-[11px] text-[var(--velum-ink-muted)]">Trace →</span>
+                <span className="tabular-nums text-[11px] text-[var(--velum-ink-muted)]">Trace →</span>
               </button>
               <button
                 type="button"
@@ -162,7 +162,7 @@ export function FrameAccessibilityPanel({
                 className="calque-btn-primary w-full !h-8 !justify-between !text-[11.5px]"
               >
                 <span>Create Frontend Tasks</span>
-                <span className="font-mono text-[11px] opacity-80">Plan →</span>
+                <span className="tabular-nums text-[11px] opacity-80">Plan →</span>
               </button>
             </div>
           </div>
@@ -191,7 +191,7 @@ export function FrameAccessibilityPanel({
           </div>
 
           <div className="space-y-1.5">
-            <div className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+            <div className="tabular-nums text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
               Color-Blindness Vision Simulator
             </div>
             <div className="grid grid-cols-1 gap-1">
@@ -213,7 +213,7 @@ export function FrameAccessibilityPanel({
                     }`}
                   >
                     <span>{vm.label}</span>
-                    <span className="font-mono text-[11px] opacity-75">{vm.hint}</span>
+                    <span className="tabular-nums text-[11px] opacity-75">{vm.hint}</span>
                   </button>
                 );
               })}
@@ -224,7 +224,7 @@ export function FrameAccessibilityPanel({
         {/* Contrast & Touch Target Ledger */}
         {report && (
           <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
-            <div className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+            <div className="tabular-nums text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
               Element Contrast Ledger ({report.issues.length})
             </div>
             <div className="space-y-1.5">
@@ -242,7 +242,7 @@ export function FrameAccessibilityPanel({
                       {item.label}
                     </button>
                     <span
-                      className={`font-mono text-[11px] font-semibold tabular-nums shrink-0 ${
+                      className={`text-[11px] font-semibold tabular-nums shrink-0 ${
                         item.status === 'fail'
                           ? 'text-[var(--velum-danger)]'
                           : item.status === 'warn'
@@ -254,7 +254,7 @@ export function FrameAccessibilityPanel({
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--velum-ink-muted)]">
-                    <div className="flex items-center gap-1.5 font-mono text-[11px]">
+                    <div className="flex items-center gap-1.5 tabular-nums text-[11px]">
                       <span
                         className="inline-block w-3 h-3 rounded-[3px] border border-[var(--velum-border-strong)]"
                         style={{ backgroundColor: item.fgHex }}
@@ -273,7 +273,7 @@ export function FrameAccessibilityPanel({
                         type="button"
                         data-testid={`frame-a11y-fix-${item.nodeId}`}
                         onClick={() => handleFixNode(item.nodeId)}
-                        className="calque-btn-primary !h-6 !px-2 font-mono !text-[11px]"
+                        className="calque-btn-primary !h-6 !px-2 tabular-nums !text-[11px]"
                       >
                         Auto-Fix
                       </button>

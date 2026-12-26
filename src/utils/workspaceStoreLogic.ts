@@ -66,16 +66,28 @@ export function sanitizeWorkspacePayload(input: unknown): {
   }
   const filterValidElements = (rawEls: unknown): unknown[] =>
     Array.isArray(rawEls)
-      ? rawEls.filter((el) => {
-          if (!el || typeof el !== 'object' || Array.isArray(el)) return false;
-          const obj = el as Record<string, unknown>;
-          return (
-            typeof obj.id === 'string' &&
-            obj.id.trim().length > 0 &&
-            typeof obj.type === 'string' &&
-            obj.type.trim().length > 0
-          );
-        })
+      ? rawEls
+          .filter((el) => {
+            if (!el || typeof el !== 'object' || Array.isArray(el)) return false;
+            const obj = el as Record<string, unknown>;
+            return (
+              typeof obj.id === 'string' &&
+              obj.id.trim().length > 0 &&
+              typeof obj.type === 'string' &&
+              obj.type.trim().length > 0
+            );
+          })
+          .map((el) => {
+            const obj = el as Record<string, unknown>;
+            const safeNum = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+            return {
+              ...obj,
+              x: safeNum(obj.x),
+              y: safeNum(obj.y),
+              width: safeNum(obj.width),
+              height: safeNum(obj.height),
+            };
+          })
       : [];
 
   const scenes = Array.from(dedupedById.values())

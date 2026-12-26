@@ -286,10 +286,24 @@ export function WorkspaceStylesPage({
                 </div>
 
                 {/* Style Inspector */}
-                {selectedStyle && (
+                {selectedStyle && (() => {
+                  const p0 = selectedStyle.palette[0] || {
+                    name: 'Primary',
+                    borderOrIcon: '#2563eb',
+                    shapeFill: '#eff6ff',
+                    groupFill: '#f8fafc',
+                  };
+                  const p1 = selectedStyle.palette[1] || p0;
+                  const p2 = selectedStyle.palette[2] || p1;
+                  const shapeRx = selectedStyle.defaults.shape.corners === 'rounded' ? 8 : 2;
+                  const strokeW = Math.max(1.2, selectedStyle.defaults.shape.borderWidth || 1.5);
+                  const groupDash = selectedStyle.defaults.group.borderStyle === 'dashed' ? '5 4' : undefined;
+                  const connDash = selectedStyle.defaults.relationship.lineStyle === 'dashed' ? '4 3' : undefined;
+
+                  return (
                   <div className="lg:col-span-7 p-5 rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface)] space-y-5">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="min-w-0">
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
                         <h2 className="text-[16px] font-semibold text-[var(--velum-ink)] truncate">
                           {selectedStyle.name}
                         </h2>
@@ -307,6 +321,7 @@ export function WorkspaceStylesPage({
                         }
                         size="sm"
                         disabled={data.activeStyleId === selectedStyle.id}
+                        className="shrink-0 self-start"
                         onClick={() => {
                           actions.onApplyStyleToWorkspace(selectedStyle);
                           emitCalqueToast({
@@ -321,6 +336,157 @@ export function WorkspaceStylesPage({
                       </Button>
                     </div>
 
+                    {/* Live Diagram Specimen Preview */}
+                    <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-canvas-bg)] p-3 space-y-2">
+                      <div className="flex items-center justify-between text-[11px] font-medium text-[var(--velum-ink-muted)]">
+                        <span>Live Diagram Specimen</span>
+                        <span className="font-mono-tabular">
+                          {selectedStyle.defaults.shape.corners} · {selectedStyle.defaults.relationship.connectorStyle}
+                        </span>
+                      </div>
+                      <svg
+                        viewBox="0 0 420 116"
+                        className="w-full h-[116px] rounded-[7px]"
+                        shapeRendering="geometricPrecision"
+                        role="img"
+                        aria-label={`Live preview of ${selectedStyle.name} visual style`}
+                      >
+                        <rect
+                          x="8"
+                          y="8"
+                          width="270"
+                          height="100"
+                          rx={shapeRx}
+                          fill={p0.groupFill}
+                          stroke={p0.borderOrIcon}
+                          strokeOpacity="0.45"
+                          strokeWidth="1.25"
+                          strokeDasharray={groupDash}
+                        />
+                        <text
+                          x="20"
+                          y="24"
+                          fontSize="9.5"
+                          fontWeight="600"
+                          fill="var(--velum-ink-secondary)"
+                        >
+                          {p0.name} Cluster
+                        </text>
+                        <rect
+                          x="20"
+                          y="38"
+                          width="102"
+                          height="48"
+                          rx={shapeRx}
+                          fill={p0.shapeFill}
+                          stroke={p0.borderOrIcon}
+                          strokeWidth={strokeW}
+                        />
+                        <text
+                          x="71"
+                          y="60"
+                          textAnchor="middle"
+                          fontSize="10.5"
+                          fontWeight="600"
+                          fill="var(--velum-ink)"
+                        >
+                          API Gateway
+                        </text>
+                        <text
+                          x="71"
+                          y="74"
+                          textAnchor="middle"
+                          fontSize="8.5"
+                          fill="var(--velum-ink-muted)"
+                        >
+                          {p0.name}
+                        </text>
+
+                        <rect
+                          x="162"
+                          y="38"
+                          width="102"
+                          height="48"
+                          rx={shapeRx}
+                          fill={p1.shapeFill}
+                          stroke={p1.borderOrIcon}
+                          strokeWidth={strokeW}
+                        />
+                        <text
+                          x="213"
+                          y="60"
+                          textAnchor="middle"
+                          fontSize="10.5"
+                          fontWeight="600"
+                          fill="var(--velum-ink)"
+                        >
+                          Worker Pool
+                        </text>
+                        <text
+                          x="213"
+                          y="74"
+                          textAnchor="middle"
+                          fontSize="8.5"
+                          fill="var(--velum-ink-muted)"
+                        >
+                          {p1.name}
+                        </text>
+
+                        <rect
+                          x="306"
+                          y="38"
+                          width="102"
+                          height="48"
+                          rx={shapeRx}
+                          fill={p2.shapeFill}
+                          stroke={p2.borderOrIcon}
+                          strokeWidth={strokeW}
+                        />
+                        <text
+                          x="357"
+                          y="60"
+                          textAnchor="middle"
+                          fontSize="10.5"
+                          fontWeight="600"
+                          fill="var(--velum-ink)"
+                        >
+                          Event Store
+                        </text>
+                        <text
+                          x="357"
+                          y="74"
+                          textAnchor="middle"
+                          fontSize="8.5"
+                          fill="var(--velum-ink-muted)"
+                        >
+                          {p2.name}
+                        </text>
+
+                        <path
+                          d="M 122 62 L 156 62"
+                          fill="none"
+                          stroke={p0.borderOrIcon}
+                          strokeWidth={selectedStyle.defaults.relationship.lineWidth || 1.5}
+                          strokeDasharray={connDash}
+                        />
+                        <polygon points="154,58 161,62 154,66" fill={p0.borderOrIcon} />
+                        <path
+                          d={
+                            selectedStyle.defaults.relationship.connectorStyle === 'arc'
+                              ? 'M 264 62 Q 285 48 300 62'
+                              : selectedStyle.defaults.relationship.connectorStyle === 'elbow'
+                                ? 'M 264 62 L 282 62 L 282 62 L 300 62'
+                                : 'M 264 62 L 300 62'
+                          }
+                          fill="none"
+                          stroke={p1.borderOrIcon}
+                          strokeWidth={selectedStyle.defaults.relationship.lineWidth || 1.5}
+                          strokeDasharray={connDash}
+                        />
+                        <polygon points="298,58 305,62 298,66" fill={p1.borderOrIcon} />
+                      </svg>
+                    </div>
+
                     <div className="space-y-2 border-t border-[var(--velum-border)] pt-4">
                       <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                         Semantic Palette Roles
@@ -329,27 +495,30 @@ export function WorkspaceStylesPage({
                         {selectedStyle.palette.map((role, idx) => (
                           <div
                             key={`${role.name}_${idx}`}
-                            className="p-2.5 rounded-[8px] bg-[var(--velum-surface-muted)]/60 space-y-1.5"
+                            className="p-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-subtle)] space-y-2"
                           >
-                            <div className="text-[12px] font-medium text-[var(--velum-ink)] truncate">
+                            <div className="text-[12px] font-semibold text-[var(--velum-ink)] truncate">
                               {role.name}
                             </div>
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex items-center gap-2">
                               <span
-                                className="w-5 h-5 rounded-[4px] border border-[var(--velum-border-strong)]"
+                                className="w-5 h-5 rounded-[4px] border border-[var(--velum-border-strong)] shrink-0"
                                 style={{ backgroundColor: role.borderOrIcon }}
                                 title={`Border/Icon: ${role.borderOrIcon}`}
                               />
                               <span
-                                className="w-5 h-5 rounded-[4px] border border-[var(--velum-border-strong)]"
+                                className="w-5 h-5 rounded-[4px] border border-[var(--velum-border-strong)] shrink-0"
                                 style={{ backgroundColor: role.shapeFill }}
                                 title={`Shape Fill: ${role.shapeFill}`}
                               />
                               <span
-                                className="w-5 h-5 rounded-[4px] border border-[var(--velum-border-strong)]"
+                                className="w-5 h-5 rounded-[4px] border border-[var(--velum-border-strong)] shrink-0"
                                 style={{ backgroundColor: role.groupFill }}
                                 title={`Group Fill: ${role.groupFill}`}
                               />
+                              <span className="font-mono text-[10px] text-[var(--velum-ink-muted)] truncate">
+                                {role.borderOrIcon}
+                              </span>
                             </div>
                           </div>
                         ))}
@@ -395,12 +564,13 @@ export function WorkspaceStylesPage({
                           rows={3}
                           value={draftBrief ?? selectedStyle.brief}
                           onChange={(e) => setDraftBrief(e.target.value)}
-                          className="bg-[var(--velum-bg)]"
+                          className="bg-[var(--velum-surface)] border-[var(--velum-border-strong)]"
                         />
                       </Field>
                     </div>
                   </div>
-                )}
+                  );
+                })()}
               </div>
             )}
           </>

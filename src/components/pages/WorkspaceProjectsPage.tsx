@@ -4,9 +4,9 @@ import type {
   WorkspaceSharedActions,
   WorkspaceSharedData,
 } from './workspacePageTypes';
-import { getProjectStatusStyle } from '../../utils/studioIdentity';
+import { StudioIdentityBadge, getProjectStatusStyle } from '../../utils/studioIdentity';
 import { AppWorkspaceShell } from '../layout/AppWorkspaceShell';
-import { HdProjectBadge } from '../icons/HdUiIcons';
+import { HdProjectBadge, HdStudioBadge } from '../icons/HdUiIcons';
 import {
   computeSpaceHealthMetrics,
   createProjectSpace,
@@ -245,9 +245,20 @@ export function WorkspaceProjectsPage({
               <p className="text-[13.5px] text-[var(--velum-ink-secondary)] max-w-2xl">
                 {selectedProject.description}
               </p>
-              <div className="text-[12px] text-[var(--velum-ink-muted)] font-mono-tabular tabular-nums pt-0.5">
-                Owner: {selectedProject.owner} · Target: {selectedProject.targetQuarter || 'Active'} ·{' '}
-                Health: {metrics.overallHealthScore}/100 ({metrics.riskLevel})
+              <div className="flex flex-wrap items-center gap-2 pt-1 tabular-nums">
+                <Badge variant="neutral">Owner: {selectedProject.owner}</Badge>
+                <Badge variant="accent">Target: {selectedProject.targetQuarter || 'Active'}</Badge>
+                <Badge
+                  variant={
+                    metrics.overallHealthScore >= 75
+                      ? 'success'
+                      : metrics.overallHealthScore >= 45
+                        ? 'warning'
+                        : 'danger'
+                  }
+                >
+                  Health {metrics.overallHealthScore}/100 ({metrics.riskLevel})
+                </Badge>
               </div>
             </div>
 
@@ -376,14 +387,16 @@ export function WorkspaceProjectsPage({
                         onClick={() => actions.onOpenFile(f.id, 'split')}
                         className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer rounded-[4px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-brand)]"
                       >
-                        <FileText className="w-4 h-4 shrink-0 text-[var(--velum-ink-muted)]" />
+                        <HdStudioBadge appType={f.appType || 'architect'} size={18} />
                         <div className="min-w-0 flex-1">
                           <div className="text-[13px] font-medium text-[var(--velum-ink)] truncate">
                             {f.title}
                           </div>
-                          <div className="text-[11.5px] text-[var(--velum-ink-muted)] font-mono-tabular tabular-nums truncate">
-                            {f.updatedAt} · {(f.elements || []).filter((e) => !e.isDeleted).length}{' '}
-                            elements
+                          <div className="flex items-center gap-1.5 text-[11.5px] text-[var(--velum-ink-muted)] font-mono-tabular tabular-nums truncate mt-0.5">
+                            <StudioIdentityBadge appType={f.appType || 'architect'} size="xs" />
+                            <span>
+                              · {f.updatedAt} · {(f.elements || []).filter((e) => !e.isDeleted).length} elements
+                            </span>
                           </div>
                         </div>
                       </button>
@@ -573,63 +586,95 @@ export function WorkspaceProjectsPage({
             {data.projectSpaces.map((proj) => {
               const metrics = computeSpaceHealthMetrics(proj, data.scenes);
               const statusStyle = getProjectStatusStyle(proj.status);
+              const accentColor = proj.color || statusStyle.dotVar;
+              const healthTone =
+                metrics.overallHealthScore >= 75
+                  ? 'var(--studio-plan)'
+                  : metrics.overallHealthScore >= 45
+                    ? 'var(--studio-trace)'
+                    : 'var(--studio-huddle)';
               return (
                 <div
                   key={proj.id}
                   data-testid={`project-card-${proj.id}`}
                   className={cn(
-                    'rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface)] shadow-[var(--shadow-l1)]',
-                    'p-4 flex flex-col justify-between gap-4 hover:border-[var(--velum-border-strong)] transition-colors duration-150 min-w-0'
+                    'rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface)] shadow-[var(--shadow-l1)] overflow-hidden',
+                    'flex flex-col justify-between hover:border-[var(--velum-border-strong)] transition-colors duration-150 min-w-0'
                   )}
                 >
-                  <div className="space-y-2 min-w-0">
-                    <div className="flex items-start justify-between gap-2 min-w-0">
-                      <button
-                        type="button"
+                  <div className="h-[3px] w-full" style={{ backgroundColor: accentColor }} />
+                  <div className="p-4 flex flex-col justify-between gap-4 flex-1 min-w-0">
+                    <div className="space-y-2.5 min-w-0">
+                      <div className="flex items-start justify-between gap-2 min-w-0">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            router.navigate('app-project-detail', { resourceId: proj.id })
+                          }
+                          className="flex items-start gap-2.5 min-w-0 flex-1 text-left cursor-pointer rounded-[4px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-brand)]"
+                        >
+                          <HdProjectBadge
+                            colorVar={accentColor}
+                            size={19}
+                            className="mt-0.5"
+                          />
+                          <span className="text-[14px] leading-snug font-semibold text-[var(--velum-ink)] truncate">
+                            {proj.name}
+                          </span>
+                        </button>
+                        <span
+                          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[6px] text-[11px] font-medium capitalize shrink-0"
+                          style={{ backgroundColor: statusStyle.softVar, color: statusStyle.textVar }}
+                        >
+                          <span
+                            className="w-1.5 h-1.5 rounded-full"
+                            style={{ backgroundColor: statusStyle.dotVar }}
+                            aria-hidden="true"
+                          />
+                          {statusStyle.label}
+                        </span>
+                      </div>
+                      <p className="text-[12.5px] leading-5 text-[var(--velum-ink-secondary)] line-clamp-2">
+                        {proj.description}
+                      </p>
+
+                      {/* Metadata & Health Strip */}
+                      <div className="space-y-1.5 pt-1">
+                        <div className="flex items-center justify-between gap-2 text-[11.5px] text-[var(--velum-ink-muted)] tabular-nums">
+                          <span className="truncate">{proj.owner} · {proj.targetQuarter || 'Active'}</span>
+                          <span className="font-semibold shrink-0" style={{ color: healthTone }}>
+                            {metrics.overallHealthScore}% health
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full rounded-full bg-[var(--velum-surface-muted)] overflow-hidden">
+                          <div
+                            className="h-full rounded-full transition-[width] duration-200"
+                            style={{
+                              width: `${Math.max(8, Math.min(100, metrics.overallHealthScore))}%`,
+                              backgroundColor: healthTone,
+                            }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="pt-3 border-t border-[var(--velum-border)] flex items-center justify-between gap-2 text-[12px] font-mono-tabular tabular-nums text-[var(--velum-ink-muted)]">
+                      <span className="truncate">
+                        {metrics.totalBoards} {metrics.totalBoards === 1 ? 'file' : 'files'} ·{' '}
+                        {metrics.totalElements} {metrics.totalElements === 1 ? 'item' : 'items'}
+                      </span>
+                      <Button
+                        variant="ghost"
+                        size="xs"
                         onClick={() =>
                           router.navigate('app-project-detail', { resourceId: proj.id })
                         }
-                        className="flex items-start gap-2.5 min-w-0 flex-1 text-left cursor-pointer rounded-[4px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-brand)]"
+                        className="text-[var(--velum-accent-brand)] hover:text-[var(--velum-accent-brand-hover)] shrink-0"
                       >
-                        <HdProjectBadge
-                          colorVar={proj.color || statusStyle.dotVar}
-                          size={18}
-                          className="mt-0.5"
-                        />
-                        <span className="text-[14px] leading-snug font-medium text-[var(--velum-ink)] truncate">
-                          {proj.name}
-                        </span>
-                      </button>
-                      <span className="inline-flex items-center gap-1.5 text-[11.5px] text-[var(--velum-ink-secondary)] capitalize shrink-0 mt-0.5">
-                        <span
-                          className="w-1.5 h-1.5 rounded-full"
-                          style={{ backgroundColor: statusStyle.dotVar }}
-                          aria-hidden="true"
-                        />
-                        {statusStyle.label}
-                      </span>
+                        <span>Open</span>
+                        <ArrowRight className="w-3 h-3" aria-hidden="true" />
+                      </Button>
                     </div>
-                    <p className="text-[12.5px] leading-5 text-[var(--velum-ink-secondary)] line-clamp-2">
-                      {proj.description}
-                    </p>
-                  </div>
-
-                  <div className="pt-3 border-t border-[var(--velum-border)] flex items-center justify-between gap-2 text-[12px] font-mono-tabular tabular-nums text-[var(--velum-ink-muted)]">
-                    <span className="truncate">
-                      {metrics.totalBoards} {metrics.totalBoards === 1 ? 'file' : 'files'} ·{' '}
-                      {metrics.totalElements} {metrics.totalElements === 1 ? 'item' : 'items'}
-                    </span>
-                    <Button
-                      variant="ghost"
-                      size="xs"
-                      onClick={() =>
-                        router.navigate('app-project-detail', { resourceId: proj.id })
-                      }
-                      className="text-[var(--velum-accent-brand)] hover:text-[var(--velum-accent-brand-hover)] shrink-0"
-                    >
-                      <span>Open</span>
-                      <ArrowRight className="w-3 h-3" aria-hidden="true" />
-                    </Button>
                   </div>
                 </div>
               );

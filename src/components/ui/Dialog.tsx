@@ -1,5 +1,6 @@
 import * as React from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
+import { motion, useReducedMotion } from 'motion/react';
 import { X } from 'lucide-react';
 import { cn } from '../../utils/cn';
 
@@ -39,25 +40,36 @@ const DIALOG_SIZE_CLASS: Record<NonNullable<DialogContentProps['size']>, string>
 export const DialogContent = React.forwardRef<
   React.ComponentRef<typeof DialogPrimitive.Content>,
   DialogContentProps
->(({ className, children, hideCloseButton = false, size = 'md', ...props }, ref) => (
-  <DialogPortal>
-    <DialogOverlay />
-    <DialogPrimitive.Content
-      ref={ref}
-      onPointerDown={(e) => e.stopPropagation()}
-      className={cn(
-        'fixed left-1/2 top-1/2 z-[71] -translate-x-1/2 -translate-y-1/2',
-        'w-[calc(100vw-24px)] sm:w-full max-h-[calc(100vh-32px)]',
-        DIALOG_SIZE_CLASS[size],
-        'flex flex-col overflow-hidden rounded-[12px]',
-        'bg-[var(--velum-surface)] text-[var(--velum-ink)] border border-[var(--velum-border-strong)] shadow-[var(--shadow-l3)]',
-        'transition-all duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] calque-surface-in',
-        'focus:outline-none',
-        className
-      )}
-      {...props}
-    >
-      {children}
+>(({ className, children, hideCloseButton = false, size = 'md', ...props }, ref) => {
+  const reducedMotion = useReducedMotion();
+  return (
+    <DialogPortal>
+      <DialogOverlay />
+      <DialogPrimitive.Content
+        ref={ref}
+        onPointerDown={(e) => e.stopPropagation()}
+        className={cn(
+          'fixed left-1/2 top-1/2 z-[71] -translate-x-1/2 -translate-y-1/2',
+          'w-[calc(100vw-24px)] sm:w-full max-h-[calc(100vh-32px)]',
+          DIALOG_SIZE_CLASS[size],
+          'flex flex-col overflow-hidden rounded-[12px]',
+          'bg-[var(--velum-surface)] text-[var(--velum-ink)] border border-[var(--velum-border)] shadow-[var(--shadow-l3)]',
+          'focus:outline-none',
+          className
+        )}
+        {...props}
+      >
+        <motion.div
+          initial={reducedMotion ? false : { opacity: 0, scale: 0.97, y: 6 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          transition={
+            reducedMotion
+              ? { duration: 0 }
+              : { type: 'spring', stiffness: 520, damping: 38, mass: 0.7 }
+          }
+          className="relative flex flex-col flex-1 min-h-0"
+        >
+          {children}
       {!hideCloseButton && (
         <DialogPrimitive.Close
           aria-label="Close dialog"
@@ -72,9 +84,11 @@ export const DialogContent = React.forwardRef<
           <X className="h-4 w-4" aria-hidden="true" />
         </DialogPrimitive.Close>
       )}
-    </DialogPrimitive.Content>
-  </DialogPortal>
-));
+        </motion.div>
+      </DialogPrimitive.Content>
+    </DialogPortal>
+  );
+});
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 
 export function DialogHeader({

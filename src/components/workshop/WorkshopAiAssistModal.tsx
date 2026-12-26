@@ -5,6 +5,7 @@ import {
   WorkshopAiTargetLang,
 } from '../../utils/workshopProEngine';
 import { IconClose } from '../icons/VelumIcons';
+import { Select } from '@/src/components/ui';
 
 interface WorkshopAiAssistModalProps {
   action: WorkshopAiAssistAction;
@@ -102,22 +103,25 @@ export function WorkshopAiAssistModal({
             className="flex-1 h-9 px-3.5 rounded-full border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/75 text-xs text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
           />
           {action === 'translate-text' && (
-            <select
-              data-testid="workshop-ai-lang-select"
+            <Select
+              testId="workshop-ai-lang-select"
+              ariaLabel="Target translation language"
               value={targetLang}
-              onChange={(e) => {
-                const nextLang = e.target.value as WorkshopAiTargetLang;
+              onChange={(val) => {
+                const nextLang = val as WorkshopAiTargetLang;
                 onRequestPreview('translate-text', nextLang);
               }}
-              className="h-9 px-3 rounded-full border border-[var(--velum-border)] bg-[var(--velum-surface)] text-xs text-[var(--velum-ink)]"
-            >
-              <option value="ES">Spanish (ES)</option>
-              <option value="FR">French (FR)</option>
-              <option value="DE">German (DE)</option>
-              <option value="JA">Japanese (JA)</option>
-              <option value="HI">Hindi (HI)</option>
-              <option value="PT">Portuguese (PT)</option>
-            </select>
+              compact
+              className="w-[140px] shrink-0"
+              options={[
+                { value: 'ES', label: 'Spanish (ES)' },
+                { value: 'FR', label: 'French (FR)' },
+                { value: 'DE', label: 'German (DE)' },
+                { value: 'JA', label: 'Japanese (JA)' },
+                { value: 'HI', label: 'Hindi (HI)' },
+                { value: 'PT', label: 'Portuguese (PT)' },
+              ]}
+            />
           )}
           <button
             type="button"

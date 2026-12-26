@@ -15,6 +15,7 @@ import {
   getDefaultWsjfForItem,
   getNormalizedImpactEffort,
 } from '../../utils/planEngine';
+import { Select } from '../ui';
 
 interface PlanPrioritizeViewProps {
   items: PlanItem[];
@@ -523,44 +524,44 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
                                     rice: { ...rice, reach: Math.max(0, Number(e.target.value) || 0) },
                                   })
                                 }
-                                className="w-16 text-right px-1.5 py-1 rounded-[5px] border border-[var(--velum-border)] bg-transparent text-[var(--velum-ink)]"
+                                className="w-16 text-right px-1.5 py-1 rounded-[6px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-[var(--velum-ink)] tabular-nums focus:outline-none focus:border-[var(--velum-accent-brand)] focus:ring-2 focus:ring-[var(--velum-accent-ring)]"
                               />
                             </td>
                             <td className="py-2 px-1.5 text-right" onClick={(e) => e.stopPropagation()}>
-                              <select
-                                value={rice.impact}
-                                onChange={(e) =>
+                              <Select
+                                compact
+                                ariaLabel={`Impact score for ${item.key}`}
+                                value={String(rice.impact)}
+                                onChange={(val) =>
                                   onUpdateItem(item.id, {
-                                    rice: { ...rice, impact: Number(e.target.value) || 1 },
+                                    rice: { ...rice, impact: Number(val) || 1 },
                                   })
                                 }
-                                className="w-14 px-1 py-1 rounded-[5px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)]"
-                              >
-                                <option value={0.25}>0.25</option>
-                                <option value={0.5}>0.5</option>
-                                <option value={1}>1</option>
-                                <option value={2}>2</option>
-                                <option value={3}>3</option>
-                              </select>
+                                options={[0.25, 0.5, 1, 2, 3].map((v) => ({
+                                  value: String(v),
+                                  label: String(v),
+                                }))}
+                                className="w-16"
+                              />
                             </td>
                             <td className="py-2 px-1.5 text-right" onClick={(e) => e.stopPropagation()}>
-                              <select
-                                value={rice.confidence}
-                                onChange={(e) =>
+                              <Select
+                                compact
+                                ariaLabel={`Confidence percentage for ${item.key}`}
+                                value={String(rice.confidence)}
+                                onChange={(val) =>
                                   onUpdateItem(item.id, {
-                                    rice: { ...rice, confidence: Number(e.target.value) || 80 },
+                                    rice: { ...rice, confidence: Number(val) || 80 },
                                   })
                                 }
-                                className="w-[68px] px-1.5 py-1 rounded-[5px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)]"
-                              >
-                                {Array.from(new Set([50, 80, 100, rice.confidence]))
+                                options={Array.from(new Set([50, 80, 100, rice.confidence]))
                                   .sort((a, b) => a - b)
-                                  .map((c) => (
-                                    <option key={c} value={c}>
-                                      {c}%
-                                    </option>
-                                  ))}
-                              </select>
+                                  .map((c) => ({
+                                    value: String(c),
+                                    label: `${c}%`,
+                                  }))}
+                                className="w-[72px]"
+                              />
                             </td>
                             <td className="py-2 px-1.5 text-right" onClick={(e) => e.stopPropagation()}>
                               <input

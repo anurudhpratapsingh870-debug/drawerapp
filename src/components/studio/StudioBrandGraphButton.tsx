@@ -70,25 +70,22 @@ export function StudioBrandGraphButton({
           data-testid={`brand-graph-trigger-${currentStudio}`}
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
+          aria-label={`Brand Kit: ${activeKit.name} (${graphState.variableMode})`}
           title={`Active Brand Kit: ${activeKit.name} (${graphState.variableMode})`}
-          className="calque-btn-secondary !h-[28px] !px-2 flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+          className={
+            compact
+              ? 'calque-icon-btn flex items-center justify-center shrink-0 cursor-pointer relative'
+              : 'calque-btn-secondary flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer'
+          }
         >
           <span
-            className="w-2.5 h-2.5 rounded-full shrink-0 border border-black/15"
+            className="w-2.5 h-2.5 rounded-[3px] shrink-0 ring-1 ring-black/10 dark:ring-white/20"
             style={{ backgroundColor: activeKit.primaryColor }}
+            aria-hidden="true"
           />
-          <span className={compact ? 'sm:hidden text-[11.5px] font-medium' : 'hidden'}>
-            Brand
-          </span>
-          <span
-            className={
-              compact
-                ? 'hidden sm:inline text-[11.5px] max-w-[96px] truncate'
-                : 'text-[11.5px] max-w-[120px] truncate'
-            }
-          >
-            {activeKit.name}
-          </span>
+          {!compact && (
+            <span className="text-[11.5px] max-w-[120px] truncate">{activeKit.name}</span>
+          )}
         </button>
       }
     >
@@ -100,13 +97,13 @@ export function StudioBrandGraphButton({
               Synced live across all 8 Calque studios
             </div>
           </div>
-          <div className="inline-flex rounded-[7px] bg-[var(--velum-surface-muted)] p-0.5 border border-[var(--velum-border)]">
+          <div className="inline-flex rounded-[8px] bg-[var(--velum-surface-muted)] p-0.5">
             {(['light', 'dark', 'brand'] as VariableModeId[]).map((mode) => (
               <button
                 key={mode}
                 type="button"
                 onClick={() => updateGraph((prev) => ({ ...prev, variableMode: mode }))}
-                className={`px-1.5 py-0.5 rounded-[5px] text-[10px] font-semibold uppercase cursor-pointer ${
+                className={`px-1.5 py-0.5 rounded-[6px] text-[10px] font-semibold uppercase cursor-pointer ${
                   graphState.variableMode === mode
                     ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-xs'
                     : 'text-[var(--velum-ink-muted)]'
@@ -119,8 +116,8 @@ export function StudioBrandGraphButton({
         </div>
 
         <div className="space-y-1">
-          <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-            Brand Kit
+          <div className="text-[11px] font-medium text-[var(--velum-ink-muted)]">
+            Brand kit
           </div>
           <div className="grid grid-cols-1 gap-1">
             {graphState.brandKits.map((kit) => {
@@ -159,14 +156,14 @@ export function StudioBrandGraphButton({
         </div>
 
         <div className="space-y-1">
-          <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-            Live Cross-Studio Variables
+          <div className="text-[11px] font-medium text-[var(--velum-ink-muted)]">
+            Live cross-studio variables
           </div>
           <div className="grid grid-cols-2 gap-1.5 max-h-36 overflow-y-auto velum-thin-scroll pr-0.5">
             {liveVars.slice(0, 6).map((v) => (
               <div
                 key={v.key}
-                className="px-2 py-1 rounded-[7px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)]"
+                className="px-2 py-1 rounded-[6px] bg-[var(--velum-surface-muted)]"
               >
                 <div className="font-mono text-[10px] text-[var(--velum-ink-muted)] truncate">
                   ${v.key}
@@ -179,8 +176,8 @@ export function StudioBrandGraphButton({
 
         {onJumpToScene && allScenes.length > 0 && (
           <div className="space-y-1 pt-1 border-t border-[var(--velum-border)]">
-            <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-              Open Studio Board
+            <div className="text-[11px] font-medium text-[var(--velum-ink-muted)]">
+              Open studio board
             </div>
             <div className="max-h-28 overflow-y-auto velum-thin-scroll space-y-0.5">
               {allScenes
@@ -200,7 +197,7 @@ export function StudioBrandGraphButton({
                       className="w-full px-2 py-1 rounded-[6px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between gap-2 text-left cursor-pointer"
                     >
                       <span className="truncate font-medium">{s.title}</span>
-                      <span className="font-mono text-[10px] text-[var(--velum-ink-muted)] shrink-0">
+                      <span className="text-[11px] text-[var(--velum-ink-muted)] shrink-0">
                         {def.name}
                       </span>
                     </button>

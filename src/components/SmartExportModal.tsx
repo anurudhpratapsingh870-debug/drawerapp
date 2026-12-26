@@ -504,7 +504,7 @@ export function SmartExportModal({
                         showCropMarks: true,
                       })
                     }
-                    className="h-8 rounded-[8px] bg-[#000000] dark:bg-[#ffffff] text-[#ffffff] dark:text-[#000000] text-[11.5px] font-semibold cursor-pointer hover:opacity-90 transition-opacity"
+                    className="h-8 rounded-[8px] bg-[var(--velum-ink)] text-[var(--velum-bg)] text-[11.5px] font-semibold cursor-pointer hover:opacity-90 transition-opacity"
                   >
                     Print Poster Grid
                   </button>
@@ -560,7 +560,7 @@ export function SmartExportModal({
                   type="button"
                   data-testid="export-drawio-btn"
                   onClick={onExportDrawioXml}
-                  className="h-7 px-2.5 rounded-[6px] text-[11.5px] font-medium text-[#000000] dark:text-[#ffffff] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#27272a] hover:bg-[#e6e6e6]/70 dark:hover:bg-[#27272a] transition-colors cursor-pointer"
+                  className="h-7 px-2.5 rounded-[6px] text-[11.5px] font-medium text-[var(--velum-ink)] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-hover)] transition-colors cursor-pointer"
                 >
                   .drawio XML
                 </button>
@@ -570,7 +570,7 @@ export function SmartExportModal({
                   type="button"
                   data-testid="export-mermaid-btn"
                   onClick={onExportMermaid}
-                  className="h-7 px-2.5 rounded-[6px] text-[11.5px] font-medium text-[#000000] dark:text-[#ffffff] bg-[#c8e6cd]/60 dark:bg-emerald-500/15 border border-[#e6e6e6] dark:border-[#27272a] hover:bg-[#c8e6cd] transition-colors cursor-pointer"
+                  className="h-7 px-2.5 rounded-[6px] text-[11.5px] font-medium text-emerald-800 dark:text-emerald-200 bg-emerald-500/12 border border-emerald-500/25 hover:bg-emerald-500/20 transition-colors cursor-pointer"
                 >
                   Mermaid .mmd
                 </button>
@@ -599,7 +599,7 @@ export function SmartExportModal({
                   a.click();
                   URL.revokeObjectURL(url);
                 }}
-                className="h-7 px-2.5 rounded-[6px] text-[11.5px] font-medium text-[#000000] dark:text-[#ffffff] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#27272a] hover:bg-[#e6e6e6]/70 dark:hover:bg-[#27272a] transition-colors cursor-pointer"
+                className="h-7 px-2.5 rounded-[6px] text-[11.5px] font-medium text-[var(--velum-ink)] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-hover)] transition-colors cursor-pointer"
               >
                 SQL DDL .sql
               </button>
@@ -617,7 +617,7 @@ export function SmartExportModal({
                   a.click();
                   URL.revokeObjectURL(url);
                 }}
-                className="h-7 px-2.5 rounded-[6px] text-[11.5px] font-medium text-[#000000] dark:text-[#ffffff] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#27272a] hover:bg-[#e6e6e6]/70 dark:hover:bg-[#27272a] transition-colors cursor-pointer"
+                className="h-7 px-2.5 rounded-[6px] text-[11.5px] font-medium text-[var(--velum-ink)] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-hover)] transition-colors cursor-pointer"
               >
                 Prisma .prisma
               </button>

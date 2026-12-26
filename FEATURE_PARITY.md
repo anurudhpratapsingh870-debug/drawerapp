@@ -27,9 +27,9 @@
 - [x] Hover anchor copy links on H1–H3
 - [x] Live Figure Embed Cards (`Expanded` preview ↔ `Collapsed` pill)
 - [x] Hairline Markdown tables, syntax-styled code blocks, inline `[[figure:...]]` & embedded DSL snippet `Compile to Canvas`
-- [ ] `+` Wikilinks & `@` Mentions quick-insert popovers (deferred for follow-up inside `ArchitectDocSplitPane`)
-- [ ] Floating `36px` Bottom Formatting Strip (deferred for follow-up inside `ArchitectDocSplitPane`)
-- [ ] Inline doc image resize/align/caption/lightbox (deferred for follow-up inside `ArchitectDocSplitPane`)
+- [x] `+` Wikilinks & `@` Mentions quick-insert popovers (inside `ArchitectDocSplitPane`)
+- [x] Floating `36px` Bottom Formatting Strip (inside `ArchitectDocSplitPane`)
+- [x] Inline doc image resize/align/caption/lightbox (safe URL validation + `S/M/L/Full` + align + editable caption + lightbox in `ArchitectDocSplitPane`)
 
 ## 4. Hybrid Diagram-as-Code DSL & Properties
 - [x] `ArchitectDslPanel` (syntax highlighting, live compile, 5 canonical grammars + Freeform JSON, format, convert-to-freeform, sync to Atlas, drift highlight)

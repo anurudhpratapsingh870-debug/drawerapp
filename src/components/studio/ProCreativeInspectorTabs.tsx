@@ -14,6 +14,7 @@ import {
   simplifyVectorNodes,
 } from '../../utils/creativeVectorEngine';
 import { CalqueAccordionItem } from '../ui/VelumPrimitives';
+import { Select } from '@/src/components/ui';
 
 export interface ProCreativeInspectorTabsProps {
   selectedElements: ExcalidrawElement[];
@@ -119,28 +120,30 @@ export function ProCreativeInspectorTabs({
             >
               Simplify
             </button>
-            <select
-              aria-label="Variable stroke profile"
+            <Select
+              ariaLabel="Variable stroke profile"
               value={primary.vectorPath.strokeProfile || 'uniform'}
-              onChange={(e) =>
+              onChange={(val) =>
                 onPatchSelected(
                   {
                     vectorPath: {
                       ...primary.vectorPath!,
-                      strokeProfile: e.target.value as VectorPathData['strokeProfile'],
+                      strokeProfile: val as VectorPathData['strokeProfile'],
                     },
                   },
                   'Change Stroke Taper'
                 )
               }
-              className="flex-1 h-7 px-2 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11px]"
-            >
-              <option value="uniform">Uniform Stroke</option>
-              <option value="taper-start">Taper Start</option>
-              <option value="taper-end">Taper End</option>
-              <option value="taper-both">Taper Both</option>
-              <option value="calligraphy">Calligraphy Nib</option>
-            </select>
+              compact
+              className="flex-1 min-w-0"
+              options={[
+                { value: 'uniform', label: 'Uniform Stroke' },
+                { value: 'taper-start', label: 'Taper Start' },
+                { value: 'taper-end', label: 'Taper End' },
+                { value: 'taper-both', label: 'Taper Both' },
+                { value: 'calligraphy', label: 'Calligraphy Nib' },
+              ]}
+            />
           </div>
         )}
 
@@ -171,24 +174,20 @@ export function ProCreativeInspectorTabs({
         title="Blend & Gradient Fill"
       >
         <div className="grid grid-cols-2 gap-2">
-          <label className="space-y-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-            <span className="block">Blend Mode</span>
-            <select
-              data-testid="pro-blend-mode-select"
-              aria-label="Layer blend mode"
+          <div className="space-y-1">
+            <span className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">Blend Mode</span>
+            <Select
+              testId="pro-blend-mode-select"
+              ariaLabel="Layer blend mode"
               value={primary.blendMode || 'normal'}
-              onChange={(e) =>
-                onPatchSelected({ blendMode: e.target.value as BlendModeId }, 'Change Blend Mode')
+              onChange={(val) =>
+                onPatchSelected({ blendMode: val as BlendModeId }, 'Change Blend Mode')
               }
-              className="w-full h-7.5 px-2 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11px] font-medium text-[var(--velum-ink)] normal-case"
-            >
-              {BLEND_MODE_OPTIONS.map((bm) => (
-                <option key={bm.id} value={bm.id}>
-                  {bm.label}
-                </option>
-              ))}
-            </select>
-          </label>
+              compact
+              className="w-full"
+              options={BLEND_MODE_OPTIONS.map((bm) => ({ value: bm.id, label: bm.label }))}
+            />
+          </div>
 
           <div className="space-y-1">
             <span className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
@@ -279,22 +278,19 @@ export function ProCreativeInspectorTabs({
       >
         <div className="flex items-center justify-between gap-2">
           <span className="text-[11px] font-medium text-[var(--velum-ink-muted)]">Color LUT</span>
-          <select
-            aria-label="Color grading LUT preset"
+          <Select
+            ariaLabel="Color grading LUT preset"
             value={fx.lutPreset || 'none'}
-            onChange={(e) => {
-              const id = e.target.value as LutPresetId;
+            onChange={(val) => {
+              const id = val as LutPresetId;
               const preset = LUT_COLOR_PRESETS.find((l) => l.id === id);
               patchEffects({ lutPreset: id, ...(preset?.patch || {}) }, `Apply ${id} LUT`);
             }}
-            className="h-7 px-2 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[10.5px]"
-          >
-            {LUT_COLOR_PRESETS.map((lut) => (
-              <option key={lut.id} value={lut.id}>
-                {lut.label}
-              </option>
-            ))}
-          </select>
+            compact
+            align="right"
+            className="w-[155px]"
+            options={LUT_COLOR_PRESETS.map((lut) => ({ value: lut.id, label: lut.label }))}
+          />
         </div>
 
         <div className="grid grid-cols-2 gap-2">

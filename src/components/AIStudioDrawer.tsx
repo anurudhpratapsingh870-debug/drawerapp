@@ -952,7 +952,7 @@ export function AIStudioDrawer({
       {/* Standalone Architect Split Pane Switcher */}
       {!embedded && isDocked && onSwitchToInspector && (
         <div className="px-3 pt-2.5 pb-2 border-b border-[var(--velum-border)] flex items-center justify-between gap-2 bg-[var(--velum-surface-muted)]/35 shrink-0">
-          <div className="flex-1 grid grid-cols-2 gap-0.5 p-0.5 rounded-full bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
+          <div className="flex-1 grid grid-cols-2 gap-0.5 p-0.5 rounded-full bg-[var(--velum-segment-track)]">
             <button
               type="button"
               data-testid="split-pane-tab-inspector"
@@ -985,7 +985,7 @@ export function AIStudioDrawer({
       {!embedded && (
         <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 border-b border-[var(--velum-border)] shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            <div className="w-7 h-7 rounded-[10px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] flex items-center justify-center shrink-0">
+            <div className="w-7 h-7 rounded-[10px] bg-[var(--velum-surface-muted)] flex items-center justify-center shrink-0">
               <CalqueAiOrb
                 size={18}
                 stirring={isGeneratingDiagram || isGeneratingCode || isExtractingPhoto || isAnalyzing}
@@ -1007,7 +1007,7 @@ export function AIStudioDrawer({
               data-testid="toggle-studio-dock-btn"
               onClick={() => setLayoutMode((m) => (m === 'docked' ? 'modal' : 'docked'))}
               title={isDocked ? 'Expand to Center Modal' : 'Dock Right Split Pane'}
-              className="h-7 px-2.5 rounded-full border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/70 hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer"
+              className="h-7 px-2.5 rounded-full bg-[var(--velum-surface-muted)]/70 hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer"
             >
               {isDocked ? <IconExpand size={12} /> : <IconSidebarRight size={12} />}
               <span>{isDocked ? 'Expand' : 'Dock'}</span>
@@ -1063,7 +1063,7 @@ export function AIStudioDrawer({
         {activeTab === 'rfc' && (
           <div data-testid="architect-rfc-panel" className="h-full flex flex-col gap-2.5">
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <div className="inline-flex p-0.5 rounded-full bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
+              <div className="inline-flex p-0.5 rounded-full bg-[var(--velum-segment-track)]">
                 {(['edit', 'preview'] as const).map((mode) => (
                   <button
                     key={mode}
@@ -1120,12 +1120,12 @@ export function AIStudioDrawer({
                 onChange={(e) => handleChangeRfcDraft(e.target.value)}
                 spellCheck={false}
                 placeholder="# Architecture RFC&#10;&#10;Document service boundaries, SLAs, data flow, and trade-offs..."
-                className="w-full min-h-[380px] flex-1 p-3.5 rounded-[14px] bg-[var(--velum-surface-muted)]/60 border border-[var(--velum-border)] font-mono text-[11.5px] leading-relaxed text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)] resize-none"
+                className="w-full min-h-[380px] flex-1 p-3.5 rounded-[14px] bg-[var(--velum-surface-muted)]/60 border border-transparent hover:border-[var(--velum-border)] tabular-nums text-[11.5px] leading-relaxed text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)] resize-none"
               />
             ) : (
               <div
                 data-testid="architect-rfc-preview"
-                className="w-full min-h-[380px] flex-1 p-4 rounded-[14px] bg-[var(--velum-surface-muted)]/40 border border-[var(--velum-border)] text-[12px] leading-relaxed text-[var(--velum-ink)] space-y-2 overflow-y-auto"
+                className="w-full min-h-[380px] flex-1 p-4 rounded-[14px] bg-[var(--velum-surface-muted)]/40 text-[12px] leading-relaxed text-[var(--velum-ink)] space-y-2 overflow-y-auto"
               >
                 {rfcDraft.split('\n').map((line, idx) => {
                   if (line.startsWith('### ')) {
@@ -1150,7 +1150,7 @@ export function AIStudioDrawer({
             )}
             <div className="text-[11px] text-[var(--velum-ink-muted)] flex items-center justify-between">
               <span>Auto-saved locally per board</span>
-              <span className="font-mono-tabular">{rfcDraft.split('\n').length} lines</span>
+              <span className="tabular-nums">{rfcDraft.split('\n').length} lines</span>
             </div>
           </div>
         )}
@@ -1158,7 +1158,7 @@ export function AIStudioDrawer({
         {/* Responsive Parameter Strip */}
         {(activeTab === 'diagram' || activeTab === 'mermaid') && (
           <div
-            className={`p-3 rounded-[14px] bg-[var(--velum-surface-muted)]/70 border border-[var(--velum-border)] grid gap-2.5 text-xs ${
+            className={`p-3 rounded-[14px] bg-[var(--velum-surface-muted)]/70 grid gap-2.5 text-xs ${
               isDocked ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-4'
             }`}
           >
@@ -1249,7 +1249,7 @@ export function AIStudioDrawer({
             {scopedSubMode === 'generate' && (
               <form onSubmit={handleGenerateCoArchitect} className="space-y-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                  <div className="inline-flex items-center p-0.5 rounded-full bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
+                  <div className="inline-flex items-center p-0.5 rounded-full bg-[var(--velum-segment-track)]">
                     <button
                       type="button"
                       data-testid="ai-op-create"
@@ -1276,7 +1276,7 @@ export function AIStudioDrawer({
                     </button>
                   </div>
 
-                  <span className="px-2.5 py-0.5 rounded-full bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] font-medium text-[var(--velum-ink-secondary)]">
+                  <span className="px-2.5 py-0.5 rounded-full bg-[var(--velum-surface-muted)] font-medium text-[var(--velum-ink-secondary)]">
                     Style:{' '}
                     <strong className="text-[var(--velum-ink)]">
                       {workspaceMode === 'sketch'
@@ -1302,7 +1302,7 @@ export function AIStudioDrawer({
                 {showPayloadPreview && (
                   <pre
                     data-testid="ai-payload-preview"
-                    className="p-3 rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[11px] font-mono-tabular text-[var(--velum-ink-secondary)] whitespace-pre-wrap max-h-28 overflow-y-auto"
+                    className="p-3 rounded-[12px] bg-[var(--velum-surface-muted)] text-[11px] tabular-nums text-[var(--velum-ink-secondary)] whitespace-pre-wrap max-h-28 overflow-y-auto"
                   >
                     {scopedPayloadPreview.effectivePrompt}
                   </pre>
@@ -1411,7 +1411,7 @@ export function AIStudioDrawer({
                 </div>
 
                 {photoPreviewUrl && (
-                  <div className="rounded-[14px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/50 overflow-hidden">
+                  <div className="rounded-[14px] bg-[var(--velum-surface-muted)]/50 overflow-hidden">
                     <div className="flex items-center justify-between px-3 py-1.5 border-b border-[var(--velum-border)] text-[11px]">
                       <span className="font-semibold">Reference Image</span>
                       <button
@@ -1470,7 +1470,7 @@ export function AIStudioDrawer({
                     data-testid="run-architecture-audit-btn"
                     disabled={isAnalyzing}
                     onClick={() => void handleRunAnalyze('audit')}
-                    className="p-3.5 rounded-[14px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:border-[var(--velum-accent)] text-left transition-colors cursor-pointer"
+                    className="p-3.5 rounded-[14px] bg-[var(--velum-surface-muted)]/60 hover:border-[var(--velum-accent)] text-left transition-colors cursor-pointer"
                   >
                     <div className="text-xs font-bold text-[var(--velum-ink)]">1. Architecture Auditor</div>
                     <p className="text-[11px] text-[var(--velum-ink-muted)] mt-0.5">
@@ -1483,7 +1483,7 @@ export function AIStudioDrawer({
                     data-testid="run-workshop-synthesize-btn"
                     disabled={isAnalyzing}
                     onClick={() => void handleRunAnalyze('synthesize')}
-                    className="p-3.5 rounded-[14px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:border-[var(--velum-accent)] text-left transition-colors cursor-pointer"
+                    className="p-3.5 rounded-[14px] bg-[var(--velum-surface-muted)]/60 hover:border-[var(--velum-accent)] text-left transition-colors cursor-pointer"
                   >
                     <div className="text-xs font-bold text-[var(--velum-ink)]">2. Workshop Synthesizer</div>
                     <p className="text-[11px] text-[var(--velum-ink-muted)] mt-0.5">
@@ -1496,7 +1496,7 @@ export function AIStudioDrawer({
                     data-testid="run-system-rfc-btn"
                     disabled={isAnalyzing}
                     onClick={() => void handleRunAnalyze('rfc')}
-                    className="p-3.5 rounded-[14px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:border-[var(--velum-accent)] text-left transition-colors cursor-pointer"
+                    className="p-3.5 rounded-[14px] bg-[var(--velum-surface-muted)]/60 hover:border-[var(--velum-accent)] text-left transition-colors cursor-pointer"
                   >
                     <div className="text-xs font-bold text-[var(--velum-ink)]">3. 1-Click System RFC / README</div>
                     <p className="text-[11px] text-[var(--velum-ink-muted)] mt-0.5">
@@ -1668,7 +1668,7 @@ export function AIStudioDrawer({
             </div>
 
             {/* Clean Export & Live Sync Toggles */}
-            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-[12px] bg-[var(--velum-surface-muted)]/60 border border-[var(--velum-border)] text-[11px]">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-[12px] bg-[var(--velum-surface-muted)]/60 text-[11px]">
               <CalqueCheckbox
                 testId="mermaid-exclude-tips-checkbox"
                 checked={excludeStickiesAndTips}
@@ -1689,7 +1689,7 @@ export function AIStudioDrawer({
             {showRfcPreview ? (
               <pre
                 data-testid="mermaid-rfc-preview"
-                className="p-3.5 rounded-[14px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[11px] font-mono-tabular whitespace-pre-wrap max-h-64 overflow-y-auto"
+                className="p-3.5 rounded-[14px] bg-[var(--velum-surface-muted)]/60 text-[11px] tabular-nums whitespace-pre-wrap max-h-64 overflow-y-auto"
               >
                 {currentBoardRfc}
               </pre>
@@ -1705,7 +1705,7 @@ export function AIStudioDrawer({
                 autoComplete="off"
                 autoCorrect="off"
                 data-gramm="false"
-                className={`w-full p-3.5 font-mono-tabular text-[11.5px] leading-relaxed rounded-[14px] border bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink)] focus:outline-none focus:ring-1 ${
+                className={`w-full p-3.5 tabular-nums text-[11.5px] leading-relaxed rounded-[14px] border bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink)] focus:outline-none focus:ring-1 ${
                   mermaidValidation.valid
                     ? 'border-[var(--velum-border)] focus:ring-[var(--velum-accent)] focus:border-[var(--velum-accent)]'
                     : 'border-rose-500 focus:ring-rose-500 focus:border-rose-500'
@@ -1811,7 +1811,7 @@ export function AIStudioDrawer({
               autoComplete="off"
               autoCorrect="off"
               data-gramm="false"
-              className="w-full p-3.5 font-mono-tabular text-[11.5px] rounded-[14px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink)] focus:outline-none focus:ring-1 focus:ring-[var(--velum-accent)] focus:border-[var(--velum-accent)]"
+              className="w-full p-3.5 tabular-nums text-[11.5px] rounded-[14px] border border-transparent hover:border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink)] focus:outline-none focus:ring-1 focus:ring-[var(--velum-accent)] focus:border-[var(--velum-accent)]"
             />
 
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1847,7 +1847,7 @@ export function AIStudioDrawer({
         {/* TAB 4: WIREFRAME TO CODE (STRICTLY PRESERVED AST ENGINE) */}
         {activeTab === 'wireframe' && (
           <div className="space-y-4">
-            <div className="p-3.5 rounded-[16px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] flex flex-wrap items-end justify-between gap-3">
+            <div className="p-3.5 rounded-[16px] bg-[var(--velum-surface-muted)] flex flex-wrap items-end justify-between gap-3">
               <div className="flex flex-wrap items-center gap-3 text-xs">
                 <div className="min-w-[180px]">
                   <div className="text-[11px] font-medium text-[var(--velum-ink-secondary)] mb-1">
@@ -1911,7 +1911,7 @@ export function AIStudioDrawer({
             <div className={`grid gap-3 ${isDocked ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-2'}`}>
               <div className="rounded-[16px] border border-[var(--velum-border)] overflow-hidden bg-[var(--velum-canvas-bg)] flex flex-col">
                 <div className="flex items-center justify-between px-3.5 py-2 bg-[var(--velum-surface-muted)] border-b border-[var(--velum-border)] text-xs text-[var(--velum-ink)]">
-                  <span className="font-mono-tabular font-semibold">{targetLanguage}</span>
+                  <span className="tabular-nums font-semibold">{targetLanguage}</span>
                   <button
                     type="button"
                     onClick={handleCopyCode}
@@ -1942,7 +1942,7 @@ export function AIStudioDrawer({
                         type="button"
                         data-testid={`drawer-wireframe-width-${preset.id}`}
                         onClick={() => setPreviewWidthMode(preset.id)}
-                        className={`px-2 py-0.5 rounded-full text-[11px] font-mono cursor-pointer transition-colors ${
+                        className={`px-2 py-0.5 rounded-full text-[11px] tabular-nums cursor-pointer transition-colors ${
                           previewWidthMode === preset.id
                             ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)]'
                             : 'bg-[var(--velum-surface)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
@@ -2039,7 +2039,7 @@ export function AIStudioDrawer({
               onChange={(e) => setImportText(e.target.value)}
               placeholder="Or paste raw .excalidraw JSON, .drawio XML, .mmd Mermaid, or .sql / .prisma here..."
               spellCheck={false}
-              className="w-full p-3.5 font-mono-tabular text-[11px] rounded-[14px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+              className="w-full p-3.5 tabular-nums text-[11px] rounded-[14px] border border-transparent hover:border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
             />
 
             <div className="flex justify-end">

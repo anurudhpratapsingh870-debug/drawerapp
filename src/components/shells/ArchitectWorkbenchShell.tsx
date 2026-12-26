@@ -87,6 +87,7 @@ import type { WorkspaceFolder } from '../../types/excalidraw';
 import { ArchitectStencilBadge } from './ShellAssetGlyphs';
 import { StudioSegmentedControl } from '../ui/StudioSegmentedControl';
 import { StudioPopover } from '../ui/StudioPopover';
+import { Select } from '../ui';
 import { authorizedFetch } from '../../services/clientAuth';
 import { SchemaActionRegistry } from '../../utils/schemaActionRegistry';
 import {
@@ -816,7 +817,7 @@ export function ArchitectWorkbenchShell({
           className="hidden sm:flex absolute lg:static left-0 top-0 bottom-0 w-[244px] shrink-0 h-full flex-col bg-[var(--velum-surface)] border-r border-[var(--velum-border)] shadow-lg lg:shadow-none select-none z-40 lg:z-20"
         >
           {/* Underline Tabs: Library | Icons | Outline */}
-          <div className="h-[42px] px-2.5 border-b border-[var(--velum-border)] flex items-center justify-between gap-1 shrink-0">
+          <div className="h-[44px] px-2.5 border-b border-[var(--velum-border)] flex items-center justify-between gap-1 shrink-0">
             <div className="flex items-center h-full gap-0.5 min-w-0">
               {([
                 { id: 'stencils', label: 'Library', testId: 'architect-left-tab-stencils' },
@@ -838,10 +839,10 @@ export function ArchitectWorkbenchShell({
                   >
                     <span>{t.label}</span>
                     {'count' in t && (
-                      <span className="font-mono text-[10px] text-[var(--velum-ink-muted)]">{t.count}</span>
+                      <span className="tabular-nums text-[10.5px] font-medium text-[var(--velum-ink-muted)]">{t.count}</span>
                     )}
                     {active && (
-                      <span className="absolute bottom-0 left-1.5 right-1.5 h-[2px] bg-[var(--velum-accent)] rounded-t-full" />
+                      <span className="absolute bottom-0 left-1.5 right-1.5 h-[2px] bg-[var(--velum-accent-brand)] rounded-t-full" />
                     )}
                   </button>
                 );
@@ -852,7 +853,7 @@ export function ArchitectWorkbenchShell({
               title="Collapse Sidebar (⌘\)"
               aria-label="Collapse Architect Sidebar"
               onClick={onToggleLeft}
-              className="w-6.5 h-6.5 rounded-full flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer shrink-0"
+              className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer shrink-0 transition-colors"
             >
               <IconChevronLeft className="w-3.5 h-3.5" />
             </button>
@@ -870,7 +871,7 @@ export function ArchitectWorkbenchShell({
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Filter components..."
-                    className="w-full h-7.5 pl-8 pr-2.5 rounded-full bg-[var(--velum-surface-muted)] border border-transparent text-[12px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)] focus:bg-[var(--velum-surface)]"
+                    className="w-full h-8 pl-8 pr-2.5 rounded-full bg-[var(--velum-surface-muted)] border border-transparent text-[12px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent-brand)] focus:bg-[var(--velum-surface)] transition-colors"
                   />
                 </div>
               </div>
@@ -880,10 +881,10 @@ export function ArchitectWorkbenchShell({
                 {filteredCloud.length > 0 && (
                   <section className="space-y-0.5">
                     <div className="flex items-center justify-between px-2 pb-1">
-                      <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                      <span className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                         Infrastructure
                       </span>
-                      <span className="font-mono text-[10px] text-[var(--velum-ink-muted)]/70">
+                      <span className="tabular-nums text-[10.5px] font-medium text-[var(--velum-ink-muted)]/80">
                         {q || showAllStencils ? filteredCloud.length : Math.min(6, filteredCloud.length)}
                       </span>
                     </div>
@@ -899,17 +900,17 @@ export function ArchitectWorkbenchShell({
                             `Insert ${item.label}`
                           )
                         }
-                        className="w-full h-8 px-2 rounded-[10px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between gap-2 text-left cursor-pointer transition-colors group"
+                        className="w-full h-8 px-2 rounded-[8px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between gap-2 text-left cursor-pointer transition-colors group"
                       >
                         <span className="flex items-center gap-2 min-w-0">
-                          <span className="w-5 h-5 rounded-[8px] flex items-center justify-center shrink-0">
+                          <span className="w-5 h-5 rounded-[6px] flex items-center justify-center shrink-0">
                             <ArchitectStencilBadge iconKey={item.iconKey} id={item.id} theme={theme} />
                           </span>
                           <span className="text-[12.5px] font-medium text-[var(--velum-ink)] truncate">
                             {SHORT_STENCIL_LABELS[item.id] || item.label}
                           </span>
                         </span>
-                        <span className="font-mono text-[10px] text-[var(--velum-ink-muted)] uppercase">
+                        <span className="px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-surface-muted)]/75 text-[10px] font-semibold tracking-[0.03em] text-[var(--velum-ink-muted)] uppercase shrink-0">
                           {(item.iconKey || item.id).toString().slice(0, 3)}
                         </span>
                       </button>
@@ -920,7 +921,7 @@ export function ArchitectWorkbenchShell({
                 {/* Data, Zones & Media */}
                 {(!q || 'erd table database sql subnet zone image frame'.includes(q)) && (
                   <section className="space-y-0.5">
-                    <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] px-2 pb-1">
+                    <div className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] px-2 pb-1">
                       Data &amp; Boundaries
                     </div>
                     <button
@@ -932,36 +933,36 @@ export function ArchitectWorkbenchShell({
                           'Insert ERD Table'
                         )
                       }
-                      className="w-full h-8 px-2 rounded-[10px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between gap-2 cursor-pointer transition-colors"
+                      className="w-full h-8 px-2 rounded-[8px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between gap-2 cursor-pointer transition-colors"
                     >
                       <span className="flex items-center gap-2">
-                        <IconDatabase className="w-3.5 h-3.5 text-[var(--velum-ink-muted)]" />
+                        <IconDatabase className="w-3.5 h-3.5 text-[var(--studio-schema)]" />
                         <span className="text-[12.5px] font-medium text-[var(--velum-ink)]">ERD Table</span>
                       </span>
-                      <span className="font-mono text-[10px] text-[var(--velum-ink-muted)]">SQL</span>
+                      <span className="px-1.5 py-0.5 rounded-[6px] bg-[var(--studio-schema-soft)] text-[var(--studio-schema)] text-[10px] font-semibold">SQL</span>
                     </button>
                     <button
                       type="button"
                       data-testid="arch-stencil-subnet"
                       onClick={insertSubnet}
-                      className="w-full h-8 px-2 rounded-[10px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between gap-2 cursor-pointer transition-colors"
+                      className="w-full h-8 px-2 rounded-[8px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between gap-2 cursor-pointer transition-colors"
                     >
                       <span className="flex items-center gap-2">
-                        <IconFrame className="w-3.5 h-3.5 text-[var(--velum-ink-muted)]" />
+                        <IconFrame className="w-3.5 h-3.5 text-[var(--studio-flow)]" />
                         <span className="text-[12.5px] font-medium text-[var(--velum-ink)]">VPC / Subnet</span>
                       </span>
-                      <span className="font-mono text-[10px] text-[var(--velum-ink-muted)]">VPC</span>
+                      <span className="px-1.5 py-0.5 rounded-[6px] bg-[var(--studio-flow-soft)] text-[var(--studio-flow)] text-[10px] font-semibold">VPC</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => setIconPickerOpen(true)}
-                      className="w-full h-8 px-2 rounded-[10px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between gap-2 cursor-pointer transition-colors"
+                      className="w-full h-8 px-2 rounded-[8px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between gap-2 cursor-pointer transition-colors"
                     >
                       <span className="flex items-center gap-2">
-                        <IconLayers className="w-3.5 h-3.5 text-[var(--velum-ink-muted)]" />
+                        <IconLayers className="w-3.5 h-3.5 text-[var(--studio-frame)]" />
                         <span className="text-[12.5px] font-medium text-[var(--velum-ink)]">8-Pack Icon Library</span>
                       </span>
-                      <span className="font-mono text-[10px] text-[var(--velum-ink-muted)]">{BUILTIN_SCHEMA_ICONS.length}</span>
+                      <span className="tabular-nums px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-surface-muted)] text-[10px] font-semibold text-[var(--velum-ink-muted)]">{BUILTIN_SCHEMA_ICONS.length}</span>
                     </button>
                   </section>
                 )}
@@ -969,26 +970,26 @@ export function ArchitectWorkbenchShell({
                 {/* Quick Media & Device Frames */}
                 {!q && (
                   <section className="space-y-0.5">
-                    <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] px-2 pb-1">
+                    <div className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] px-2 pb-1">
                       Media &amp; Frames
                     </div>
                     <button
                       type="button"
                       onClick={() => imageInputRef.current?.click()}
-                      className="w-full h-8 px-2 rounded-[10px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between text-[12.5px] font-medium text-[var(--velum-ink)] cursor-pointer transition-colors"
+                      className="w-full h-8 px-2 rounded-[8px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between text-[12.5px] font-medium text-[var(--velum-ink)] cursor-pointer transition-colors"
                     >
                       <span>Upload Image</span>
-                      <span className="font-mono text-[10px] text-[var(--velum-ink-muted)]">10MB</span>
+                      <span className="tabular-nums text-[10.5px] font-medium text-[var(--velum-ink-muted)]">10MB</span>
                     </button>
                     {(['browser', 'laptop', 'phone', 'terminal'] as DeviceFrameKind[]).map((fk) => (
                       <button
                         key={fk}
                         type="button"
                         onClick={() => handleInsertDeviceFrame(fk)}
-                        className="w-full h-7.5 px-2 rounded-[10px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between text-[12px] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] capitalize cursor-pointer transition-colors"
+                        className="w-full h-7 px-2 rounded-[8px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between text-[12px] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] capitalize cursor-pointer transition-colors"
                       >
                         <span>{fk} Frame</span>
-                        <span className="font-mono text-[10px] text-[var(--velum-ink-muted)]">SVG</span>
+                        <span className="text-[10px] font-semibold text-[var(--velum-ink-muted)]">SVG</span>
                       </button>
                     ))}
                   </section>
@@ -1000,7 +1001,7 @@ export function ArchitectWorkbenchShell({
                     type="button"
                     data-testid="architect-more-stencils-btn"
                     onClick={() => setShowAllStencils((v) => !v)}
-                    className="w-full h-7.5 rounded-full border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] transition-colors cursor-pointer"
+                    className="w-full h-8 rounded-full border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] transition-colors cursor-pointer"
                   >
                     {showAllStencils ? 'Hide C4 stencils' : 'Show C4 & Badges'}
                   </button>
@@ -1008,7 +1009,7 @@ export function ArchitectWorkbenchShell({
 
                 {(q || showAllStencils) && filteredC4.length > 0 && (
                   <section className="space-y-0.5">
-                    <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] px-2 pb-1">
+                    <div className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] px-2 pb-1">
                       C4 Model &amp; Badges
                     </div>
                     {filteredC4.map((item) => (
@@ -1023,7 +1024,7 @@ export function ArchitectWorkbenchShell({
                             `Insert ${item.label}`
                           )
                         }
-                        className="w-full h-8 px-2 rounded-[10px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between gap-2 text-left cursor-pointer transition-colors"
+                        className="w-full h-8 px-2 rounded-[8px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between gap-2 text-left cursor-pointer transition-colors"
                       >
                         <span className="flex items-center gap-2 min-w-0">
                           <span className="w-5 h-5 flex items-center justify-center shrink-0">
@@ -1033,7 +1034,7 @@ export function ArchitectWorkbenchShell({
                             {SHORT_STENCIL_LABELS[item.id] || item.label}
                           </span>
                         </span>
-                        <span className="font-mono text-[10px] text-[var(--velum-ink-muted)]">C4</span>
+                        <span className="px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-surface-muted)] text-[10px] font-semibold text-[var(--velum-ink-muted)]">C4</span>
                       </button>
                     ))}
                     <button
@@ -1049,10 +1050,10 @@ export function ArchitectWorkbenchShell({
                           'Insert Protocol Pill'
                         )
                       }
-                      className="w-full h-8 px-2 rounded-[10px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between text-[12px] font-medium text-[var(--velum-ink)] cursor-pointer transition-colors"
+                      className="w-full h-8 px-2 rounded-[8px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between text-[12px] font-medium text-[var(--velum-ink)] cursor-pointer transition-colors"
                     >
                       <span>SLA Metric Pill</span>
-                      <span className="font-mono text-[10px] text-[var(--velum-ink-muted)]">SLA</span>
+                      <span className="px-1.5 py-0.5 rounded-[6px] bg-[var(--studio-plan-soft)] text-[var(--studio-plan)] text-[10px] font-semibold">SLA</span>
                     </button>
                     <button
                       type="button"
@@ -1067,10 +1068,10 @@ export function ArchitectWorkbenchShell({
                           'Insert Status Badge'
                         )
                       }
-                      className="w-full h-8 px-2 rounded-[10px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between text-[12px] font-medium text-[var(--velum-ink)] cursor-pointer transition-colors"
+                      className="w-full h-8 px-2 rounded-[8px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between text-[12px] font-medium text-[var(--velum-ink)] cursor-pointer transition-colors"
                     >
                       <span>Status Badge</span>
-                      <span className="font-mono text-[10px] text-[var(--velum-ink-muted)]">TAG</span>
+                      <span className="px-1.5 py-0.5 rounded-[6px] bg-[var(--studio-trace-soft)] text-[var(--studio-trace)] text-[10px] font-semibold">TAG</span>
                     </button>
                   </section>
                 )}
@@ -1081,10 +1082,10 @@ export function ArchitectWorkbenchShell({
                 <button
                   type="button"
                   onClick={() => { onChangeRightTab('studio'); if (!rightOpen) onToggleRight(); }}
-                  className="w-full h-8 px-3 rounded-full bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11.5px] font-semibold flex items-center justify-between cursor-pointer transition-colors"
+                  className="w-full h-8 px-3 rounded-full bg-[var(--velum-accent-brand)] hover:bg-[var(--velum-accent-brand-hover)] text-[var(--velum-on-accent-brand)] text-[11.5px] font-semibold flex items-center justify-between cursor-pointer transition-colors"
                 >
                   <span>✦ Generate with AI</span>
-                  <span className="font-mono text-[10px] opacity-80">⌘J</span>
+                  <kbd className="text-[10px] font-semibold opacity-85">⌘J</kbd>
                 </button>
               </div>
             </div>
@@ -1101,55 +1102,52 @@ export function ArchitectWorkbenchShell({
                     value={sidebarIconQuery}
                     onChange={(e) => setSidebarIconQuery(e.target.value)}
                     placeholder="Search AWS, K8s, GCP..."
-                    className="w-full h-7.5 pl-8 pr-2.5 rounded-full bg-[var(--velum-surface-muted)] border border-transparent text-[12px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)] focus:bg-[var(--velum-surface)]"
+                    className="w-full h-8 pl-8 pr-2.5 rounded-full bg-[var(--velum-surface-muted)] border border-transparent text-[12px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent-brand)] focus:bg-[var(--velum-surface)] transition-colors"
                   />
                 </div>
-                <div className="relative">
-                  <div
-                    onWheel={(e) => {
-                      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
-                        e.currentTarget.scrollLeft += e.deltaY;
-                      }
-                    }}
-                    className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5 pr-6 scroll-smooth"
+                <div className="flex flex-wrap items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setSidebarIconPack('all')}
+                    className={`px-2 h-6 rounded-[6px] border text-[11px] font-medium cursor-pointer transition-colors duration-150 ${
+                      sidebarIconPack === 'all'
+                        ? 'border-[var(--velum-accent-brand)]/35 bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] font-semibold'
+                        : 'border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/75 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
+                    }`}
                   >
-                    <button
-                      type="button"
-                      onClick={() => setSidebarIconPack('all')}
-                      className={`px-2.5 h-5.5 rounded-full font-mono text-[10px] shrink-0 cursor-pointer transition-colors duration-150 ${
-                        sidebarIconPack === 'all'
-                          ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)] font-semibold'
-                          : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
-                      }`}
-                    >
-                      all
-                    </button>
-                    {SCHEMA_ICON_PACKS.map((pk) => (
+                    All
+                  </button>
+                  {SCHEMA_ICON_PACKS.map((pk) => {
+                    const packLabel =
+                      pk === 'tech-logos'
+                        ? 'Tech'
+                        : pk === 'aws' || pk === 'gcp'
+                        ? pk.toUpperCase()
+                        : pk === 'k8s'
+                        ? 'K8s'
+                        : pk.charAt(0).toUpperCase() + pk.slice(1);
+                    return (
                       <button
                         key={pk}
                         type="button"
                         onClick={() => setSidebarIconPack(pk)}
-                        className={`px-2.5 h-5.5 rounded-full font-mono text-[10px] shrink-0 cursor-pointer transition-colors duration-150 ${
+                        className={`px-2 h-6 rounded-[6px] border text-[11px] font-medium cursor-pointer transition-colors duration-150 ${
                           sidebarIconPack === pk
-                            ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)] font-semibold'
-                            : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
+                            ? 'border-[var(--velum-accent-brand)]/35 bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] font-semibold'
+                            : 'border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/75 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
                         }`}
                       >
-                        {pk === 'tech-logos' ? 'tech' : pk}
+                        {packLabel}
                       </button>
-                    ))}
-                  </div>
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-[var(--velum-surface)] to-transparent"
-                  />
+                    );
+                  })}
                 </div>
               </div>
               <div className="flex-1 overflow-y-auto velum-thin-scroll p-2.5">
                 {customIconsError && (
                   <div
                     role="alert"
-                    className="mb-2 px-2.5 py-1.5 rounded-[8px] border border-[var(--accent-red)]/30 bg-[var(--bg-subtle)] text-[11px] text-[var(--accent-red)]"
+                    className="mb-2 px-2.5 py-1.5 rounded-[8px] border border-[var(--velum-danger)]/35 bg-[var(--velum-danger-soft)] text-[11px] text-[var(--velum-danger)]"
                   >
                     {customIconsError}
                   </div>
@@ -1167,10 +1165,10 @@ export function ArchitectWorkbenchShell({
                           `Insert ${icon.name}`
                         );
                       }}
-                      className="h-12 rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40 hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors"
+                      className="h-12 rounded-[8px] border border-transparent bg-[var(--velum-surface-muted)]/55 hover:border-[var(--velum-accent-brand)]/35 hover:bg-[var(--velum-accent-brand-soft)] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors"
                     >
                       <IconGlyph name={icon.id} size={18} theme={theme} customIcons={customIcons} />
-                      <span className="text-[9px] font-mono text-[var(--velum-ink-muted)] truncate max-w-[50px] px-0.5">
+                      <span className="text-[9.5px] tabular-nums text-[var(--velum-ink-muted)] truncate max-w-[50px] px-0.5">
                         {formatCompactSchemaIconLabel(icon.name)}
                       </span>
                     </button>
@@ -1209,7 +1207,7 @@ export function ArchitectWorkbenchShell({
                       }`}
                     >
                       <span className="truncate">{page.name}</span>
-                      <span className="font-mono-tabular text-[11px] opacity-70">
+                      <span className="tabular-nums text-[11px] opacity-70">
                         {page.id === activePageId
                           ? allPageElements.length
                           : (Array.isArray(page.elements) ? page.elements : []).filter(
@@ -1300,7 +1298,7 @@ export function ArchitectWorkbenchShell({
                           >
                             <span className="truncate">{svc.text?.split('\n')[0] || svc.type}</span>
                             {svc.subtitle && (
-                              <span className="font-mono text-[11px] text-[var(--velum-ink-muted)] truncate max-w-[64px]">
+                              <span className="tabular-nums text-[11px] text-[var(--velum-ink-muted)] truncate max-w-[64px]">
                                 {svc.subtitle.split('·')[0]}
                               </span>
                             )}
@@ -1418,13 +1416,9 @@ export function ArchitectWorkbenchShell({
             <div className="w-5 h-px bg-[var(--velum-border)] my-0.5" />
             {(
               [
-                { id: 'selection' as ElementType, label: 'Select (V)', icon: DockGlyphSelect, shortcut: 'V' },
-                { id: 'rectangle' as ElementType, label: 'Rectangle (R)', icon: DockGlyphShape, shortcut: 'R' },
                 { id: 'ellipse' as ElementType, label: 'Ellipse (O)', icon: DockGlyphEllipse, shortcut: 'O' },
-                { id: 'arrow' as ElementType, label: 'Arrow (A)', icon: DockGlyphArrow, shortcut: 'A' },
                 { id: 'line' as ElementType, label: 'Line (L)', icon: DockGlyphLine, shortcut: 'L' },
                 { id: 'freedraw' as ElementType, label: 'Draw (D)', icon: DockGlyphPencil, shortcut: 'D' },
-                { id: 'text' as ElementType, label: 'Text (T)', icon: DockGlyphText, shortcut: 'T' },
                 { id: 'comment' as ElementType, label: 'Comment (C)', icon: DockGlyphComment, shortcut: 'C' },
               ] as const
             ).map((item) => {
@@ -1506,7 +1500,7 @@ export function ArchitectWorkbenchShell({
                   onPointerDown={(e) => e.stopPropagation()}
                   className="oc-floating-paper h-8 px-3 !rounded-full flex items-center gap-2 text-[12px] text-[var(--velum-ink)] max-w-full"
                 >
-                  <span className="px-2 py-0.5 rounded-full bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] font-mono-tabular text-[11px] font-bold shrink-0">
+                  <span className="px-2 py-0.5 rounded-full bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] tabular-nums text-[11px] font-bold shrink-0">
                     {c4Level}
                   </span>
                   <div className="flex items-center gap-1 min-w-0 truncate">
@@ -1630,7 +1624,7 @@ export function ArchitectWorkbenchShell({
                         <IconFilter className="w-3.5 h-3.5" />
                         <span>Map Filters</span>
                       </span>
-                      <span className="font-mono-tabular text-[11px] text-[var(--velum-ink-muted)]">
+                      <span className="tabular-nums text-[11px] text-[var(--velum-ink-muted)]">
                         {filtersActive ? `${mapFilterMatchCount}/${mapFilterTotalCount}` : showFiltersBar ? 'On' : 'Off'}
                       </span>
                     </button>
@@ -1652,7 +1646,7 @@ export function ArchitectWorkbenchShell({
                         <IconPlay className="w-3.5 h-3.5" />
                         <span>Playable Flows</span>
                       </span>
-                      <span className="font-mono-tabular text-[11px] text-[var(--velum-ink-muted)]">
+                      <span className="tabular-nums text-[11px] text-[var(--velum-ink-muted)]">
                         {flows.length}
                       </span>
                     </button>
@@ -1675,7 +1669,7 @@ export function ArchitectWorkbenchShell({
                         <span>Architecture Decisions (ADRs)</span>
                       </span>
                       {adrs.length > 0 && (
-                        <span className="px-1.5 py-0.2 rounded-full bg-[var(--velum-surface-muted)] font-mono-tabular text-[11px] font-semibold">
+                        <span className="px-1.5 py-0.2 rounded-full bg-[var(--velum-surface-muted)] tabular-nums text-[11px] font-semibold">
                           {adrs.length}
                         </span>
                       )}
@@ -1701,7 +1695,7 @@ export function ArchitectWorkbenchShell({
                       {verifyOpenIssueCount > 0 && (
                         <span
                           data-testid="architect-verify-issue-badge"
-                          className="px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 font-mono-tabular text-[11px] font-bold"
+                          className="px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 tabular-nums text-[11px] font-bold"
                         >
                           {verifyOpenIssueCount}
                         </span>
@@ -1715,15 +1709,15 @@ export function ArchitectWorkbenchShell({
                     <button
                       type="button"
                       onClick={() => { setCommandPaletteOpen(true); setViewMenuOpen(false); }}
-                      className="w-full h-7.5 px-2.5 rounded-[10px] flex items-center justify-between text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
+                      className="w-full h-8 px-2.5 rounded-[8px] flex items-center justify-between text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
                     >
                       <span>Command Palette</span>
-                      <span className="font-mono text-[10px] text-[var(--velum-ink-muted)]">⌘K</span>
+                      <kbd className="px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-surface-muted)] text-[10px] font-semibold text-[var(--velum-ink-muted)]">⌘K</kbd>
                     </button>
                     <button
                       type="button"
                       onClick={() => { setPresetsDrawerOpen(true); setViewMenuOpen(false); }}
-                      className="w-full h-7.5 px-2.5 rounded-[10px] flex items-center justify-between text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
+                      className="w-full h-8 px-2.5 rounded-[8px] flex items-center justify-between text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
                     >
                       <span>AI Presets &amp; Rules</span>
                     </button>
@@ -1731,14 +1725,14 @@ export function ArchitectWorkbenchShell({
                       type="button"
                       data-testid="schema-top-styles-btn"
                       onClick={() => { setStyleModalOpen(true); setViewMenuOpen(false); }}
-                      className="w-full h-7.5 px-2.5 rounded-[10px] flex items-center justify-between text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
+                      className="w-full h-8 px-2.5 rounded-[8px] flex items-center justify-between text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
                     >
                       <span>Custom Diagram Styles</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => { setShareModalOpen(true); setViewMenuOpen(false); }}
-                      className="w-full h-7.5 px-2.5 rounded-[10px] flex items-center justify-between text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
+                      className="w-full h-8 px-2.5 rounded-[8px] flex items-center justify-between text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
                     >
                       <span>Share &amp; Embed Token</span>
                     </button>
@@ -1746,10 +1740,10 @@ export function ArchitectWorkbenchShell({
                       type="button"
                       data-testid="schema-top-export-btn"
                       onClick={() => { setExportModalOpen(true); setViewMenuOpen(false); }}
-                      className="w-full h-7.5 px-2.5 rounded-[10px] flex items-center justify-between text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
+                      className="w-full h-8 px-2.5 rounded-[8px] flex items-center justify-between text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
                     >
                       <span>Export (.vsdx / .pptx / .svg)</span>
-                      <span className="font-mono text-[10px] text-[var(--velum-ink-muted)]">⌘E</span>
+                      <kbd className="px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-surface-muted)] text-[10px] font-semibold text-[var(--velum-ink-muted)]">⌘E</kbd>
                     </button>
                   </div>
                 </div>
@@ -1772,7 +1766,7 @@ export function ArchitectWorkbenchShell({
                   <span>Blast Radius: {blastRadius.focusName}</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-1">
-                  <span className="px-2 py-0.5 rounded-full bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[var(--velum-ink)] font-mono text-[11px] font-semibold">
+                  <span className="px-2 py-0.5 rounded-full bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[var(--velum-ink)] tabular-nums text-[11px] font-semibold">
                     {blastRadius.upstreamList.length} Upstream
                   </span>
                   {blastRadius.upstreamList.slice(0, 3).map((u) => (
@@ -1788,7 +1782,7 @@ export function ArchitectWorkbenchShell({
                       {u.name}
                     </button>
                   ))}
-                  <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 font-mono text-[11px] font-semibold ml-1">
+                  <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 tabular-nums text-[11px] font-semibold ml-1">
                     {blastRadius.downstreamList.length} Downstream
                   </span>
                   {blastRadius.downstreamList.slice(0, 3).map((d) => (
@@ -1845,7 +1839,7 @@ export function ArchitectWorkbenchShell({
 
         {/* FLOATING CONTEXTUAL PROPERTY BAR (Hidden when nothing selected) */}
         {!zenMode && !presentMode && primary && (
-          <div className="pointer-events-none absolute bottom-14 left-3 right-3 z-30 flex justify-center">
+          <div className="pointer-events-none absolute bottom-[78px] left-3 right-3 z-30 flex justify-center">
             <SchemaFloatingPropertyBar
               selected={primary}
               theme={theme}
@@ -2027,10 +2021,10 @@ export function ArchitectWorkbenchShell({
                       onAutoLayout('horizontal');
                       setLayoutMenuOpen(false);
                     }}
-                    className="w-full h-8 px-2.5 rounded-[10px] flex items-center justify-between text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
+                    className="w-full h-8 px-2.5 rounded-[8px] flex items-center justify-between text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
                   >
                     <span>Flow Left → Right</span>
-                    <span className="font-mono text-[10px] text-[var(--velum-ink-muted)]">LR</span>
+                    <span className="px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-surface-muted)] text-[10px] font-semibold text-[var(--velum-ink-muted)]">LR</span>
                   </button>
                   <button
                     type="button"
@@ -2039,10 +2033,10 @@ export function ArchitectWorkbenchShell({
                       onAutoLayout('vertical');
                       setLayoutMenuOpen(false);
                     }}
-                    className="w-full h-8 px-2.5 rounded-[10px] flex items-center justify-between text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
+                    className="w-full h-8 px-2.5 rounded-[8px] flex items-center justify-between text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
                   >
                     <span>Flow Top → Down</span>
-                    <span className="font-mono text-[10px] text-[var(--velum-ink-muted)]">TD</span>
+                    <span className="px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-surface-muted)] text-[10px] font-semibold text-[var(--velum-ink-muted)]">TD</span>
                   </button>
                   <div className="h-px bg-[var(--velum-border)] my-1" />
                   <button
@@ -2052,7 +2046,7 @@ export function ArchitectWorkbenchShell({
                       onAutoLegend();
                       setLayoutMenuOpen(false);
                     }}
-                    className="w-full h-8 px-2.5 rounded-[10px] flex items-center justify-between text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
+                    className="w-full h-8 px-2.5 rounded-[8px] flex items-center justify-between text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
                   >
                     <span>Generate Legend</span>
                   </button>
@@ -2095,7 +2089,7 @@ export function ArchitectWorkbenchShell({
                   onPointerDown={(e) => e.stopPropagation()}
                   className="oc-floating-paper pointer-events-auto h-8 px-3 !rounded-full border border-amber-500/40 flex items-center gap-2 text-[11px] text-[var(--velum-ink)] select-none"
                 >
-                  <span className="font-mono-tabular font-medium text-amber-800 dark:text-amber-200">
+                  <span className="tabular-nums font-medium text-amber-800 dark:text-amber-200">
                     {overrideCount} moved
                   </span>
                   <button
@@ -2141,7 +2135,7 @@ export function ArchitectWorkbenchShell({
                   <button
                     type="button"
                     onClick={onResetZoom}
-                    className="px-1.5 h-6.5 rounded-full font-mono-tabular font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
+                    className="px-1.5 h-6.5 rounded-full tabular-nums font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
                   >
                     {zoomPct}%
                   </button>
@@ -2312,7 +2306,7 @@ export function ArchitectWorkbenchShell({
           />
 
           {/* Top Underline Tabs: Code | AI Copilot | Properties + Collapse */}
-          <div className="h-[42px] px-2.5 border-b border-[var(--border-hairline)] flex items-center justify-between gap-1 shrink-0 bg-[var(--bg-surface)] text-[var(--accent-blue)]">
+          <div className="h-[44px] px-2.5 border-b border-[var(--border-hairline)] flex items-center justify-between gap-1 shrink-0 bg-[var(--bg-surface)] text-[var(--accent-blue)]">
             <div className="flex items-center h-full gap-0.5 min-w-0">
               {([
                 { id: 'dsl' as ArchitectRightTab, label: 'Code & Schema', testId: 'architect-right-tab-dsl' },
@@ -2512,7 +2506,7 @@ export function ArchitectWorkbenchShell({
                               value={primary.subtitle || ''}
                               placeholder="e.g. Go · gRPC · PostgreSQL 16"
                               onChange={(e) => onPatchSelected({ subtitle: e.target.value }, 'Update Tech Stack')}
-                              className="w-full h-8 px-2.5 rounded-[7px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] font-mono text-[11.5px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-blue)]"
+                              className="w-full h-8 px-2.5 rounded-[7px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] tabular-nums text-[11.5px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-blue)]"
                             />
                           </label>
 
@@ -2569,20 +2563,20 @@ export function ArchitectWorkbenchShell({
                               data-testid="arch-spec-metadata-toggle"
                               aria-expanded={showExtendedNodeSpecs}
                               onClick={() => setShowExtendedNodeSpecs((v) => !v)}
-                              className="w-full h-8 px-2.5 rounded-[7px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:bg-[var(--bg-hover)] text-[11.5px] font-medium text-[var(--text-variant)] flex items-center justify-between cursor-pointer transition-colors"
+                              className="w-full h-8 px-2.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/65 hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] flex items-center justify-between cursor-pointer transition-colors"
                             >
                               <span>Metadata, SLA &amp; drill-down</span>
                               <IconChevronDown
-                                className={`w-3.5 h-3.5 text-[var(--text-muted)] transition-transform ${
+                                className={`w-3.5 h-3.5 text-[var(--velum-ink-muted)] transition-transform ${
                                   showExtendedNodeSpecs ? 'rotate-180' : ''
                                 }`}
                               />
                             </button>
 
                             {showExtendedNodeSpecs && (
-                              <div className="mt-2 pt-2 border-t border-[var(--border-hairline)] space-y-2">
+                              <div className="mt-2 pt-2 border-t border-[var(--velum-border)] space-y-2">
                                 <label className="block space-y-1">
-                                  <span className="text-[11px] text-[var(--text-muted)]">
+                                  <span className="text-[11px] font-medium text-[var(--velum-ink-muted)]">
                                     Role / CIDR layer
                                   </span>
                                   <input
@@ -2591,44 +2585,46 @@ export function ArchitectWorkbenchShell({
                                     value={primary.roleLayer || ''}
                                     placeholder="e.g. Compute · 10.0.1.0/24"
                                     onChange={(e) => onPatchSelected({ roleLayer: e.target.value }, 'Update Role Layer')}
-                                    className="w-full h-8 px-2.5 rounded-[7px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] font-mono text-[11.5px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-blue)]"
+                                    className="w-full h-8 px-2.5 rounded-[6px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] tabular-nums text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent-brand)] focus:ring-2 focus:ring-[var(--velum-accent-ring)]"
                                   />
                                 </label>
 
                                 <div className="grid grid-cols-2 gap-1.5">
                                   <label className="block space-y-1">
-                                    <span className="text-[11px] text-[var(--text-muted)]">Owner team</span>
+                                    <span className="text-[11px] font-medium text-[var(--velum-ink-muted)]">Owner team</span>
                                     <input
                                       type="text"
                                       data-testid="arch-spec-owner"
                                       value={primary.ownerName || ''}
                                       placeholder="Platform"
                                       onChange={(e) => onPatchSelected({ ownerName: e.target.value }, 'Update Owner Team')}
-                                      className="w-full h-8 px-2.5 rounded-[7px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] text-[11.5px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-blue)]"
+                                      className="w-full h-8 px-2.5 rounded-[6px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent-brand)] focus:ring-2 focus:ring-[var(--velum-accent-ring)]"
                                     />
                                   </label>
                                   <label className="block space-y-1">
-                                    <span className="text-[11px] text-[var(--text-muted)]">SLA target</span>
+                                    <span className="text-[11px] font-medium text-[var(--velum-ink-muted)]">SLA target</span>
                                     <input
                                       type="text"
                                       data-testid="arch-spec-sla"
                                       value={primary.slaMetric || ''}
                                       placeholder="99.99%"
                                       onChange={(e) => onPatchSelected({ slaMetric: e.target.value }, 'Update SLA Target')}
-                                      className="w-full h-8 px-2.5 rounded-[7px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] font-mono text-[11.5px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-blue)]"
+                                      className="w-full h-8 px-2.5 rounded-[6px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] tabular-nums text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent-brand)] focus:ring-2 focus:ring-[var(--velum-accent-ring)]"
                                     />
                                   </label>
                                 </div>
 
-                                <label className="block space-y-1">
-                                  <span className="text-[11px] text-[var(--text-muted)]">
+                                <div className="space-y-1">
+                                  <span className="text-[11px] font-medium text-[var(--velum-ink-muted)] block">
                                     Drill-down linked view
                                   </span>
-                                  <select
-                                    data-testid="arch-spec-drill-view"
+                                  <Select
+                                    ariaLabel="Drill-down linked view"
+                                    testId="arch-spec-drill-view"
+                                    compact
+                                    className="w-full"
                                     value={primary.linkTarget?.kind === 'page' ? primary.linkTarget.targetId : ''}
-                                    onChange={(e) => {
-                                      const targetId = e.target.value;
+                                    onChange={(targetId) => {
                                       if (!targetId) {
                                         onPatchSelected({ linkTarget: undefined }, 'Clear Drill-Down View');
                                         return;
@@ -2645,21 +2641,17 @@ export function ArchitectWorkbenchShell({
                                         'Bind Drill-Down View'
                                       );
                                     }}
-                                    className="w-full h-8 px-2.5 rounded-[7px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] text-[11.5px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-blue)]"
-                                  >
-                                    <option value="">None (inspect record only)</option>
-                                    {pages
-                                      .filter((p) => p.id !== activePageId)
-                                      .map((p) => (
-                                        <option key={p.id} value={p.id}>
-                                          {p.name}
-                                        </option>
-                                      ))}
-                                  </select>
-                                </label>
+                                    options={[
+                                      { value: '', label: 'None (inspect record only)' },
+                                      ...pages
+                                        .filter((p) => p.id !== activePageId)
+                                        .map((p) => ({ value: p.id, label: p.name })),
+                                    ]}
+                                  />
+                                </div>
 
                                 <label className="block space-y-1">
-                                  <span className="text-[11px] text-[var(--text-muted)]">
+                                  <span className="text-[11px] font-medium text-[var(--velum-ink-muted)]">
                                     Tags (comma-separated)
                                   </span>
                                   <input
@@ -2674,7 +2666,7 @@ export function ArchitectWorkbenchShell({
                                         .filter(Boolean);
                                       onPatchSelected({ tags }, 'Update Node Tags');
                                     }}
-                                    className="w-full h-8 px-2.5 rounded-[7px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] font-mono text-[11px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-blue)]"
+                                    className="w-full h-8 px-2.5 rounded-[6px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] tabular-nums text-[11px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent-brand)] focus:ring-2 focus:ring-[var(--velum-accent-ring)]"
                                   />
                                 </label>
                               </div>
@@ -2778,7 +2770,7 @@ export function ArchitectWorkbenchShell({
                                     `Set Cardinality ${preset.id}`
                                   )
                                 }
-                                className={`h-7 rounded-[6px] border font-mono text-[11px] font-medium cursor-pointer transition-colors ${
+                                className={`h-7 rounded-[6px] border tabular-nums text-[11px] font-medium cursor-pointer transition-colors ${
                                   isActive
                                     ? 'border-[var(--accent-blue)]/50 bg-[var(--accent-blue-soft)] text-[var(--accent-blue)]'
                                     : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--text-variant)] hover:text-[var(--text-primary)]'
@@ -2818,7 +2810,7 @@ export function ArchitectWorkbenchShell({
                           }`}
                         >
                           <span>Nullable (0..N)</span>
-                          <span className="font-mono text-[11px]">
+                          <span className="tabular-nums text-[11px]">
                             {primary.endArrowhead === 'many-optional' || primary.endArrowhead === 'one-optional' ? 'On' : 'Off'}
                           </span>
                         </button>
@@ -2860,7 +2852,7 @@ export function ArchitectWorkbenchShell({
                           value={primary.text || ''}
                           placeholder="HTTPS · gRPC · SQL · Kafka"
                           onChange={(e) => onPatchSelected({ text: e.target.value }, 'Protocol Label')}
-                          className="w-full h-8 px-2.5 rounded-[7px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] font-mono text-[11.5px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-blue)]"
+                          className="w-full h-8 px-2.5 rounded-[7px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] tabular-nums text-[11.5px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-blue)]"
                         />
                       </label>
                     </section>
@@ -3017,7 +3009,7 @@ export function ArchitectWorkbenchShell({
                         <IconLayers className="w-3.5 h-3.5 text-[var(--velum-ink-muted)] shrink-0" />
                         <span>Pages &amp; layers</span>
                       </span>
-                      <span className="font-mono-tabular text-[11px] text-[var(--velum-ink-muted)]">
+                      <span className="tabular-nums text-[11px] text-[var(--velum-ink-muted)]">
                         {pages.length}
                       </span>
                     </button>
@@ -3044,7 +3036,7 @@ export function ArchitectWorkbenchShell({
                         <span>Verify rules</span>
                       </span>
                       {verifyOpenIssueCount > 0 && (
-                        <span className="font-mono-tabular text-[11px] text-amber-700 dark:text-amber-300">
+                        <span className="tabular-nums text-[11px] text-amber-700 dark:text-amber-300">
                           {verifyOpenIssueCount}
                         </span>
                       )}
@@ -3058,7 +3050,7 @@ export function ArchitectWorkbenchShell({
                         <IconDatabase className="w-3.5 h-3.5 text-[var(--velum-ink-muted)] shrink-0" />
                         <span>ADR decisions</span>
                       </span>
-                      <span className="font-mono-tabular text-[11px] text-[var(--velum-ink-muted)]">
+                      <span className="tabular-nums text-[11px] text-[var(--velum-ink-muted)]">
                         {adrs.length}
                       </span>
                     </button>
@@ -3072,7 +3064,7 @@ export function ArchitectWorkbenchShell({
                           <IconComment className="w-3.5 h-3.5 text-[var(--velum-ink-muted)] shrink-0" />
                           <span>Comments</span>
                         </span>
-                        <span className="font-mono-tabular text-[11px] text-[var(--velum-ink-muted)]">
+                        <span className="tabular-nums text-[11px] text-[var(--velum-ink-muted)]">
                           {scene.comments?.length || 0}
                         </span>
                       </button>

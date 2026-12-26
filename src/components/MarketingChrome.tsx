@@ -335,7 +335,7 @@ export function MarketingNavbar({
                               {spec.name}
                             </span>
                             {isCurrent && (
-                              <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-accent-brand)] shrink-0">
+                              <span className="tabular-nums text-[11px] uppercase tracking-[0.06em] text-[var(--velum-accent-brand)] shrink-0">
                                 Viewing
                               </span>
                             )}
@@ -412,7 +412,7 @@ export function MarketingNavbar({
                   onNavigate('editor');
                 }
               }}
-              className="oc-btn-push min-h-[40px] sm:min-h-[38px] px-2.5 sm:px-4 rounded-[10px] bg-[#111827] hover:bg-[#1f2937] dark:bg-[#f8fafc] dark:hover:bg-[#e2e8f0] text-[#ffffff] dark:text-[#111827] text-[13px] sm:text-[13.5px] font-medium inline-flex items-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)]"
+              className="oc-btn-push min-h-[40px] sm:min-h-[38px] px-2.5 sm:px-4 rounded-[10px] bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-50 dark:hover:bg-zinc-200 text-white dark:text-zinc-900 text-[13px] sm:text-[13.5px] font-medium inline-flex items-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)]"
             >
               <span className="sm:hidden">Launch</span>
               <span className="hidden sm:inline">{productSpec.ctaLabel}</span>
@@ -459,7 +459,7 @@ export function MarketingNavbar({
               </button>
             ))}
             <div className="pt-3 mt-3 border-t border-[var(--velum-border)] space-y-1.5">
-              <div className="px-3 py-1 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+              <div className="px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 Switch Calque Studio
               </div>
               <button
@@ -602,7 +602,7 @@ export function MarketingNavbar({
                       key={group.label}
                       className={group.apps.length === 2 ? 'sm:col-span-2 pt-2 border-t border-[var(--velum-border)]' : ''}
                     >
-                      <div className="px-2.5 pb-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                      <div className="px-2.5 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                         {group.label}
                       </div>
                       <div className={group.apps.length === 2 ? 'grid grid-cols-1 sm:grid-cols-2 gap-1.5' : 'space-y-1'}>
@@ -706,7 +706,7 @@ export function MarketingNavbar({
                 setMobileMenuOpen(false);
                 onNavigate('workspace', { workspaceLens: 'all' });
               }}
-              className="oc-btn-push min-h-[40px] sm:min-h-[38px] px-2.5 sm:px-4 rounded-[10px] bg-[#111827] hover:bg-[#1f2937] dark:bg-[#f8fafc] dark:hover:bg-[#e2e8f0] text-[#ffffff] dark:text-[#111827] text-[12.5px] sm:text-[13.5px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)]"
+              className="oc-btn-push min-h-[40px] sm:min-h-[38px] px-2.5 sm:px-4 rounded-[10px] bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-50 dark:hover:bg-zinc-200 text-white dark:text-zinc-900 text-[12.5px] sm:text-[13.5px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)]"
             >
               <span className="sm:hidden">Workspace</span>
               <span className="hidden sm:inline">{user ? 'Open Workspace' : 'Enter Workspace'}</span>
@@ -735,7 +735,7 @@ export function MarketingNavbar({
           data-side="bottom"
           className="oc-popover-panel min-[960px]:hidden border-t border-[var(--velum-border)] bg-[var(--velum-surface)] px-5 py-5 space-y-1.5 shadow-[var(--shadow-l2)]"
         >
-          <div className="px-3 py-1 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+          <div className="px-3 py-1 tabular-nums text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
             8 Flagship Studios
           </div>
           <div className="grid grid-cols-2 gap-1">
@@ -785,7 +785,7 @@ export function MarketingNavbar({
               className="w-full min-h-[44px] flex items-center justify-between px-3 py-3 rounded-[8px] text-[15px] text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)]"
             >
               <span>Keyboard &amp; Mouse Shortcuts</span>
-              <span className="font-mono text-xs text-[var(--velum-ink-muted)]">?</span>
+              <span className="tabular-nums text-xs text-[var(--velum-ink-muted)]">?</span>
             </button>
           )}
           {!user && onSignInGoogle && (
@@ -854,7 +854,7 @@ export function MarketingFooter({ onNavigate, lang, onChangeLang }: FooterProps)
               >
                 <TrustCredentialIcon credential="soc2" size={20} className="text-[var(--velum-ink)]" />
                 <div className="text-left">
-                  <div className="font-mono text-[11px] uppercase tracking-[0.06em] font-medium text-[var(--velum-ink)] leading-tight">
+                  <div className="tabular-nums text-[11px] uppercase tracking-[0.06em] font-medium text-[var(--velum-ink)] leading-tight">
                     Enterprise Security
                   </div>
                   <div className="text-[12px] font-normal text-[var(--velum-ink-secondary)] leading-tight mt-0.5">
@@ -866,7 +866,7 @@ export function MarketingFooter({ onNavigate, lang, onChangeLang }: FooterProps)
               <div className="inline-flex items-center gap-2.5 px-3.5 py-2.5 rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)]">
                 <TrustCredentialIcon credential="local-first" size={20} className="text-[var(--velum-ink)]" />
                 <div className="text-left">
-                  <div className="font-mono text-[11px] uppercase tracking-[0.06em] font-medium text-[var(--velum-ink)] leading-tight">
+                  <div className="tabular-nums text-[11px] uppercase tracking-[0.06em] font-medium text-[var(--velum-ink)] leading-tight">
                     Offline Vault
                   </div>
                   <div className="text-[12px] font-normal text-[var(--velum-ink-secondary)] leading-tight mt-0.5">
@@ -892,7 +892,7 @@ export function MarketingFooter({ onNavigate, lang, onChangeLang }: FooterProps)
           </div>
 
           <div className="lg:col-span-2 space-y-4">
-            <h3 className="font-mono text-[12px] font-medium uppercase tracking-[0.60px] text-[var(--velum-ink)]">
+            <h3 className="tabular-nums text-[12px] font-medium uppercase tracking-[0.60px] text-[var(--velum-ink)]">
               Studios
             </h3>
             <ul className="space-y-2.5 text-[14.5px] font-normal tracking-[-0.14px] text-[var(--velum-ink-secondary)]">
@@ -920,7 +920,7 @@ export function MarketingFooter({ onNavigate, lang, onChangeLang }: FooterProps)
           </div>
 
           <div className="lg:col-span-2 space-y-4">
-            <h3 className="font-mono text-[12px] font-medium uppercase tracking-[0.60px] text-[var(--velum-ink)]">
+            <h3 className="tabular-nums text-[12px] font-medium uppercase tracking-[0.60px] text-[var(--velum-ink)]">
               Workspace
             </h3>
             <ul className="space-y-2.5 text-[14.5px] font-normal tracking-[-0.14px] text-[var(--velum-ink-secondary)]">
@@ -948,7 +948,7 @@ export function MarketingFooter({ onNavigate, lang, onChangeLang }: FooterProps)
           </div>
 
           <div className="lg:col-span-3 space-y-4">
-            <h3 className="font-mono text-[12px] font-medium uppercase tracking-[0.60px] text-[var(--velum-ink)]">
+            <h3 className="tabular-nums text-[12px] font-medium uppercase tracking-[0.60px] text-[var(--velum-ink)]">
               Suite &amp; Contact
             </h3>
             <ul className="space-y-3 text-[15px] font-normal tracking-[-0.14px] text-[var(--velum-ink-secondary)] mb-4">
@@ -971,13 +971,13 @@ export function MarketingFooter({ onNavigate, lang, onChangeLang }: FooterProps)
                 </button>
               </li>
             </ul>
-            <p className="font-mono text-[12px] tracking-[0.04em] text-[var(--velum-ink)]">
+            <p className="tabular-nums text-[12px] tracking-[0.04em] text-[var(--velum-ink)]">
               studio@calque.design
             </p>
           </div>
         </div>
 
-        <div className="pt-8 flex flex-col sm:flex-row items-start sm:items-center justify-between font-mono text-[12px] uppercase tracking-[0.60px] text-[var(--velum-ink-muted)] gap-4">
+        <div className="pt-8 flex flex-col sm:flex-row items-start sm:items-center justify-between tabular-nums text-[12px] uppercase tracking-[0.60px] text-[var(--velum-ink-muted)] gap-4">
           <p>© {new Date().getFullYear()} Calque Studio · Crafted for spatial clarity</p>
           <div className="flex flex-wrap items-center gap-6">
             <button

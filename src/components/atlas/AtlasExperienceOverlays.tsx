@@ -109,7 +109,7 @@ export function ZenModeOverlay({
             className="w-64 sm:w-[410px] max-w-[48vw] h-7 px-2.5 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[12px] font-medium focus:outline-none focus:border-[var(--velum-accent-brand)]"
           />
 
-          <div className="flex items-center gap-1.5 font-mono tabular-nums border-l border-[var(--velum-border)] pl-3">
+          <div className="flex items-center gap-1.5 tabular-nums border-l border-[var(--velum-border)] pl-3">
             <span data-testid="atlas-zen-timer" className="text-[13px] font-bold w-12">
               {formatTimer(secondsLeft)}
             </span>
@@ -133,7 +133,7 @@ export function ZenModeOverlay({
             </button>
           </div>
 
-          <span className="font-mono text-[11px] text-[var(--velum-ink-muted)] tabular-nums border-l border-[var(--velum-border)] pl-3">
+          <span className="text-[11px] text-[var(--velum-ink-muted)] tabular-nums border-l border-[var(--velum-border)] pl-3">
             {state.nodes.length} nodes
           </span>
         </div>
@@ -189,16 +189,16 @@ export function PitchModeOverlay({ title, state, onExit }: PitchModeOverlayProps
   return (
     <div
       data-testid="atlas-pitch-overlay"
-      className="fixed inset-0 z-50 bg-[#0a0a0b] text-[#f5f5f5] flex flex-col"
+      className="fixed inset-0 z-50 bg-zinc-950 text-zinc-100 flex flex-col"
     >
       {/* Top Bar */}
-      <div className="h-14 px-5 border-b border-[#2a2a2e] bg-[#141416] flex items-center justify-between gap-4 shrink-0">
+      <div className="h-14 px-5 border-b border-zinc-800 bg-zinc-900 flex items-center justify-between gap-4 shrink-0">
         <div className="min-w-0 flex items-center gap-3">
-          <span className="font-mono text-[11px] uppercase tracking-[0.06em] px-2 py-0.5 rounded-[6px] bg-[#ffffff] text-[#000000] font-semibold">
+          <span className="text-[11px] uppercase tracking-[0.06em] px-2 py-0.5 rounded-[6px] bg-white text-zinc-950 font-semibold">
             Pitch Mode
           </span>
           <span className="text-[13px] font-semibold truncate">{title}</span>
-          <span className="hidden md:inline font-mono text-[11px] opacity-60 truncate">
+          <span className="hidden md:inline text-[11.5px] text-zinc-400 truncate">
             {current.breadcrumb.join(' › ')}
           </span>
         </div>
@@ -206,7 +206,7 @@ export function PitchModeOverlay({ title, state, onExit }: PitchModeOverlayProps
         <div className="flex items-center gap-2 shrink-0">
           <span
             data-testid="atlas-pitch-counter"
-            className="font-mono text-[11.5px] tabular-nums opacity-75 mr-2"
+            className="text-[11.5px] font-medium tabular-nums text-zinc-400 mr-2"
           >
             {clampedIdx + 1} / {steps.length}
           </span>
@@ -215,7 +215,7 @@ export function PitchModeOverlay({ title, state, onExit }: PitchModeOverlayProps
             data-testid="atlas-pitch-prev-btn"
             disabled={clampedIdx === 0}
             onClick={() => setStepIdx((i) => Math.max(0, i - 1))}
-            className="h-8 px-3 rounded-[8px] border border-[#2a2a2e] hover:border-[#ffffff] text-[12px] disabled:opacity-35 cursor-pointer"
+            className="h-8 px-3 rounded-[8px] border border-zinc-700 hover:border-zinc-300 text-[12px] disabled:opacity-35 cursor-pointer transition-colors"
           >
             ← Prev
           </button>
@@ -224,7 +224,7 @@ export function PitchModeOverlay({ title, state, onExit }: PitchModeOverlayProps
             data-testid="atlas-pitch-next-btn"
             disabled={clampedIdx >= steps.length - 1}
             onClick={() => setStepIdx((i) => Math.min(steps.length - 1, i + 1))}
-            className="h-8 px-3 rounded-[8px] bg-[#ffffff] text-[#000000] text-[12px] font-semibold disabled:opacity-35 cursor-pointer"
+            className="h-8 px-3 rounded-[8px] bg-white text-zinc-950 text-[12px] font-semibold disabled:opacity-35 cursor-pointer hover:bg-zinc-200 transition-colors"
           >
             Next →
           </button>
@@ -232,7 +232,7 @@ export function PitchModeOverlay({ title, state, onExit }: PitchModeOverlayProps
             type="button"
             data-testid="atlas-pitch-exit-btn"
             onClick={onExit}
-            className="h-8 px-3 rounded-[8px] border border-[#2a2a2e] hover:border-[#ffffff] text-[12px] cursor-pointer ml-1"
+            className="h-8 px-3 rounded-[8px] border border-zinc-700 hover:border-zinc-300 text-[12px] cursor-pointer ml-1 transition-colors"
           >
             Exit
           </button>
@@ -258,9 +258,9 @@ export function PitchModeOverlay({ title, state, onExit }: PitchModeOverlayProps
           />
         </div>
 
-        <aside className="w-full lg:w-[400px] border-t lg:border-t-0 lg:border-l border-[#2a2a2e] bg-[#141416] p-6 overflow-y-auto space-y-5 shrink-0">
+        <aside className="w-full lg:w-[400px] border-t lg:border-t-0 lg:border-l border-zinc-800 bg-zinc-900 p-6 overflow-y-auto space-y-5 shrink-0">
           <div className="space-y-2">
-            <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.06em] opacity-70">
+            <div className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.06em] text-zinc-400">
               <span>{ATLAS_STATUS_META[current.status].label}</span>
               {current.priority && (
                 <span style={{ color: ATLAS_PRIORITY_META[current.priority].color }}>
@@ -279,7 +279,7 @@ export function PitchModeOverlay({ title, state, onExit }: PitchModeOverlayProps
 
           <div
             data-testid="atlas-pitch-notes"
-            className="p-4 rounded-[8px] border border-[#2a2a2e] bg-[#1b1b1f] text-[13.5px] leading-relaxed whitespace-pre-wrap"
+            className="p-4 rounded-[8px] border border-zinc-800 bg-zinc-950/60 text-[13.5px] leading-relaxed whitespace-pre-wrap"
           >
             {current.notesMarkdown.trim()
               ? current.notesMarkdown
@@ -298,7 +298,7 @@ export function PitchModeOverlay({ title, state, onExit }: PitchModeOverlayProps
                           key={idx}
                           type="button"
                           onClick={() => setStepIdx(targetStepIdx)}
-                          className="inline-flex items-center gap-1 mx-0.5 px-1.5 py-0.5 rounded-[6px] bg-[#2563eb]/20 border border-[#3b82f6]/50 text-[#93c5fd] hover:bg-[#2563eb]/35 font-medium text-[12.5px] cursor-pointer"
+                          className="inline-flex items-center gap-1 mx-0.5 px-1.5 py-0.5 rounded-[6px] bg-blue-600/20 border border-blue-500/50 text-blue-300 hover:bg-blue-600/35 font-medium text-[12.5px] cursor-pointer"
                           title={`Jump to branch "${targetLabel}"`}
                         >
                           <span>↗</span>
@@ -309,7 +309,7 @@ export function PitchModeOverlay({ title, state, onExit }: PitchModeOverlayProps
                     return (
                       <span
                         key={idx}
-                        className="inline-flex items-center mx-0.5 px-1.5 py-0.5 rounded-[6px] bg-[#27272a] border border-[#3f3f46] text-[#e4e4e7] font-medium text-[12.5px]"
+                        className="inline-flex items-center mx-0.5 px-1.5 py-0.5 rounded-[6px] bg-zinc-800 border border-zinc-700 text-zinc-200 font-medium text-[12.5px]"
                       >
                         {targetLabel}
                       </span>
@@ -322,7 +322,7 @@ export function PitchModeOverlay({ title, state, onExit }: PitchModeOverlayProps
             <div className="grid grid-cols-1 gap-3 text-[12.5px]">
               {current.pros.length > 0 && (
                 <div className="space-y-1">
-                  <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#86efac]">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-emerald-300">
                     Strengths
                   </div>
                   {current.pros.map((p, i) => (
@@ -332,7 +332,7 @@ export function PitchModeOverlay({ title, state, onExit }: PitchModeOverlayProps
               )}
               {current.cons.length > 0 && (
                 <div className="space-y-1">
-                  <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#fca5a5]">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-red-300">
                     Risks
                   </div>
                   {current.cons.map((c, i) => (
@@ -344,17 +344,17 @@ export function PitchModeOverlay({ title, state, onExit }: PitchModeOverlayProps
           )}
 
           {current.excerpts.length > 0 && (
-            <div className="space-y-2 pt-2 border-t border-[#2a2a2e]">
-              <div className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-65">
+            <div className="space-y-2 pt-2 border-t border-zinc-800">
+              <div className="text-[11px] font-medium uppercase tracking-[0.06em] text-zinc-400">
                 Supporting Evidence
               </div>
               {current.excerpts.map((ex) => (
                 <blockquote
                   key={ex.id}
-                  className="p-3 rounded-[8px] border border-[#2a2a2e] text-[12px] italic opacity-90"
+                  className="p-3 rounded-[8px] border border-zinc-800 text-[12px] italic text-zinc-200"
                 >
                   &ldquo;{ex.quote}&rdquo;
-                  <div className="not-italic font-mono text-[11px] opacity-65 mt-1">
+                  <div className="not-italic text-[11px] text-zinc-400 mt-1">
                     — {ex.sourceTitle}
                   </div>
                 </blockquote>
@@ -437,7 +437,7 @@ export function KnowledgeGraphModal({
             <h2 id="atlas-kg-title" className="text-[14.5px] font-semibold">
               Workspace Knowledge Graph
             </h2>
-            <p className="font-mono text-[11px] text-[var(--velum-ink-muted)]">
+            <p className="tabular-nums text-[11px] text-[var(--velum-ink-muted)]">
               {graph.nodes.length} nodes · {graph.edges.length} connections (branches, [[WikiLinks]], relations &amp; cross-board backlinks)
             </p>
           </div>
@@ -578,7 +578,7 @@ export function FlashcardsStudyModal({
             <h2 id="atlas-flashcards-title" className="text-[14.5px] font-semibold">
               Spaced-Repetition Study Deck
             </h2>
-            <p className="font-mono text-[11px] text-[var(--velum-ink-muted)] tabular-nums">
+            <p className="text-[11px] text-[var(--velum-ink-muted)] tabular-nums">
               {cards.length} cards generated from branches &amp; notes · {masteredCount} reviewed
             </p>
           </div>
@@ -600,7 +600,7 @@ export function FlashcardsStudyModal({
                 data-testid="atlas-flashcard-surface"
                 className="min-h-[190px] rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-6 flex flex-col justify-between cursor-pointer select-none"
               >
-                <div className="flex items-center justify-between font-mono text-[11px] text-[var(--velum-ink-muted)]">
+                <div className="flex items-center justify-between tabular-nums text-[11px] text-[var(--velum-ink-muted)]">
                   <span>{activeCard.branchLabel}</span>
                   <span>
                     Card {(idx % cards.length) + 1} / {cards.length}
@@ -608,7 +608,7 @@ export function FlashcardsStudyModal({
                 </div>
 
                 <div className="my-4">
-                  <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] mb-1">
+                  <div className="tabular-nums text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] mb-1">
                     {flipped ? 'Answer' : 'Prompt'}
                   </div>
                   <div className="text-[15px] font-semibold whitespace-pre-wrap leading-relaxed">
@@ -616,7 +616,7 @@ export function FlashcardsStudyModal({
                   </div>
                 </div>
 
-                <div className="font-mono text-[11px] text-[var(--velum-ink-muted)]">
+                <div className="tabular-nums text-[11px] text-[var(--velum-ink-muted)]">
                   {flipped ? 'Rate recall confidence below' : `Hint: ${activeCard.hint} · Click card to reveal answer`}
                 </div>
               </div>

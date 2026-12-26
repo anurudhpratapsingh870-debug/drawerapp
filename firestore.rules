@@ -288,56 +288,136 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    function isValidUserPreference(data, userId) {
-      return data.keys().hasAll(['uid', 'theme', 'aiSpeedProfile', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'theme', 'aiSpeedProfile', 'updatedAt'])
-        && isValidId(data.uid)
-        && data.uid == userId
-        && data.theme in ['light', 'dark']
-        && data.aiSpeedProfile in ['auto', 'fast', 'balanced']
-        && data.updatedAt is timestamp;
-    }
-
-    function isValidWorkspaceWorkflow(data, workspaceId, workflowId) {
-      return data.keys().hasAll(['id', 'workspaceId', 'ownerId', 'name', 'purpose', 'intent', 'examplePrompt', 'steps', 'expectedOutputs', 'validationRules', 'version', 'history', 'clientUpdatedAt', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['id', 'workspaceId', 'ownerId', 'name', 'purpose', 'intent', 'examplePrompt', 'steps', 'expectedOutputs', 'validationRules', 'version', 'history', 'clientUpdatedAt', 'createdAt', 'updatedAt'])
-        && data.id == workflowId
+    function isValidArchModel(data, workspaceId, modelId) {
+      return data.keys().hasAll(['id', 'workspaceId', 'key', 'name', 'kind', 'systemGroup', 'owner', 'criticality', 'lifecycle', 'environment', 'region', 'vpcName', 'subnetTier', 'tags', 'source', 'connections', 'rev', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'workspaceId', 'key', 'name', 'kind', 'systemGroup', 'description', 'owner', 'capability', 'criticality', 'lifecycle', 'environment', 'region', 'vpcName', 'subnetTier', 'database', 'runtime', 'slaTarget', 'tags', 'source', 'sourceRef', 'lastSyncedAt', 'connections', 'linkedElementIds', 'customFields', 'rev', 'createdAt', 'updatedAt'])
+        && data.id == modelId
         && isValidId(data.id)
         && data.workspaceId == workspaceId
-        && isValidId(data.ownerId)
-        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
-        && data.purpose is string && data.purpose.size() <= 260
-        && data.intent in ['suite-build', 'doc-import', 'board-improve', 'design-flow', 'workflow-create']
-        && data.examplePrompt is string && data.examplePrompt.size() <= 600
-        && data.steps is list && data.steps.size() >= 1 && data.steps.size() <= 16
-        && data.steps[0] is map
-        && data.expectedOutputs is list && data.expectedOutputs.size() <= 12
-        && (data.expectedOutputs.size() == 0 || data.expectedOutputs[0] is string)
-        && data.validationRules is list && data.validationRules.size() <= 12
-        && (data.validationRules.size() == 0 || data.validationRules[0] is string)
-        && data.version is number && data.version >= 1 && data.version <= 1000
-        && data.history is list && data.history.size() <= 20
-        && (data.history.size() == 0 || data.history[0] is map)
-        && data.clientUpdatedAt is string && data.clientUpdatedAt.size() >= 10 && data.clientUpdatedAt.size() <= 64
+        && data.key is string && data.key.size() >= 1 && data.key.size() <= 80 && data.key.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.kind in ['Gateway', 'Service', 'Datastore', 'Cache', 'Event Bus', 'Client', 'Storage', 'Boundary', 'ERD Table', 'External', 'Network', 'Component']
+        && data.systemGroup is string && data.systemGroup.size() <= 100
+        && (!('description' in data) || (data.description is string && data.description.size() <= 1200))
+        && data.owner is string && data.owner.size() <= 100
+        && (!('capability' in data) || (data.capability is string && data.capability.size() <= 120))
+        && data.criticality in ['Tier 1', 'Tier 2', 'Tier 3', 'Infra']
+        && data.lifecycle in ['planned', 'active', 'staging', 'degraded', 'deprecated', 'retired']
+        && data.environment in ['production', 'staging', 'development', 'dr']
+        && data.region is string && data.region.size() <= 64
+        && data.vpcName is string && data.vpcName.size() <= 80
+        && data.subnetTier in ['edge', 'public', 'app', 'data', 'isolated', 'none']
+        && (!('database' in data) || (data.database is string && data.database.size() <= 100))
+        && (!('runtime' in data) || (data.runtime is string && data.runtime.size() <= 100))
+        && (!('slaTarget' in data) || (data.slaTarget is string && data.slaTarget.size() <= 80))
+        && data.tags is list && data.tags.size() <= 20 && (data.tags.size() == 0 || data.tags[0] is string)
+        && data.source is string && data.source.size() <= 32
+        && (!('sourceRef' in data) || (data.sourceRef is string && data.sourceRef.size() <= 160))
+        && (!('lastSyncedAt' in data) || data.lastSyncedAt == null || (data.lastSyncedAt is string && data.lastSyncedAt.size() <= 64))
+        && data.connections is list && data.connections.size() <= 60 && (data.connections.size() == 0 || data.connections[0] is map)
+        && (!('linkedElementIds' in data) || (data.linkedElementIds is list && data.linkedElementIds.size() <= 20 && (data.linkedElementIds.size() == 0 || data.linkedElementIds[0] is string)))
+        && (!('customFields' in data) || (data.customFields is map && data.customFields.size() <= 25))
+        && data.rev is number && data.rev >= 1 && data.rev <= 100000
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
-    function isValidProjectMemoryEntry(data, workspaceId, entryId) {
-      return data.keys().hasAll(['id', 'workspaceId', 'ownerId', 'scopeKey', 'kind', 'title', 'content', 'tags', 'enabled', 'clientUpdatedAt', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['id', 'workspaceId', 'ownerId', 'scopeKey', 'kind', 'title', 'content', 'tags', 'enabled', 'clientUpdatedAt', 'createdAt', 'updatedAt'])
-        && data.id == entryId
+    function isValidArchModelHistory(data, workspaceId, modelId, revId) {
+      return data.keys().hasAll(['id', 'workspaceId', 'modelId', 'modelKey', 'rev', 'actorType', 'actorName', 'sourceLabel', 'summary', 'changedFields', 'createdAt'])
+        && data.keys().hasOnly(['id', 'workspaceId', 'modelId', 'modelKey', 'rev', 'actorType', 'actorName', 'sourceLabel', 'summary', 'changedFields', 'createdAt'])
+        && data.id == revId
+        && isValidId(data.id)
+        && data.workspaceId == workspaceId
+        && data.modelId == modelId
+        && data.modelKey is string && data.modelKey.size() >= 1 && data.modelKey.size() <= 80
+        && data.rev is number && data.rev >= 1 && data.rev <= 100000
+        && data.actorType in ['human', 'sync', 'proposal_merge', 'ai_agent']
+        && data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 120
+        && data.sourceLabel is string && data.sourceLabel.size() <= 160
+        && data.summary is string && data.summary.size() <= 300
+        && data.changedFields is list && data.changedFields.size() <= 30 && (data.changedFields.size() == 0 || data.changedFields[0] is map)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidArchRule(data, workspaceId, ruleId) {
+      return data.keys().hasAll(['id', 'workspaceId', 'code', 'title', 'description', 'category', 'severity', 'checkKind', 'predicateKind', 'scopeTags', 'enabled', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'workspaceId', 'code', 'title', 'description', 'category', 'severity', 'checkKind', 'predicateKind', 'predicatePattern', 'scopeTags', 'enabled', 'sourceDocRef', 'createdAt', 'updatedAt'])
+        && data.id == ruleId
+        && isValidId(data.id)
+        && data.workspaceId == workspaceId
+        && data.code is string && data.code.size() >= 2 && data.code.size() <= 32 && data.code.matches('^[A-Z0-9\\-_]+$')
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.description is string && data.description.size() <= 800
+        && data.category in ['business_fit', 'business_sensitivity', 'documentation', 'standards_alignment', 'security', 'availability_recovery', 'cost', 'modernization']
+        && data.severity in ['must_fix', 'optional']
+        && data.checkKind in ['programmatic', 'ai', 'both']
+        && data.predicateKind is string && data.predicateKind.size() >= 1 && data.predicateKind.size() <= 64
+        && (!('predicatePattern' in data) || (data.predicatePattern is string && data.predicatePattern.size() <= 200))
+        && data.scopeTags is list && data.scopeTags.size() <= 12 && (data.scopeTags.size() == 0 || data.scopeTags[0] is string)
+        && data.enabled is bool
+        && (!('sourceDocRef' in data) || (data.sourceDocRef is string && data.sourceDocRef.size() <= 200))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidArchProposal(data, workspaceId, proposalId) {
+      return data.keys().hasAll(['id', 'workspaceId', 'ownerId', 'title', 'status', 'authorType', 'authorName', 'baseRevision', 'planMarkdown', 'appliedRuleCodes', 'bomDelta', 'targetModels', 'requiredApprovals', 'reviewerDecisions', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'workspaceId', 'ownerId', 'title', 'summary', 'status', 'authorType', 'authorName', 'baseRevision', 'planMarkdown', 'appliedRuleCodes', 'bomDelta', 'targetModels', 'requiredApprovals', 'reviewerDecisions', 'githubPrRef', 'latestRunVersion', 'createdAt', 'updatedAt'])
+        && data.id == proposalId
         && isValidId(data.id)
         && data.workspaceId == workspaceId
         && isValidId(data.ownerId)
-        && data.scopeKey is string && data.scopeKey.size() >= 1 && data.scopeKey.size() <= 128
-        && data.kind in ['objective', 'decision', 'convention', 'status', 'preference', 'artifact']
-        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
-        && data.content is string && data.content.size() >= 1 && data.content.size() <= 800
-        && data.tags is list && data.tags.size() <= 8
-        && (data.tags.size() == 0 || data.tags[0] is string)
-        && data.enabled is bool
-        && data.clientUpdatedAt is string && data.clientUpdatedAt.size() >= 10 && data.clientUpdatedAt.size() <= 64
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && (!('summary' in data) || (data.summary is string && data.summary.size() <= 500))
+        && data.status in ['draft', 'draft_ready', 'in_review', 'changes_requested', 'approved', 'merged', 'rejected']
+        && data.authorType in ['human', 'mcp_agent', 'ai_drafter']
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 120
+        && data.baseRevision is number && data.baseRevision >= 0 && data.baseRevision <= 100000
+        && data.planMarkdown is string && data.planMarkdown.size() <= 40000
+        && data.appliedRuleCodes is list && data.appliedRuleCodes.size() <= 50 && (data.appliedRuleCodes.size() == 0 || data.appliedRuleCodes[0] is string)
+        && data.bomDelta is list && data.bomDelta.size() <= 150 && (data.bomDelta.size() == 0 || data.bomDelta[0] is map)
+        && data.targetModels is list && data.targetModels.size() <= 150 && (data.targetModels.size() == 0 || data.targetModels[0] is map)
+        && data.requiredApprovals is number && data.requiredApprovals >= 1 && data.requiredApprovals <= 10
+        && data.reviewerDecisions is list && data.reviewerDecisions.size() <= 30 && (data.reviewerDecisions.size() == 0 || data.reviewerDecisions[0] is map)
+        && (!('githubPrRef' in data) || data.githubPrRef is map)
+        && (!('latestRunVersion' in data) || data.latestRunVersion == null || (data.latestRunVersion is string && data.latestRunVersion.size() <= 32))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidArchReviewRun(data, workspaceId, proposalId, runId) {
+      return data.keys().hasAll(['id', 'workspaceId', 'proposalId', 'versionLabel', 'commitRef', 'engineSummary', 'findings', 'categorySummary', 'mustFixCount', 'optionalCount', 'authorName', 'createdAt'])
+        && data.keys().hasOnly(['id', 'workspaceId', 'proposalId', 'versionLabel', 'commitRef', 'engineSummary', 'findings', 'categorySummary', 'mustFixCount', 'optionalCount', 'authorName', 'createdAt'])
+        && data.id == runId
+        && isValidId(data.id)
+        && data.workspaceId == workspaceId
+        && data.proposalId == proposalId
+        && data.versionLabel is string && data.versionLabel.size() >= 1 && data.versionLabel.size() <= 32
+        && data.commitRef is string && data.commitRef.size() <= 64
+        && data.engineSummary is string && data.engineSummary.size() <= 400
+        && data.findings is list && data.findings.size() <= 100 && (data.findings.size() == 0 || data.findings[0] is map)
+        && data.categorySummary is list && data.categorySummary.size() <= 12 && (data.categorySummary.size() == 0 || data.categorySummary[0] is map)
+        && data.mustFixCount is number && data.mustFixCount >= 0 && data.mustFixCount <= 500
+        && data.optionalCount is number && data.optionalCount >= 0 && data.optionalCount <= 500
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 120
+        && data.createdAt is timestamp;
+    }
+
+    function isValidArchThread(data, workspaceId, threadId) {
+      return data.keys().hasAll(['id', 'workspaceId', 'authorId', 'authorName', 'anchorLabel', 'body', 'replies', 'resolved', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'workspaceId', 'authorId', 'authorName', 'proposalId', 'modelKey', 'mapId', 'anchorLabel', 'body', 'replies', 'resolved', 'createdAt', 'updatedAt'])
+        && data.id == threadId
+        && isValidId(data.id)
+        && data.workspaceId == workspaceId
+        && isValidId(data.authorId)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 120
+        && (!('proposalId' in data) || data.proposalId == null || (data.proposalId is string && data.proposalId.size() <= 128))
+        && (!('modelKey' in data) || data.modelKey == null || (data.modelKey is string && data.modelKey.size() <= 80))
+        && (!('mapId' in data) || data.mapId == null || (data.mapId is string && data.mapId.size() <= 128))
+        && data.anchorLabel is string && data.anchorLabel.size() >= 1 && data.anchorLabel.size() <= 120
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 1500
+        && data.replies is list && data.replies.size() <= 50 && (data.replies.size() == 0 || data.replies[0] is map)
+        && data.resolved is bool
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -627,6 +707,138 @@ service cloud.firestore {
           && isWorkspaceEditor(workspaceId)
           && incoming().diff(existing()).affectedKeys().hasOnly(['scopeKey', 'kind', 'title', 'content', 'tags', 'enabled', 'clientUpdatedAt', 'updatedAt']);
         allow delete: if isVerified() && isValidId(workspaceId) && isValidId(entryId) && isWorkspaceEditor(workspaceId);
+      }
+
+      // 2g. Canonical Architecture Models (CMDB) + Immutable History
+      match /archModels/{modelId} {
+        allow get: if isVerified() && isValidId(workspaceId) && isValidId(modelId) && isWorkspaceMember(workspaceId);
+        allow list: if isVerified() && isWorkspaceMember(workspaceId);
+        allow create: if isVerified()
+          && isValidId(workspaceId)
+          && isValidId(modelId)
+          && isValidArchModel(incoming(), workspaceId, modelId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isWorkspaceEditor(workspaceId);
+        allow update: if isVerified()
+          && isValidId(workspaceId)
+          && isValidId(modelId)
+          && isValidArchModel(incoming(), workspaceId, modelId)
+          && incoming().id == existing().id
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && isWorkspaceEditor(workspaceId);
+        allow delete: if isVerified() && isValidId(workspaceId) && isValidId(modelId) && isWorkspaceEditor(workspaceId);
+
+        match /history/{revId} {
+          allow get: if isVerified() && isValidId(workspaceId) && isValidId(modelId) && isValidId(revId) && isWorkspaceMember(workspaceId);
+          allow list: if isVerified() && isWorkspaceMember(workspaceId);
+          allow create: if isVerified()
+            && isValidId(workspaceId)
+            && isValidId(modelId)
+            && isValidId(revId)
+            && isValidArchModelHistory(incoming(), workspaceId, modelId, revId)
+            && incoming().createdAt == request.time
+            && isWorkspaceEditor(workspaceId);
+          allow update: if false;
+          allow delete: if false;
+        }
+      }
+
+      // 2h. Executable Architecture Rules Registry
+      match /archRules/{ruleId} {
+        allow get: if isVerified() && isValidId(workspaceId) && isValidId(ruleId) && isWorkspaceMember(workspaceId);
+        allow list: if isVerified() && isWorkspaceMember(workspaceId);
+        allow create: if isVerified()
+          && isValidId(workspaceId)
+          && isValidId(ruleId)
+          && isValidArchRule(incoming(), workspaceId, ruleId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isWorkspaceEditor(workspaceId);
+        allow update: if isVerified()
+          && isValidId(workspaceId)
+          && isValidId(ruleId)
+          && isValidArchRule(incoming(), workspaceId, ruleId)
+          && incoming().id == existing().id
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && isWorkspaceEditor(workspaceId);
+        allow delete: if isVerified() && isValidId(workspaceId) && isValidId(ruleId) && isWorkspaceAdmin(workspaceId);
+      }
+
+      // 2i. Multi-Artifact Architecture Proposals + Immutable Review Runs
+      match /archProposals/{proposalId} {
+        allow get: if isVerified() && isValidId(workspaceId) && isValidId(proposalId) && isWorkspaceMember(workspaceId);
+        allow list: if isVerified() && isWorkspaceMember(workspaceId);
+        allow create: if isVerified()
+          && isValidId(workspaceId)
+          && isValidId(proposalId)
+          && isValidArchProposal(incoming(), workspaceId, proposalId)
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isWorkspaceEditor(workspaceId);
+        allow update: if isVerified()
+          && isValidId(workspaceId)
+          && isValidId(proposalId)
+          && isValidArchProposal(incoming(), workspaceId, proposalId)
+          && incoming().id == existing().id
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && isWorkspaceMember(workspaceId)
+          && (
+            isWorkspaceEditor(workspaceId)
+            || incoming().diff(existing()).affectedKeys().hasOnly(['reviewerDecisions', 'status', 'updatedAt'])
+          );
+        allow delete: if isVerified() && isValidId(workspaceId) && isValidId(proposalId) && isWorkspaceEditor(workspaceId);
+
+        match /runs/{runId} {
+          allow get: if isVerified() && isValidId(workspaceId) && isValidId(proposalId) && isValidId(runId) && isWorkspaceMember(workspaceId);
+          allow list: if isVerified() && isWorkspaceMember(workspaceId);
+          allow create: if isVerified()
+            && isValidId(workspaceId)
+            && isValidId(proposalId)
+            && isValidId(runId)
+            && isValidArchReviewRun(incoming(), workspaceId, proposalId, runId)
+            && incoming().createdAt == request.time
+            && isWorkspaceEditor(workspaceId);
+          allow update: if false;
+          allow delete: if false;
+        }
+      }
+
+      // 2j. Record-Pinned Architecture Discussion Threads
+      match /archThreads/{threadId} {
+        allow get: if isVerified() && isValidId(workspaceId) && isValidId(threadId) && isWorkspaceMember(workspaceId);
+        allow list: if isVerified() && isWorkspaceMember(workspaceId);
+        allow create: if isVerified()
+          && isValidId(workspaceId)
+          && isValidId(threadId)
+          && isValidArchThread(incoming(), workspaceId, threadId)
+          && incoming().authorId == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isWorkspaceMember(workspaceId);
+        allow update: if isVerified()
+          && isValidId(workspaceId)
+          && isValidId(threadId)
+          && isValidArchThread(incoming(), workspaceId, threadId)
+          && incoming().id == existing().id
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().authorId == existing().authorId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && isWorkspaceMember(workspaceId)
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['replies', 'resolved', 'updatedAt'])
+            || ((existing().authorId == request.auth.uid || isWorkspaceAdmin(workspaceId)) && incoming().diff(existing()).affectedKeys().hasOnly(['body', 'replies', 'resolved', 'updatedAt']))
+          );
+        allow delete: if isVerified() && isValidId(workspaceId) && isValidId(threadId) && (existing().authorId == request.auth.uid || isWorkspaceAdmin(workspaceId));
       }
     }
 

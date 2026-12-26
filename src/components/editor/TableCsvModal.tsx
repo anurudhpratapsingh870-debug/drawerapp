@@ -51,7 +51,7 @@ export function TableCsvModal({
           rows={5}
           value={value}
           onChange={(e) => onChangeValue(e.target.value)}
-          className="w-full rounded-[14px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 dark:bg-[#17191d] p-3.5 font-mono text-xs text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)] focus:bg-[var(--velum-surface)] transition-colors"
+          className="w-full rounded-[14px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 dark:bg-zinc-900 p-3.5 font-mono text-xs text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)] focus:bg-[var(--velum-surface)] transition-colors"
           placeholder="Header 1,Header 2,Header 3..."
         />
         <div className="flex justify-end gap-2">

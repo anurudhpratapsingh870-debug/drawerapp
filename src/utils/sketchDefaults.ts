@@ -92,22 +92,25 @@ export function buildAdaptiveRoundedRectPath(
   height: number,
   radius: number
 ): string {
-  const w = Math.abs(width);
-  const h = Math.abs(height);
-  const r = Math.max(0, Math.min(radius, w / 2, h / 2));
+  const sx = Number.isFinite(x) ? x : 0;
+  const sy = Number.isFinite(y) ? y : 0;
+  const w = Number.isFinite(width) ? Math.abs(width) : 0;
+  const h = Number.isFinite(height) ? Math.abs(height) : 0;
+  const safeRad = Number.isFinite(radius) ? radius : 0;
+  const r = Math.max(0, Math.min(safeRad, w / 2, h / 2));
   if (r <= 0.5) {
-    return `M ${x} ${y} L ${x + w} ${y} L ${x + w} ${y + h} L ${x} ${y + h} Z`;
+    return `M ${sx} ${sy} L ${sx + w} ${sy} L ${sx + w} ${sy + h} L ${sx} ${sy + h} Z`;
   }
   return [
-    `M ${x + r} ${y}`,
-    `L ${x + w - r} ${y}`,
-    `Q ${x + w} ${y}, ${x + w} ${y + r}`,
-    `L ${x + w} ${y + h - r}`,
-    `Q ${x + w} ${y + h}, ${x + w - r} ${y + h}`,
-    `L ${x + r} ${y + h}`,
-    `Q ${x} ${y + h}, ${x} ${y + h - r}`,
-    `L ${x} ${y + r}`,
-    `Q ${x} ${y}, ${x + r} ${y}`,
+    `M ${sx + r} ${sy}`,
+    `L ${sx + w - r} ${sy}`,
+    `Q ${sx + w} ${sy}, ${sx + w} ${sy + r}`,
+    `L ${sx + w} ${sy + h - r}`,
+    `Q ${sx + w} ${sy + h}, ${sx + w - r} ${sy + h}`,
+    `L ${sx + r} ${sy + h}`,
+    `Q ${sx} ${sy + h}, ${sx} ${sy + h - r}`,
+    `L ${sx} ${sy + r}`,
+    `Q ${sx} ${sy}, ${sx + r} ${sy}`,
     'Z',
   ].join(' ');
 }
@@ -121,17 +124,21 @@ export function buildRoundedElbowPath(
   maxCornerRadius = 16
 ): string {
   if (points.length === 0) return '';
-  if (points.length <= 2 || maxCornerRadius <= 0) {
-    return points
+  const safePoints = points.map((p) => ({
+    x: Number.isFinite(p?.x) ? p.x : 0,
+    y: Number.isFinite(p?.y) ? p.y : 0,
+  }));
+  if (safePoints.length <= 2 || !Number.isFinite(maxCornerRadius) || maxCornerRadius <= 0) {
+    return safePoints
       .map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x} ${p.y}`)
       .join(' ');
   }
 
-  const parts: string[] = [`M ${points[0].x} ${points[0].y}`];
-  for (let i = 1; i < points.length - 1; i++) {
-    const prev = points[i - 1];
-    const curr = points[i];
-    const next = points[i + 1];
+  const parts: string[] = [`M ${safePoints[0].x} ${safePoints[0].y}`];
+  for (let i = 1; i < safePoints.length - 1; i++) {
+    const prev = safePoints[i - 1];
+    const curr = safePoints[i];
+    const next = safePoints[i + 1];
 
     const v1x = curr.x - prev.x;
     const v1y = curr.y - prev.y;
@@ -155,7 +162,7 @@ export function buildRoundedElbowPath(
     parts.push(`L ${sx} ${sy}`);
     parts.push(`Q ${curr.x} ${curr.y}, ${ex} ${ey}`);
   }
-  const last = points[points.length - 1];
+  const last = safePoints[safePoints.length - 1];
   parts.push(`L ${last.x} ${last.y}`);
   return parts.join(' ');
 }

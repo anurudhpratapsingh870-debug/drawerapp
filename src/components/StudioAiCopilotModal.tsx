@@ -392,7 +392,7 @@ export function StudioAiCopilotModal({
           </div>
 
           {errorMsg && (
-            <div className="px-3 py-2 rounded-[6px] border border-[#dc2626]/30 bg-red-50 dark:bg-red-950/20 text-[#b91c1c] dark:text-[#fca5a5] text-[11.5px]">
+            <div className="px-3 py-2 rounded-[6px] border border-red-500/30 bg-red-50 dark:bg-red-950/20 text-red-700 dark:text-red-300 text-[11.5px]">
               {errorMsg}
             </div>
           )}

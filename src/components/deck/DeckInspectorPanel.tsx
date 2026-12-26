@@ -183,7 +183,7 @@ export function DeckInspectorPanel({
           <button
             type="button"
             onClick={onToggleHidden}
-            className={`h-7 px-2 rounded-[7px] border text-[11px] font-medium cursor-pointer transition-colors ${
+            className={`h-7 px-2 rounded-[6px] border text-[11px] font-medium cursor-pointer transition-colors ${
               slide.hidden
                 ? 'bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] border-transparent'
                 : 'border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
@@ -196,7 +196,7 @@ export function DeckInspectorPanel({
               type="button"
               onClick={onDeleteSlide}
               aria-label="Delete slide"
-              className="w-7 h-7 rounded-[7px] hover:bg-[var(--velum-danger-soft)] text-[var(--velum-danger)] flex items-center justify-center cursor-pointer transition-colors"
+              className="w-7 h-7 rounded-[6px] hover:bg-[var(--velum-danger-soft)] text-[var(--velum-danger)] flex items-center justify-center cursor-pointer transition-colors"
             >
               <IconTrash size={13} />
             </button>
@@ -233,7 +233,7 @@ export function DeckInspectorPanel({
               value={slide.owner || ''}
               placeholder="Maya Lin"
               onChange={(e) => onUpdateSlide({ owner: e.target.value })}
-              className="w-full h-8 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[12px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
+              className="w-full h-8 px-2 rounded-[8px] border border-[var(--velum-border-strong)] hover:border-[var(--velum-ink-muted)] bg-[var(--velum-surface)] text-[var(--velum-ink)] text-[12px] shadow-[var(--shadow-l0)] focus:border-[var(--velum-accent-brand)] focus:outline-none transition-colors"
             />
           </label>
         </div>
@@ -444,7 +444,7 @@ export function DeckInspectorPanel({
                 type="text"
                 value={slide.kicker}
                 onChange={(e) => onUpdateSlide({ kicker: e.target.value })}
-                className="w-full h-8 px-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[12px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
+                className="w-full h-8 px-2.5 rounded-[8px] border border-[var(--velum-border-strong)] hover:border-[var(--velum-ink-muted)] bg-[var(--velum-surface)] text-[var(--velum-ink)] text-[12px] shadow-[var(--shadow-l0)] focus:border-[var(--velum-accent-brand)] focus:outline-none transition-colors"
               />
             </label>
             <label className="block space-y-1">
@@ -456,7 +456,7 @@ export function DeckInspectorPanel({
                 value={slide.sectionTitle || ''}
                 placeholder="Section"
                 onChange={(e) => onUpdateSlide({ sectionTitle: e.target.value })}
-                className="w-full h-8 px-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[12px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
+                className="w-full h-8 px-2.5 rounded-[8px] border border-[var(--velum-border-strong)] hover:border-[var(--velum-ink-muted)] bg-[var(--velum-surface)] text-[var(--velum-ink)] text-[12px] shadow-[var(--shadow-l0)] focus:border-[var(--velum-accent-brand)] focus:outline-none transition-colors"
               />
             </label>
           </div>
@@ -470,7 +470,7 @@ export function DeckInspectorPanel({
               data-testid="deck-slide-title-input"
               value={slide.title}
               onChange={(e) => onUpdateSlide({ title: e.target.value })}
-              className="w-full p-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[13px] font-semibold leading-snug resize-y focus:border-[var(--velum-accent-brand)] focus:outline-none"
+              className="w-full p-2.5 rounded-[8px] border border-[var(--velum-border-strong)] hover:border-[var(--velum-ink-muted)] bg-[var(--velum-surface)] text-[var(--velum-ink)] text-[13px] font-semibold leading-snug resize-y shadow-[var(--shadow-l0)] focus:border-[var(--velum-accent-brand)] focus:outline-none transition-colors"
             />
           </label>
 
@@ -482,7 +482,7 @@ export function DeckInspectorPanel({
               rows={2}
               value={slide.subtitle}
               onChange={(e) => onUpdateSlide({ subtitle: e.target.value })}
-              className="w-full p-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[12px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
+              className="w-full p-2.5 rounded-[8px] border border-[var(--velum-border-strong)] hover:border-[var(--velum-ink-muted)] bg-[var(--velum-surface)] text-[var(--velum-ink)] text-[12px] shadow-[var(--shadow-l0)] focus:border-[var(--velum-accent-brand)] focus:outline-none transition-colors"
             />
           </label>
         </div>
@@ -526,7 +526,7 @@ export function DeckInspectorPanel({
                     onUpdateSlide({ chartData: { ...slide.chartData, unit: e.target.value } });
                   }
                 }}
-                className="h-8 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[12px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
+                className="h-8 px-2 rounded-[8px] border border-[var(--velum-border-strong)] hover:border-[var(--velum-ink-muted)] bg-[var(--velum-surface)] text-[var(--velum-ink)] text-[12px] shadow-[var(--shadow-l0)] focus:border-[var(--velum-accent-brand)] focus:outline-none transition-colors"
               />
             </div>
             <textarea
@@ -534,7 +534,7 @@ export function DeckInspectorPanel({
               data-testid="deck-chart-csv-input"
               value={csvDraft}
               onChange={(e) => setCsvDraft(e.target.value)}
-              className="w-full p-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] font-mono text-[11px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
+              className="w-full p-2 rounded-[8px] border border-[var(--velum-border-strong)] hover:border-[var(--velum-ink-muted)] bg-[var(--velum-surface)] text-[var(--velum-ink)] font-mono text-[11px] shadow-[var(--shadow-l0)] focus:border-[var(--velum-accent-brand)] focus:outline-none transition-colors"
             />
             <button
               type="button"
@@ -558,7 +558,7 @@ export function DeckInspectorPanel({
               value={slide.wordCloudPrompt || ''}
               onChange={(e) => onUpdateSlide({ wordCloudPrompt: e.target.value })}
               placeholder="Prompt for live audience…"
-              className="w-full h-8 px-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[12px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
+              className="w-full h-8 px-2.5 rounded-[8px] border border-[var(--velum-border-strong)] hover:border-[var(--velum-ink-muted)] bg-[var(--velum-surface)] text-[var(--velum-ink)] text-[12px] shadow-[var(--shadow-l0)] focus:border-[var(--velum-accent-brand)] focus:outline-none transition-colors"
             />
             <div className="flex gap-1.5">
               <input
@@ -566,7 +566,7 @@ export function DeckInspectorPanel({
                 value={seedWord}
                 onChange={(e) => setSeedWord(e.target.value)}
                 placeholder="Seed word…"
-                className="flex-1 h-8 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[12px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
+                className="flex-1 h-8 px-2 rounded-[8px] border border-[var(--velum-border-strong)] hover:border-[var(--velum-ink-muted)] bg-[var(--velum-surface)] text-[var(--velum-ink)] text-[12px] shadow-[var(--shadow-l0)] focus:border-[var(--velum-accent-brand)] focus:outline-none transition-colors"
               />
               <button
                 type="button"
@@ -635,7 +635,7 @@ export function DeckInspectorPanel({
                     : null,
                 })
               }
-              className="w-full p-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[12px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
+              className="w-full p-2 rounded-[8px] border border-[var(--velum-border-strong)] hover:border-[var(--velum-ink-muted)] bg-[var(--velum-surface)] text-[var(--velum-ink)] text-[12px] shadow-[var(--shadow-l0)] focus:border-[var(--velum-accent-brand)] focus:outline-none transition-colors"
             />
             <input
               type="text"
@@ -647,7 +647,7 @@ export function DeckInspectorPanel({
                   quoteCallout: { ...slide.quoteCallout, author: e.target.value },
                 })
               }
-              className="w-full h-8 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[12px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
+              className="w-full h-8 px-2 rounded-[8px] border border-[var(--velum-border-strong)] hover:border-[var(--velum-ink-muted)] bg-[var(--velum-surface)] text-[var(--velum-ink)] text-[12px] shadow-[var(--shadow-l0)] focus:border-[var(--velum-accent-brand)] focus:outline-none transition-colors"
             />
             <textarea
               rows={3}
@@ -660,7 +660,7 @@ export function DeckInspectorPanel({
                     : null,
                 })
               }
-              className="w-full p-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] font-mono text-[11px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
+              className="w-full p-2 rounded-[8px] border border-[var(--velum-border-strong)] hover:border-[var(--velum-ink-muted)] bg-[var(--velum-surface)] text-[var(--velum-ink)] font-mono text-[11px] shadow-[var(--shadow-l0)] focus:border-[var(--velum-accent-brand)] focus:outline-none transition-colors"
             />
             <label className="block">
               <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)] block mb-1">
@@ -687,14 +687,14 @@ export function DeckInspectorPanel({
             </div>
             <div className="space-y-2">
               <label className="block space-y-1">
-                <span className="font-mono text-[11px] text-[var(--velum-ink-muted)]">Option A Heading</span>
+                <span className="text-[11px] font-medium text-[var(--velum-ink-muted)]">Option A heading</span>
                 <input
                   type="text"
                   data-testid="deck-comp-left-title-input"
                   value={slide.leftColumnTitle || ''}
                   placeholder="Option A"
                   onChange={(e) => onUpdateSlide({ leftColumnTitle: e.target.value })}
-                  className="w-full h-8 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[12px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
+                  className="w-full h-8 px-2 rounded-[8px] border border-[var(--velum-border-strong)] hover:border-[var(--velum-ink-muted)] bg-[var(--velum-surface)] text-[var(--velum-ink)] text-[12px] shadow-[var(--shadow-l0)] focus:border-[var(--velum-accent-brand)] focus:outline-none transition-colors"
                 />
               </label>
               <textarea
@@ -710,17 +710,17 @@ export function DeckInspectorPanel({
                       .filter(Boolean),
                   })
                 }
-                className="w-full p-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[11.5px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
+                className="w-full p-2 rounded-[8px] border border-[var(--velum-border-strong)] hover:border-[var(--velum-ink-muted)] bg-[var(--velum-surface)] text-[var(--velum-ink)] text-[11.5px] shadow-[var(--shadow-l0)] focus:border-[var(--velum-accent-brand)] focus:outline-none transition-colors"
               />
               <label className="block space-y-1">
-                <span className="font-mono text-[11px] text-[var(--velum-ink-muted)]">Option B Heading</span>
+                <span className="text-[11px] font-medium text-[var(--velum-ink-muted)]">Option B heading</span>
                 <input
                   type="text"
                   data-testid="deck-comp-right-title-input"
                   value={slide.rightColumnTitle || ''}
                   placeholder="Option B"
                   onChange={(e) => onUpdateSlide({ rightColumnTitle: e.target.value })}
-                  className="w-full h-8 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[12px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
+                  className="w-full h-8 px-2 rounded-[8px] border border-[var(--velum-border-strong)] hover:border-[var(--velum-ink-muted)] bg-[var(--velum-surface)] text-[var(--velum-ink)] text-[12px] shadow-[var(--shadow-l0)] focus:border-[var(--velum-accent-brand)] focus:outline-none transition-colors"
                 />
               </label>
               <textarea
@@ -736,7 +736,7 @@ export function DeckInspectorPanel({
                       .filter(Boolean),
                   })
                 }
-                className="w-full p-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[11.5px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
+                className="w-full p-2 rounded-[8px] border border-[var(--velum-border-strong)] hover:border-[var(--velum-ink-muted)] bg-[var(--velum-surface)] text-[var(--velum-ink)] text-[11.5px] shadow-[var(--shadow-l0)] focus:border-[var(--velum-accent-brand)] focus:outline-none transition-colors"
               />
             </div>
 
@@ -794,7 +794,7 @@ export function DeckInspectorPanel({
                   data-testid="deck-poll-question-input"
                   value={slide.poll.question}
                   onChange={(e) => updatePoll({ question: e.target.value })}
-                  className="w-full h-8 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[12px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
+                  className="w-full h-8 px-2 rounded-[8px] border border-[var(--velum-border-strong)] hover:border-[var(--velum-ink-muted)] bg-[var(--velum-surface)] text-[var(--velum-ink)] text-[12px] shadow-[var(--shadow-l0)] focus:border-[var(--velum-accent-brand)] focus:outline-none transition-colors"
                 />
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between font-mono text-[11px] text-[var(--velum-ink-muted)]">
@@ -830,7 +830,7 @@ export function DeckInspectorPanel({
                             ),
                           })
                         }
-                        className="flex-1 h-7 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[11.5px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
+                        className="flex-1 h-7 px-2 rounded-[6px] border border-[var(--velum-border-strong)] hover:border-[var(--velum-ink-muted)] bg-[var(--velum-surface)] text-[var(--velum-ink)] text-[11.5px] shadow-[var(--shadow-l0)] focus:border-[var(--velum-accent-brand)] focus:outline-none transition-colors"
                       />
                       {slide.poll!.options.length > 2 && (
                         <button
@@ -952,7 +952,7 @@ export function DeckInspectorPanel({
                       .filter(Boolean),
                   })
                 }
-                className="w-full p-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[12px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
+                className="w-full p-2.5 rounded-[8px] border border-[var(--velum-border-strong)] hover:border-[var(--velum-ink-muted)] bg-[var(--velum-surface)] text-[var(--velum-ink)] text-[12px] shadow-[var(--shadow-l0)] focus:border-[var(--velum-accent-brand)] focus:outline-none transition-colors"
               />
             </label>
           )}
@@ -968,7 +968,7 @@ export function DeckInspectorPanel({
             value={slide.speakerNotes}
             onChange={(e) => onUpdateSlide({ speakerNotes: e.target.value })}
             placeholder="Write presenter talking points..."
-            className="w-full p-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[12px] leading-relaxed focus:border-[var(--velum-accent-brand)] focus:outline-none"
+            className="w-full p-2.5 rounded-[8px] border border-[var(--velum-border-strong)] hover:border-[var(--velum-ink-muted)] bg-[var(--velum-surface)] text-[var(--velum-ink)] text-[12px] leading-relaxed shadow-[var(--shadow-l0)] focus:border-[var(--velum-accent-brand)] focus:outline-none transition-colors"
           />
         </label>
       </div>

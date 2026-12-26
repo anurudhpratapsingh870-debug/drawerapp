@@ -887,7 +887,7 @@ export function WorkspaceTeamPlanView({
       {/* Header & Workspace Summary */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-[var(--velum-border)]">
         <div>
-          <div className="font-mono text-[11px] uppercase tracking-[0.07em] text-[var(--velum-ink-muted)] mb-1">
+          <div className="tabular-nums text-[11px] uppercase tracking-[0.07em] text-[var(--velum-ink-muted)] mb-1">
             Workspace Governance
           </div>
           <h1 className="font-display text-[28px] sm:text-[32px] font-medium tracking-[-0.03em] leading-[1.1] text-[var(--velum-ink)]">
@@ -897,9 +897,9 @@ export function WorkspaceTeamPlanView({
             Manage plan tiers, teams, RBAC, SSO/SCIM policies, TOTP 2FA, scoped API tokens, webhooks, BYOK AI, and audit logs.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--velum-ink-secondary)] font-mono-tabular">
+        <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--velum-ink-secondary)] tabular-nums">
           {isAuthenticated && onSelectActiveMember && (
-            <div className="inline-flex items-center gap-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-3 py-1">
+            <div className="inline-flex items-center gap-2 rounded-[6px] bg-[var(--velum-surface-muted)] px-3 py-1">
               <span className="text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] shrink-0">
                 Acting As
               </span>
@@ -945,7 +945,7 @@ export function WorkspaceTeamPlanView({
             </div>
             <div className="flex flex-wrap items-center gap-2.5 shrink-0">
               <div className="inline-flex items-center gap-2 rounded-[8px] border border-[var(--velum-accent-brand)]/30 bg-[var(--velum-surface)] px-3 py-1 text-xs">
-                <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-accent-brand)] shrink-0">
+                <span className="tabular-nums text-[11px] uppercase tracking-[0.05em] text-[var(--velum-accent-brand)] shrink-0">
                   Sandbox Role
                 </span>
                 <Select
@@ -1042,7 +1042,7 @@ export function WorkspaceTeamPlanView({
       {/* Plan Tier Selector */}
       <section aria-label="Workspace Plan Tier" className="space-y-3.5">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+          <h2 className="tabular-nums text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
             {isAuthenticated
               ? 'Active Workspace Plan'
               : isSandboxActive
@@ -1074,14 +1074,14 @@ export function WorkspaceTeamPlanView({
                         </span>
                       )}
                     </div>
-                    <span className="font-mono-tabular text-xs font-semibold text-[var(--velum-ink)] whitespace-nowrap shrink-0 pt-1">
+                    <span className="tabular-nums text-xs font-semibold text-[var(--velum-ink)] whitespace-nowrap shrink-0 pt-1">
                       {tier.price}
                     </span>
                   </div>
                   <p className="text-[13px] text-[var(--velum-ink-secondary)] mt-2.5 leading-relaxed">
                     {tier.summary}
                   </p>
-                  <div className="text-[11px] font-mono-tabular text-[var(--velum-ink-muted)] mt-3">
+                  <div className="text-[11px] tabular-nums text-[var(--velum-ink-muted)] mt-3">
                     {tier.limits}
                   </div>
                 </div>
@@ -1185,7 +1185,7 @@ export function WorkspaceTeamPlanView({
         <div className="overflow-x-auto velum-thin-scroll">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)] font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+              <tr className="border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)] tabular-nums text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 <th className="py-3 px-6 font-medium">Member</th>
                 <th className="py-3 px-4 font-medium">Status</th>
                 <th className="py-3 px-4 font-medium">Role</th>
@@ -1202,7 +1202,7 @@ export function WorkspaceTeamPlanView({
                     {isSandboxActive ? 'owner@sandbox.local' : actorLabel}
                   </div>
                 </td>
-                <td className="py-3.5 px-4 font-mono-tabular text-[11px] font-semibold text-[var(--velum-pine)]">
+                <td className="py-3.5 px-4 tabular-nums text-[11px] font-semibold text-[var(--velum-pine)]">
                   Active
                 </td>
                 <td className="py-3.5 px-4 font-medium text-[var(--velum-ink-secondary)]">Owner</td>
@@ -1226,7 +1226,7 @@ export function WorkspaceTeamPlanView({
                       <div className="font-semibold text-[var(--velum-ink)]">{member.name}</div>
                       <div className="text-[11px] text-[var(--velum-ink-muted)]">{member.email}</div>
                     </td>
-                    <td className="py-3.5 px-4 font-mono-tabular text-[11px] text-[var(--velum-ink-secondary)]">
+                    <td className="py-3.5 px-4 tabular-nums text-[11px] text-[var(--velum-ink-secondary)]">
                       {member.status}
                     </td>
                     <td className="py-3.5 px-4">
@@ -1320,7 +1320,7 @@ export function WorkspaceTeamPlanView({
         </div>
 
         {!canExploreGovernance ? (
-          <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-4 text-xs text-[var(--velum-ink-muted)]">
+          <div className="rounded-[10px] bg-[var(--velum-surface-muted)] p-4 text-xs text-[var(--velum-ink-muted)]">
             Sign in with Google or enable the Team RBAC Sandbox above to configure permission groups.
           </div>
         ) : (
@@ -1328,12 +1328,12 @@ export function WorkspaceTeamPlanView({
             {visibleTeams.map((team) => (
               <div
                 key={team.id}
-                className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-4 flex items-start justify-between gap-3"
+                className="rounded-[10px] bg-[var(--velum-surface-muted)] p-4 flex items-start justify-between gap-3"
               >
                 <div className="min-w-0">
                   <div className="text-[13px] font-semibold text-[var(--velum-ink)]">{team.name}</div>
                   <p className="text-[11.5px] text-[var(--velum-ink-secondary)] mt-0.5">{team.description}</p>
-                  <div className="text-[11px] font-mono-tabular text-[var(--velum-ink-muted)] mt-1.5">
+                  <div className="text-[11px] tabular-nums text-[var(--velum-ink-muted)] mt-1.5">
                     {team.memberEmails.length > 0 ? team.memberEmails.join(', ') : 'No members assigned'}
                   </div>
                 </div>
@@ -1442,7 +1442,7 @@ export function WorkspaceTeamPlanView({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <Field
                 label="SSO Protocol"
-                labelClassName="text-[11px] font-mono uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]"
+                labelClassName="text-[11px] tabular-nums uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]"
               >
                 <Select
                   ariaLabel="SSO protocol"
@@ -1458,7 +1458,7 @@ export function WorkspaceTeamPlanView({
               </Field>
               <Field
                 label="Retention Policy"
-                labelClassName="text-[11px] font-mono uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]"
+                labelClassName="text-[11px] tabular-nums uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]"
               >
                 <Select
                   ariaLabel="Audit retention policy"
@@ -1516,18 +1516,18 @@ export function WorkspaceTeamPlanView({
               </VelumButton>
             </div>
             {gov?.policies.domainVerificationToken && (
-              <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-3 space-y-1">
+              <div className="rounded-[8px] bg-[var(--velum-surface-muted)] p-3 space-y-1">
                 <div className="text-[11px] font-semibold text-[var(--velum-ink)]">
                   Required DNS TXT Record (checked via live DNS lookup)
                 </div>
-                <div className="text-[11px] font-mono-tabular text-[var(--velum-ink-secondary)] break-all">
+                <div className="text-[11px] tabular-nums text-[var(--velum-ink-secondary)] break-all">
                   Host: <strong>_velum-verification.{(domainInput || gov.policies.verifiedDomain || 'company.com').trim()}</strong>
                 </div>
-                <div className="text-[11px] font-mono-tabular text-[var(--velum-ink-secondary)] break-all">
+                <div className="text-[11px] tabular-nums text-[var(--velum-ink-secondary)] break-all">
                   Value: <strong>{gov.policies.domainVerificationToken}</strong>
                 </div>
                 {gov.policies.lastDnsStatus && (
-                  <div className="text-[11px] font-mono-tabular text-[var(--velum-ink-muted)]">
+                  <div className="text-[11px] tabular-nums text-[var(--velum-ink-muted)]">
                     Last check: {gov.policies.lastDnsStatus}
                     {gov.policies.lastDnsCheckAt
                       ? ` · ${new Date(gov.policies.lastDnsCheckAt).toLocaleTimeString()}`
@@ -1537,7 +1537,7 @@ export function WorkspaceTeamPlanView({
               </div>
             )}
             {domainFeedback && (
-              <div className="text-[11.5px] font-medium text-[var(--velum-ink)] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] rounded-[8px] px-3 py-2">
+              <div className="text-[11.5px] font-medium text-[var(--velum-ink)] bg-[var(--velum-surface-muted)] rounded-[8px] px-3 py-2">
                 {domainFeedback}
               </div>
             )}
@@ -1555,7 +1555,7 @@ export function WorkspaceTeamPlanView({
               <span>Two-Factor Authentication (TOTP)</span>
             </div>
             <span
-              className={`text-[11px] font-mono-tabular font-semibold ${
+              className={`text-[11px] tabular-nums font-semibold ${
                 gov?.twoFactor.enabled ? 'text-[var(--velum-pine)]' : 'text-[var(--velum-ink-muted)]'
               }`}
             >
@@ -1573,7 +1573,7 @@ export function WorkspaceTeamPlanView({
                 TOTP active · {gov.twoFactor.backupCodesRemaining} backup codes remaining
               </div>
               {gov.twoFactor.verifiedAt && (
-                <div className="text-[11px] font-mono-tabular text-[var(--velum-ink-secondary)]">
+                <div className="text-[11px] tabular-nums text-[var(--velum-ink-secondary)]">
                   Verified: {gov.twoFactor.verifiedAt}
                 </div>
               )}
@@ -1582,14 +1582,14 @@ export function WorkspaceTeamPlanView({
               </VelumButton>
             </div>
           ) : totpSetup ? (
-            <form onSubmit={handleVerifyTwoFactor} className="space-y-3 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-4">
+            <form onSubmit={handleVerifyTwoFactor} className="space-y-3 rounded-[10px] bg-[var(--velum-surface-muted)] p-4">
               <div className="text-[11.5px] font-semibold text-[var(--velum-ink)]">
                 1. Add secret key to your authenticator app:
               </div>
-              <div className="font-mono-tabular text-xs font-bold tracking-wider text-[var(--velum-ink)] break-all">
+              <div className="tabular-nums text-xs font-bold tracking-wider text-[var(--velum-ink)] break-all">
                 {totpSetup.secret}
               </div>
-              <div className="text-[11px] font-mono-tabular text-[var(--velum-ink-muted)] break-all">
+              <div className="text-[11px] tabular-nums text-[var(--velum-ink-muted)] break-all">
                 {totpSetup.otpauthUri}
               </div>
               <div className="flex items-center gap-2 pt-1">
@@ -1600,7 +1600,7 @@ export function WorkspaceTeamPlanView({
                     value={totpVerifyCode}
                     onChange={(e) => setTotpVerifyCode(e.target.value)}
                     placeholder="6-digit code"
-                    className="bg-[var(--velum-canvas-bg)] font-mono-tabular text-xs"
+                    className="bg-[var(--velum-canvas-bg)] tabular-nums text-xs"
                   />
                 </Field>
                 <VelumButton type="submit" variant="secondary" size="xs">
@@ -1619,7 +1619,7 @@ export function WorkspaceTeamPlanView({
               <div className="text-xs font-semibold text-[var(--velum-ink)]">
                 Save your 6 single-use backup codes (shown once):
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 font-mono-tabular text-[11px] font-bold">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 tabular-nums text-[11px] font-bold">
                 {totpBackupCodes.map((c) => (
                   <div key={c} className="px-2 py-1 rounded-[6px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-center text-[var(--velum-ink)]">
                     {c}
@@ -1685,7 +1685,7 @@ export function WorkspaceTeamPlanView({
                     type="text"
                     readOnly
                     value={revealedPlainToken}
-                    className="h-8 sm:min-h-[32px] px-2.5 bg-[var(--velum-canvas-bg)] font-mono-tabular text-xs"
+                    className="h-8 sm:min-h-[32px] px-2.5 bg-[var(--velum-canvas-bg)] tabular-nums text-xs"
                   />
                 </Field>
                 <VelumButton variant="secondary" size="xs" onClick={handleCopyPlainToken}>
@@ -1705,11 +1705,11 @@ export function WorkspaceTeamPlanView({
               (gov?.apiTokens || []).map((tok) => (
                 <div
                   key={tok.id}
-                  className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-xs"
+                  className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-[8px] bg-[var(--velum-surface-muted)] text-xs"
                 >
                   <div className="min-w-0">
                     <div className="font-semibold text-[var(--velum-ink)] truncate">{tok.name}</div>
-                    <div className="text-[11px] font-mono-tabular text-[var(--velum-ink-muted)]">
+                    <div className="text-[11px] tabular-nums text-[var(--velum-ink-muted)]">
                       {tok.prefix} · scope:{tok.scope}
                     </div>
                   </div>
@@ -1783,7 +1783,7 @@ export function WorkspaceTeamPlanView({
                     type="text"
                     readOnly
                     value={revealedWebhookSecret.secret}
-                    className="h-8 sm:min-h-[32px] px-2.5 bg-[var(--velum-canvas-bg)] font-mono-tabular text-xs"
+                    className="h-8 sm:min-h-[32px] px-2.5 bg-[var(--velum-canvas-bg)] tabular-nums text-xs"
                   />
                 </Field>
                 <VelumButton variant="secondary" size="xs" onClick={handleCopyWebhookSecret}>
@@ -1807,18 +1807,18 @@ export function WorkspaceTeamPlanView({
               (gov?.webhooks || []).map((wh) => (
                 <div
                   key={wh.id}
-                  className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-xs"
+                  className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-[8px] bg-[var(--velum-surface-muted)] text-xs"
                 >
                   <div className="min-w-0">
                     <div className="font-semibold text-[var(--velum-ink)] truncate">
                       {wh.name}{' '}
                       {wh.secretHint && (
-                        <span className="font-mono-tabular text-[11px] font-normal text-[var(--velum-ink-muted)]">
+                        <span className="tabular-nums text-[11px] font-normal text-[var(--velum-ink-muted)]">
                           ({wh.secretHint})
                         </span>
                       )}
                     </div>
-                    <div className="text-[11px] font-mono-tabular text-[var(--velum-ink-muted)] truncate">
+                    <div className="text-[11px] tabular-nums text-[var(--velum-ink-muted)] truncate">
                       {wh.url} · {wh.lastDeliveryStatus || 'Ready'}
                     </div>
                   </div>
@@ -1852,14 +1852,14 @@ export function WorkspaceTeamPlanView({
 
           {(gov?.webhookDeliveries || []).length > 0 && (
             <div className="pt-3 border-t border-[var(--velum-border)] space-y-2">
-              <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+              <div className="tabular-nums text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 Recent HMAC Deliveries
               </div>
               <div className="space-y-1.5 max-h-36 overflow-y-auto velum-thin-scroll">
                 {(gov?.webhookDeliveries || []).slice(0, 8).map((d) => (
                   <div
                     key={d.id}
-                    className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-[8px] bg-[var(--velum-surface-muted)] text-[11px] font-mono-tabular"
+                    className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-[8px] bg-[var(--velum-surface-muted)] text-[11px] tabular-nums"
                   >
                     <span className="truncate text-[var(--velum-ink)]">
                       {d.event} · {d.webhookName}
@@ -1964,7 +1964,7 @@ export function WorkspaceTeamPlanView({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="text-[11px] font-mono-tabular text-[var(--velum-ink-muted)]">
+          <div className="text-[11px] tabular-nums text-[var(--velum-ink-muted)]">
             Stored Key Status:{' '}
             {gov?.aiConfig.hasCustomApiKey
               ? `Configured (${gov.aiConfig.maskedKeyHint || '••••••••'})`
@@ -1999,7 +1999,7 @@ export function WorkspaceTeamPlanView({
       >
         <div className="px-6 py-4 border-b border-[var(--velum-border)] flex items-center justify-between">
           <h2 className="text-[15px] font-semibold text-[var(--velum-ink)]">Security Audit Log</h2>
-          <span className="text-[11px] font-mono-tabular tabular-nums text-[var(--velum-ink-muted)]">
+          <span className="text-[11px] tabular-nums text-[var(--velum-ink-muted)]">
             {isAuthenticated ? `${gov?.auditLogs.length || 0} recent events` : 'Sign in required'}
           </span>
         </div>
@@ -2029,11 +2029,11 @@ export function WorkspaceTeamPlanView({
               <TableBody>
                 {(gov?.auditLogs || []).slice(0, 25).map((entry) => (
                   <TableRow key={entry.id}>
-                    <TableCell className="px-6 font-mono-tabular text-[11px] text-[var(--velum-ink-muted)] whitespace-nowrap">
+                    <TableCell className="px-6 tabular-nums text-[11px] text-[var(--velum-ink-muted)] whitespace-nowrap">
                       {new Date(entry.timestamp).toLocaleString()}
                     </TableCell>
                     <TableCell className="font-medium text-[var(--velum-ink)]">{entry.actor}</TableCell>
-                    <TableCell className="font-mono-tabular text-[11px] font-semibold text-[var(--velum-ink)]">
+                    <TableCell className="tabular-nums text-[11px] font-semibold text-[var(--velum-ink)]">
                       {entry.action}
                     </TableCell>
                     <TableCell className="px-6 text-[11px] text-[var(--velum-ink-secondary)]">
@@ -2071,7 +2071,7 @@ export function WorkspaceTeamPlanView({
                   value={twoFaChallengeCode}
                   onChange={(e) => setTwoFaChallengeCode(e.target.value)}
                   placeholder="6-digit code or backup code"
-                  className="font-mono-tabular text-sm bg-[var(--velum-surface-muted)]"
+                  className="tabular-nums text-sm bg-[var(--velum-surface-muted)]"
                 />
               </Field>
             </DialogBody>

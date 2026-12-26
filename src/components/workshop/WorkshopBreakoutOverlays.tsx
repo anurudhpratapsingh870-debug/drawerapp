@@ -67,7 +67,7 @@ export function WorkshopBreakoutOverlays({
               onClick={() => onSelectPage(breakoutSession.mainPageId)}
               className={`h-6.5 px-2.5 rounded-full font-semibold cursor-pointer whitespace-nowrap transition-colors ${
                 activePageId === breakoutSession.mainPageId
-                  ? 'bg-[var(--velum-accent)] text-white dark:text-[#0b0b0c]'
+                  ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)]'
                   : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
               }`}
             >
@@ -85,7 +85,7 @@ export function WorkshopBreakoutOverlays({
                   onClick={() => onSelectPage(rm.pageId)}
                   className={`h-6.5 px-2.5 rounded-full font-medium cursor-pointer whitespace-nowrap transition-colors ${
                     isActiveRoom
-                      ? 'bg-[var(--velum-accent)] text-white dark:text-[#0b0b0c] font-semibold'
+                      ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)] font-semibold'
                       : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
                   }`}
                 >
@@ -137,7 +137,7 @@ export function WorkshopBreakoutOverlays({
       {activeBreakoutAnnouncement && (
         <div
           data-testid="workshop-breakout-announcement"
-          className="pointer-events-auto rounded-full bg-[var(--velum-accent)] text-white dark:text-[#0b0b0c] px-3.5 py-1.5 shadow-lg flex items-center gap-2.5 text-[11.5px] font-medium"
+          className="pointer-events-auto rounded-full bg-[var(--velum-accent)] text-[var(--velum-on-accent)] px-3.5 py-1.5 shadow-lg flex items-center gap-2.5 text-[11.5px] font-medium"
         >
           <span>
             <strong>{activeBreakoutAnnouncement.from}:</strong> {activeBreakoutAnnouncement.text}
@@ -178,7 +178,7 @@ export function WorkshopBreakoutOverlays({
                 type="button"
                 data-testid="spotlight-banner-summon-btn"
                 onClick={onSummonAll}
-                className="h-6 px-2.5 rounded-full bg-[var(--velum-accent)] text-white dark:text-[#0b0b0c] text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+                className="h-6 px-2.5 rounded-full bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-[11px] font-semibold cursor-pointer whitespace-nowrap"
               >
                 Summon All
               </button>
@@ -204,7 +204,7 @@ export function WorkshopBreakoutOverlays({
                 type="button"
                 data-testid="spotlight-take-lead-btn"
                 onClick={onTakeLead}
-                className="h-6 px-2.5 rounded-full bg-[var(--velum-accent)] text-white dark:text-[#0b0b0c] text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+                className="h-6 px-2.5 rounded-full bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-[11px] font-semibold cursor-pointer whitespace-nowrap"
               >
                 Take the Lead
               </button>

@@ -71,6 +71,8 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/src/components/ui';
 import { DeckSlideStage } from './DeckSlideStage';
@@ -753,9 +755,9 @@ export function DeckStudioApp({
   return (
     <div
       data-testid="deck-studio-app"
-      className="h-screen w-screen overflow-hidden flex flex-col bg-[var(--velum-bg)] text-[var(--velum-ink)]"
+      className="deck-studio-precision h-screen w-screen overflow-hidden flex flex-col bg-[var(--velum-bg)] text-[var(--velum-ink)]"
     >
-      {/* DEDICATED CALQUE DECK TOP BAR (44px Unified Chrome) */}
+      {/* DEDICATED CALQUE DECK TOP BAR (46px Unified Chrome) */}
       <StudioTopBar
         testId="deck-top-bar"
         className="deck-no-print"
@@ -765,115 +767,123 @@ export function DeckStudioApp({
               type="button"
               onClick={onBackToWorkspace}
               aria-label="Back to Workspace"
-              className="calque-btn-secondary !px-2.5 shrink-0"
+              title="Back to Workspace"
+              className="calque-icon-btn shrink-0"
             >
               <IconArrowLeft size={14} />
-              <span className="hidden md:inline">Workspace</span>
             </button>
+            <span className="studio-header-divider" aria-hidden="true" />
 
-            <StudioPopover
-              open={boardMenuOpen}
-              onOpenChange={setBoardMenuOpen}
-              align="left"
-              widthClass="w-72 p-1.5"
-              testId="deck-board-menu"
-              ariaLabel="Deck Switcher and Starter Templates"
-              trigger={
+            <DropdownMenu open={boardMenuOpen} onOpenChange={setBoardMenuOpen}>
+              <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  onClick={() => setBoardMenuOpen((v) => !v)}
-                  aria-expanded={boardMenuOpen}
+                  data-testid="deck-board-menu-btn"
                   aria-label="Switch Calque Deck"
-                  className="h-7 px-2 rounded-[7px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface-hover)] border border-[var(--velum-border)] flex items-center gap-1.5 text-[11.5px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors min-w-0"
+                  className="h-7 px-2 rounded-[6px] hover:bg-[var(--velum-surface-muted)] flex items-center gap-1.5 text-[12px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors min-w-0"
                 >
-                  <VelumStudioEmblem size={14} app="deck" />
-                  <span className="hidden sm:inline font-mono text-[11px] uppercase tracking-[0.06em] truncate">Deck</span>
+                  <VelumStudioEmblem size={18} app="deck" tileMode={appTheme === 'dark' ? 'dark' : 'light'} />
+                  <span className="hidden sm:inline text-[12px] font-semibold tracking-[-0.01em] truncate">Deck</span>
                   <IconChevronDown size={12} className="opacity-60 shrink-0" />
                 </button>
-              }
-            >
-              <div className="px-2 py-1 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-                Calque Decks ({deckBoards.length})
-              </div>
-              <div className="max-h-40 overflow-y-auto velum-thin-scroll space-y-0.5 my-1">
-                {deckBoards.map((b) => (
-                  <button
-                    key={b.id}
-                    type="button"
-                    onClick={() => {
-                      setBoardMenuOpen(false);
-                      onSwitchScene(b.id);
-                    }}
-                    className={`w-full text-left px-2.5 py-1.5 rounded-[7px] text-[12px] flex items-center justify-between gap-2 cursor-pointer transition-colors ${
-                      b.id === scene.id
-                        ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] font-semibold'
-                        : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
-                    }`}
-                  >
-                    <span className="truncate">{b.title}</span>
-                    {b.id === scene.id && <IconCheck size={12} />}
-                  </button>
-                ))}
-              </div>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="start"
+                data-testid="deck-board-menu"
+                aria-label="Deck Switcher and Starter Templates"
+                className="w-72 p-1.5 text-[12px]"
+              >
+                <DropdownMenuLabel className="px-2.5 py-1.5 normal-case tracking-normal font-medium">
+                  Calque decks ({deckBoards.length})
+                </DropdownMenuLabel>
+                <div className="max-h-40 overflow-y-auto velum-thin-scroll space-y-0.5 my-1">
+                  {deckBoards.map((b) => (
+                    <DropdownMenuItem
+                      key={b.id}
+                      onSelect={() => {
+                        setBoardMenuOpen(false);
+                        onSwitchScene(b.id);
+                      }}
+                      className={`justify-between px-2.5 py-1.5 text-[12px] ${
+                        b.id === scene.id
+                          ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] font-semibold'
+                          : 'text-[var(--velum-ink)]'
+                      }`}
+                    >
+                      <span className="truncate">{b.title}</span>
+                      {b.id === scene.id && <IconCheck size={12} />}
+                    </DropdownMenuItem>
+                  ))}
+                </div>
 
-              <div className="px-2 pt-2 pb-1 border-t border-[var(--velum-border)] font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-                Load Deck Starter Template
-              </div>
-              <div className="space-y-0.5 mb-1">
-                {DECK_STARTER_TEMPLATES.map((tpl) => (
-                  <button
-                    key={tpl.id}
-                    type="button"
-                    onClick={() => {
-                      setBoardMenuOpen(false);
-                      const next = createDefaultDeckState(tpl.id);
-                      commitDeckState(next);
-                      setActiveSlideId(next.slides[0]?.id || '');
-                      showToast(`Loaded "${tpl.label}"`);
-                    }}
-                    className="w-full text-left px-2.5 py-1.5 rounded-[7px] hover:bg-[var(--velum-surface-muted)] text-[11.5px] cursor-pointer transition-colors"
-                  >
-                    <div className="font-medium truncate">{tpl.label}</div>
-                  </button>
-                ))}
-              </div>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel className="px-2.5 py-1.5 normal-case tracking-normal font-medium">
+                  Starter templates
+                </DropdownMenuLabel>
+                <div className="space-y-0.5 mb-1">
+                  {DECK_STARTER_TEMPLATES.map((tpl) => (
+                    <DropdownMenuItem
+                      key={tpl.id}
+                      onSelect={() => {
+                        setBoardMenuOpen(false);
+                        const next = createDefaultDeckState(tpl.id);
+                        commitDeckState(next);
+                        setActiveSlideId(next.slides[0]?.id || '');
+                        showToast(`Loaded "${tpl.label}"`);
+                      }}
+                      className="px-2.5 py-1.5 text-[12px]"
+                    >
+                      <span className="font-medium truncate">{tpl.label}</span>
+                    </DropdownMenuItem>
+                  ))}
+                </div>
 
-              <div className="border-t border-[var(--velum-border)] pt-1.5 mt-1 space-y-0.5">
-                <button
-                  type="button"
-                  onClick={() => {
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onSelect={() => {
                     setBoardMenuOpen(false);
                     onCreateDeckBoard();
                   }}
-                  className="w-full text-left px-2.5 py-1.5 rounded-[7px] hover:bg-[var(--velum-surface-muted)] text-[12px] font-medium flex items-center gap-1.5 cursor-pointer transition-colors"
+                  className="px-2.5 py-1.5 text-[12px] font-medium"
                 >
                   <IconPlus size={12} />
                   <span>New Presentation Deck</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() => {
                     setBoardMenuOpen(false);
                     onBackToMarketing();
                   }}
-                  className="w-full text-left px-2.5 py-1.5 rounded-[7px] hover:bg-[var(--velum-surface-muted)] text-[12px] text-[var(--velum-ink-secondary)] cursor-pointer transition-colors"
+                  className="px-2.5 py-1.5 text-[12px] text-[var(--velum-ink-secondary)]"
                 >
                   Deck Overview Page
-                </button>
-              </div>
-            </StudioPopover>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
 
-            <input
-              type="text"
-              value={titleDraft}
-              onChange={(e) => setTitleDraft(e.target.value)}
-              onBlur={handleCommitTitle}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur();
-              }}
-              aria-label="Deck title"
-              title={titleDraft}
-              className="hidden sm:block w-36 lg:w-44 xl:w-48 2xl:w-60 min-w-[120px] h-7 px-2 rounded-[7px] bg-transparent hover:bg-[var(--velum-surface-muted)] focus:bg-[var(--velum-surface-muted)] text-[13px] font-semibold border border-transparent focus:border-[var(--velum-accent-brand)] focus:outline-none transition-colors truncate"
+            <div className="hidden sm:inline-grid items-center min-w-0 max-w-[240px]">
+              <span
+                aria-hidden="true"
+                className="invisible whitespace-pre px-1.5 text-[13px] font-semibold col-start-1 row-start-1 truncate pointer-events-none"
+              >
+                {titleDraft || 'Untitled'}
+              </span>
+              <input
+                type="text"
+                value={titleDraft}
+                onChange={(e) => setTitleDraft(e.target.value)}
+                onBlur={handleCommitTitle}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur();
+                }}
+                aria-label="Deck title"
+                title={titleDraft}
+                className="col-start-1 row-start-1 w-full min-w-0 h-7 px-1.5 rounded-[6px] bg-transparent hover:bg-[var(--velum-surface-muted)]/70 focus:bg-[var(--velum-surface-muted)] text-[13px] font-semibold border border-transparent focus:border-[var(--velum-accent-brand)] focus:outline-none transition-colors truncate"
+              />
+            </div>
+            <StudioSyncIndicator
+              localSaveStatus={localSaveStatus}
+              cloudSyncStatus={cloudSyncStatus}
             />
           </>
         }
@@ -892,7 +902,11 @@ export function DeckStudioApp({
         }
         right={
           <>
-            <div className="hidden sm:inline-flex items-center gap-0.5 mr-0.5">
+            <div className="hidden 2xl:inline-flex">
+              <LinkedSuiteSwitcher scene={scene} allScenes={allScenes} onSwitchScene={onSwitchScene} />
+            </div>
+            <span className="studio-header-divider hidden 2xl:inline-block" aria-hidden="true" />
+            <div className="hidden sm:inline-flex items-center gap-0.5">
               <button
                 type="button"
                 data-testid="deck-undo-btn"
@@ -900,7 +914,7 @@ export function DeckStudioApp({
                 disabled={undoStack.length === 0}
                 title="Undo (⌘Z)"
                 aria-label="Undo"
-                className="calque-icon-btn !w-7 !h-7 disabled:opacity-35"
+                className="calque-icon-btn disabled:opacity-35"
               >
                 <IconUndo size={13} />
               </button>
@@ -911,15 +925,11 @@ export function DeckStudioApp({
                 disabled={redoStack.length === 0}
                 title="Redo (⌘⇧Z)"
                 aria-label="Redo"
-                className="calque-icon-btn !w-7 !h-7 disabled:opacity-35"
+                className="calque-icon-btn disabled:opacity-35"
               >
                 <IconRedo size={13} />
               </button>
             </div>
-            <StudioSyncIndicator
-              localSaveStatus={localSaveStatus}
-              cloudSyncStatus={cloudSyncStatus}
-            />
             <div className="hidden sm:inline-flex">
               <StudioBrandGraphButton
                 allScenes={allScenes}
@@ -928,28 +938,6 @@ export function DeckStudioApp({
                 compact
               />
             </div>
-            <div className="hidden sm:inline-flex">
-              <LinkedSuiteSwitcher scene={scene} allScenes={allScenes} onSwitchScene={onSwitchScene} />
-            </div>
-
-            <button
-              type="button"
-              data-testid="deck-slash-open-btn"
-              onClick={() => setSlashModalOpen(true)}
-              className="hidden 2xl:inline-flex calque-btn-secondary font-mono !text-[11px] !px-2"
-              title="Quick insert slide (/)"
-            >
-              / Insert
-            </button>
-
-            <button
-              type="button"
-              data-testid="deck-insert-portal-btn"
-              onClick={() => setPortalModalOpen(true)}
-              className="hidden md:inline-flex calque-btn-secondary !px-2"
-            >
-              + Portal
-            </button>
 
             <button
               type="button"
@@ -957,33 +945,10 @@ export function DeckStudioApp({
               data-testid="deck-ai-open-btn"
               aria-label="AI Storyteller"
               title="AI Storyteller"
-              className="calque-btn-secondary !px-2.5"
+              className="calque-btn-secondary"
             >
               <IconSpark size={12} className="text-[var(--velum-accent-brand)]" />
-              <span className="hidden xl:inline 2xl:hidden">AI</span>
-              <span className="hidden 2xl:inline">Storyteller</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setExportModalOpen(true)}
-              data-testid="deck-export-open-btn"
-              aria-label="Export PPTX, HTML, PDF or Markdown"
-              className="hidden sm:inline-flex calque-btn-secondary !px-2.5"
-            >
-              <IconDownload size={12} />
-              <span className="hidden 2xl:inline">Export</span>
-            </button>
-
-            <button
-              type="button"
-              data-testid="deck-present-btn"
-              aria-label="Present"
-              onClick={() => setPresenterOpen(true)}
-              className="calque-btn-primary !px-2.5 sm:!px-3.5"
-            >
-              <IconPlay size={11} />
-              <span className="hidden sm:inline">Present</span>
+              <span className="hidden xl:inline">AI</span>
             </button>
 
             <DropdownMenu open={moreMenuOpen} onOpenChange={setMoreMenuOpen}>
@@ -992,7 +957,7 @@ export function DeckStudioApp({
                   type="button"
                   data-testid="deck-more-menu-btn"
                   aria-label="Deck Tools"
-                  className={`calque-btn-secondary !px-2 ${
+                  className={`calque-btn-secondary ${
                     isRecording ? '!border-[var(--velum-danger)] !text-[var(--velum-danger)]' : ''
                   }`}
                 >
@@ -1006,6 +971,26 @@ export function DeckStudioApp({
                 aria-label="Deck Tools"
                 className="w-52 p-1.5 text-[12px] space-y-0.5"
               >
+                <DropdownMenuItem
+                  data-testid="deck-slash-open-btn"
+                  onSelect={() => {
+                    setMoreMenuOpen(false);
+                    setSlashModalOpen(true);
+                  }}
+                  className="px-2.5 py-2 text-[12px]"
+                >
+                  Insert Slide (/)
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  data-testid="deck-insert-portal-btn"
+                  onSelect={() => {
+                    setMoreMenuOpen(false);
+                    setPortalModalOpen(true);
+                  }}
+                  className="px-2.5 py-2 text-[12px]"
+                >
+                  + Insert Live Portal
+                </DropdownMenuItem>
                 <DropdownMenuItem
                   data-testid="deck-more-export-btn"
                   onSelect={() => {
@@ -1036,7 +1021,7 @@ export function DeckStudioApp({
                 >
                   <span>Readability Audit</span>
                   {readabilityIssues.length > 0 && (
-                    <span className="font-mono text-[11px] text-[var(--velum-ink-muted)] tabular-nums">
+                    <span className="text-[11px] text-[var(--velum-ink-muted)] tabular-nums">
                       ({readabilityIssues.length})
                     </span>
                   )}
@@ -1060,8 +1045,21 @@ export function DeckStudioApp({
 
             <button
               type="button"
+              data-testid="deck-present-btn"
+              aria-label="Present"
+              onClick={() => setPresenterOpen(true)}
+              className="calque-btn-primary"
+            >
+              <IconPlay size={11} />
+              <span className="hidden sm:inline">Present</span>
+            </button>
+
+            <span className="studio-header-divider" aria-hidden="true" />
+            <button
+              type="button"
               onClick={onToggleTheme}
               aria-label={appTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+              title={appTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
               className="calque-icon-btn"
             >
               {appTheme === 'dark' ? <IconSun size={14} /> : <IconMoon size={14} />}
@@ -1086,11 +1084,11 @@ export function DeckStudioApp({
           <button
             type="button"
             onClick={() => setSlashModalOpen(true)}
-            className="calque-btn-secondary !h-7 !px-2.5 font-mono !text-[11px]"
+            className="calque-btn-secondary !h-7 !px-2.5 tabular-nums !text-[11px]"
           >
             / Insert
           </button>
-          <span className="font-mono text-[11px] text-[var(--velum-ink-muted)] whitespace-nowrap tabular-nums">
+          <span className="text-[11px] text-[var(--velum-ink-muted)] whitespace-nowrap tabular-nums">
             {activeSlideIndex + 1} / {deckState.slides.length}
           </span>
         </div>
@@ -1117,7 +1115,7 @@ export function DeckStudioApp({
             <div className="max-w-6xl mx-auto space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                  <div className="tabular-nums text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                     Slide Sorter Contact Sheet · {filteredGridSlides.length} / {deckState.slides.length} Slides · Drag cards to reorder
                   </div>
                   <h2 className="text-[18px] font-bold mt-0.5">{scene.title}</h2>
@@ -1164,12 +1162,12 @@ export function DeckStudioApp({
                   const idx = deckState.slides.findIndex((s) => s.id === slide.id);
                   const isActive = slide.id === activeSlide?.id;
                   const isDropTarget = dragOverSlideId === slide.id && dragSlideId !== slide.id;
-                  const statusColor =
+                  const statusStyle =
                     slide.status === 'approved'
-                      ? 'text-[var(--velum-pine)]'
+                      ? { bg: 'var(--studio-plan-soft)', color: 'var(--studio-plan)' }
                       : slide.status === 'review'
-                      ? 'text-[var(--velum-brass)]'
-                      : 'text-[var(--velum-ink-muted)]';
+                      ? { bg: 'var(--studio-trace-soft)', color: 'var(--studio-trace)' }
+                      : { bg: 'var(--velum-surface-muted)', color: 'var(--velum-ink-secondary)' };
                   return (
                     <div
                       key={slide.id}
@@ -1222,14 +1220,14 @@ export function DeckStudioApp({
                             : 'bg-[var(--velum-surface)] text-[var(--velum-ink)] border-[var(--velum-border)]'
                         }`}
                       >
-                        <div className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-60 flex justify-between tabular-nums">
+                        <div className="text-[11px] uppercase tracking-[0.06em] opacity-60 flex justify-between tabular-nums">
                           <span className="truncate">{slide.layout}</span>
                           <span>#{idx + 1}</span>
                         </div>
                         <div className="text-[13px] font-bold leading-snug line-clamp-2">
                           {slide.title}
                         </div>
-                        <div className="font-mono text-[11px] opacity-55 truncate">
+                        <div className="tabular-nums text-[11px] opacity-55 truncate">
                           {slide.portal
                             ? 'Live Calque Portal'
                             : slide.chartData
@@ -1244,10 +1242,18 @@ export function DeckStudioApp({
                         className="flex items-center justify-between gap-2 text-[11px]"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <span className={`font-mono capitalize ${statusColor} min-w-0 truncate`}>
-                          {slide.status || 'draft'} · {slide.owner || 'Team'}
-                          {slide.hidden ? ' · Hidden' : ''}
-                        </span>
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span
+                            className="inline-flex items-center px-1.5 py-0.5 rounded-[5px] text-[10.5px] font-medium capitalize shrink-0"
+                            style={{ backgroundColor: statusStyle.bg, color: statusStyle.color }}
+                          >
+                            {slide.status || 'draft'}
+                          </span>
+                          <span className="tabular-nums text-[11px] text-[var(--velum-ink-muted)] truncate">
+                            {slide.owner || 'Team'}
+                            {slide.hidden ? ' · Hidden' : ''}
+                          </span>
+                        </div>
                         <div className="flex items-center gap-1 shrink-0">
                           <button
                             type="button"
@@ -1292,7 +1298,7 @@ export function DeckStudioApp({
             {/* LEFT VERTICAL SLIDE THUMBNAIL RAIL (Desktop & Tablet) */}
             <aside className="hidden md:flex w-[220px] shrink-0 border-r border-[var(--velum-border)] bg-[var(--velum-surface)] flex-col overflow-hidden">
               <div className="px-3 py-2.5 border-b border-[var(--velum-border)] flex items-center justify-between">
-                <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                <span className="tabular-nums text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                   Slides ({deckState.slides.length})
                 </span>
                 <div className="flex items-center gap-1">
@@ -1461,7 +1467,7 @@ export function DeckStudioApp({
                         } ${slide.hidden ? 'opacity-50' : ''}`}
                       >
                         <div className="flex items-center justify-between text-[11px] text-[var(--velum-ink-muted)] mb-1">
-                          <span className="font-mono tabular-nums">{String(idx + 1).padStart(2, '0')}</span>
+                          <span className="tabular-nums">{String(idx + 1).padStart(2, '0')}</span>
                           <span className="capitalize">{slide.layout}</span>
                         </div>
                         <div
@@ -1497,13 +1503,28 @@ export function DeckStudioApp({
               <div className="flex-1 min-w-0 overflow-y-auto velum-thin-scroll bg-[var(--velum-canvas-bg)] p-4 sm:p-6 pb-6 flex flex-col items-center gap-4">
                 {/* Format Toggle (16:9 Fixed Slide vs Fluid Card Scroll) + Brand Kit quick info */}
                 <div className="w-full max-w-4xl flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
-                  <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-                    <span>
-                      {activeSlide.status || 'draft'} · {activeSlide.owner || 'Team'}
+                  <div className="flex items-center gap-2 text-[11px]">
+                    <span
+                      className="inline-flex items-center px-2 py-0.5 rounded-[6px] font-medium capitalize"
+                      style={
+                        activeSlide.status === 'approved'
+                          ? { backgroundColor: 'var(--studio-plan-soft)', color: 'var(--studio-plan)' }
+                          : activeSlide.status === 'review'
+                            ? { backgroundColor: 'var(--studio-trace-soft)', color: 'var(--studio-trace)' }
+                            : { backgroundColor: 'var(--velum-surface-muted)', color: 'var(--velum-ink-secondary)' }
+                      }
+                    >
+                      {activeSlide.status || 'draft'}
+                    </span>
+                    <span className="tabular-nums uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                      {activeSlide.owner || 'Team'}
                       {deckState.brandKit.locked ? ' · Brand Locked' : ''}
                     </span>
-                    <span data-testid="deck-speaking-budget" className="hidden sm:inline tabular-nums">
-                      · ~{speakingBudget.formattedTotal} deck
+                    <span
+                      data-testid="deck-speaking-budget"
+                      className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-[5px] bg-[var(--velum-surface)] border border-[var(--velum-border)] tabular-nums text-[var(--velum-ink-secondary)]"
+                    >
+                      ~{speakingBudget.formattedTotal} deck
                     </span>
                     {(activeSlide.poll || (activeSlide.wordCloudEntries && activeSlide.wordCloudEntries.length > 0)) && (
                       <button
@@ -1579,7 +1600,7 @@ export function DeckStudioApp({
                       className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-3 gap-4"
                     >
                       <div className="lg:col-span-2 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-4 space-y-2.5">
-                        <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                        <div className="flex items-center justify-between tabular-nums text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                           <span>Speaker Notes · Slide {activeSlideIndex + 1}</span>
                           <span className="tabular-nums">
                             {notesWordCount} words · ~{estSeconds}s
@@ -1602,7 +1623,7 @@ export function DeckStudioApp({
 
                       <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-4 space-y-2.5">
                         <div className="flex items-center justify-between">
-                          <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                          <span className="tabular-nums text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                             Walkthrough Chapters ({deckState.walkthroughChapters.length})
                           </span>
                         </div>
@@ -1619,7 +1640,7 @@ export function DeckStudioApp({
                                 onClick={() => setActiveSlideId(ch.slideId)}
                                 className="w-full text-left px-2.5 py-2 rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-muted)] text-[12px] cursor-pointer transition-colors"
                               >
-                                <div className="flex items-center justify-between font-mono text-[11px] text-[var(--velum-ink-muted)]">
+                                <div className="flex items-center justify-between tabular-nums text-[11px] text-[var(--velum-ink-muted)]">
                                   <span>{formatClock(ch.timestampSec)}</span>
                                   <span className="truncate ml-2">{ch.slideTitle}</span>
                                 </div>
@@ -1824,7 +1845,7 @@ export function DeckStudioApp({
                       className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40 p-3 flex items-center justify-between gap-3"
                     >
                       <div className="min-w-0">
-                        <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                        <div className="tabular-nums text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                           {appName} · {board.updatedAt}
                         </div>
                         <div className="font-semibold truncate">{board.title}</div>
@@ -1880,7 +1901,7 @@ export function DeckStudioApp({
           </div>
           <div className="p-5 space-y-4 text-[13px] max-h-[75vh] overflow-y-auto velum-thin-scroll">
               <label className="block space-y-1.5">
-                <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                <span className="tabular-nums text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                   Executive Brief / PRD / Meeting Notes
                 </span>
                 <textarea
@@ -1895,7 +1916,7 @@ export function DeckStudioApp({
 
               {portalBoards.length > 0 && (
                 <div className="space-y-1.5">
-                  <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                  <span className="tabular-nums text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                     Include Live Workspace Boards ({aiSelectedBoardIds.length || `auto ${Math.min(8, portalBoards.length)}`})
                   </span>
                   <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto velum-thin-scroll pr-1">
@@ -2082,7 +2103,7 @@ export function DeckStudioApp({
 
               {/* PPTX & Markdown Import */}
               <div className="pt-3 border-t border-[var(--velum-border)] space-y-2.5">
-                <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                <div className="tabular-nums text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                   Import .PPTX or Markdown Slides
                 </div>
                 <label className="block rounded-[8px] border border-dashed border-[var(--velum-border-strong)] p-3 text-center cursor-pointer hover:border-[var(--velum-accent-brand)] transition-colors">
@@ -2107,7 +2128,7 @@ export function DeckStudioApp({
                   value={mdImportDraft}
                   onChange={(e) => setMdImportDraft(e.target.value)}
                   placeholder={'Paste Markdown slides separated by ---\n# Slide Title\n- Point A\n- Point B'}
-                  className="w-full p-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] font-mono text-[11px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
+                  className="w-full p-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] tabular-nums text-[11px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
                 />
                 <button
                   type="button"

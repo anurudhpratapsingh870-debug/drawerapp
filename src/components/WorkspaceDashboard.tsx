@@ -928,12 +928,12 @@ export function WorkspaceDashboard({
           aria-expanded={mobileNavOpen}
           className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--velum-ink)] cursor-pointer min-w-0 min-h-[36px]"
         >
-          <span className="h-7 px-2.5 inline-flex items-center rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] font-semibold shrink-0">
+          <span className="h-7 px-2.5 inline-flex items-center rounded-[8px] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] font-semibold shrink-0">
             {mobileNavOpen ? 'Hide menu' : 'Sections'}
           </span>
           <span className="truncate text-[var(--velum-ink-secondary)]">{currentFolderName}</span>
         </button>
-        <span className="text-[11px] font-mono-tabular text-[var(--velum-ink-muted)] shrink-0">
+        <span className="text-[11px] tabular-nums text-[var(--velum-ink-muted)] shrink-0">
           {selectedNav === 'templates'
             ? `${CANVAS_TEMPLATES.length + customTemplates.length} templates`
             : `${filteredScenes.length} ${filteredScenes.length === 1 ? 'board' : 'boards'}`}
@@ -1082,7 +1082,7 @@ export function WorkspaceDashboard({
                     {item.label}
                   </span>
                   {item.count && (
-                    <span className="font-mono-tabular text-[11px] text-[var(--velum-ink-muted)]">{item.count}</span>
+                    <span className="tabular-nums text-[11px] text-[var(--velum-ink-muted)]">{item.count}</span>
                   )}
                 </button>
               );
@@ -1108,7 +1108,7 @@ export function WorkspaceDashboard({
             {showNewFolderForm && (
               <form
                 onSubmit={handleCreateFolderSubmit}
-                className="mb-3 p-2.5 rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] space-y-2"
+                className="mb-3 p-2.5 rounded-[8px] bg-[var(--velum-surface-muted)] space-y-2"
               >
                 <Field
                   label="Collection name"
@@ -1261,7 +1261,7 @@ export function WorkspaceDashboard({
                                 </button>
                               )}
                             </div>
-                            <span className="font-mono-tabular text-[11px] text-[var(--velum-ink-muted)]">
+                            <span className="tabular-nums text-[11px] text-[var(--velum-ink-muted)]">
                               {count}
                             </span>
                           </div>
@@ -1302,7 +1302,7 @@ export function WorkspaceDashboard({
                             <IconFolder size={13} style={{ color: sf.color }} />
                             <span className="truncate">{sf.name}</span>
                           </span>
-                          <span className="font-mono-tabular">{sfCount}</span>
+                          <span className="tabular-nums">{sfCount}</span>
                         </button>
                       );
                     })}
@@ -1683,7 +1683,7 @@ export function WorkspaceDashboard({
                     </div>
                     <div className="p-4 flex flex-col gap-3 flex-1 justify-between">
                       <div className="min-w-0">
-                        <div className="font-mono-tabular text-[11px] uppercase tracking-wider text-[var(--velum-accent)] mb-0.5">
+                        <div className="tabular-nums text-[11px] uppercase tracking-wider text-[var(--velum-accent)] mb-0.5">
                           {lib.category} · {lib.elements.length} {lib.elements.length === 1 ? 'shape' : 'shapes'}
                         </div>
                         <h3 className="text-sm font-semibold truncate">{lib.name}</h3>
@@ -1745,7 +1745,7 @@ export function WorkspaceDashboard({
                       </div>
                       <div className="p-4 flex flex-col gap-3 flex-1 justify-between">
                         <div className="min-w-0">
-                          <div className="font-mono-tabular text-[11px] text-[var(--velum-ink-muted)] mb-1">
+                          <div className="tabular-nums text-[11px] text-[var(--velum-ink-muted)] mb-1">
                             {pack.author} · {pack.downloadsLabel}
                           </div>
                           <h3 className="text-sm font-semibold text-[var(--velum-ink)] truncate">
@@ -1865,7 +1865,7 @@ export function WorkspaceDashboard({
 
             {/* Create Space Modal / Inline Panel */}
             {isCreateSpaceOpen && (
-              <div className="p-4 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] space-y-3">
+              <div className="p-4 rounded-[10px] bg-[var(--velum-surface-muted)] space-y-3">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-semibold text-[var(--velum-ink)]">Create New Project Space</h3>
                   <button
@@ -1980,7 +1980,7 @@ export function WorkspaceDashboard({
                           <span className="truncate">{space.name}</span>
                         </span>
                         <span
-                          className={`px-2 py-0.5 rounded-[4px] font-mono text-[11px] font-bold whitespace-nowrap shrink-0 ${healthBadgeCls}`}
+                          className={`px-2 py-0.5 rounded-[4px] tabular-nums text-[11px] font-bold whitespace-nowrap shrink-0 ${healthBadgeCls}`}
                         >
                           {metrics.overallHealthScore}% Health
                         </span>
@@ -1989,7 +1989,7 @@ export function WorkspaceDashboard({
                         {space.description}
                       </p>
 
-                      <div className="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-[var(--velum-border)] text-xs font-mono">
+                      <div className="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-[var(--velum-border)] text-xs tabular-nums">
                         <div>
                           <span className="text-[11px] text-[var(--velum-ink-muted)] uppercase block">Target</span>
                           <span className="font-semibold text-[var(--velum-ink)]">{space.targetQuarter || 'Active'}</span>
@@ -2012,10 +2012,10 @@ export function WorkspaceDashboard({
                     </div>
 
                     <div className="flex flex-wrap gap-1 mt-3 pt-2">
-                      <span className="px-1.5 py-0.5 rounded bg-[var(--velum-surface-muted)] text-[11px] font-mono text-[var(--velum-ink-muted)]">
+                      <span className="px-1.5 py-0.5 rounded bg-[var(--velum-surface-muted)] text-[11px] tabular-nums text-[var(--velum-ink-muted)]">
                         {space.status.toUpperCase()}
                       </span>
-                      <span className="px-1.5 py-0.5 rounded bg-[var(--velum-surface-muted)] text-[11px] font-mono text-[var(--velum-ink-muted)]">
+                      <span className="px-1.5 py-0.5 rounded bg-[var(--velum-surface-muted)] text-[11px] tabular-nums text-[var(--velum-ink-muted)]">
                         {metrics.totalElements} elements
                       </span>
                     </div>
@@ -2063,7 +2063,7 @@ export function WorkspaceDashboard({
                             <span className="font-medium text-xs text-[var(--velum-ink)] truncate block">
                               {b.title}
                             </span>
-                            <span className="text-[11px] text-[var(--velum-ink-muted)] font-mono">
+                            <span className="text-[11px] text-[var(--velum-ink-muted)] tabular-nums">
                               {resolveSceneSubApp(b).toUpperCase()} • {b.elements.filter((e) => !e.isDeleted).length} nodes
                             </span>
                           </div>
@@ -2201,7 +2201,7 @@ export function WorkspaceDashboard({
                           data-side="bottom"
                           className="oc-floating-paper oc-popover-panel absolute right-0 top-10 z-50 w-[330px] sm:w-[440px] max-w-[calc(100vw-2rem)] rounded-[12px] p-2.5"
                         >
-                          <div className="flex items-center justify-between px-1 pb-2 text-[11px] font-mono uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                          <div className="flex items-center justify-between px-1 pb-2 text-[11px] tabular-nums uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                             <span>Jump to Studio</span>
                             <span>8 Suites</span>
                           </div>
@@ -2615,7 +2615,7 @@ export function WorkspaceDashboard({
                 data-testid="workspace-bulk-bar"
                 className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-[10px] bg-[var(--velum-accent-brand-soft)] border border-[var(--velum-accent-brand)]/30 text-xs"
               >
-                <div className="font-semibold text-[var(--velum-accent-brand)] font-mono-tabular">
+                <div className="font-semibold text-[var(--velum-accent-brand)] tabular-nums">
                   {selectedSceneIds.size} selected
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -2675,7 +2675,7 @@ export function WorkspaceDashboard({
                                 if (e.key === 'Escape') setBulkTagOpen(false);
                               }}
                               placeholder="e.g. Q4-Launch"
-                              className="flex-1 h-7.5 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent-brand)]"
+                              className="flex-1 h-7.5 px-2 rounded-[8px] border border-transparent hover:border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent-brand)]"
                             />
                             <button
                               type="button"
@@ -3017,7 +3017,7 @@ export function WorkspaceDashboard({
                             <span>·</span>
                             <span className="truncate max-w-[110px]">{folderName}</span>
                             <span>·</span>
-                            <span className="font-mono-tabular shrink-0">{formatCompactTime(scene.updatedAt)}</span>
+                            <span className="tabular-nums shrink-0">{formatCompactTime(scene.updatedAt)}</span>
                           </div>
                           {editingSceneId === scene.id ? (
                             <input
@@ -3052,7 +3052,7 @@ export function WorkspaceDashboard({
                             </div>
                           ) : (
                             <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--velum-ink-muted)] mt-1">
-                              <span className="font-mono-tabular">
+                              <span className="tabular-nums">
                                 {activeCount} {activeCount === 1 ? 'object' : 'objects'}
                               </span>
                               {scene.shareMode && scene.shareMode !== 'private' && (
@@ -3433,7 +3433,7 @@ export function WorkspaceDashboard({
                               {scene.title}
                             </div>
                           )}
-                          <div className="text-[11px] text-[var(--velum-ink-muted)] font-mono-tabular mt-0.5 truncate">
+                          <div className="text-[11px] text-[var(--velum-ink-muted)] tabular-nums mt-0.5 truncate">
                             {sceneAppLabel} · {folderName} · {activeCount} items · Updated {formatCompactTime(scene.updatedAt)}
                             {searchHit?.matchSource === 'element' && searchHit.matchSnippet
                               ? ` · Match: "${searchHit.matchSnippet}"`

@@ -579,7 +579,7 @@ export function CanvasDirectOverlays({
                 onClick={(e) => e.stopPropagation()}
                 title={`Open ${el.docsUrl}`}
                 style={{ left: `${sx}px`, top: `${sy - 6}px` }}
-                className="pointer-events-auto absolute -translate-x-full -translate-y-full h-5.5 px-2 rounded-[4px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#27272a] shadow-sm text-[11px] font-medium text-[#000000] dark:text-[#ffffff] hover:bg-[#000000] hover:text-[#ffffff] dark:hover:bg-[#ffffff] dark:hover:text-[#000000] inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+                className="pointer-events-auto absolute -translate-x-full -translate-y-full h-5.5 px-2 rounded-[4px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-sm text-[11px] font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-ink)] hover:text-[var(--velum-bg)] inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <span>↗</span>
                 <span className="max-w-[116px] truncate">{host}</span>

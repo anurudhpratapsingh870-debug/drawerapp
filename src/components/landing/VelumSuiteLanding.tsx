@@ -321,21 +321,21 @@ function SuiteHeroPreviewStage({
       </div>
 
       {/* Live Visual Stage */}
-      <div className="relative h-[300px] sm:h-[336px] overflow-hidden bg-[#ffffff] dark:bg-[#141416]">
+      <div className="relative h-[300px] sm:h-[336px] overflow-hidden bg-[var(--velum-surface)]">
         {activeApp === 'sketch' && (
           <div
             data-testid="suite-preview-sketch"
             className="h-full w-full p-4 sm:p-5 flex flex-col justify-between relative overflow-hidden"
           >
             {/* Mini floating pill toolbar */}
-            <div className="mx-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f]">
-              <span className="w-6 h-6 rounded-full bg-[#000000] dark:bg-[#ffffff] text-[#ffffff] dark:text-[#000000] flex items-center justify-center text-[11px] font-mono font-medium">
+            <div className="mx-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] border border-[var(--velum-border)] bg-white dark:bg-zinc-900">
+              <span className="w-6 h-6 rounded-full bg-[var(--velum-ink)] text-[var(--velum-bg)] flex items-center justify-center text-[11px] tabular-nums font-medium">
                 1
               </span>
               {['2', '3', '4', '5'].map((n) => (
                 <span
                   key={n}
-                  className="w-6 h-6 rounded-full bg-[#f7f7f5] dark:bg-[#26262b] text-[#000000] dark:text-[#ffffff] flex items-center justify-center text-[11px] font-mono"
+                  className="w-6 h-6 rounded-full bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] flex items-center justify-center text-[11px] tabular-nums"
                 >
                   {n}
                 </span>
@@ -397,8 +397,8 @@ function SuiteHeroPreviewStage({
               </text>
             </svg>
 
-            <div className="flex items-center justify-between text-[12px] text-[#000000] dark:text-[#ffffff] border-t border-[#f1f1f1] dark:border-[#2a2a2e] pt-2.5">
-              <span className="font-mono text-[11px] uppercase tracking-[0.05em] opacity-75">
+            <div className="flex items-center justify-between text-[12px] text-[var(--velum-ink)] border-t border-[var(--velum-border)] pt-2.5">
+              <span className="tabular-nums text-[11px] uppercase tracking-[0.05em] opacity-75">
                 Rough-ink engine · Hachure fills · Comments
               </span>
               <button
@@ -418,43 +418,43 @@ function SuiteHeroPreviewStage({
             className="h-full w-full p-4 sm:p-5 flex flex-col justify-between"
           >
             <div className="flex items-center justify-between gap-2">
-              <div className="text-[14px] font-semibold text-[#000000] dark:text-[#ffffff]">
+              <div className="text-[14px] font-semibold text-[var(--velum-ink)]">
                 Q4 Sprint Retrospective
               </div>
-              <div className="font-mono text-[11px] uppercase tracking-[0.06em] px-2.5 py-1 rounded-[6px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]">
+              <div className="tabular-nums text-[11px] uppercase tracking-[0.06em] px-2.5 py-1 rounded-[6px] bg-[var(--velum-ink)] text-[var(--velum-bg)]">
                 04:53 Timer
               </div>
             </div>
 
             <div className="grid grid-cols-3 gap-3 my-3 flex-1 items-center">
-              <div className="rounded-[6px] bg-[#f4ecd6] text-[#000000] p-3.5 -rotate-1">
+              <div className="rounded-[6px] bg-[#f4ecd6] text-zinc-950 p-3.5 -rotate-1">
                 <div className="text-[13px] font-medium leading-snug">
                   Ship instant onboarding checklist
                 </div>
-                <div className="mt-3 font-mono text-[11px] uppercase tracking-[0.05em] opacity-75">
+                <div className="mt-3 tabular-nums text-[11px] uppercase tracking-[0.05em] opacity-75">
                   6 votes · Maya
                 </div>
               </div>
-              <div className="rounded-[6px] bg-[#c5b0f4] text-[#000000] p-3.5 rotate-1 translate-y-2">
+              <div className="rounded-[6px] bg-[#c5b0f4] text-zinc-950 p-3.5 rotate-1 translate-y-2">
                 <div className="text-[13px] font-medium leading-snug">
                   Automate async design handoffs
                 </div>
-                <div className="mt-3 font-mono text-[11px] uppercase tracking-[0.05em] opacity-75">
+                <div className="mt-3 tabular-nums text-[11px] uppercase tracking-[0.05em] opacity-75">
                   9 votes · Dev
                 </div>
               </div>
-              <div className="rounded-[6px] bg-[#c8e6cd] text-[#000000] p-3.5 -rotate-1">
+              <div className="rounded-[6px] bg-[#c8e6cd] text-zinc-950 p-3.5 -rotate-1">
                 <div className="text-[13px] font-medium leading-snug">
                   Trim CI wait times under 4 min
                 </div>
-                <div className="mt-3 font-mono text-[11px] uppercase tracking-[0.05em] opacity-75">
+                <div className="mt-3 tabular-nums text-[11px] uppercase tracking-[0.05em] opacity-75">
                   4 votes · Priya
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center justify-between text-[12px] text-[#000000] dark:text-[#ffffff] border-t border-[#f1f1f1] dark:border-[#2a2a2e] pt-2.5">
-              <span className="font-mono text-[11px] uppercase tracking-[0.05em] opacity-75">
+            <div className="flex items-center justify-between text-[12px] text-[var(--velum-ink)] border-t border-[var(--velum-border)] pt-2.5">
+              <span className="tabular-nums text-[11px] uppercase tracking-[0.05em] opacity-75">
                 Stickies · Dot voting · Timer · AI clustering
               </span>
               <button
@@ -474,28 +474,28 @@ function SuiteHeroPreviewStage({
             className="h-full w-full p-4 sm:p-5 flex flex-col justify-between"
           >
             <div className="flex items-center justify-between text-[12px]">
-              <span className="font-mono text-[11.5px] uppercase tracking-[0.05em] font-medium text-[#000000] dark:text-[#ffffff]">
+              <span className="tabular-nums text-[11.5px] uppercase tracking-[0.05em] font-medium text-[var(--velum-ink)]">
                 us-east-1 · Payments VPC Topology
               </span>
-              <span className="font-mono text-[11px] uppercase tracking-[0.05em] opacity-70">
+              <span className="tabular-nums text-[11px] uppercase tracking-[0.05em] opacity-70">
                 Mermaid + SQL Sync
               </span>
             </div>
 
             <div className="grid grid-cols-12 gap-3 my-3 flex-1 items-center">
-              <div className="col-span-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3">
-                <div className="font-mono text-[11px] uppercase tracking-[0.05em] opacity-70">
+              <div className="col-span-3 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-3">
+                <div className="tabular-nums text-[11px] uppercase tracking-[0.05em] opacity-70">
                   Edge Ingress
                 </div>
                 <div className="text-[13px] font-semibold mt-1">
                   CloudFront + WAF
                 </div>
               </div>
-              <div className="col-span-1 flex items-center justify-center font-mono text-[14px]">
+              <div className="col-span-1 flex items-center justify-center tabular-nums text-[14px]">
                 →
               </div>
-              <div className="col-span-4 rounded-[8px] border border-[#000000] dark:border-[#ffffff] bg-[#f3c9b6] text-[#000000] p-3">
-                <div className="font-mono text-[11px] uppercase tracking-[0.05em] opacity-80">
+              <div className="col-span-4 rounded-[8px] border border-[var(--velum-ink)] bg-[#f3c9b6] text-zinc-950 p-3">
+                <div className="tabular-nums text-[11px] uppercase tracking-[0.05em] opacity-80">
                   Private Subnet · 10.20.0.0/16
                 </div>
                 <div className="text-[13px] font-semibold mt-1">
@@ -505,11 +505,11 @@ function SuiteHeroPreviewStage({
                   gRPC · Idempotent ledger queue
                 </div>
               </div>
-              <div className="col-span-1 flex items-center justify-center font-mono text-[14px]">
+              <div className="col-span-1 flex items-center justify-center tabular-nums text-[14px]">
                 →
               </div>
-              <div className="col-span-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3">
-                <div className="font-mono text-[11px] uppercase tracking-[0.05em] opacity-70">
+              <div className="col-span-3 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-3">
+                <div className="tabular-nums text-[11px] uppercase tracking-[0.05em] opacity-70">
                   Primary Store
                 </div>
                 <div className="text-[13px] font-semibold mt-1">
@@ -518,8 +518,8 @@ function SuiteHeroPreviewStage({
               </div>
             </div>
 
-            <div className="flex items-center justify-between text-[12px] text-[#000000] dark:text-[#ffffff] border-t border-[#f1f1f1] dark:border-[#2a2a2e] pt-2.5">
-              <span className="font-mono text-[11px] uppercase tracking-[0.05em] opacity-75">
+            <div className="flex items-center justify-between text-[12px] text-[var(--velum-ink)] border-t border-[var(--velum-border)] pt-2.5">
+              <span className="tabular-nums text-[11px] uppercase tracking-[0.05em] opacity-75">
                 Snap-to-port routing · SQL ERDs · AI Audit
               </span>
               <button
@@ -539,35 +539,35 @@ function SuiteHeroPreviewStage({
             className="h-full w-full p-4 sm:p-5 flex flex-col justify-between"
           >
             <div className="flex items-center justify-between text-[12px]">
-              <span className="font-mono text-[11.5px] uppercase tracking-[0.05em] font-medium">
+              <span className="tabular-nums text-[11.5px] uppercase tracking-[0.05em] font-medium">
                 Q3 Launch · Gantt &amp; Critical Path
               </span>
-              <span className="font-mono text-[11px] uppercase tracking-[0.05em] opacity-70">
+              <span className="tabular-nums text-[11px] uppercase tracking-[0.05em] opacity-70">
                 Roadmap · Kanban · PI Grid
               </span>
             </div>
             <div className="space-y-2.5 my-2">
               <div className="grid grid-cols-12 gap-2 items-center">
                 <span className="col-span-3 text-[12px] font-medium">Platform</span>
-                <div className="col-start-4 col-span-5 rounded-[8px] bg-[#c8e6cd] text-[#000000] px-3 py-2 text-[12px] font-medium truncate">
+                <div className="col-start-4 col-span-5 rounded-[8px] bg-[#c8e6cd] text-zinc-950 px-3 py-2 text-[12px] font-medium truncate">
                   Auth &amp; RBAC v2 · 8 pts
                 </div>
               </div>
               <div className="grid grid-cols-12 gap-2 items-center">
                 <span className="col-span-3 text-[12px] font-medium">Product</span>
-                <div className="col-start-6 col-span-6 rounded-[8px] bg-[#dceeb1] text-[#000000] px-3 py-2 text-[12px] font-medium truncate">
+                <div className="col-start-6 col-span-6 rounded-[8px] bg-[#dceeb1] text-zinc-950 px-3 py-2 text-[12px] font-medium truncate">
                   8-App Catalog &amp; Switcher · 8 pts
                 </div>
               </div>
               <div className="grid grid-cols-12 gap-2 items-center">
                 <span className="col-span-3 text-[12px] font-medium">Blocker</span>
-                <div className="col-start-5 col-span-4 rounded-[8px] bg-[#f3c9b6] text-[#000000] border border-[#000000] px-3 py-2 text-[12px] font-semibold truncate">
+                <div className="col-start-5 col-span-4 rounded-[8px] bg-[#f3c9b6] text-zinc-950 border border-zinc-950 px-3 py-2 text-[12px] font-semibold truncate">
                   Billing Webhook SLA → GA
                 </div>
               </div>
             </div>
-            <div className="flex items-center justify-between text-[12px] border-t border-[#f1f1f1] dark:border-[#2a2a2e] pt-2.5">
-              <span className="font-mono text-[11px] uppercase tracking-[0.05em] opacity-75">
+            <div className="flex items-center justify-between text-[12px] border-t border-[var(--velum-border)] pt-2.5">
+              <span className="tabular-nums text-[11px] uppercase tracking-[0.05em] opacity-75">
                 WIP Limits · Critical Path · Table Sync
               </span>
               <button
@@ -587,10 +587,10 @@ function SuiteHeroPreviewStage({
             className="h-full w-full p-4 sm:p-5 flex flex-col justify-between"
           >
             <div className="flex items-center justify-between text-[12px]">
-              <span className="font-mono text-[11.5px] uppercase tracking-[0.05em] font-medium">
+              <span className="tabular-nums text-[11.5px] uppercase tracking-[0.05em] font-medium">
                 Checkout Flow · 3 Responsive Artboards
               </span>
-              <span className="font-mono text-[11px] uppercase tracking-[0.05em] opacity-70">
+              <span className="tabular-nums text-[11px] uppercase tracking-[0.05em] opacity-70">
                 Design · Prototype · Inspect
               </span>
             </div>
@@ -602,19 +602,19 @@ function SuiteHeroPreviewStage({
               ].map((s) => (
                 <div
                   key={s.label}
-                  className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3 space-y-2.5"
+                  className="rounded-[16px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-3 space-y-2.5"
                 >
                   <div className="flex items-center justify-between text-[11.5px] font-semibold">
                     <span>{s.label}</span>
-                    <span className="font-mono text-[11px] opacity-65">{s.meta}</span>
+                    <span className="tabular-nums text-[11px] opacity-65">{s.meta}</span>
                   </div>
                   <div className="h-14 rounded-[8px]" style={{ backgroundColor: s.bg }} />
-                  <div className="h-6 rounded-[6px] bg-[#000000] dark:bg-[#ffffff]" />
+                  <div className="h-6 rounded-[6px] bg-zinc-950 dark:bg-white" />
                 </div>
               ))}
             </div>
-            <div className="flex items-center justify-between text-[12px] border-t border-[#f1f1f1] dark:border-[#2a2a2e] pt-2.5">
-              <span className="font-mono text-[11px] uppercase tracking-[0.05em] opacity-75">
+            <div className="flex items-center justify-between text-[12px] border-t border-[var(--velum-border)] pt-2.5">
+              <span className="tabular-nums text-[11px] uppercase tracking-[0.05em] opacity-75">
                 Device Artboards · Clickable Play · Dev Inspect
               </span>
               <button
@@ -634,33 +634,33 @@ function SuiteHeroPreviewStage({
             className="h-full w-full p-4 sm:p-5 flex flex-col justify-between"
           >
             <div className="flex items-center justify-between text-[12px]">
-              <span className="font-mono text-[11.5px] uppercase tracking-[0.05em] font-medium">
+              <span className="tabular-nums text-[11.5px] uppercase tracking-[0.05em] font-medium">
                 Order-to-Cash · BPMN 2.0 Swimlanes
               </span>
-              <span className="font-mono text-[11px] uppercase tracking-[0.05em] opacity-70">
+              <span className="tabular-nums text-[11px] uppercase tracking-[0.05em] opacity-70">
                 Lint: 0 Errors · 52m Cycle
               </span>
             </div>
             <div className="space-y-2.5 my-2">
-              <div className="rounded-[8px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2.5 flex items-center gap-2 text-[11.5px] overflow-x-auto">
-                <span className="font-mono text-[11px] uppercase opacity-65 w-16 shrink-0">Billing</span>
-                <span className="px-2.5 py-1 rounded-full bg-[#c8e6cd] text-[#000000] font-medium shrink-0">Start</span>
+              <div className="rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] p-2.5 flex items-center gap-2 text-[11.5px] overflow-x-auto">
+                <span className="tabular-nums text-[11px] uppercase opacity-65 w-16 shrink-0">Billing</span>
+                <span className="px-2.5 py-1 rounded-full bg-[#c8e6cd] text-zinc-950 font-medium shrink-0">Start</span>
                 <span>→</span>
-                <span className="px-2.5 py-1 rounded-[6px] bg-[#d8e6f8] text-[#000000] font-medium shrink-0">Validate (2m)</span>
+                <span className="px-2.5 py-1 rounded-[6px] bg-[#d8e6f8] text-zinc-950 font-medium shrink-0">Validate (2m)</span>
                 <span>→</span>
-                <span className="px-2.5 py-1 rounded-[6px] bg-[#f4ecd6] text-[#000000] font-medium shrink-0">XOR &gt;$10k?</span>
+                <span className="px-2.5 py-1 rounded-[6px] bg-[#f4ecd6] text-zinc-950 font-medium shrink-0">XOR &gt;$10k?</span>
               </div>
-              <div className="rounded-[8px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2.5 flex items-center gap-2 text-[11.5px] overflow-x-auto">
-                <span className="font-mono text-[11px] uppercase opacity-65 w-16 shrink-0">Risk Ops</span>
-                <span className="px-2.5 py-1 rounded-[6px] bg-[#f3c9b6] text-[#000000] font-semibold shrink-0">Risk Sign-off (45m)</span>
+              <div className="rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] p-2.5 flex items-center gap-2 text-[11.5px] overflow-x-auto">
+                <span className="tabular-nums text-[11px] uppercase opacity-65 w-16 shrink-0">Risk Ops</span>
+                <span className="px-2.5 py-1 rounded-[6px] bg-[#f3c9b6] text-zinc-950 font-semibold shrink-0">Risk Sign-off (45m)</span>
                 <span>→</span>
-                <span className="px-2.5 py-1 rounded-[6px] bg-[#dceeb1] text-[#000000] font-medium shrink-0">Dispatch (5m)</span>
+                <span className="px-2.5 py-1 rounded-[6px] bg-[#dceeb1] text-zinc-950 font-medium shrink-0">Dispatch (5m)</span>
                 <span>→</span>
-                <span className="px-2.5 py-1 rounded-full bg-[#000000] text-[#ffffff] font-medium shrink-0">End</span>
+                <span className="px-2.5 py-1 rounded-full bg-zinc-950 text-white font-medium shrink-0">End</span>
               </div>
             </div>
-            <div className="flex items-center justify-between text-[12px] border-t border-[#f1f1f1] dark:border-[#2a2a2e] pt-2.5">
-              <span className="font-mono text-[11px] uppercase tracking-[0.05em] opacity-75">
+            <div className="flex items-center justify-between text-[12px] border-t border-[var(--velum-border)] pt-2.5">
+              <span className="tabular-nums text-[11px] uppercase tracking-[0.05em] opacity-75">
                 Swimlanes · Linter · Simulation · Auto-SOP
               </span>
               <button
@@ -680,29 +680,29 @@ function SuiteHeroPreviewStage({
             className="h-full w-full p-4 sm:p-5 flex flex-col justify-between"
           >
             <div className="flex items-center justify-between text-[12px]">
-              <span className="font-mono text-[11.5px] uppercase tracking-[0.05em] font-medium">
+              <span className="tabular-nums text-[11.5px] uppercase tracking-[0.05em] font-medium">
                 2026 Strategy · Radial Map ↔ Outline
               </span>
-              <span className="font-mono text-[11px] uppercase tracking-[0.05em] opacity-70">
+              <span className="tabular-nums text-[11px] uppercase tracking-[0.05em] opacity-70">
                 Tab Child · Enter Sibling
               </span>
             </div>
             <div className="grid grid-cols-3 gap-3 items-center my-2 flex-1">
               <div className="space-y-2">
-                <div className="rounded-[8px] bg-[#dceeb1] text-[#000000] p-2.5 text-[12px] font-medium">01 · Core Depth</div>
-                <div className="rounded-[8px] bg-[#f4ecd6] text-[#000000] p-2.5 text-[12px] font-medium">02 · Offline Vault</div>
+                <div className="rounded-[8px] bg-[#dceeb1] text-zinc-950 p-2.5 text-[12px] font-medium">01 · Core Depth</div>
+                <div className="rounded-[8px] bg-[#f4ecd6] text-zinc-950 p-2.5 text-[12px] font-medium">02 · Offline Vault</div>
               </div>
-              <div className="rounded-[16px] bg-[#000000] dark:bg-[#ffffff] text-[#ffffff] dark:text-[#000000] p-3.5 text-center">
-                <div className="font-mono text-[11px] uppercase opacity-70">Root Node</div>
+              <div className="rounded-[16px] bg-[var(--velum-ink)] text-[var(--velum-bg)] p-3.5 text-center">
+                <div className="tabular-nums text-[11px] uppercase opacity-70">Root Node</div>
                 <div className="text-[13px] font-semibold mt-0.5">Product Strategy</div>
               </div>
               <div className="space-y-2">
-                <div className="rounded-[8px] bg-[#e4dcf7] text-[#000000] p-2.5 text-[12px] font-medium">03 · Live Graph</div>
-                <div className="rounded-[8px] bg-[#d8e6f8] text-[#000000] p-2.5 text-[12px] font-medium">04 · Decision Score</div>
+                <div className="rounded-[8px] bg-[#e4dcf7] text-zinc-950 p-2.5 text-[12px] font-medium">03 · Live Graph</div>
+                <div className="rounded-[8px] bg-[#d8e6f8] text-zinc-950 p-2.5 text-[12px] font-medium">04 · Decision Score</div>
               </div>
             </div>
-            <div className="flex items-center justify-between text-[12px] border-t border-[#f1f1f1] dark:border-[#2a2a2e] pt-2.5">
-              <span className="font-mono text-[11px] uppercase tracking-[0.05em] opacity-75">
+            <div className="flex items-center justify-between text-[12px] border-t border-[var(--velum-border)] pt-2.5">
+              <span className="tabular-nums text-[11px] uppercase tracking-[0.05em] opacity-75">
                 Mind Map · Org Tree · Markdown · Decision Matrix
               </span>
               <button
@@ -722,26 +722,26 @@ function SuiteHeroPreviewStage({
             className="h-full w-full p-4 sm:p-5 flex flex-col justify-between"
           >
             <div className="flex items-center justify-between text-[12px]">
-              <span className="font-mono text-[11.5px] uppercase tracking-[0.05em] font-medium">
+              <span className="tabular-nums text-[11.5px] uppercase tracking-[0.05em] font-medium">
                 Slide 02 / 06 · Executive Review Deck
               </span>
-              <span className="font-mono text-[11px] uppercase tracking-[0.05em] opacity-70">
+              <span className="tabular-nums text-[11px] uppercase tracking-[0.05em] opacity-70">
                 Live Portal · Zero Screenshots
               </span>
             </div>
             <div className="grid grid-cols-12 gap-3 my-2 flex-1 items-stretch">
-              <div className="col-span-8 rounded-[8px] bg-[#d8e6f8] text-[#000000] p-3.5 flex flex-col justify-between">
-                <span className="font-mono text-[11px] uppercase opacity-75">Embedded Live Schema Board</span>
+              <div className="col-span-8 rounded-[8px] bg-[#d8e6f8] text-zinc-950 p-3.5 flex flex-col justify-between">
+                <span className="tabular-nums text-[11px] uppercase opacity-75">Embedded Live Schema Board</span>
                 <div className="text-[14px] font-semibold">Payments VPC Failover Architecture</div>
                 <div className="text-[11.5px] font-normal">Interactive zoom &amp; pan enabled inside slide</div>
               </div>
-              <div className="col-span-4 rounded-[8px] bg-[#f3c9b6] text-[#000000] p-3 flex flex-col justify-between">
-                <span className="font-mono text-[11px] uppercase opacity-75">Speaker Cue</span>
+              <div className="col-span-4 rounded-[8px] bg-[#f3c9b6] text-zinc-950 p-3 flex flex-col justify-between">
+                <span className="tabular-nums text-[11px] uppercase opacity-75">Speaker Cue</span>
                 <div className="text-[11.5px] font-medium leading-snug">Highlight 99.98% SLA &amp; Aug 12 GA milestone.</div>
               </div>
             </div>
-            <div className="flex items-center justify-between text-[12px] border-t border-[#f1f1f1] dark:border-[#2a2a2e] pt-2.5">
-              <span className="font-mono text-[11px] uppercase tracking-[0.05em] opacity-75">
+            <div className="flex items-center justify-between text-[12px] border-t border-[var(--velum-border)] pt-2.5">
+              <span className="tabular-nums text-[11px] uppercase tracking-[0.05em] opacity-75">
                 Live Portals · Laser Pointer · Async Walkthroughs
               </span>
               <button
@@ -803,7 +803,7 @@ export function VelumSuiteLanding({
   }, [activeScenes, workspacePreviewLens]);
 
   return (
-    <main className="bg-[#ffffff] dark:bg-[#0a0a0b] text-[#000000] dark:text-[#ffffff]">
+    <main className="bg-[var(--velum-bg)] text-[var(--velum-ink)]">
       {/* ---------------------------------------------------------------------
        * 1. HERO SECTION (Monochrome Editorial White Canvas + Interactive Stage)
        * --------------------------------------------------------------------- */}
@@ -815,7 +815,7 @@ export function VelumSuiteLanding({
             </p>
             <h1 className="text-[clamp(2.35rem,3.8vw,3.45rem)] font-bold leading-[1.06] tracking-[-0.035em] text-[var(--velum-ink)] [text-wrap:balance]">
               One visual suite for every stage{' '}
-              <span className="text-[#94a3b8] dark:text-[#64748b]">of your work.</span>
+              <span className="text-slate-400 dark:text-slate-500">of your work.</span>
             </h1>
             <p className="text-[16px] sm:text-[17px] font-normal leading-[1.6] text-[var(--velum-ink-secondary)] max-w-[44ch]">
               Move smoothly from freehand ideas in Trace and Huddle to architecture in Schema, roadmaps in Plan, prototypes in Frame, workflows in Flow, strategy in Atlas, and live decks.
@@ -829,7 +829,7 @@ export function VelumSuiteLanding({
                   playTactileSound('click');
                   onNavigate('workspace', { workspaceLens: 'all' });
                 }}
-                className="oc-btn-push h-[44px] px-5 rounded-[10px] bg-[#111827] hover:bg-[#1f2937] dark:bg-[#f8fafc] dark:hover:bg-[#e2e8f0] text-[#ffffff] dark:text-[#111827] text-[14px] font-medium inline-flex items-center gap-2 whitespace-nowrap cursor-pointer shadow-[0_2px_8px_rgba(16,24,40,0.12)]"
+                className="oc-btn-push h-[44px] px-5 rounded-[10px] bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-50 dark:hover:bg-zinc-200 text-white dark:text-zinc-900 text-[14px] font-medium inline-flex items-center gap-2 whitespace-nowrap cursor-pointer shadow-[0_2px_8px_rgba(16,24,40,0.12)]"
               >
                 <span>Enter Workspace</span>
                 <IconArrowRight size={15} />
@@ -889,7 +889,7 @@ export function VelumSuiteLanding({
        * --------------------------------------------------------------------- */}
       <div className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-12 pt-14">
         <div className="figma-promo-banner">
-          <div className="text-[16px] leading-[1.45] text-[#000000]">
+          <div className="text-[16px] leading-[1.45] text-[var(--velum-ink)]">
             <strong className="font-semibold">Release Notes</strong> · Explore live audio haptics, GitHub &amp; Linear issue sync, and multi-studio cloud workflows in Calque.
           </div>
           <button
@@ -915,7 +915,7 @@ export function VelumSuiteLanding({
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="max-w-2xl space-y-2.5">
             <p className="figma-eyebrow">The Complete Calque App Catalog · 01 — 08</p>
-            <h2 className="figma-display-lg text-[#000000] dark:text-[#ffffff]">
+            <h2 className="figma-display-lg text-[var(--velum-ink)]">
               Eight specialized studios. One shared visual graph.
             </h2>
           </div>
@@ -942,7 +942,7 @@ export function VelumSuiteLanding({
               <CalqueGlareCard
                 key={appId}
                 data-testid={`suite-catalog-card-${appId}`}
-                className="rounded-[16px] border border-[rgba(16,24,40,0.07)] dark:border-[#2a2f3a] bg-[#ffffff] dark:bg-[#161920] hover:border-[rgba(16,24,40,0.16)] dark:hover:border-[#3b4252] shadow-[0_2px_10px_-4px_rgba(16,24,40,0.04)] hover:shadow-[0_12px_30px_-10px_rgba(16,24,40,0.10)] p-5 flex flex-col justify-between gap-5 transition-[border-color,box-shadow] duration-200"
+                className="rounded-[16px] border border-[rgba(16,24,40,0.07)] dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-[rgba(16,24,40,0.16)] dark:hover:border-slate-600 shadow-[0_2px_10px_-4px_rgba(16,24,40,0.04)] hover:shadow-[0_12px_30px_-10px_rgba(16,24,40,0.10)] p-5 flex flex-col justify-between gap-5 transition-[border-color,box-shadow] duration-200"
               >
                 <div className="space-y-3.5">
                   <div className="flex items-center justify-between gap-2">
@@ -953,16 +953,16 @@ export function VelumSuiteLanding({
                   </div>
 
                   <div>
-                    <h3 className="font-sans text-[17px] font-semibold tracking-[-0.02em] text-[#111827] dark:text-[#f8fafc]">
+                    <h3 className="font-sans text-[17px] font-semibold tracking-[-0.02em] text-zinc-900 dark:text-slate-50">
                       {def.fullName}
                     </h3>
-                    <p className="text-[13.5px] font-normal leading-[1.5] text-[#475467] dark:text-[#94a3b8] mt-1">
+                    <p className="text-[13.5px] font-normal leading-[1.5] text-[var(--velum-ink-secondary)] mt-1">
                       {def.shortTagline} — {def.primaryWorkflow}.
                     </p>
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-[#f1f1f1] dark:border-[#2a2a2e] flex items-center justify-between gap-2">
+                <div className="pt-3 border-t border-[var(--velum-border)] flex items-center justify-between gap-2">
                   <button
                     type="button"
                     data-testid={`suite-catalog-explore-${appId}`}
@@ -970,7 +970,7 @@ export function VelumSuiteLanding({
                       playTactileSound('nav');
                       onNavigate(subAppToProductView(appId));
                     }}
-                    className="text-[13px] font-medium text-[#000000] dark:text-[#ffffff] hover:opacity-70 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                    className="text-[13px] font-medium text-[var(--velum-ink)] hover:opacity-70 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                   >
                     <span>Explore</span>
                     <IconArrowRight size={13} />
@@ -982,7 +982,7 @@ export function VelumSuiteLanding({
                       playTactileSound('click');
                       onLaunchSubApp(appId);
                     }}
-                    className="t-raise h-8 px-3.5 rounded-[6px] bg-[#f7f7f5] dark:bg-[#1b1b1f] hover:bg-[#000000] hover:text-[#ffffff] dark:hover:bg-[#ffffff] dark:hover:text-[#000000] text-[12.5px] font-medium cursor-pointer whitespace-nowrap"
+                    className="t-raise h-8 px-3.5 rounded-[6px] bg-[var(--velum-surface-muted)] hover:bg-zinc-950 hover:text-white dark:hover:bg-white dark:hover:text-zinc-950 text-[12.5px] font-medium cursor-pointer whitespace-nowrap"
                   >
                     Open
                   </button>
@@ -999,10 +999,10 @@ export function VelumSuiteLanding({
        * --------------------------------------------------------------------- */}
       <section id="suite-products" className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-12 py-20 lg:py-24 space-y-20">
         <div className="max-w-3xl space-y-4">
-          <h2 className="figma-display-lg text-[#000000] dark:text-[#ffffff]">
+          <h2 className="figma-display-lg text-[var(--velum-ink)]">
             Deep applications. Zero compromised toolbars.
           </h2>
-          <p className="text-[18px] sm:text-[20px] font-normal leading-[1.45] tracking-[-0.14px] text-[#000000] dark:text-[#ffffff]">
+          <p className="text-[18px] sm:text-[20px] font-normal leading-[1.45] tracking-[-0.14px] text-[var(--velum-ink)]">
             Independent by design: instead of squeezing every feature onto one cluttered screen, each Calque studio has its own canvas mechanics, templates, inspector, and dedicated home.
           </p>
         </div>
@@ -1025,7 +1025,7 @@ export function VelumSuiteLanding({
                 className={`figma-color-block figma-color-block-bleed ${product.blockClass} grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center`}
               >
                 <div className={`lg:col-span-6 space-y-5 ${reversed ? 'lg:order-2' : ''}`}>
-                  <div className="font-mono text-[12px] uppercase tracking-[0.60px] opacity-80">
+                  <div className="tabular-nums text-[12px] uppercase tracking-[0.60px] opacity-80">
                     <span>{product.number} · {product.name}</span>
                     <span className="mx-2" aria-hidden="true">/</span>
                     <span>{product.eyebrow}</span>
@@ -1047,7 +1047,7 @@ export function VelumSuiteLanding({
                       >
                         <IconCheck
                           size={16}
-                          className={`mt-1 shrink-0 ${isInverse ? 'text-[#ffffff]' : 'text-[#000000]'}`}
+                          className={`mt-1 shrink-0 ${isInverse ? 'text-white' : 'text-zinc-950'}`}
                         />
                         <span>{cap}</span>
                       </li>
@@ -1075,7 +1075,7 @@ export function VelumSuiteLanding({
                       onClick={() => onLaunchSubApp(product.id)}
                       className={
                         isInverse
-                          ? 'figma-btn figma-cta-responsive bg-white/15 hover:bg-white/25 text-[#ffffff]'
+                          ? 'figma-btn figma-cta-responsive bg-white/15 hover:bg-white/25 text-white'
                           : 'figma-btn figma-btn-on-color figma-cta-responsive'
                       }
                     >
@@ -1110,17 +1110,17 @@ export function VelumSuiteLanding({
       <section className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-12 pb-20 lg:pb-24">
         <div className="figma-color-block figma-color-block-bleed figma-block-cream grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
           <div className="lg:col-span-5 space-y-5">
-            <p className="font-mono text-[12px] uppercase tracking-[0.60px] text-[#000000] opacity-75">
+            <p className="tabular-nums text-[12px] uppercase tracking-[0.60px] text-zinc-950 opacity-75">
               02 — Unified Workspace · Zero Fragmentation
             </p>
-            <h2 className="font-sans font-semibold text-[clamp(1.75rem,3vw,2.6rem)] leading-[1.1] tracking-[-0.025em] text-[#000000]">
+            <h2 className="font-sans font-semibold text-[clamp(1.75rem,3vw,2.6rem)] leading-[1.1] tracking-[-0.025em] text-zinc-950">
               One shared library, filtered to whichever studio you open.
             </h2>
-            <p className="text-[17px] font-normal leading-[1.45] tracking-[-0.14px] text-[#000000]">
+            <p className="text-[17px] font-normal leading-[1.45] tracking-[-0.14px] text-zinc-950">
               No juggling separate dashboards or duplicate team lists. Every Trace board, Huddle session, and Schema blueprint syncs through one workspace—and opens filtered to your active studio whenever you want focus.
             </p>
 
-            <div className="space-y-3 pt-2 text-[15px] text-[#000000]">
+            <div className="space-y-3 pt-2 text-[15px] text-zinc-950">
               <div className="flex items-center gap-2.5">
                 <IconLayers size={16} className="shrink-0" />
                 <span>Shared folders, instant cross-board search, and reusable component libraries</span>
@@ -1153,7 +1153,7 @@ export function VelumSuiteLanding({
             </div>
           </div>
 
-          <div className="lg:col-span-7 lg:border-l lg:border-[#000000]/12 lg:pl-10 text-[#000000] space-y-5">
+          <div className="lg:col-span-7 lg:border-l lg:border-zinc-950/12 lg:pl-10 text-zinc-950 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="inline-flex items-center gap-1.5 flex-wrap">
                 {(
@@ -1172,21 +1172,21 @@ export function VelumSuiteLanding({
                     onClick={() => setWorkspacePreviewLens(lens.id)}
                     className={`min-h-[32px] px-3 rounded-[6px] text-[13px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       workspacePreviewLens === lens.id
-                        ? 'bg-[#000000] text-[#ffffff]'
-                        : 'bg-[#ffffff] text-[#000000] border border-[#000000]/12 hover:bg-[#f7f7f5]'
+                        ? 'bg-zinc-950 text-white'
+                        : 'bg-white text-zinc-950 border border-zinc-950/12 hover:bg-stone-100'
                     }`}
                   >
                     {lens.label}{' '}
-                    <span className="font-mono text-[11px] opacity-75 ml-1">{counts[lens.id]}</span>
+                    <span className="tabular-nums text-[11px] opacity-75 ml-1">{counts[lens.id]}</span>
                   </button>
                 ))}
               </div>
-              <span className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-75">
+              <span className="tabular-nums text-[11px] uppercase tracking-[0.06em] opacity-75">
                 Live Workspace Preview
               </span>
             </div>
 
-            <div className="divide-y divide-[#000000]/10 border-y border-[#000000]/10">
+            <div className="divide-y divide-[#000000]/10 border-y border-zinc-950/10">
               {previewScenes.length > 0 ? (
                 previewScenes.map((scene) => {
                   const sub = resolveSceneSubApp(scene);
@@ -1196,13 +1196,13 @@ export function VelumSuiteLanding({
                       key={scene.id}
                       type="button"
                       onClick={() => onNavigate('workspace', { workspaceLens: sub })}
-                      className="w-full px-3 py-3.5 flex items-center justify-between gap-4 text-left hover:bg-[#000000]/5 transition-colors cursor-pointer"
+                      className="w-full px-3 py-3.5 flex items-center justify-between gap-4 text-left hover:bg-zinc-950/5 transition-colors cursor-pointer"
                     >
                       <div className="min-w-0">
-                        <div className="text-[15px] font-medium text-[#000000] truncate">
+                        <div className="text-[15px] font-medium text-zinc-950 truncate">
                           {scene.title}
                         </div>
-                        <div className="font-mono text-[11px] uppercase tracking-[0.05em] text-[#000000]/70 mt-0.5">
+                        <div className="tabular-nums text-[11px] uppercase tracking-[0.05em] text-zinc-950/70 mt-0.5">
                           Calque {subLabel} · {scene.elements.length} elements · {scene.updatedAt}
                         </div>
                       </div>
@@ -1213,7 +1213,7 @@ export function VelumSuiteLanding({
                   );
                 })
               ) : (
-                <div className="px-4 py-8 text-center text-[14px] font-normal text-[#000000]">
+                <div className="px-4 py-8 text-center text-[14px] font-normal text-zinc-950">
                   No boards in this lens yet. Launch a studio to create your first file.
                 </div>
               )}
@@ -1233,7 +1233,7 @@ export function VelumSuiteLanding({
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="max-w-2xl space-y-3">
             <p className="figma-eyebrow">03 — Built for real engineering &amp; product stacks</p>
-            <h2 className="figma-display-lg text-[#000000] dark:text-[#ffffff]">
+            <h2 className="figma-display-lg text-[var(--velum-ink)]">
               Real workflows that fit the tools your team ships with every day.
             </h2>
           </div>
@@ -1266,18 +1266,18 @@ export function VelumSuiteLanding({
                 playTactileSound('click');
                 onLaunchSubApp(wf.studio);
               }}
-              className="oc-card-glare rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] hover:border-[#000000] dark:hover:border-[#ffffff] p-6 text-left flex flex-col justify-between gap-6 transition-colors cursor-pointer group active:scale-[0.99]"
+              className="oc-card-glare rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-ink)] p-6 text-left flex flex-col justify-between gap-6 transition-colors cursor-pointer group active:scale-[0.99]"
             >
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-2">
                   <div className="inline-flex items-center gap-2">
                     <span
-                      className="w-9 h-9 rounded-[8px] border border-[#000000]/12 flex items-center justify-center text-[#000000]"
+                      className="w-9 h-9 rounded-[8px] border border-zinc-950/12 flex items-center justify-center text-zinc-950"
                       style={{ backgroundColor: wf.swatch }}
                     >
                       <RealAppIcon app={wf.apps[0]} size={18} />
                     </span>
-                    <span className="w-9 h-9 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] flex items-center justify-center text-[#000000] dark:text-[#ffffff]">
+                    <span className="w-9 h-9 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] flex items-center justify-center text-[var(--velum-ink)]">
                       <RealAppIcon app={wf.apps[1]} size={18} />
                     </span>
                   </div>
@@ -1285,19 +1285,19 @@ export function VelumSuiteLanding({
                 </div>
 
                 <div className="space-y-1.5">
-                  <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#000000]/60 dark:text-[#ffffff]/60">
+                  <div className="tabular-nums text-[11px] uppercase tracking-[0.06em] text-zinc-950/60 dark:text-white/60">
                     {wf.appLabels}
                   </div>
-                  <h3 className="font-sans text-[18px] font-semibold leading-[1.28] tracking-[-0.015em] text-[#000000] dark:text-[#ffffff]">
+                  <h3 className="font-sans text-[18px] font-semibold leading-[1.28] tracking-[-0.015em] text-[var(--velum-ink)]">
                     {wf.title}
                   </h3>
-                  <p className="text-[14px] font-normal leading-[1.45] text-[#000000]/80 dark:text-[#ffffff]/80">
+                  <p className="text-[14px] font-normal leading-[1.45] text-zinc-950/80 dark:text-white/80">
                     {wf.description}
                   </p>
                 </div>
               </div>
 
-              <div className="inline-flex items-center gap-1.5 text-[13.5px] font-medium text-[#000000] dark:text-[#ffffff]">
+              <div className="inline-flex items-center gap-1.5 text-[13.5px] font-medium text-[var(--velum-ink)]">
                 <span>{wf.actionLabel}</span>
                 <IconArrowRight size={14} className="transition-transform group-hover:translate-x-0.5" />
               </div>
@@ -1308,18 +1308,18 @@ export function VelumSuiteLanding({
         {/* Verified Security & Reliability Strip */}
         <div
           data-testid="suite-trust-credentials"
-          className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#141416] p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6"
+          className="rounded-[12px] border border-[var(--velum-border)] bg-zinc-100/80 dark:bg-zinc-900 p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6"
         >
           {VERIFIED_TRUST_CREDENTIALS.map((cred) => (
             <div key={cred.id} className="flex items-start gap-3.5">
-              <div className="w-10 h-10 rounded-[8px] bg-[#ffffff] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-center shrink-0 text-[#000000] dark:text-[#ffffff]">
+              <div className="w-10 h-10 rounded-[8px] bg-white dark:bg-zinc-900 border border-[var(--velum-border)] flex items-center justify-center shrink-0 text-[var(--velum-ink)]">
                 <TrustCredentialIcon credential={cred.id} size={20} />
               </div>
               <div className="min-w-0">
-                <div className="font-sans text-[14.5px] font-semibold text-[#000000] dark:text-[#ffffff] leading-snug">
+                <div className="font-sans text-[14.5px] font-semibold text-[var(--velum-ink)] leading-snug">
                   {cred.title}
                 </div>
-                <p className="text-[12.5px] font-normal text-[#000000]/75 dark:text-[#ffffff]/70 leading-snug mt-0.5">
+                <p className="text-[12.5px] font-normal text-zinc-950/75 dark:text-white/70 leading-snug mt-0.5">
                   {cred.detail}
                 </p>
               </div>
@@ -1349,7 +1349,7 @@ export function VelumSuiteLanding({
                 <button
                   type="button"
                   onClick={() => onCreateSubAppScene('sketch')}
-                  className="h-11 px-5 rounded-[10px] bg-white hover:bg-[#f1f5f9] text-[#111827] text-[14px] font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors shadow-[0_6px_20px_rgba(0,0,0,0.22)]"
+                  className="h-11 px-5 rounded-[10px] bg-white hover:bg-slate-100 text-zinc-900 text-[14px] font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors shadow-[0_6px_20px_rgba(0,0,0,0.22)]"
                 >
                   <span>Start for Free</span>
                   <IconArrowRight size={15} />
@@ -1366,7 +1366,7 @@ export function VelumSuiteLanding({
 
             <div className="relative z-[1] lg:col-span-7">
               <ProductWindowFrame
-                src={REAL_STUDIO_SCREENSHOTS.workspace.src}
+                previewKey="workspace"
                 alt={REAL_STUDIO_SCREENSHOTS.workspace.alt}
                 title="Calque Workspace · Recents"
                 studioIcon="architect"

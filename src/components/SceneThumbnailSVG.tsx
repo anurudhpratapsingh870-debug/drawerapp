@@ -365,7 +365,7 @@ export function SceneThumbnailSVG({
               opacity={opacity}
               transform={rotTransform}
             >
-              {(el.text || '').split('\n')[0].slice(0, 44)}
+              {(el.text || '').split('\n')[0].slice(0, 64)}
             </text>
           );
         }
@@ -467,7 +467,7 @@ export function SceneThumbnailSVG({
                 y={b.minY + headerH / 2 + 3.5}
                 fill={isDark ? '#f8fafc' : '#0f172a'}
                 fontSize="11"
-                fontFamily="'Plus Jakarta Sans', sans-serif"
+                fontFamily="'IBM Plex Sans', 'Plus Jakarta Sans', sans-serif"
                 fontWeight="700"
               >
                 {headerTitle.slice(0, 26)}
@@ -582,6 +582,33 @@ export function SceneThumbnailSVG({
                 strokeWidth={Math.max(sw, 2.2)}
               />
               </>
+            )}
+
+            {/* Structural wireframe hint for unlabeled rectangles */}
+            {lines.length === 0 && el.type === 'rectangle' && b.width >= 60 && b.height >= 44 && (
+              <g opacity={0.42}>
+                <line
+                  x1={b.minX + 10}
+                  y1={b.minY + Math.min(18, b.height * 0.28)}
+                  x2={b.minX + Math.min(b.width - 14, Math.max(26, b.width * 0.56))}
+                  y2={b.minY + Math.min(18, b.height * 0.28)}
+                  stroke={stroke}
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                />
+                {b.height >= 58 && (
+                  <line
+                    x1={b.minX + 10}
+                    y1={b.minY + Math.min(28, b.height * 0.48)}
+                    x2={b.minX + Math.min(b.width - 20, Math.max(22, b.width * 0.38))}
+                    y2={b.minY + Math.min(28, b.height * 0.48)}
+                    stroke={stroke}
+                    strokeWidth="1.4"
+                    strokeOpacity="0.65"
+                    strokeLinecap="round"
+                  />
+                )}
+              </g>
             )}
 
             {/* Label Typography */}

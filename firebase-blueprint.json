@@ -544,6 +544,152 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "workspaceId", "ownerId", "scopeKey", "kind", "title", "content", "tags", "enabled", "clientUpdatedAt", "createdAt", "updatedAt"]
+    },
+    "ArchModel": {
+      "title": "ArchModel",
+      "description": "Canonical versioned CMDB architecture record linked across maps, proposals, and reviews.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "key": { "type": "string", "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 120 },
+        "kind": { "type": "string", "enum": ["Gateway", "Service", "Datastore", "Cache", "Event Bus", "Client", "Storage", "Boundary", "ERD Table", "External", "Network", "Component"] },
+        "systemGroup": { "type": "string", "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 1200 },
+        "owner": { "type": "string", "maxLength": 100 },
+        "capability": { "type": "string", "maxLength": 120 },
+        "criticality": { "type": "string", "enum": ["Tier 1", "Tier 2", "Tier 3", "Infra"] },
+        "lifecycle": { "type": "string", "enum": ["planned", "active", "staging", "degraded", "deprecated", "retired"] },
+        "environment": { "type": "string", "enum": ["production", "staging", "development", "dr"] },
+        "region": { "type": "string", "maxLength": 64 },
+        "vpcName": { "type": "string", "maxLength": 80 },
+        "subnetTier": { "type": "string", "enum": ["edge", "public", "app", "data", "isolated", "none"] },
+        "database": { "type": "string", "maxLength": 100 },
+        "runtime": { "type": "string", "maxLength": 100 },
+        "slaTarget": { "type": "string", "maxLength": 80 },
+        "tags": { "type": "array" },
+        "source": { "type": "string", "maxLength": 32 },
+        "sourceRef": { "type": "string", "maxLength": 160 },
+        "lastSyncedAt": { "type": "string", "maxLength": 64 },
+        "connections": { "type": "array" },
+        "linkedElementIds": { "type": "array" },
+        "customFields": { "type": "object" },
+        "rev": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "key", "name", "kind", "systemGroup", "owner", "criticality", "lifecycle", "environment", "region", "vpcName", "subnetTier", "tags", "source", "connections", "rev", "createdAt", "updatedAt"]
+    },
+    "ArchModelHistory": {
+      "title": "ArchModelHistory",
+      "description": "Immutable field-level revision log for an architecture model record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "modelId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "modelKey": { "type": "string", "maxLength": 80 },
+        "rev": { "type": "number" },
+        "actorType": { "type": "string", "enum": ["human", "sync", "proposal_merge", "ai_agent"] },
+        "actorName": { "type": "string", "maxLength": 120 },
+        "sourceLabel": { "type": "string", "maxLength": 160 },
+        "summary": { "type": "string", "maxLength": 300 },
+        "changedFields": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "modelId", "modelKey", "rev", "actorType", "actorName", "sourceLabel", "summary", "changedFields", "createdAt"]
+    },
+    "ArchRule": {
+      "title": "ArchRule",
+      "description": "Executable architecture standard with stable rule code and severity.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "maxLength": 32, "pattern": "^[A-Z0-9\\-_]+$" },
+        "title": { "type": "string", "maxLength": 140 },
+        "description": { "type": "string", "maxLength": 800 },
+        "category": { "type": "string", "enum": ["business_fit", "business_sensitivity", "documentation", "standards_alignment", "security", "availability_recovery", "cost", "modernization"] },
+        "severity": { "type": "string", "enum": ["must_fix", "optional"] },
+        "checkKind": { "type": "string", "enum": ["programmatic", "ai", "both"] },
+        "predicateKind": { "type": "string", "maxLength": 64 },
+        "predicatePattern": { "type": "string", "maxLength": 200 },
+        "scopeTags": { "type": "array" },
+        "enabled": { "type": "boolean" },
+        "sourceDocRef": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "code", "title", "description", "category", "severity", "checkKind", "predicateKind", "scopeTags", "enabled", "createdAt", "updatedAt"]
+    },
+    "ArchProposal": {
+      "title": "ArchProposal",
+      "description": "Multi-artifact target-state architecture proposal (Plan + Map + BOM delta + approvals).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 160 },
+        "summary": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["draft", "draft_ready", "in_review", "changes_requested", "approved", "merged", "rejected"] },
+        "authorType": { "type": "string", "enum": ["human", "mcp_agent", "ai_drafter"] },
+        "authorName": { "type": "string", "maxLength": 120 },
+        "baseRevision": { "type": "number" },
+        "planMarkdown": { "type": "string", "maxLength": 40000 },
+        "appliedRuleCodes": { "type": "array" },
+        "bomDelta": { "type": "array" },
+        "targetModels": { "type": "array" },
+        "requiredApprovals": { "type": "number" },
+        "reviewerDecisions": { "type": "array" },
+        "githubPrRef": { "type": "object" },
+        "latestRunVersion": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "ownerId", "title", "status", "authorType", "authorName", "baseRevision", "planMarkdown", "appliedRuleCodes", "bomDelta", "targetModels", "requiredApprovals", "reviewerDecisions", "createdAt", "updatedAt"]
+    },
+    "ArchReviewRun": {
+      "title": "ArchReviewRun",
+      "description": "Immutable 8-category programmatic and AI review agent snapshot for a proposal.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "proposalId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "versionLabel": { "type": "string", "maxLength": 32 },
+        "commitRef": { "type": "string", "maxLength": 64 },
+        "engineSummary": { "type": "string", "maxLength": 400 },
+        "findings": { "type": "array" },
+        "categorySummary": { "type": "array" },
+        "mustFixCount": { "type": "number" },
+        "optionalCount": { "type": "number" },
+        "authorName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "proposalId", "versionLabel", "commitRef", "engineSummary", "findings", "categorySummary", "mustFixCount", "optionalCount", "authorName", "createdAt"]
+    },
+    "ArchThread": {
+      "title": "ArchThread",
+      "description": "Threaded architecture discussion pinned to a specific model record or proposal.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "maxLength": 120 },
+        "proposalId": { "type": "string", "maxLength": 128 },
+        "modelKey": { "type": "string", "maxLength": 80 },
+        "mapId": { "type": "string", "maxLength": 128 },
+        "anchorLabel": { "type": "string", "maxLength": 120 },
+        "body": { "type": "string", "maxLength": 1500 },
+        "replies": { "type": "array" },
+        "resolved": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "authorId", "authorName", "anchorLabel", "body", "replies", "resolved", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -590,6 +736,30 @@
     "/workspaces/{workspaceId}/memory/{entryId}": {
       "schema": { "$ref": "#/entities/ProjectMemoryEntry" },
       "description": "Curated project memory notes synced per workspace."
+    },
+    "/workspaces/{workspaceId}/archModels/{modelId}": {
+      "schema": { "$ref": "#/entities/ArchModel" },
+      "description": "Canonical versioned CMDB architecture records."
+    },
+    "/workspaces/{workspaceId}/archModels/{modelId}/history/{revId}": {
+      "schema": { "$ref": "#/entities/ArchModelHistory" },
+      "description": "Immutable revision history for canonical architecture records."
+    },
+    "/workspaces/{workspaceId}/archRules/{ruleId}": {
+      "schema": { "$ref": "#/entities/ArchRule" },
+      "description": "Executable architecture governance rules registry."
+    },
+    "/workspaces/{workspaceId}/archProposals/{proposalId}": {
+      "schema": { "$ref": "#/entities/ArchProposal" },
+      "description": "Multi-artifact target-state architecture proposals."
+    },
+    "/workspaces/{workspaceId}/archProposals/{proposalId}/runs/{runId}": {
+      "schema": { "$ref": "#/entities/ArchReviewRun" },
+      "description": "Immutable 8-category programmatic and AI review agent runs."
+    },
+    "/workspaces/{workspaceId}/archThreads/{threadId}": {
+      "schema": { "$ref": "#/entities/ArchThread" },
+      "description": "Record-pinned architecture review discussion threads."
     },
     "/publicShares/{shareId}": {
       "schema": { "$ref": "#/entities/PublicShare" },

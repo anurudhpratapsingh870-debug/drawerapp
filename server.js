@@ -3,9 +3,9 @@ import "dotenv/config";
 import express from "express";
 import cookieParser from "cookie-parser";
 import http from "http";
-import path11 from "path";
-import fs11 from "fs/promises";
-import crypto11 from "crypto";
+import path12 from "path";
+import fs12 from "fs/promises";
+import crypto12 from "crypto";
 import { fileURLToPath } from "url";
 import { WebSocketServer, WebSocket } from "ws";
 import { GoogleGenAI as GoogleGenAI2, Type, ThinkingLevel } from "@google/genai";
@@ -50,6 +50,16 @@ function sanitizeWorkspacePayload(input) {
     if (!el || typeof el !== "object" || Array.isArray(el)) return false;
     const obj = el;
     return typeof obj.id === "string" && obj.id.trim().length > 0 && typeof obj.type === "string" && obj.type.trim().length > 0;
+  }).map((el) => {
+    const obj = el;
+    const safeNum = (v) => typeof v === "number" && Number.isFinite(v) ? v : 0;
+    return {
+      ...obj,
+      x: safeNum(obj.x),
+      y: safeNum(obj.y),
+      width: safeNum(obj.width),
+      height: safeNum(obj.height)
+    };
   }) : [];
   const scenes = Array.from(dedupedById.values()).slice(0, MAX_SCENES).map((sc) => ({
     ...sc,
@@ -1721,8 +1731,8 @@ var ServerBlobStore = class {
 };
 
 // server/security/securityHeaders.ts
-function buildContentSecurityPolicy(isEmbedRoute, isProd) {
-  const frameAncestors = isEmbedRoute ? "frame-ancestors *" : "frame-ancestors 'none'";
+function buildContentSecurityPolicy(isEmbedRoute, isProd, allowAiStudioPreview = false) {
+  const frameAncestors = isEmbedRoute || allowAiStudioPreview ? "frame-ancestors *" : "frame-ancestors 'none'";
   const scriptSrc = isProd ? "script-src 'self' 'unsafe-inline' https://apis.google.com https://www.gstatic.com" : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://apis.google.com https://www.gstatic.com";
   return [
     "default-src 'self'",
@@ -1740,6 +1750,9 @@ function buildContentSecurityPolicy(isEmbedRoute, isProd) {
 }
 function createSecurityHeadersMiddleware(options) {
   const isProd = options?.isProd ?? process.env.NODE_ENV === "production";
+  const isAiStudioContainer = Boolean(
+    !isProd || process.env.K_SERVICE?.startsWith("ais-")
+  );
   return (req, res, next) => {
     const isEmbed = req.path.startsWith("/embed/") || req.path === "/embed";
     res.setHeader("X-Content-Type-Options", "nosniff");
@@ -1749,10 +1762,13 @@ function createSecurityHeadersMiddleware(options) {
       "camera=(self), microphone=(self), geolocation=(), payment=(), usb=()"
     );
     res.setHeader("Cross-Origin-Opener-Policy", isEmbed ? "unsafe-none" : "same-origin-allow-popups");
-    if (!isEmbed) {
+    if (!isEmbed && !isAiStudioContainer) {
       res.setHeader("X-Frame-Options", "DENY");
     }
-    res.setHeader("Content-Security-Policy", buildContentSecurityPolicy(isEmbed, isProd));
+    res.setHeader(
+      "Content-Security-Policy",
+      buildContentSecurityPolicy(isEmbed, isProd, isAiStudioContainer)
+    );
     if (isProd && (req.secure || req.headers["x-forwarded-proto"] === "https")) {
       res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload");
     }
@@ -11410,11 +11426,1756 @@ function registerPhases3to8Routes(app, deps) {
   });
 }
 
-// src/utils/serverAuth.ts
+// server/routes/schemaGovernanceRoutes.ts
 import crypto9 from "crypto";
 import fs10 from "fs/promises";
-import { readFileSync } from "fs";
 import path10 from "path";
+
+// src/types/schemaGovernance.ts
+var ARCH_RULE_CATEGORY_META = [
+  {
+    id: "business_fit",
+    label: "Business fit",
+    shortLabel: "Business",
+    description: "Alignment to product goals, ownership clarity, and domain boundaries."
+  },
+  {
+    id: "business_sensitivity",
+    label: "Business sensitivity",
+    shortLabel: "Sensitivity",
+    description: "PII/PCI classification, compliance scope, and data residency rules."
+  },
+  {
+    id: "documentation",
+    label: "Documentation",
+    shortLabel: "Docs",
+    description: "Descriptions, runtime specs, diagrams, legends, and runbook links."
+  },
+  {
+    id: "standards_alignment",
+    label: "Standards alignment",
+    shortLabel: "Standards",
+    description: "Naming conventions, required tags, approved stacks, and API protocols."
+  },
+  {
+    id: "security",
+    label: "Security",
+    shortLabel: "Security",
+    description: "Network isolation, secret hygiene, encryption, and zero-trust ingress."
+  },
+  {
+    id: "availability_recovery",
+    label: "Availability and recovery",
+    shortLabel: "Resilience",
+    description: "Multi-AZ/region standby, queues/DLQs, caching, and SLA targets."
+  },
+  {
+    id: "cost",
+    label: "Cost",
+    shortLabel: "Cost",
+    description: "Right-sizing, idle resource checks, and cross-region egress awareness."
+  },
+  {
+    id: "modernization",
+    label: "Modernization",
+    shortLabel: "Modernization",
+    description: "Deprecation tracking, supported DB/runtime versions, and tech debt."
+  }
+];
+
+// src/utils/schemaGovernanceEngine.ts
+var TRACKED_MODEL_DIFF_FIELDS = [
+  "name",
+  "kind",
+  "systemGroup",
+  "description",
+  "owner",
+  "capability",
+  "criticality",
+  "lifecycle",
+  "environment",
+  "region",
+  "vpcName",
+  "subnetTier",
+  "database",
+  "runtime",
+  "slaTarget",
+  "source",
+  "sourceRef"
+];
+function slugifyModelKey(raw) {
+  const cleaned = raw.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64);
+  return cleaned || "resource";
+}
+function nowIso() {
+  return (/* @__PURE__ */ new Date()).toISOString();
+}
+function stringifyField(val) {
+  if (val === null || val === void 0) return "";
+  if (Array.isArray(val)) return val.join(", ");
+  if (typeof val === "object") return JSON.stringify(val);
+  return String(val);
+}
+function computeModelFieldDiff(before, after) {
+  const diffs = [];
+  for (const field of TRACKED_MODEL_DIFF_FIELDS) {
+    const bVal = stringifyField(before[field]);
+    const aVal = stringifyField(after[field]);
+    if (bVal !== aVal) {
+      diffs.push({ field, before: bVal || "\u2014", after: aVal || "\u2014" });
+    }
+  }
+  const bTags = (before.tags || []).slice().sort().join(", ");
+  const aTags = (after.tags || []).slice().sort().join(", ");
+  if (bTags !== aTags) {
+    diffs.push({ field: "tags", before: bTags || "\u2014", after: aTags || "\u2014" });
+  }
+  const bConn = (before.connections || []).map((c) => `${c.verb}:${c.targetModelKey}`).sort().join(", ");
+  const aConn = (after.connections || []).map((c) => `${c.verb}:${c.targetModelKey}`).sort().join(", ");
+  if (bConn !== aConn) {
+    diffs.push({ field: "connections", before: bConn || "\u2014", after: aConn || "\u2014" });
+  }
+  return diffs;
+}
+function buildStarterGovernanceRules() {
+  const ts = nowIso();
+  return [
+    {
+      id: "rule_biz_001",
+      code: "BIZ-001",
+      title: "Tier-1 services declare an explicit owner",
+      description: "Every Tier-1 system must have a named owner (never Unassigned) for incident escalation.",
+      category: "business_fit",
+      severity: "must_fix",
+      checkKind: "programmatic",
+      predicateKind: "require_owner",
+      scopeTags: ["tier-1"],
+      enabled: true,
+      createdAt: ts,
+      updatedAt: ts
+    },
+    {
+      id: "rule_sen_004",
+      code: "SEN-004",
+      title: "Sensitive datastores declare classification tags",
+      description: "Databases, caches, and storage buckets should carry classification tags (e.g. pci, pii, internal).",
+      category: "business_sensitivity",
+      severity: "optional",
+      checkKind: "both",
+      predicateKind: "require_tags",
+      scopeTags: ["data"],
+      enabled: true,
+      createdAt: ts,
+      updatedAt: ts
+    },
+    {
+      id: "rule_doc_003",
+      code: "DOC-003",
+      title: "Services document runtime and purpose",
+      description: "Every compute or data component must declare its runtime/database and a short description.",
+      category: "documentation",
+      severity: "optional",
+      checkKind: "programmatic",
+      predicateKind: "require_description",
+      scopeTags: [],
+      enabled: true,
+      createdAt: ts,
+      updatedAt: ts
+    },
+    {
+      id: "rule_std_002",
+      code: "STD-002",
+      title: "Kebab-case resource naming & tags",
+      description: "Canonical model keys must match kebab-case (`^[a-z0-9]+(-[a-z0-9]+)*$`) for IaC parity.",
+      category: "standards_alignment",
+      severity: "optional",
+      checkKind: "programmatic",
+      predicateKind: "require_naming_pattern",
+      predicatePattern: "^[a-z0-9]+(-[a-z0-9]+)*$",
+      scopeTags: [],
+      enabled: true,
+      createdAt: ts,
+      updatedAt: ts
+    },
+    {
+      id: "rule_std_005",
+      code: "STD-005",
+      title: "Connectors declare transport protocols",
+      description: "All system connections must declare a transport protocol such as HTTPS, gRPC, SQL, or Kafka.",
+      category: "standards_alignment",
+      severity: "optional",
+      checkKind: "programmatic",
+      predicateKind: "require_protocol_labels",
+      scopeTags: [],
+      enabled: true,
+      createdAt: ts,
+      updatedAt: ts
+    },
+    {
+      id: "rule_sec_007",
+      code: "SEC-007",
+      title: "Datastores isolated in private data subnets",
+      description: "Production datastores and caches must not sit in edge/public subnets without network isolation.",
+      category: "security",
+      severity: "must_fix",
+      checkKind: "programmatic",
+      predicateKind: "require_private_subnet_for_data",
+      scopeTags: ["production", "data"],
+      enabled: true,
+      createdAt: ts,
+      updatedAt: ts
+    },
+    {
+      id: "rule_sec_012",
+      code: "SEC-012",
+      title: "No hardcoded credentials in architecture metadata",
+      description: "Block connection strings, API keys, or tokens embedded in labels, descriptions, or notes.",
+      category: "security",
+      severity: "must_fix",
+      checkKind: "programmatic",
+      predicateKind: "require_no_secrets",
+      scopeTags: [],
+      enabled: true,
+      createdAt: ts,
+      updatedAt: ts
+    },
+    {
+      id: "rule_arr_014",
+      code: "ARR-014",
+      title: "Async queue-based load leveling & DLQ",
+      description: "Multi-service production architectures should buffer spikes using an event bus, queue, or cache.",
+      category: "availability_recovery",
+      severity: "optional",
+      checkKind: "both",
+      predicateKind: "require_async_queue_or_dlq",
+      scopeTags: ["production"],
+      enabled: true,
+      createdAt: ts,
+      updatedAt: ts
+    },
+    {
+      id: "rule_arr_018",
+      code: "ARR-018",
+      title: "Tier-1 workloads declare SLA targets",
+      description: "Tier-1 systems require an explicit availability or latency SLA (e.g. 99.95% / p95 < 120ms).",
+      category: "availability_recovery",
+      severity: "optional",
+      checkKind: "programmatic",
+      predicateKind: "require_sla",
+      scopeTags: ["tier-1"],
+      enabled: true,
+      createdAt: ts,
+      updatedAt: ts
+    },
+    {
+      id: "rule_cst_002",
+      code: "CST-002",
+      title: "No orphan or disconnected workloads",
+      description: "Flag idle or unlinked compute/data nodes to prevent wasted spend and stale architecture drift.",
+      category: "cost",
+      severity: "optional",
+      checkKind: "programmatic",
+      predicateKind: "require_no_orphans",
+      scopeTags: [],
+      enabled: true,
+      createdAt: ts,
+      updatedAt: ts
+    },
+    {
+      id: "rule_mod_003",
+      code: "MOD-003",
+      title: "Avoid dependencies on deprecated services",
+      description: "No active service should depend on a component marked deprecated or retired.",
+      category: "modernization",
+      severity: "optional",
+      checkKind: "programmatic",
+      predicateKind: "require_non_deprecated_deps",
+      scopeTags: [],
+      enabled: true,
+      createdAt: ts,
+      updatedAt: ts
+    }
+  ];
+}
+var SECRET_REGEX = /(postgres(?:ql)?:\/\/[^\s:]+:[^\s@]+@|mongodb(?:\+srv)?:\/\/[^\s:]+:[^\s@]+@|sk_(?:live|test)_[A-Za-z0-9]{10,}|AKIA[0-9A-Z]{16}|(?:password|api_key|secret)\s*=\s*["']?[^\s"']{6,})/i;
+function computeReviewCategorySummary(findings, aiRan = false) {
+  return ARCH_RULE_CATEGORY_META.map((cat) => {
+    const matching = findings.filter((f) => f.category === cat.id && !f.resolved);
+    return {
+      category: cat.id,
+      label: cat.label,
+      mustFixCount: matching.filter((f) => f.severity === "must_fix").length,
+      optionalCount: matching.filter((f) => f.severity === "optional").length,
+      programmaticRan: true,
+      aiRan: aiRan || matching.some((f) => f.checkMode === "ai")
+    };
+  });
+}
+function evaluateGovernanceRules(models, rules) {
+  const findings = [];
+  const inboundCount = /* @__PURE__ */ new Map();
+  for (const m of models) {
+    for (const c of m.connections) {
+      inboundCount.set(c.targetModelKey, (inboundCount.get(c.targetModelKey) || 0) + 1);
+    }
+  }
+  const modelByKey = /* @__PURE__ */ new Map();
+  for (const m of models) modelByKey.set(m.key, m);
+  for (const rule of rules) {
+    if (!rule.enabled || rule.checkKind === "ai" || rule.predicateKind === "custom_ai") {
+      continue;
+    }
+    switch (rule.predicateKind) {
+      case "require_owner": {
+        const missing = models.filter(
+          (m) => m.criticality === "Tier 1" && (!m.owner.trim() || m.owner.trim().toLowerCase() === "unassigned")
+        );
+        if (missing.length > 0) {
+          findings.push({
+            id: `find_${rule.code}`,
+            ruleCode: rule.code,
+            category: rule.category,
+            severity: rule.severity,
+            checkMode: "programmatic",
+            title: `${missing.length} Tier-1 resource${missing.length === 1 ? "" : "s"} missing an owner`,
+            detail: `Assign an accountable owner to: ${missing.slice(0, 4).map((m) => m.key).join(", ")}.`,
+            affectedModelKeys: missing.map((m) => m.key),
+            suggestedFix: "Set an owner name in the Record Inspector or bulk-assign inside Models."
+          });
+        }
+        break;
+      }
+      case "require_sla": {
+        const missing = models.filter(
+          (m) => m.criticality === "Tier 1" && !m.slaTarget.trim()
+        );
+        if (missing.length > 0) {
+          findings.push({
+            id: `find_${rule.code}`,
+            ruleCode: rule.code,
+            category: rule.category,
+            severity: rule.severity,
+            checkMode: "programmatic",
+            title: `${missing.length} Tier-1 workload${missing.length === 1 ? "" : "s"} missing SLA target`,
+            detail: `Define availability/latency targets for: ${missing.slice(0, 4).map((m) => m.key).join(", ")}.`,
+            affectedModelKeys: missing.map((m) => m.key),
+            suggestedFix: 'Add an SLA target such as "99.95% \xB7 p95 < 120ms" to each Tier-1 record.'
+          });
+        }
+        break;
+      }
+      case "require_description":
+      case "require_runtime_spec": {
+        const missing = models.filter(
+          (m) => m.kind !== "Boundary" && m.kind !== "ERD Table" && (!m.description.trim() || !m.runtime.trim() && !m.database.trim())
+        );
+        if (missing.length > 0) {
+          findings.push({
+            id: `find_${rule.code}`,
+            ruleCode: rule.code,
+            category: rule.category,
+            severity: rule.severity,
+            checkMode: "programmatic",
+            title: `${missing.length} resource${missing.length === 1 ? "" : "s"} missing runtime or description`,
+            detail: `Complete documentation fields on: ${missing.slice(0, 4).map((m) => m.key).join(", ")}.`,
+            affectedModelKeys: missing.map((m) => m.key),
+            suggestedFix: "Document each service purpose and runtime/engine version in the Record Inspector."
+          });
+        }
+        break;
+      }
+      case "require_tags": {
+        const untagged = models.filter(
+          (m) => (m.kind === "Datastore" || m.kind === "Cache" || m.kind === "Storage") && m.tags.length === 0
+        );
+        if (untagged.length > 0) {
+          findings.push({
+            id: `find_${rule.code}`,
+            ruleCode: rule.code,
+            category: rule.category,
+            severity: rule.severity,
+            checkMode: "programmatic",
+            title: `${untagged.length} data resource${untagged.length === 1 ? "" : "s"} untagged`,
+            detail: `Add sensitivity/domain tags (e.g. pci, pii, internal) to: ${untagged.slice(0, 4).map((m) => m.key).join(", ")}.`,
+            affectedModelKeys: untagged.map((m) => m.key),
+            suggestedFix: "Tag every datastore with its data classification level."
+          });
+        }
+        break;
+      }
+      case "require_naming_pattern": {
+        let rx = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+        if (rule.predicatePattern) {
+          try {
+            rx = new RegExp(rule.predicatePattern);
+          } catch {
+            rx = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+          }
+        }
+        const invalid = models.filter((m) => !rx.test(m.key));
+        if (invalid.length > 0) {
+          findings.push({
+            id: `find_${rule.code}`,
+            ruleCode: rule.code,
+            category: rule.category,
+            severity: rule.severity,
+            checkMode: "programmatic",
+            title: `${invalid.length} resource key${invalid.length === 1 ? "" : "s"} violate naming standard`,
+            detail: `Expected pattern ${rx.source}: ${invalid.slice(0, 4).map((m) => m.key).join(", ")}.`,
+            affectedModelKeys: invalid.map((m) => m.key),
+            suggestedFix: "Rename keys to lowercase kebab-case to match IaC and CMDB conventions."
+          });
+        }
+        break;
+      }
+      case "require_private_subnet_for_data":
+      case "require_boundary_for_datastores": {
+        const exposed = models.filter(
+          (m) => (m.kind === "Datastore" || m.kind === "Cache") && (m.subnetTier === "edge" || m.subnetTier === "public")
+        );
+        if (exposed.length > 0) {
+          findings.push({
+            id: `find_${rule.code}`,
+            ruleCode: rule.code,
+            category: rule.category,
+            severity: rule.severity,
+            checkMode: "programmatic",
+            title: `${exposed.length} datastore${exposed.length === 1 ? "" : "s"} in public/edge subnet`,
+            detail: `Move into private data or isolated subnet: ${exposed.slice(0, 4).map((m) => m.key).join(", ")}.`,
+            affectedModelKeys: exposed.map((m) => m.key),
+            suggestedFix: 'Change subnet tier to "data" or "isolated" and restrict ingress rules.'
+          });
+        }
+        break;
+      }
+      case "require_protocol_labels": {
+        const unlabeled = [];
+        for (const m of models) {
+          for (const c of m.connections) {
+            if (!c.protocol?.trim() && !c.label?.trim()) {
+              unlabeled.push(m.key);
+              break;
+            }
+          }
+        }
+        if (unlabeled.length > 0) {
+          findings.push({
+            id: `find_${rule.code}`,
+            ruleCode: rule.code,
+            category: rule.category,
+            severity: rule.severity,
+            checkMode: "programmatic",
+            title: `${unlabeled.length} service${unlabeled.length === 1 ? "" : "s"} with unlabeled connection protocols`,
+            detail: `Specify transport protocol (HTTPS, gRPC, SQL, Kafka) on outgoing links from: ${unlabeled.slice(0, 4).join(", ")}.`,
+            affectedModelKeys: unlabeled,
+            suggestedFix: "Label every connection with its protocol and direction."
+          });
+        }
+        break;
+      }
+      case "require_no_orphans": {
+        const nonBoundary = models.filter((m) => m.kind !== "Boundary" && m.kind !== "ERD Table");
+        if (nonBoundary.length > 1) {
+          const orphans = nonBoundary.filter(
+            (m) => m.connections.length === 0 && (inboundCount.get(m.key) || 0) === 0
+          );
+          if (orphans.length > 0) {
+            findings.push({
+              id: `find_${rule.code}`,
+              ruleCode: rule.code,
+              category: rule.category,
+              severity: rule.severity,
+              checkMode: "programmatic",
+              title: `${orphans.length} disconnected resource${orphans.length === 1 ? "" : "s"}`,
+              detail: `No inbound or outbound links found on: ${orphans.slice(0, 4).map((m) => m.key).join(", ")}.`,
+              affectedModelKeys: orphans.map((m) => m.key),
+              suggestedFix: "Connect active workloads or mark unused resources as retired to save cost."
+            });
+          }
+        }
+        break;
+      }
+      case "require_no_secrets": {
+        const leaky = models.filter(
+          (m) => SECRET_REGEX.test(
+            `${m.name} ${m.description} ${m.runtime} ${m.database} ${JSON.stringify(m.customFields)}`
+          )
+        );
+        if (leaky.length > 0) {
+          findings.push({
+            id: `find_${rule.code}`,
+            ruleCode: rule.code,
+            category: rule.category,
+            severity: "must_fix",
+            checkMode: "programmatic",
+            title: `Potential credential detected in ${leaky.length} record${leaky.length === 1 ? "" : "s"}`,
+            detail: `Scrub sensitive values from: ${leaky.slice(0, 4).map((m) => m.key).join(", ")}.`,
+            affectedModelKeys: leaky.map((m) => m.key),
+            suggestedFix: "Replace literal secrets with secret-manager key references immediately."
+          });
+        }
+        break;
+      }
+      case "require_async_queue_or_dlq": {
+        const services = models.filter((m) => m.kind === "Service");
+        const hasAsync = models.some((m) => m.kind === "Event Bus" || m.kind === "Cache");
+        if (services.length >= 2 && !hasAsync) {
+          findings.push({
+            id: `find_${rule.code}`,
+            ruleCode: rule.code,
+            category: rule.category,
+            severity: rule.severity,
+            checkMode: "programmatic",
+            title: "No queue, event bus, or cache tier for load leveling",
+            detail: `${services.length} services communicate without an async buffer or dead-letter queue.`,
+            affectedModelKeys: services.slice(0, 4).map((m) => m.key),
+            suggestedFix: "Add an Event Bus / Queue with a dead-letter queue (DLQ) for async resilience."
+          });
+        }
+        break;
+      }
+      case "require_non_deprecated_deps": {
+        const flagged = [];
+        for (const m of models) {
+          if (m.lifecycle === "deprecated" || m.lifecycle === "retired") continue;
+          const hitsDeprecated = m.connections.some((c) => {
+            const target = modelByKey.get(c.targetModelKey);
+            return target && (target.lifecycle === "deprecated" || target.lifecycle === "retired");
+          });
+          if (hitsDeprecated) flagged.push(m.key);
+        }
+        if (flagged.length > 0) {
+          findings.push({
+            id: `find_${rule.code}`,
+            ruleCode: rule.code,
+            category: rule.category,
+            severity: rule.severity,
+            checkMode: "programmatic",
+            title: `${flagged.length} active service${flagged.length === 1 ? "" : "s"} depend on deprecated assets`,
+            detail: `Plan migration path for: ${flagged.slice(0, 4).join(", ")}.`,
+            affectedModelKeys: flagged,
+            suggestedFix: "Redirect connections to supported replacement services before decommission."
+          });
+        }
+        break;
+      }
+    }
+  }
+  return findings;
+}
+function computeProposalBomDelta(baselineModels, targetModels) {
+  const baseByKey = /* @__PURE__ */ new Map();
+  for (const m of baselineModels) baseByKey.set(m.key, m);
+  const targetByKey = /* @__PURE__ */ new Map();
+  for (const m of targetModels) targetByKey.set(m.key, m);
+  const delta = [];
+  for (const target of targetModels) {
+    const base = baseByKey.get(target.key);
+    if (!base) {
+      delta.push({
+        id: `bom_add_${target.key}`,
+        modelKey: target.key,
+        name: target.name,
+        kind: target.kind,
+        resourceType: target.database || target.runtime || target.kind,
+        change: "added",
+        detail: `New ${target.kind} in ${target.region}/${target.vpcName}`,
+        owner: target.owner,
+        afterSnapshot: target
+      });
+    } else {
+      const diffs = computeModelFieldDiff(base, target);
+      if (diffs.length > 0) {
+        delta.push({
+          id: `bom_mod_${target.key}`,
+          modelKey: target.key,
+          name: target.name,
+          kind: target.kind,
+          resourceType: target.database || target.runtime || target.kind,
+          change: "modified",
+          detail: diffs.slice(0, 3).map((d) => `${d.field}: ${d.before} \u2192 ${d.after}`).join("; "),
+          owner: target.owner,
+          beforeSnapshot: base,
+          afterSnapshot: target
+        });
+      }
+    }
+  }
+  for (const base of baselineModels) {
+    if (!targetByKey.has(base.key)) {
+      delta.push({
+        id: `bom_rem_${base.key}`,
+        modelKey: base.key,
+        name: base.name,
+        kind: base.kind,
+        resourceType: base.database || base.runtime || base.kind,
+        change: "removed",
+        detail: `Removed from target state`,
+        owner: base.owner,
+        beforeSnapshot: base
+      });
+    }
+  }
+  return delta;
+}
+function parseSchemaImportToModels(rawText, format, sourceLabel) {
+  const text = rawText.trim();
+  const warnings = [];
+  const records = [];
+  const ts = nowIso();
+  if (!text) {
+    return { records: [], warnings: ["Paste or upload schema content before generating a diff preview."] };
+  }
+  if (format === "sql") {
+    const createRegex = /CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:[`"]?[\w]+[`"]?\.)?[`"]?([\w]+)[`"]?\s*\(([\s\S]*?)\)\s*;/gi;
+    let match;
+    while ((match = createRegex.exec(text)) !== null) {
+      const tableName = match[1];
+      const body = match[2] || "";
+      const fkRegex = /REFERENCES\s+(?:[`"]?[\w]+[`"]?\.)?[`"]?([\w]+)[`"]?/gi;
+      const conns = [];
+      let fk;
+      while ((fk = fkRegex.exec(body)) !== null) {
+        const targetKey = slugifyModelKey(fk[1]);
+        conns.push({
+          id: `fk_${slugifyModelKey(tableName)}_${targetKey}`,
+          verb: "reads_from",
+          targetModelKey: targetKey,
+          protocol: "FK"
+        });
+      }
+      const cols = body.split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("--") && !/^(PRIMARY|UNIQUE|FOREIGN|CONSTRAINT|CHECK|KEY|INDEX)/i.test(l));
+      const key = slugifyModelKey(tableName);
+      records.push({
+        key,
+        name: tableName,
+        kind: "ERD Table",
+        systemGroup: sourceLabel || "Database Schema",
+        description: `SQL table with ${cols.length} column(s)`,
+        owner: "Unassigned",
+        criticality: "Tier 1",
+        lifecycle: "active",
+        environment: "production",
+        region: "us-east-1",
+        vpcName: "data-vpc",
+        subnetTier: "data",
+        database: "SQL",
+        runtime: "",
+        tags: ["sql-import"],
+        source: "sql",
+        sourceRef: sourceLabel || "schema.sql",
+        lastSyncedAt: ts,
+        connections: conns,
+        customFields: { columns: String(cols.length) }
+      });
+    }
+    if (records.length === 0) warnings.push("No `CREATE TABLE ... (...);` statements were found.");
+  } else if (format === "prisma") {
+    const modelRegex = /model\s+([\w]+)\s*\{([\s\S]*?)\}/g;
+    let match;
+    while ((match = modelRegex.exec(text)) !== null) {
+      const modelName = match[1];
+      const body = match[2] || "";
+      const lines = body.split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("//") && !l.startsWith("@@"));
+      const conns = [];
+      for (const line of lines) {
+        if (line.includes("@relation")) {
+          const tokens = line.split(/\s+/);
+          const typeName = (tokens[1] || "").replace(/[?[\]]/g, "");
+          if (typeName) {
+            conns.push({
+              id: `rel_${slugifyModelKey(modelName)}_${slugifyModelKey(typeName)}`,
+              verb: "reads_from",
+              targetModelKey: slugifyModelKey(typeName),
+              protocol: "Prisma Relation"
+            });
+          }
+        }
+      }
+      records.push({
+        key: slugifyModelKey(modelName),
+        name: modelName,
+        kind: "ERD Table",
+        systemGroup: sourceLabel || "Prisma Schema",
+        description: `Prisma model with ${lines.length} field(s)`,
+        owner: "Unassigned",
+        criticality: "Tier 1",
+        lifecycle: "active",
+        environment: "production",
+        region: "us-east-1",
+        vpcName: "data-vpc",
+        subnetTier: "data",
+        database: "Prisma / PostgreSQL",
+        runtime: "",
+        tags: ["prisma-import"],
+        source: "prisma",
+        sourceRef: sourceLabel || "schema.prisma",
+        lastSyncedAt: ts,
+        connections: conns,
+        customFields: { fields: String(lines.length) }
+      });
+    }
+    if (records.length === 0) warnings.push("No `model Name { ... }` blocks found in Prisma input.");
+  } else if (format === "terraform") {
+    if (text.startsWith("{")) {
+      try {
+        const parsed = JSON.parse(text);
+        const resList = parsed.resources || parsed.values?.root_module?.resources || [];
+        for (const res of resList) {
+          const rType = res.type || "resource";
+          const rName = res.name || rType;
+          records.push(mapTerraformResourceToModel(rType, rName, sourceLabel || "terraform.tfstate", ts));
+        }
+      } catch {
+        warnings.push("Could not parse Terraform JSON state file.");
+      }
+    } else {
+      const tfRegex = /resource\s+"([^"]+)"\s+"([^"]+)"\s*\{/g;
+      let match;
+      while ((match = tfRegex.exec(text)) !== null) {
+        records.push(mapTerraformResourceToModel(match[1], match[2], sourceLabel || "main.tf", ts));
+      }
+    }
+    if (records.length === 0 && warnings.length === 0) {
+      warnings.push('No Terraform `resource "type" "name" {` blocks found.');
+    }
+  } else if (format === "openapi") {
+    try {
+      const doc = JSON.parse(text);
+      const apiTitle = doc.info?.title || sourceLabel || "OpenAPI Service";
+      const apiKey = slugifyModelKey(apiTitle);
+      const tagGroups = /* @__PURE__ */ new Set();
+      const paths = doc.paths || {};
+      for (const ops of Object.values(paths)) {
+        for (const op of Object.values(ops || {})) {
+          if (Array.isArray(op?.tags)) op.tags.forEach((t) => tagGroups.add(t));
+        }
+      }
+      records.push({
+        key: apiKey,
+        name: apiTitle,
+        kind: "Gateway",
+        systemGroup: apiTitle,
+        description: doc.info?.description || `OpenAPI ${doc.info?.version || "3.x"} specification`,
+        owner: "Unassigned",
+        criticality: "Tier 1",
+        lifecycle: "active",
+        environment: "production",
+        region: "us-east-1",
+        vpcName: "primary-vpc",
+        subnetTier: "edge",
+        runtime: `OpenAPI ${doc.info?.version || "3.0"}`,
+        database: "",
+        tags: ["openapi"],
+        source: "openapi",
+        sourceRef: sourceLabel || "openapi.json",
+        lastSyncedAt: ts,
+        connections: Array.from(tagGroups).map((t) => ({
+          id: `oa_${apiKey}_${slugifyModelKey(t)}`,
+          verb: "posts_to",
+          targetModelKey: slugifyModelKey(t),
+          protocol: "HTTPS"
+        }))
+      });
+      for (const tag of tagGroups) {
+        records.push({
+          key: slugifyModelKey(tag),
+          name: `${tag} Service`,
+          kind: "Service",
+          systemGroup: apiTitle,
+          description: `API domain group from ${apiTitle}`,
+          owner: "Unassigned",
+          criticality: "Tier 2",
+          lifecycle: "active",
+          environment: "production",
+          region: "us-east-1",
+          vpcName: "primary-vpc",
+          subnetTier: "app",
+          runtime: "REST API",
+          database: "",
+          tags: ["openapi", slugifyModelKey(tag)],
+          source: "openapi",
+          sourceRef: sourceLabel || "openapi.json",
+          lastSyncedAt: ts,
+          connections: []
+        });
+      }
+    } catch {
+      const titleMatch = text.match(/^\s*title:\s*(.+)$/m);
+      const pathMatches = Array.from(text.matchAll(/^\s*(\/[a-zA-Z0-9_/{}/-]+):\s*$/gm));
+      if (titleMatch || pathMatches.length > 0) {
+        const apiTitle = titleMatch ? titleMatch[1].trim().replace(/^["']|["']$/g, "") : sourceLabel || "OpenAPI Service";
+        records.push({
+          key: slugifyModelKey(apiTitle),
+          name: apiTitle,
+          kind: "Gateway",
+          systemGroup: apiTitle,
+          description: `Parsed ${pathMatches.length} OpenAPI path(s)`,
+          owner: "Unassigned",
+          criticality: "Tier 1",
+          lifecycle: "active",
+          environment: "production",
+          region: "us-east-1",
+          vpcName: "primary-vpc",
+          subnetTier: "edge",
+          runtime: "OpenAPI YAML",
+          database: "",
+          tags: ["openapi"],
+          source: "openapi",
+          sourceRef: sourceLabel || "openapi.yaml",
+          lastSyncedAt: ts,
+          connections: []
+        });
+      } else {
+        warnings.push("Could not parse OpenAPI JSON/YAML input.");
+      }
+    }
+  } else if (format === "csv") {
+    const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
+    if (lines.length < 2) {
+      warnings.push("CSV needs a header row and at least one resource row.");
+    } else {
+      const splitCsv = (row) => row.split(",").map((c) => c.trim().replace(/^"|"$/g, ""));
+      const headers = splitCsv(lines[0]).map((h) => h.toLowerCase());
+      const col = (row, ...names) => {
+        const idx = headers.findIndex((h) => names.some((n) => h.includes(n)));
+        return idx >= 0 ? row[idx] || "" : "";
+      };
+      for (const line of lines.slice(1)) {
+        const vals = splitCsv(line);
+        const name = col(vals, "name", "service", "resource", "ci");
+        if (!name) continue;
+        const rawKind = col(vals, "kind", "type", "class").toLowerCase();
+        const kind = rawKind.includes("db") || rawKind.includes("data") ? "Datastore" : rawKind.includes("cache") || rawKind.includes("redis") ? "Cache" : rawKind.includes("queue") || rawKind.includes("bus") ? "Event Bus" : rawKind.includes("gate") || rawKind.includes("lb") ? "Gateway" : rawKind.includes("vpc") || rawKind.includes("net") ? "Boundary" : "Service";
+        records.push({
+          key: slugifyModelKey(col(vals, "key", "id") || name),
+          name,
+          kind,
+          systemGroup: col(vals, "system", "group", "domain") || "Imported CMDB",
+          description: col(vals, "desc", "notes"),
+          owner: col(vals, "owner", "team") || "Unassigned",
+          criticality: col(vals, "tier", "crit").includes("1") ? "Tier 1" : "Tier 2",
+          lifecycle: col(vals, "life", "status").toLowerCase().includes("depre") ? "deprecated" : col(vals, "life", "status").toLowerCase().includes("stag") ? "staging" : "active",
+          region: col(vals, "region") || "us-east-1",
+          vpcName: col(vals, "vpc", "network") || "primary-vpc",
+          subnetTier: kind === "Datastore" || kind === "Cache" ? "data" : "app",
+          database: kind === "Datastore" || kind === "Cache" ? col(vals, "db", "engine", "tech") : "",
+          runtime: kind !== "Datastore" && kind !== "Cache" ? col(vals, "runtime", "tech") : "",
+          slaTarget: col(vals, "sla"),
+          tags: col(vals, "tag").split(/[;|]/).map((t) => t.trim()).filter(Boolean),
+          source: "csv",
+          sourceRef: sourceLabel || "cmdb.csv",
+          lastSyncedAt: ts,
+          connections: []
+        });
+      }
+    }
+  } else if (format === "json") {
+    try {
+      const parsed = JSON.parse(text);
+      const list = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.models) ? parsed.models : [];
+      for (const item of list) {
+        if (!item || typeof item !== "object") continue;
+        const name = String(item.name || item.key || "").trim();
+        if (!name) continue;
+        records.push({
+          key: slugifyModelKey(String(item.key || name)),
+          name,
+          kind: item.kind || "Service",
+          systemGroup: String(item.systemGroup || item.system || "Imported CMDB"),
+          description: String(item.description || ""),
+          owner: String(item.owner || "Unassigned"),
+          criticality: item.criticality || "Tier 2",
+          lifecycle: item.lifecycle || "active",
+          region: String(item.region || "us-east-1"),
+          vpcName: String(item.vpcName || "primary-vpc"),
+          subnetTier: item.subnetTier || "app",
+          database: String(item.database || ""),
+          runtime: String(item.runtime || ""),
+          slaTarget: String(item.slaTarget || ""),
+          tags: Array.isArray(item.tags) ? item.tags.map(String) : [],
+          source: "servicenow",
+          sourceRef: sourceLabel || "cmdb.json",
+          lastSyncedAt: ts,
+          connections: Array.isArray(item.connections) ? item.connections : []
+        });
+      }
+    } catch {
+      warnings.push("Invalid JSON payload.");
+    }
+  }
+  return { records, warnings };
+}
+function mapTerraformResourceToModel(rType, rName, sourceRef, ts) {
+  const lower = rType.toLowerCase();
+  const kind = lower.includes("db_") || lower.includes("rds") || lower.includes("sql_database") || lower.includes("dynamodb") ? "Datastore" : lower.includes("redis") || lower.includes("elasticache") || lower.includes("memcache") ? "Cache" : lower.includes("sqs") || lower.includes("sns") || lower.includes("kafka") || lower.includes("pubsub") || lower.includes("servicebus") ? "Event Bus" : lower.includes("lb") || lower.includes("gateway") || lower.includes("cloudfront") || lower.includes("route53") ? "Gateway" : lower.includes("vpc") || lower.includes("subnet") || lower.includes("vnet") ? "Boundary" : lower.includes("s3") || lower.includes("storage") || lower.includes("bucket") ? "Storage" : "Service";
+  return {
+    key: slugifyModelKey(rName),
+    name: rName,
+    kind,
+    systemGroup: "Terraform Infrastructure",
+    description: `Terraform resource (${rType})`,
+    owner: "Unassigned",
+    criticality: kind === "Datastore" || kind === "Gateway" ? "Tier 1" : "Tier 2",
+    lifecycle: "active",
+    environment: "production",
+    region: lower.includes("azurerm") ? "eastus" : "us-east-1",
+    vpcName: kind === "Boundary" ? rName : "primary-vpc",
+    subnetTier: kind === "Datastore" || kind === "Cache" ? "data" : kind === "Gateway" ? "edge" : kind === "Boundary" ? "none" : "app",
+    database: kind === "Datastore" || kind === "Cache" ? rType : "",
+    runtime: kind !== "Datastore" && kind !== "Cache" ? rType : "",
+    tags: ["terraform"],
+    source: "terraform",
+    sourceRef,
+    lastSyncedAt: ts,
+    connections: []
+  };
+}
+function computeImportDiffPreview(existingModels, incomingRecords, format, sourceLabel, warnings = []) {
+  const existingByKey = new Map(existingModels.map((m) => [m.key, m]));
+  const items = [];
+  let newCount = 0;
+  let changedCount = 0;
+  let unchangedCount = 0;
+  for (const rec of incomingRecords) {
+    const key = slugifyModelKey(rec.key || rec.name || "resource");
+    const prev = existingByKey.get(key);
+    if (!prev) {
+      newCount += 1;
+      items.push({
+        key,
+        name: rec.name || key,
+        change: "new",
+        record: { ...rec, key },
+        fieldDiffs: []
+      });
+    } else {
+      const merged = { ...prev, ...rec, key };
+      const diffs = computeModelFieldDiff(prev, merged).filter((d) => d.field !== "sourceRef");
+      if (diffs.length > 0) {
+        changedCount += 1;
+        items.push({
+          key,
+          name: rec.name || prev.name,
+          change: "changed",
+          record: { ...rec, key },
+          fieldDiffs: diffs
+        });
+      } else {
+        unchangedCount += 1;
+        items.push({
+          key,
+          name: prev.name,
+          change: "unchanged",
+          record: { ...rec, key },
+          fieldDiffs: []
+        });
+      }
+    }
+  }
+  return {
+    format,
+    sourceLabel,
+    items,
+    counts: { newCount, changedCount, unchangedCount, removedCount: 0 },
+    warnings
+  };
+}
+
+// server/routes/schemaGovernanceRoutes.ts
+var VALID_CATEGORIES = new Set(
+  ARCH_RULE_CATEGORY_META.map((c) => c.id)
+);
+var VALID_IMPORT_FORMATS = /* @__PURE__ */ new Set([
+  "sql",
+  "prisma",
+  "terraform",
+  "openapi",
+  "csv",
+  "json"
+]);
+var DEFAULT_MONITORED_GLOBS = [
+  "**/*.tf",
+  "**/*.tfvars",
+  "**/terraform.tfstate*",
+  "**/prisma/schema.prisma",
+  "**/*.sql",
+  "**/openapi*.json",
+  "**/openapi*.yaml",
+  "**/openapi*.yml",
+  "**/docker-compose*.yml",
+  "**/k8s/**/*.yaml",
+  "**/infra/**/*"
+];
+function resolveGovernanceFile(dataDir) {
+  const root = path10.resolve(dataDir);
+  const target = path10.resolve(root, "schema-governance.json");
+  if (!target.startsWith(root + path10.sep)) {
+    throw new Error("Invalid governance store path.");
+  }
+  return target;
+}
+async function loadServerSchemaGovernance(dataDir) {
+  try {
+    const filePath = resolveGovernanceFile(dataDir);
+    const raw = await fs10.readFile(filePath, "utf8");
+    const parsed = JSON.parse(raw);
+    return {
+      models: Array.isArray(parsed.models) ? parsed.models : [],
+      rules: Array.isArray(parsed.rules) ? parsed.rules : [],
+      proposals: Array.isArray(parsed.proposals) ? parsed.proposals : [],
+      updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : (/* @__PURE__ */ new Date()).toISOString()
+    };
+  } catch {
+    return {
+      models: [],
+      rules: [],
+      proposals: [],
+      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+  }
+}
+async function saveServerSchemaGovernance(dataDir, state) {
+  const filePath = resolveGovernanceFile(dataDir);
+  await fs10.mkdir(path10.dirname(filePath), { recursive: true });
+  const payload = {
+    models: state.models.slice(0, 500),
+    rules: state.rules.slice(0, 200),
+    proposals: state.proposals.slice(0, 120),
+    updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+  };
+  await safeAtomicWriteFile(filePath, JSON.stringify(payload, null, 2), 384);
+}
+function cleanJsonText(raw) {
+  return raw.trim().replace(/^```json\s*/i, "").replace(/^```\s*/i, "").replace(/```\s*$/i, "").trim();
+}
+function clampString(val, maxLen, fallback = "") {
+  if (typeof val !== "string") return fallback;
+  return val.trim().slice(0, maxLen);
+}
+function safeModelContext(models) {
+  return JSON.stringify(
+    models.slice(0, 80).map((m) => ({
+      key: m.key,
+      name: m.name,
+      kind: m.kind,
+      owner: m.owner,
+      criticality: m.criticality,
+      lifecycle: m.lifecycle,
+      region: m.region,
+      vpcName: m.vpcName,
+      subnetTier: m.subnetTier,
+      runtime: m.runtime,
+      database: m.database,
+      slaTarget: m.slaTarget,
+      tags: m.tags,
+      connections: m.connections.map((c) => `${c.verb}:${c.targetModelKey}(${c.protocol || "unspecified"})`),
+      description: m.description.slice(0, 240)
+    }))
+  );
+}
+function safeRuleContext(rules) {
+  return JSON.stringify(
+    rules.filter((r) => r.enabled).slice(0, 60).map((r) => ({
+      code: r.code,
+      title: r.title,
+      category: r.category,
+      severity: r.severity,
+      checkKind: r.checkKind,
+      description: r.description.slice(0, 240)
+    }))
+  );
+}
+function verifyGithubHmacSignature(req, secret) {
+  const sigHeader = req.headers["x-hub-signature-256"];
+  if (typeof sigHeader !== "string" || !sigHeader.startsWith("sha256=")) {
+    return false;
+  }
+  const rawBody = req.rawBody;
+  const payload = rawBody ?? Buffer.from(JSON.stringify(req.body || {}), "utf8");
+  const expected = "sha256=" + crypto9.createHmac("sha256", secret).update(payload).digest("hex");
+  const a = Buffer.from(sigHeader, "utf8");
+  const b = Buffer.from(expected, "utf8");
+  if (a.length !== b.length) return false;
+  return crypto9.timingSafeEqual(a, b);
+}
+var SCHEMA_GOVERNANCE_MCP_TOOLS = [
+  {
+    name: "list_models",
+    description: "List canonical IT architecture model records from the Schema CMDB.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        kind: { type: "string" },
+        region: { type: "string" }
+      }
+    }
+  },
+  {
+    name: "get_model",
+    description: "Retrieve a single canonical architecture model record by key.",
+    inputSchema: {
+      type: "object",
+      properties: { key: { type: "string" } },
+      required: ["key"]
+    }
+  },
+  {
+    name: "upsert_model",
+    description: "Create or update a canonical architecture model record (read-write scope).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        key: { type: "string" },
+        name: { type: "string" },
+        kind: { type: "string" },
+        owner: { type: "string" },
+        description: { type: "string" },
+        region: { type: "string" },
+        vpcName: { type: "string" },
+        subnetTier: { type: "string" },
+        runtime: { type: "string" },
+        database: { type: "string" }
+      },
+      required: ["name"]
+    }
+  },
+  {
+    name: "list_rules",
+    description: "List active architecture governance rules across all 8 review categories.",
+    inputSchema: { type: "object", properties: {} }
+  },
+  {
+    name: "list_proposals",
+    description: "List architecture change proposals and their review status.",
+    inputSchema: { type: "object", properties: {} }
+  },
+  {
+    name: "draft_proposal",
+    description: "Create a draft architecture proposal record with BOM delta computation.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        title: { type: "string" },
+        summary: { type: "string" },
+        planMarkdown: { type: "string" },
+        appliedRuleCodes: { type: "array", items: { type: "string" } }
+      },
+      required: ["title"]
+    }
+  },
+  {
+    name: "get_bill_of_materials",
+    description: "Get diff-aware Bill of Materials (added/modified/removed) for a proposal.",
+    inputSchema: {
+      type: "object",
+      properties: { proposalId: { type: "string" } },
+      required: ["proposalId"]
+    }
+  },
+  {
+    name: "run_review_agent",
+    description: "Execute deterministic governance review rules against current or proposal models.",
+    inputSchema: {
+      type: "object",
+      properties: { proposalId: { type: "string" } }
+    }
+  }
+];
+function registerSchemaGovernanceRoutes(app, deps) {
+  const {
+    dataDir,
+    requireAuth,
+    aiAssistLimiter,
+    resolveAuthorizedAiClient,
+    extractCleanErrorMessage: extractCleanErrorMessage2
+  } = deps;
+  const AI_MODEL = "gemini-helium";
+  app.get("/api/schema/governance", requireAuth("read"), async (_req, res) => {
+    try {
+      const state = await loadServerSchemaGovernance(dataDir);
+      res.json({ ok: true, state });
+    } catch (err) {
+      res.status(500).json({
+        ok: false,
+        error: extractCleanErrorMessage2(err, "Failed to read schema governance state.")
+      });
+    }
+  });
+  app.put("/api/schema/governance", requireAuth("read-write"), async (req, res) => {
+    try {
+      const body = req.body || {};
+      const existing = await loadServerSchemaGovernance(dataDir);
+      const next = {
+        models: Array.isArray(body.models) ? body.models.slice(0, 500) : existing.models,
+        rules: Array.isArray(body.rules) ? body.rules.slice(0, 200) : existing.rules,
+        proposals: Array.isArray(body.proposals) ? body.proposals.slice(0, 120) : existing.proposals,
+        updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+      };
+      await saveServerSchemaGovernance(dataDir, next);
+      res.json({ ok: true, updatedAt: next.updatedAt });
+    } catch (err) {
+      res.status(500).json({
+        ok: false,
+        error: extractCleanErrorMessage2(err, "Failed to persist schema governance snapshot.")
+      });
+    }
+  });
+  app.post("/api/schema/ai/review", requireAuth("read-write"), aiAssistLimiter, async (req, res) => {
+    const models = Array.isArray(req.body?.models) ? req.body.models.slice(0, 120) : [];
+    const rules = Array.isArray(req.body?.rules) ? req.body.rules.slice(0, 80) : [];
+    const proposal = req.body?.proposal;
+    if (models.length === 0 && !proposal?.planMarkdown) {
+      res.status(400).json({
+        ok: false,
+        error: "Provide at least one architecture model record or proposal plan to review."
+      });
+      return;
+    }
+    const aiAuth = await resolveAuthorizedAiClient();
+    if (!aiAuth.ok) {
+      res.status(aiAuth.status).json({ ok: false, error: aiAuth.error });
+      return;
+    }
+    const reviewSchema = {
+      type: "object",
+      properties: {
+        engineSummary: { type: "string" },
+        findings: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              ruleCode: { type: "string" },
+              category: {
+                type: "string",
+                enum: ARCH_RULE_CATEGORY_META.map((c) => c.id)
+              },
+              severity: { type: "string", enum: ["must_fix", "optional"] },
+              title: { type: "string" },
+              detail: { type: "string" },
+              affectedModelKeys: { type: "array", items: { type: "string" } },
+              suggestedFix: { type: "string" }
+            },
+            required: [
+              "ruleCode",
+              "category",
+              "severity",
+              "title",
+              "detail",
+              "affectedModelKeys",
+              "suggestedFix"
+            ]
+          }
+        }
+      },
+      required: ["engineSummary", "findings"]
+    };
+    const promptInput = [
+      "Review the following IT architecture proposal and canonical models against the active governance rules.",
+      "Only report real, concrete findings grounded in the provided data. Do not invent resources that do not exist.",
+      "Prefer citing exact active rule codes when relevant (or a concise code like AI-SEC-1 for a custom risk).",
+      "Return at most 10 high-signal findings spanning the 8 categories where applicable.",
+      "",
+      proposal?.title ? `Proposal Title: ${clampString(proposal.title, 160)}` : "",
+      proposal?.planMarkdown ? `Proposal Plan:
+${clampString(proposal.planMarkdown, 6e3)}` : "",
+      `Active Rules:
+${safeRuleContext(rules)}`,
+      `Models:
+${safeModelContext(models)}`
+    ].filter(Boolean).join("\n");
+    try {
+      const interaction = await aiAuth.ai.interactions.create({
+        model: AI_MODEL,
+        store: false,
+        system_instruction: "You are an enterprise principal architecture review agent. Evaluate models and proposals rigorously across Business fit, Business sensitivity, Documentation, Standards alignment, Security, Availability and recovery, Cost, and Modernization. Return strict JSON matching the schema.",
+        input: promptInput,
+        generation_config: { thinking_level: "high" },
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: reviewSchema
+        }
+      });
+      const rawText = interaction.output_text || "";
+      const parsed = JSON.parse(cleanJsonText(rawText));
+      const validKeys = new Set(models.map((m) => m.key));
+      const aiFindings = (parsed.findings || []).slice(0, 12).map((f, idx) => ({
+        id: `ai_find_${Date.now()}_${idx}`,
+        ruleCode: clampString(f.ruleCode, 32, `AI-${idx + 1}`).toUpperCase(),
+        category: f.category && VALID_CATEGORIES.has(f.category) ? f.category : "standards_alignment",
+        severity: f.severity === "must_fix" ? "must_fix" : "optional",
+        checkMode: "ai",
+        title: clampString(f.title, 140, "AI governance observation"),
+        detail: clampString(f.detail, 500, ""),
+        affectedModelKeys: Array.isArray(f.affectedModelKeys) ? f.affectedModelKeys.map((k) => String(k)).filter((k) => validKeys.has(k) || k.length > 0).slice(0, 8) : [],
+        suggestedFix: clampString(f.suggestedFix, 320, "Review against active architecture policy.")
+      }));
+      const deterministic = evaluateGovernanceRules(models, rules);
+      const mergedFindings = [...deterministic, ...aiFindings];
+      const categorySummary = computeReviewCategorySummary(mergedFindings, true);
+      res.json({
+        ok: true,
+        model: AI_MODEL,
+        engineSummary: clampString(
+          parsed.engineSummary,
+          400,
+          `Combined ${deterministic.length} programmatic check(s) and ${aiFindings.length} AI finding(s).`
+        ),
+        aiFindings,
+        findings: mergedFindings,
+        categorySummary
+      });
+    } catch (err) {
+      res.status(502).json({
+        ok: false,
+        error: extractCleanErrorMessage2(err, "AI Review Agent request failed.")
+      });
+    }
+  });
+  app.post("/api/schema/ai/proposal", requireAuth("read-write"), aiAssistLimiter, async (req, res) => {
+    const prompt = clampString(req.body?.prompt, 2500);
+    const models = Array.isArray(req.body?.models) ? req.body.models.slice(0, 80) : [];
+    const rules = Array.isArray(req.body?.rules) ? req.body.rules.slice(0, 60) : [];
+    if (!prompt) {
+      res.status(400).json({ ok: false, error: "Describe the target architecture change to draft a proposal." });
+      return;
+    }
+    const aiAuth = await resolveAuthorizedAiClient();
+    if (!aiAuth.ok) {
+      res.status(aiAuth.status).json({ ok: false, error: aiAuth.error });
+      return;
+    }
+    const proposalSchema = {
+      type: "object",
+      properties: {
+        title: { type: "string" },
+        summary: { type: "string" },
+        planMarkdown: { type: "string" },
+        appliedRuleCodes: { type: "array", items: { type: "string" } },
+        changes: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              action: { type: "string", enum: ["add", "update", "remove"] },
+              key: { type: "string" },
+              name: { type: "string" },
+              kind: {
+                type: "string",
+                enum: [
+                  "Gateway",
+                  "Service",
+                  "Datastore",
+                  "Cache",
+                  "Event Bus",
+                  "Client",
+                  "Storage",
+                  "Boundary",
+                  "ERD Table",
+                  "External",
+                  "Network",
+                  "Component"
+                ]
+              },
+              systemGroup: { type: "string" },
+              description: { type: "string" },
+              owner: { type: "string" },
+              criticality: { type: "string", enum: ["Tier 1", "Tier 2", "Tier 3", "Infra"] },
+              lifecycle: { type: "string", enum: ["planned", "active", "staging", "degraded", "deprecated", "retired"] },
+              region: { type: "string" },
+              vpcName: { type: "string" },
+              subnetTier: { type: "string", enum: ["edge", "public", "app", "data", "isolated", "none"] },
+              database: { type: "string" },
+              runtime: { type: "string" },
+              slaTarget: { type: "string" },
+              tags: { type: "array", items: { type: "string" } },
+              connectTo: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    targetModelKey: { type: "string" },
+                    verb: {
+                      type: "string",
+                      enum: ["posts_to", "feeds", "reads_from", "replicates_to", "depends_on", "protects"]
+                    },
+                    protocol: { type: "string" }
+                  },
+                  required: ["targetModelKey", "verb"]
+                }
+              }
+            },
+            required: ["action", "key", "name", "kind", "description", "subnetTier"]
+          }
+        }
+      },
+      required: ["title", "summary", "planMarkdown", "appliedRuleCodes", "changes"]
+    };
+    const promptInput = [
+      `Design Goal: ${prompt}`,
+      "",
+      "Use the existing canonical models and active rules below to draft a realistic, compliant target-state proposal.",
+      'Use lowercase kebab-case keys. Set owner to "Unassigned" unless specified in the goal or existing model.',
+      `Active Rules:
+${safeRuleContext(rules)}`,
+      `Current Models:
+${safeModelContext(models)}`
+    ].join("\n");
+    try {
+      const interaction = await aiAuth.ai.interactions.create({
+        model: AI_MODEL,
+        store: false,
+        system_instruction: "You are a staff cloud architect drafting an Eraser-style 3-pane architecture proposal (Plan document + target model delta + Bill of Materials). Strictly comply with active governance rules (private subnets for datastores, kebab-case keys, protocols on links, async queues/DLQs where applicable).",
+        input: promptInput,
+        generation_config: { thinking_level: "high" },
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: proposalSchema
+        }
+      });
+      const parsed = JSON.parse(cleanJsonText(interaction.output_text || ""));
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      const targetByKey = new Map(models.map((m) => [m.key, { ...m }]));
+      for (const ch of (parsed.changes || []).slice(0, 24)) {
+        const key = slugifyModelKey(String(ch.key || ch.name || "resource"));
+        const action = String(ch.action || "add");
+        if (action === "remove") {
+          targetByKey.delete(key);
+          continue;
+        }
+        const prev = targetByKey.get(key);
+        const rawConns = Array.isArray(ch.connectTo) ? ch.connectTo : [];
+        const connections = rawConns.filter((c) => c && c.targetModelKey).slice(0, 12).map((c, idx) => ({
+          id: `conn_${key}_${idx}`,
+          verb: c.verb || "posts_to",
+          targetModelKey: slugifyModelKey(String(c.targetModelKey)),
+          protocol: c.protocol ? clampString(c.protocol, 40) : void 0
+        }));
+        const nextRec = {
+          id: prev?.id || `mdl_${key}`,
+          key,
+          name: clampString(ch.name, 120, prev?.name || key),
+          kind: ch.kind || prev?.kind || "Service",
+          systemGroup: clampString(ch.systemGroup, 100, prev?.systemGroup || "Target Design"),
+          description: clampString(ch.description, 800, prev?.description || ""),
+          owner: clampString(ch.owner, 100, prev?.owner || "Unassigned"),
+          capability: prev?.capability || "",
+          criticality: ch.criticality || prev?.criticality || "Tier 1",
+          lifecycle: ch.lifecycle || (action === "add" ? "planned" : prev?.lifecycle || "active"),
+          environment: prev?.environment || "production",
+          region: clampString(ch.region, 64, prev?.region || "us-east-1"),
+          vpcName: clampString(ch.vpcName, 80, prev?.vpcName || "primary-vpc"),
+          subnetTier: ch.subnetTier || prev?.subnetTier || "app",
+          database: clampString(ch.database, 100, prev?.database || ""),
+          runtime: clampString(ch.runtime, 100, prev?.runtime || ""),
+          slaTarget: clampString(ch.slaTarget, 80, prev?.slaTarget || ""),
+          tags: Array.isArray(ch.tags) ? ch.tags.map((t) => clampString(t, 40)).filter(Boolean).slice(0, 12) : prev?.tags || [],
+          source: prev?.source || "manual",
+          sourceRef: "ai-proposal-drafter",
+          lastSyncedAt: prev?.lastSyncedAt || null,
+          connections: connections.length > 0 ? connections : prev?.connections || [],
+          linkedElementIds: prev?.linkedElementIds || [],
+          customFields: prev?.customFields || {},
+          rev: prev ? prev.rev + 1 : 1,
+          createdAt: prev?.createdAt || now,
+          updatedAt: now
+        };
+        targetByKey.set(key, nextRec);
+      }
+      const targetModels = Array.from(targetByKey.values());
+      const bomDelta = computeProposalBomDelta(models, targetModels);
+      res.json({
+        ok: true,
+        model: AI_MODEL,
+        draft: {
+          title: clampString(parsed.title, 160, "Proposed Architecture Change"),
+          summary: clampString(parsed.summary, 400, ""),
+          planMarkdown: clampString(parsed.planMarkdown, 2e4, `# Proposal
+
+${prompt}`),
+          appliedRuleCodes: Array.isArray(parsed.appliedRuleCodes) ? parsed.appliedRuleCodes.map((c) => clampString(c, 32).toUpperCase()).slice(0, 20) : [],
+          targetModels,
+          bomDelta
+        }
+      });
+    } catch (err) {
+      res.status(502).json({
+        ok: false,
+        error: extractCleanErrorMessage2(err, "AI Proposal Drafter request failed.")
+      });
+    }
+  });
+  app.post("/api/schema/ai/rules-extract", requireAuth("read-write"), aiAssistLimiter, async (req, res) => {
+    const documentText = clampString(req.body?.documentText, 12e3);
+    const sourceDocRef = clampString(req.body?.sourceDocRef, 140, "pasted-policy.md");
+    if (!documentText) {
+      res.status(400).json({ ok: false, error: "Paste policy, RFC, or standards Markdown to extract rules." });
+      return;
+    }
+    const aiAuth = await resolveAuthorizedAiClient();
+    if (!aiAuth.ok) {
+      res.status(aiAuth.status).json({ ok: false, error: aiAuth.error });
+      return;
+    }
+    const rulesSchema = {
+      type: "object",
+      properties: {
+        rules: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              code: { type: "string" },
+              title: { type: "string" },
+              description: { type: "string" },
+              category: { type: "string", enum: ARCH_RULE_CATEGORY_META.map((c) => c.id) },
+              severity: { type: "string", enum: ["must_fix", "optional"] },
+              checkKind: { type: "string", enum: ["programmatic", "ai", "both"] },
+              predicateKind: {
+                type: "string",
+                enum: [
+                  "require_owner",
+                  "require_sla",
+                  "require_description",
+                  "require_tags",
+                  "require_naming_pattern",
+                  "require_private_subnet_for_data",
+                  "require_boundary_for_datastores",
+                  "require_protocol_labels",
+                  "require_no_orphans",
+                  "require_no_secrets",
+                  "require_async_queue_or_dlq",
+                  "require_runtime_spec",
+                  "require_non_deprecated_deps",
+                  "custom_ai"
+                ]
+              },
+              predicatePattern: { type: "string" },
+              scopeTags: { type: "array", items: { type: "string" } }
+            },
+            required: ["code", "title", "description", "category", "severity", "checkKind", "predicateKind"]
+          }
+        }
+      },
+      required: ["rules"]
+    };
+    try {
+      const interaction = await aiAuth.ai.interactions.create({
+        model: AI_MODEL,
+        store: false,
+        system_instruction: "Extract concrete, enforceable IT architecture governance rules from the provided document. Use concise rule codes (e.g. SEC-101, STD-102, ARR-103) and map to a programmatic predicateKind when possible, otherwise custom_ai.",
+        input: `Source document (${sourceDocRef}):
+
+${documentText}`,
+        generation_config: { thinking_level: "medium" },
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: rulesSchema
+        }
+      });
+      const parsed = JSON.parse(cleanJsonText(interaction.output_text || ""));
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      const extracted = (parsed.rules || []).slice(0, 20).map((r, idx) => {
+        const code = clampString(r.code, 32, `POL-${100 + idx}`).toUpperCase().replace(/[^A-Z0-9_-]/g, "-");
+        const rawCat = String(r.category || "standards_alignment");
+        return {
+          id: `rule_${code.toLowerCase()}_${Date.now()}_${idx}`,
+          code,
+          title: clampString(r.title, 140, code),
+          description: clampString(r.description, 800, ""),
+          category: VALID_CATEGORIES.has(rawCat) ? rawCat : "standards_alignment",
+          severity: r.severity === "must_fix" ? "must_fix" : "optional",
+          checkKind: r.checkKind === "programmatic" || r.checkKind === "ai" || r.checkKind === "both" ? r.checkKind : "ai",
+          predicateKind: clampString(r.predicateKind, 64, "custom_ai"),
+          predicatePattern: r.predicatePattern ? clampString(r.predicatePattern, 200) : void 0,
+          scopeTags: Array.isArray(r.scopeTags) ? r.scopeTags.map((t) => clampString(t, 40)).filter(Boolean).slice(0, 10) : [],
+          enabled: true,
+          sourceDocRef,
+          createdAt: now,
+          updatedAt: now
+        };
+      });
+      res.json({ ok: true, model: AI_MODEL, rules: extracted });
+    } catch (err) {
+      res.status(502).json({
+        ok: false,
+        error: extractCleanErrorMessage2(err, "Failed to extract rules from document.")
+      });
+    }
+  });
+  app.post("/api/schema/ai/map-edit", requireAuth("read-write"), aiAssistLimiter, async (req, res) => {
+    const instruction = clampString(req.body?.instruction, 1200);
+    const models = Array.isArray(req.body?.models) ? req.body.models.slice(0, 80) : [];
+    if (!instruction) {
+      res.status(400).json({ ok: false, error: "Enter a plain-language architecture change." });
+      return;
+    }
+    const aiAuth = await resolveAuthorizedAiClient();
+    if (!aiAuth.ok) {
+      res.status(aiAuth.status).json({ ok: false, error: aiAuth.error });
+      return;
+    }
+    const editSchema = {
+      type: "object",
+      properties: {
+        summary: { type: "string" },
+        upserts: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              key: { type: "string" },
+              name: { type: "string" },
+              kind: {
+                type: "string",
+                enum: [
+                  "Gateway",
+                  "Service",
+                  "Datastore",
+                  "Cache",
+                  "Event Bus",
+                  "Client",
+                  "Storage",
+                  "Boundary",
+                  "ERD Table",
+                  "External",
+                  "Network",
+                  "Component"
+                ]
+              },
+              description: { type: "string" },
+              owner: { type: "string" },
+              region: { type: "string" },
+              vpcName: { type: "string" },
+              subnetTier: { type: "string", enum: ["edge", "public", "app", "data", "isolated", "none"] },
+              runtime: { type: "string" },
+              database: { type: "string" },
+              connectToKey: { type: "string" },
+              connectProtocol: { type: "string" }
+            },
+            required: ["key", "name", "kind", "subnetTier"]
+          }
+        },
+        removeKeys: { type: "array", items: { type: "string" } }
+      },
+      required: ["summary", "upserts", "removeKeys"]
+    };
+    try {
+      const interaction = await aiAuth.ai.interactions.create({
+        model: AI_MODEL,
+        store: false,
+        system_instruction: "Apply the user\u2019s plain-language edit to the canonical architecture model list. Return concise upserts and removeKeys.",
+        input: `Instruction: ${instruction}
+Current Models:
+${safeModelContext(models)}`,
+        generation_config: { thinking_level: "medium" },
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: editSchema
+        }
+      });
+      const parsed = JSON.parse(cleanJsonText(interaction.output_text || ""));
+      res.json({
+        ok: true,
+        model: AI_MODEL,
+        summary: clampString(parsed.summary, 300, "Applied architecture map edit."),
+        upserts: Array.isArray(parsed.upserts) ? parsed.upserts.slice(0, 15) : [],
+        removeKeys: Array.isArray(parsed.removeKeys) ? parsed.removeKeys.map(String).slice(0, 15) : []
+      });
+    } catch (err) {
+      res.status(502).json({
+        ok: false,
+        error: extractCleanErrorMessage2(err, "Failed to apply natural-language map edit.")
+      });
+    }
+  });
+  app.post("/api/schema/import/preview", requireAuth("read"), (req, res) => {
+    const rawFormat = clampString(req.body?.format, 20, "sql").toLowerCase();
+    if (!VALID_IMPORT_FORMATS.has(rawFormat)) {
+      res.status(400).json({ ok: false, error: "Unsupported import format." });
+      return;
+    }
+    const content = typeof req.body?.content === "string" ? req.body.content.slice(0, 2e5) : "";
+    const sourceLabel = clampString(req.body?.sourceLabel, 120, `import.${rawFormat}`);
+    const existingModels = Array.isArray(req.body?.existingModels) ? req.body.existingModels.slice(0, 500) : [];
+    const { records, warnings } = parseSchemaImportToModels(content, rawFormat, sourceLabel);
+    const preview = computeImportDiffPreview(
+      existingModels,
+      records,
+      rawFormat,
+      sourceLabel,
+      warnings
+    );
+    res.json({ ok: true, preview });
+  });
+  app.post("/api/integrations/github/pr-sync", async (req, res, next) => {
+    const webhookSecret = process.env.GITHUB_WEBHOOK_SECRET || "";
+    const hasSig = typeof req.headers["x-hub-signature-256"] === "string";
+    if (webhookSecret && hasSig) {
+      if (!verifyGithubHmacSignature(req, webhookSecret)) {
+        res.status(401).json({ ok: false, error: "Invalid GitHub webhook signature." });
+        return;
+      }
+      next();
+      return;
+    }
+    requireAuth("read-write")(req, res, next);
+  }, async (req, res) => {
+    const body = req.body || {};
+    const changedFiles = Array.isArray(body.changedFiles) ? body.changedFiles.map((f) => String(f).slice(0, 260)).slice(0, 300) : [];
+    const monitoredGlobs = Array.isArray(body.monitoredGlobs) && body.monitoredGlobs.length > 0 ? body.monitoredGlobs.map((g) => String(g).slice(0, 120)).slice(0, 40) : DEFAULT_MONITORED_GLOBS;
+    const gate = evaluateEraserbotPrTrigger({
+      changedFiles,
+      monitoredGlobs,
+      defaultBranch: clampString(body.defaultBranch, 80, "main"),
+      baseBranch: clampString(body.baseBranch, 80, "main"),
+      headBranch: clampString(body.headBranch, 120, "feat/update")
+    });
+    if (!gate.shouldRegenerate) {
+      res.json({
+        ok: true,
+        skipped: true,
+        creditsCharged: 0,
+        matchedFiles: [],
+        summary: gate.summary,
+        reviewStatus: "neutral"
+      });
+      return;
+    }
+    const gov = await loadServerSchemaGovernance(dataDir);
+    const activeRules = gov.rules.length > 0 ? gov.rules : buildStarterGovernanceRules();
+    const findings = evaluateGovernanceRules(gov.models, activeRules);
+    const mustFixCount = findings.filter((f) => f.severity === "must_fix").length;
+    res.json({
+      ok: true,
+      skipped: false,
+      creditsCharged: gate.creditsCharged,
+      matchedFiles: gate.matchedFiles,
+      summary: gate.summary,
+      reviewStatus: mustFixCount > 0 ? "changes_requested" : "approved",
+      mustFixCount,
+      optionalCount: findings.length - mustFixCount,
+      suggestedProposal: {
+        title: clampString(body.title, 140, `PR #${body.prNumber || 0}: Architecture sync`),
+        repo: clampString(body.repo, 140, "connected-repo"),
+        prNumber: Number(body.prNumber) || 0,
+        branch: clampString(body.headBranch, 120, "feat/update"),
+        commitSha: clampString(body.commitSha, 64, "HEAD")
+      }
+    });
+  });
+}
+
+// src/utils/serverAuth.ts
+import crypto10 from "crypto";
+import fs11 from "fs/promises";
+import { readFileSync } from "fs";
+import path11 from "path";
 import { getApp, getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 function getFirebaseProjectId() {
@@ -11422,7 +13183,7 @@ function getFirebaseProjectId() {
     const candidates = [
       new URL("../../firebase-applet-config.json", import.meta.url),
       new URL("./firebase-applet-config.json", import.meta.url),
-      path10.resolve(process.cwd(), "firebase-applet-config.json")
+      path11.resolve(process.cwd(), "firebase-applet-config.json")
     ];
     for (const cand of candidates) {
       try {
@@ -11464,7 +13225,7 @@ function scopeSatisfies(actual, required) {
 var ServerSessionSigner = class {
   constructor(dataDir) {
     this.secretHex = null;
-    this.secretFile = path10.join(dataDir, "session-secret.key");
+    this.secretFile = path11.join(dataDir, "session-secret.key");
   }
   async getSecret() {
     if (this.secretHex) return this.secretHex;
@@ -11473,22 +13234,22 @@ var ServerSessionSigner = class {
       return this.secretHex;
     }
     try {
-      const existing = (await fs10.readFile(this.secretFile, "utf-8")).trim();
+      const existing = (await fs11.readFile(this.secretFile, "utf-8")).trim();
       if (existing.length >= 32) {
         this.secretHex = existing;
         return existing;
       }
     } catch {
     }
-    const generated = crypto9.randomBytes(32).toString("hex");
-    await fs10.mkdir(path10.dirname(this.secretFile), { recursive: true });
-    await fs10.writeFile(this.secretFile, generated, { mode: 384 });
+    const generated = crypto10.randomBytes(32).toString("hex");
+    await fs11.mkdir(path11.dirname(this.secretFile), { recursive: true });
+    await fs11.writeFile(this.secretFile, generated, { mode: 384 });
     this.secretHex = generated;
     return generated;
   }
   async issueGuestToken(label = "Local Workspace User", ttlMs = 12 * 36e5) {
     const secret = await this.getSecret();
-    const uid = `guest_${crypto9.randomBytes(6).toString("hex")}`;
+    const uid = `guest_${crypto10.randomBytes(6).toString("hex")}`;
     const exp = Date.now() + ttlMs;
     const payload = Buffer.from(
       JSON.stringify({
@@ -11499,7 +13260,7 @@ var ServerSessionSigner = class {
         exp
       })
     ).toString("base64url");
-    const sig = crypto9.createHmac("sha256", secret).update(payload).digest("base64url");
+    const sig = crypto10.createHmac("sha256", secret).update(payload).digest("base64url");
     return {
       token: `vlm_sess_${payload}.${sig}`,
       expiresAt: new Date(exp).toISOString(),
@@ -11514,11 +13275,11 @@ var ServerSessionSigner = class {
     const [payload, sig] = parts;
     if (!payload || !sig) return null;
     const secret = await this.getSecret();
-    const expectedSig = crypto9.createHmac("sha256", secret).update(payload).digest("base64url");
+    const expectedSig = crypto10.createHmac("sha256", secret).update(payload).digest("base64url");
     try {
       const a = Buffer.from(sig);
       const b = Buffer.from(expectedSig);
-      if (a.length !== b.length || !crypto9.timingSafeEqual(a, b)) return null;
+      if (a.length !== b.length || !crypto10.timingSafeEqual(a, b)) return null;
       const decoded = JSON.parse(Buffer.from(payload, "base64url").toString("utf-8"));
       if (decoded.typ !== "guest-session" || !decoded.uid || !decoded.exp || decoded.exp < Date.now()) {
         return null;
@@ -11801,15 +13562,22 @@ function computeOrthogonalRouteWithClearance(start, end, options) {
   return bestFallback;
 }
 function computeConnectorGeometry(el, obstacles, laneOffset = 0) {
-  const pts = el.points && el.points.length >= 2 ? el.points : [
+  const baseX = typeof el.x === "number" && Number.isFinite(el.x) ? el.x : 0;
+  const baseY = typeof el.y === "number" && Number.isFinite(el.y) ? el.y : 0;
+  const baseW = typeof el.width === "number" && Number.isFinite(el.width) ? el.width : 0;
+  const baseH = typeof el.height === "number" && Number.isFinite(el.height) ? el.height : 0;
+  const pts = el.points && el.points.length >= 2 ? el.points.map((pt) => ({
+    x: typeof pt?.x === "number" && Number.isFinite(pt.x) ? pt.x : 0,
+    y: typeof pt?.y === "number" && Number.isFinite(pt.y) ? pt.y : 0
+  })) : [
     { x: 0, y: 0 },
-    { x: el.width, y: el.height }
+    { x: baseW, y: baseH }
   ];
-  const start = { x: el.x + pts[0].x, y: el.y + pts[0].y };
-  const end = { x: el.x + pts[pts.length - 1].x, y: el.y + pts[pts.length - 1].y };
+  const start = { x: baseX + pts[0].x, y: baseY + pts[0].y };
+  const end = { x: baseX + pts[pts.length - 1].x, y: baseY + pts[pts.length - 1].y };
   let control;
-  if (el.controlPoint) {
-    control = { x: el.x + el.controlPoint.x, y: el.y + el.controlPoint.y };
+  if (el.controlPoint && typeof el.controlPoint.x === "number" && Number.isFinite(el.controlPoint.x) && typeof el.controlPoint.y === "number" && Number.isFinite(el.controlPoint.y)) {
+    control = { x: baseX + el.controlPoint.x, y: baseY + el.controlPoint.y };
   } else if (el.arrowRouting === "curved") {
     const dx = end.x - start.x;
     const dy = end.y - start.y;
@@ -12198,10 +13966,14 @@ function createExcalidrawElement(partial) {
   };
 }
 function getNormalizedBounds(el) {
-  const minX = el.width < 0 ? el.x + el.width : el.x;
-  const minY = el.height < 0 ? el.y + el.height : el.y;
-  const width = Math.abs(el.width);
-  const height = Math.abs(el.height);
+  const x = typeof el.x === "number" && Number.isFinite(el.x) ? el.x : 0;
+  const y = typeof el.y === "number" && Number.isFinite(el.y) ? el.y : 0;
+  const rawW = typeof el.width === "number" && Number.isFinite(el.width) ? el.width : 0;
+  const rawH = typeof el.height === "number" && Number.isFinite(el.height) ? el.height : 0;
+  const minX = rawW < 0 ? x + rawW : x;
+  const minY = rawH < 0 ? y + rawH : y;
+  const width = Math.abs(rawW);
+  const height = Math.abs(rawH);
   return {
     minX,
     minY,
@@ -12795,7 +14567,7 @@ var ServerObservabilityTracker = class {
 };
 
 // src/utils/serverOAuthHelpers.ts
-import crypto10 from "node:crypto";
+import crypto11 from "node:crypto";
 var STATE_TTL_MS = 10 * 60 * 1e3;
 var MAX_PENDING_STATES = 1e3;
 var SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1e3;
@@ -12868,11 +14640,11 @@ function getRedirectUri(callbackPath = "/auth/callback") {
   return `${getAppUrl()}${callbackPath}`;
 }
 function sha256Hex2(value) {
-  return crypto10.createHash("sha256").update(value, "utf8").digest("hex");
+  return crypto11.createHash("sha256").update(value, "utf8").digest("hex");
 }
 function createPkceVerifierAndChallenge() {
-  const codeVerifier = crypto10.randomBytes(32).toString("base64url");
-  const codeChallenge = crypto10.createHash("sha256").update(codeVerifier, "ascii").digest("base64url");
+  const codeVerifier = crypto11.randomBytes(32).toString("base64url");
+  const codeChallenge = crypto11.createHash("sha256").update(codeVerifier, "ascii").digest("base64url");
   return { codeVerifier, codeChallenge };
 }
 function createOAuthState(provider, options) {
@@ -12885,8 +14657,8 @@ function createOAuthState(provider, options) {
     if (!oldest) break;
     pendingStates.delete(oldest);
   }
-  const state = crypto10.randomBytes(32).toString("hex");
-  const nonce = crypto10.randomBytes(32).toString("hex");
+  const state = crypto11.randomBytes(32).toString("hex");
+  const nonce = crypto11.randomBytes(32).toString("hex");
   let codeVerifier;
   let codeChallenge;
   if (options?.withPkce) {
@@ -12912,7 +14684,7 @@ function consumeOAuthState(expectedProvider, incomingState, cookieNonce) {
   }
   const expectedBuf = Buffer.from(entry.nonceHash, "utf8");
   const actualBuf = Buffer.from(sha256Hex2(cookieNonce), "utf8");
-  if (expectedBuf.length !== actualBuf.length || !crypto10.timingSafeEqual(expectedBuf, actualBuf)) {
+  if (expectedBuf.length !== actualBuf.length || !crypto11.timingSafeEqual(expectedBuf, actualBuf)) {
     return { ok: false };
   }
   return { ok: true, codeVerifier: entry.codeVerifier };
@@ -12927,7 +14699,7 @@ function saveProviderSessionToken(existingSessionId, provider, record) {
     if (!oldest) break;
     sessions.delete(oldest);
   }
-  const sessionId = existingSessionId && sessions.has(existingSessionId) ? existingSessionId : crypto10.randomBytes(32).toString("hex");
+  const sessionId = existingSessionId && sessions.has(existingSessionId) ? existingSessionId : crypto11.randomBytes(32).toString("hex");
   const current = sessions.get(sessionId);
   sessions.set(sessionId, {
     providers: {
@@ -13732,7 +15504,7 @@ ${diagramCode.trim()}${previewComment}
 
 // server.ts
 var __filename = fileURLToPath(import.meta.url);
-var __dirname = path11.dirname(__filename);
+var __dirname = path12.dirname(__filename);
 function isRetryableGeminiError(err) {
   const msg = err instanceof Error ? err.message : String(err || "");
   return /429|503|UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|overloaded/i.test(msg);
@@ -13901,8 +15673,8 @@ async function startServer() {
     });
     next();
   });
-  const dataDir = path11.resolve(__dirname, ".velum-data");
-  const workspaceStateFile = path11.join(dataDir, "workspace.json");
+  const dataDir = path12.resolve(__dirname, ".velum-data");
+  const workspaceStateFile = path12.join(dataDir, "workspace.json");
   const governanceStore = new ServerGovernanceStore(dataDir);
   const yjsRoomStore = new ServerYjsRoomStore(dataDir);
   const blobStore = new ServerBlobStore(dataDir);
@@ -14053,7 +15825,7 @@ async function startServer() {
   };
   async function readPersistedWorkspace() {
     try {
-      const raw = await fs11.readFile(workspaceStateFile, "utf-8");
+      const raw = await fs12.readFile(workspaceStateFile, "utf-8");
       const parsed = JSON.parse(raw);
       const checked = sanitizeWorkspacePayload(parsed);
       return checked.ok ? checked.payload : null;
@@ -14094,7 +15866,7 @@ async function startServer() {
     });
     let storageReady = false;
     try {
-      await fs11.mkdir(dataDir, { recursive: true });
+      await fs12.mkdir(dataDir, { recursive: true });
       storageReady = true;
     } catch {
       storageReady = false;
@@ -15231,7 +17003,7 @@ ${folderContext ? `Context: ${folderContext}` : ""}`,
         `Synced ${sceneTitle || sceneId || "board"} (${syncMode || "bidirectional"}) via branch ${cleanBranch} (PR #${prNumber})`
       );
       const notification = {
-        id: `notif_git_${Date.now()}_${crypto11.randomBytes(3).toString("hex")}`,
+        id: `notif_git_${Date.now()}_${crypto12.randomBytes(3).toString("hex")}`,
         type: "git_sync",
         title: `Eraserbot PR #${prNumber} synced`,
         preview: `${sceneTitle || "Board"} \u2192 ${cleanPath} (${cleanBranch})`,
@@ -15995,6 +17767,13 @@ ${JSON.stringify(contextSnippets)}`,
     withGeminiRetry,
     extractCleanErrorMessage
   });
+  registerSchemaGovernanceRoutes(app, {
+    dataDir,
+    requireAuth,
+    aiAssistLimiter,
+    resolveAuthorizedAiClient,
+    extractCleanErrorMessage
+  });
   app.post("/api/v1/plan/:sceneId/triage", requireAuth("read-write"), async (req, res) => {
     const sceneId = String(req.params.sceneId || "").trim();
     const title = typeof req.body?.title === "string" ? req.body.title.trim().slice(0, 180) : "";
@@ -16069,7 +17848,7 @@ ${JSON.stringify(contextSnippets)}`,
       server: "calque-workspace-mcp",
       suiteApps: SUPPORTED_SUITE_APP_TYPES.map((id) => ({ id, name: SUITE_APP_LABELS[id] })),
       auth: "Firebase ID token or Workspace API token (read / read-write / admin scopes enforced)",
-      tools: MCP_TOOL_DEFINITIONS
+      tools: [...MCP_TOOL_DEFINITIONS, ...SCHEMA_GOVERNANCE_MCP_TOOLS]
     });
   });
   app.post("/api/mcp", requireAuth("read"), async (req, res) => {
@@ -16222,6 +18001,154 @@ ${JSON.stringify(contextSnippets)}`,
       yjsRoomStore.applyCommentsSnapshot(boardId, [...yjsRoomStore.getRoomComments(boardId), thread]);
       void governanceStore.dispatchEvent("comment.added", { boardId, commentId: thread.id, text }, req.velumAuth.actor);
       res.json({ ok: true, result: thread });
+      return;
+    }
+    if (tool === "list_models") {
+      const gov = await loadServerSchemaGovernance(dataDir);
+      const kindFilter = typeof args?.kind === "string" ? args.kind.toLowerCase() : "";
+      const regionFilter = typeof args?.region === "string" ? args.region.toLowerCase() : "";
+      const items = gov.models.filter((m) => {
+        if (kindFilter && m.kind.toLowerCase() !== kindFilter) return false;
+        if (regionFilter && m.region.toLowerCase() !== regionFilter) return false;
+        return true;
+      });
+      res.json({ ok: true, result: items });
+      return;
+    }
+    if (tool === "get_model") {
+      const gov = await loadServerSchemaGovernance(dataDir);
+      const key = slugifyModelKey(String(args?.key || ""));
+      const found = gov.models.find((m) => m.key === key);
+      if (!found) {
+        res.status(404).json({ error: `Model "${key}" not found.` });
+        return;
+      }
+      res.json({ ok: true, result: found });
+      return;
+    }
+    if (tool === "upsert_model") {
+      if (!req.velumAuth || !scopeSatisfies(req.velumAuth.scope, "read-write")) {
+        res.status(403).json({ error: "read-write or admin scope required for upsert_model." });
+        return;
+      }
+      const rawName = String(args?.name || "").trim();
+      if (!rawName) {
+        res.status(400).json({ error: "name is required." });
+        return;
+      }
+      const key = slugifyModelKey(String(args?.key || rawName));
+      const gov = await loadServerSchemaGovernance(dataDir);
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      const idx = gov.models.findIndex((m) => m.key === key);
+      const prev = idx >= 0 ? gov.models[idx] : null;
+      const nextRec = {
+        id: prev?.id || `mdl_${key}`,
+        key,
+        name: rawName.slice(0, 120),
+        kind: String(args?.kind || prev?.kind || "Service"),
+        systemGroup: prev?.systemGroup || "MCP Managed",
+        description: typeof args?.description === "string" ? args.description.slice(0, 800) : prev?.description || "",
+        owner: typeof args?.owner === "string" ? args.owner.slice(0, 100) : prev?.owner || "Unassigned",
+        capability: prev?.capability || "",
+        criticality: prev?.criticality || "Tier 2",
+        lifecycle: prev?.lifecycle || "active",
+        environment: prev?.environment || "production",
+        region: typeof args?.region === "string" ? args.region.slice(0, 64) : prev?.region || "us-east-1",
+        vpcName: typeof args?.vpcName === "string" ? args.vpcName.slice(0, 80) : prev?.vpcName || "primary-vpc",
+        subnetTier: String(args?.subnetTier || prev?.subnetTier || "app"),
+        database: typeof args?.database === "string" ? args.database.slice(0, 100) : prev?.database || "",
+        runtime: typeof args?.runtime === "string" ? args.runtime.slice(0, 100) : prev?.runtime || "",
+        slaTarget: prev?.slaTarget || "",
+        tags: prev?.tags || [],
+        source: prev?.source || "manual",
+        sourceRef: `mcp:${req.velumAuth.actor}`,
+        lastSyncedAt: now,
+        connections: prev?.connections || [],
+        linkedElementIds: prev?.linkedElementIds || [],
+        customFields: prev?.customFields || {},
+        rev: prev ? prev.rev + 1 : 1,
+        createdAt: prev?.createdAt || now,
+        updatedAt: now
+      };
+      const nextModels = idx >= 0 ? gov.models.map((m, i) => i === idx ? nextRec : m) : [...gov.models, nextRec];
+      await saveServerSchemaGovernance(dataDir, { ...gov, models: nextModels });
+      res.json({ ok: true, result: nextRec });
+      return;
+    }
+    if (tool === "list_rules") {
+      const gov = await loadServerSchemaGovernance(dataDir);
+      res.json({ ok: true, result: gov.rules.length > 0 ? gov.rules : buildStarterGovernanceRules() });
+      return;
+    }
+    if (tool === "list_proposals") {
+      const gov = await loadServerSchemaGovernance(dataDir);
+      res.json({ ok: true, result: gov.proposals });
+      return;
+    }
+    if (tool === "draft_proposal") {
+      if (!req.velumAuth || !scopeSatisfies(req.velumAuth.scope, "read-write")) {
+        res.status(403).json({ error: "read-write or admin scope required for draft_proposal." });
+        return;
+      }
+      const title = String(args?.title || "").trim().slice(0, 160);
+      if (!title) {
+        res.status(400).json({ error: "title is required." });
+        return;
+      }
+      const gov = await loadServerSchemaGovernance(dataDir);
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      const targetModels = gov.models.map((m) => ({ ...m }));
+      const prop = {
+        id: `prop_mcp_${Date.now()}`,
+        title,
+        summary: String(args?.summary || "Drafted via MCP coding agent.").slice(0, 400),
+        status: "draft_ready",
+        authorType: "mcp_agent",
+        authorName: req.velumAuth.actor,
+        baseRevision: gov.models.reduce((acc, m) => acc + m.rev, 0),
+        planMarkdown: String(args?.planMarkdown || `# ${title}
+
+Drafted via MCP agent.`).slice(0, 2e4),
+        appliedRuleCodes: Array.isArray(args?.appliedRuleCodes) ? args.appliedRuleCodes.map(String).slice(0, 20) : [],
+        bomDelta: computeProposalBomDelta(gov.models, targetModels),
+        targetModels,
+        requiredApprovals: 1,
+        reviewerDecisions: [],
+        latestRunVersion: null,
+        createdAt: now,
+        updatedAt: now
+      };
+      await saveServerSchemaGovernance(dataDir, { ...gov, proposals: [prop, ...gov.proposals] });
+      res.json({ ok: true, result: prop });
+      return;
+    }
+    if (tool === "get_bill_of_materials") {
+      const gov = await loadServerSchemaGovernance(dataDir);
+      const proposalId = String(args?.proposalId || "").trim();
+      const prop = gov.proposals.find((p) => p.id === proposalId);
+      if (!prop) {
+        res.status(404).json({ error: "Proposal not found." });
+        return;
+      }
+      res.json({ ok: true, result: prop.bomDelta });
+      return;
+    }
+    if (tool === "run_review_agent") {
+      const gov = await loadServerSchemaGovernance(dataDir);
+      const proposalId = typeof args?.proposalId === "string" ? args.proposalId.trim() : "";
+      const prop = proposalId ? gov.proposals.find((p) => p.id === proposalId) : null;
+      const modelsToCheck = prop ? prop.targetModels : gov.models;
+      const rulesToCheck = gov.rules.length > 0 ? gov.rules : buildStarterGovernanceRules();
+      const findings = evaluateGovernanceRules(modelsToCheck, rulesToCheck);
+      res.json({
+        ok: true,
+        result: {
+          findings,
+          categorySummary: computeReviewCategorySummary(findings, false),
+          mustFixCount: findings.filter((f) => f.severity === "must_fix").length,
+          optionalCount: findings.filter((f) => f.severity === "optional").length
+        }
+      });
       return;
     }
     res.status(400).json({ error: "Unsupported MCP tool." });
@@ -16879,7 +18806,7 @@ ${JSON.stringify(contextSnippets)}`,
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path11.join(__dirname, "dist");
+    const distPath = path12.join(__dirname, "dist");
     app.use(
       express.static(distPath, {
         index: false,
@@ -16897,7 +18824,7 @@ ${JSON.stringify(contextSnippets)}`,
     );
     app.get(/^(?!\/api\/|\/ws\/|\/auth\/).*/, (_req, res) => {
       res.setHeader("Cache-Control", "no-cache");
-      res.sendFile(path11.join(distPath, "index.html"));
+      res.sendFile(path12.join(distPath, "index.html"));
     });
   }
   const server = http.createServer(app);

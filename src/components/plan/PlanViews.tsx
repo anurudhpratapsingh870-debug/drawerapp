@@ -4,6 +4,7 @@ import {
   PLAN_STATUS_LABELS,
   PLAN_STATUS_ORDER,
   PlanDependencyAnalysis,
+  PlanHoliday,
   PlanItem,
   PlanPriority,
   PlanSquad,
@@ -22,10 +23,22 @@ import {
   getWeekStartDate,
   wouldCreateDependencyCycle,
 } from '../../utils/planEngine';
+import {
+  clearPlanBaseline,
+  computeBaselineSlip,
+  computeGanttAvatarStack,
+  computeSquadSprintHeatmap,
+  computeVirtualWindow,
+  getHolidayWeeksMap,
+  lockPlanBaseline,
+  resolveSquadIdAtY,
+} from '../../utils/planRoadmapEnhancements';
 import { IconArrowRight, IconCheck, IconPlus, IconSpark } from '../icons/VelumIcons';
 import { CalqueCheckbox } from '../ui/VelumPrimitives';
 import { Select } from '../ui';
 import { playTactileSound } from '../../utils/tactileSound';
+import { useIsDarkTheme } from '../../hooks/useIsDarkTheme';
+import { resolveAdaptiveSurface } from '../../utils/adaptiveCardColor';
 
 function formatSprintMonthLabel(
   startWeek: number,
@@ -56,6 +69,7 @@ interface PlanRoadmapViewProps {
   dimNonMatching?: boolean;
   onSelectItem: (id: string) => void;
   onUpdateItem: (id: string, patch: Partial<PlanItem>) => void;
+  onUpdateState?: (next: PlanState) => void;
   onQuickAdd: (squadId: string, startWeek: number) => void;
 }
 
@@ -72,17 +86,32 @@ export function PlanRoadmapView({
   dimNonMatching = false,
   onSelectItem,
   onUpdateItem,
+  onUpdateState,
   onQuickAdd,
 }: PlanRoadmapViewProps) {
+  const isDark = useIsDarkTheme();
   const [weekColPx, setWeekColPx] = useState<number>(72);
+  const [showBaseline, setShowBaseline] = useState<boolean>(true);
+  const [showHeatmap, setShowHeatmap] = useState<boolean>(true);
+  const [holidaysOpen, setHolidaysOpen] = useState<boolean>(false);
+  const [holidayLabel, setHolidayLabel] = useState<string>('');
+  const [holidayStartWeek, setHolidayStartWeek] = useState<number>(4);
+  const [holidayDuration, setHolidayDuration] = useState<number>(1);
+  const [holidayKind, setHolidayKind] = useState<PlanHoliday['kind']>('holiday');
+  const [scrollTop, setScrollTop] = useState<number>(0);
+  const [viewportH, setViewportH] = useState<number>(720);
   const [squadRailPx, setSquadRailPx] = useState<number>(() =>
     typeof window !== 'undefined' && window.innerWidth < 640 ? 148 : SQUAD_RAIL_PX
   );
   useEffect(() => {
     const onResize = () => {
       setSquadRailPx(window.innerWidth < 640 ? 148 : SQUAD_RAIL_PX);
+      if (scrollContainerRef.current) {
+        setViewportH(scrollContainerRef.current.clientHeight || 720);
+      }
     };
     window.addEventListener('resize', onResize);
+    onResize();
     return () => window.removeEventListener('resize', onResize);
   }, []);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
@@ -97,8 +126,10 @@ export function PlanRoadmapView({
     itemId: string;
     mode: 'move' | 'resize' | 'resize-left';
     startX: number;
+    startY: number;
     origStart: number;
     origDuration: number;
+    origSquadId: string;
     didMove: boolean;
   } | null>(null);
   const suppressNextClickRef = useRef(false);
@@ -106,7 +137,52 @@ export function PlanRoadmapView({
     itemId: string;
     startWeek: number;
     durationWeeks: number;
+    targetSquadId: string;
   } | null>(null);
+
+  const hasBaseline = Boolean(state.baselineLockedAtIso);
+  const holidays = state.holidays || [];
+  const holidayWeeksMap = useMemo(
+    () => getHolidayWeeksMap(holidays, totalWeeks),
+    [holidays, totalWeeks]
+  );
+  const heatmapBySquad = useMemo(
+    () => computeSquadSprintHeatmap(state.squads, state.sprints, items),
+    [state.squads, state.sprints, items]
+  );
+
+  const handleLockBaseline = () => {
+    if (!onUpdateState) return;
+    playTactileSound('tick');
+    setShowBaseline(true);
+    onUpdateState(lockPlanBaseline(state));
+  };
+
+  const handleClearBaseline = () => {
+    if (!onUpdateState) return;
+    playTactileSound('tick');
+    onUpdateState(clearPlanBaseline(state));
+  };
+
+  const handleAddHoliday = () => {
+    if (!onUpdateState) return;
+    const label = holidayLabel.trim() || (holidayKind === 'freeze' ? 'Code Freeze' : holidayKind === 'ooo' ? 'Team OOO' : 'Holiday');
+    const nextHoliday: PlanHoliday = {
+      id: `hol-${Date.now()}`,
+      label,
+      startWeek: Math.max(0, Math.min(totalWeeks - 1, holidayStartWeek)),
+      endWeek: Math.min(totalWeeks, Math.max(1, holidayStartWeek + holidayDuration)),
+      kind: holidayKind,
+    };
+    playTactileSound('tick');
+    onUpdateState({ ...state, holidays: [...holidays, nextHoliday] });
+    setHolidayLabel('');
+  };
+
+  const handleRemoveHoliday = (id: string) => {
+    if (!onUpdateState) return;
+    onUpdateState({ ...state, holidays: holidays.filter((h) => h.id !== id) });
+  };
 
   const [wireDrag, setWireDrag] = useState<{
     fromId: string;
@@ -167,13 +243,14 @@ export function PlanRoadmapView({
         itemRects.set(item.id, { x, y, w, h: ROW_H_PX - 12 });
         return { item, y };
       });
-      const height = Math.max(LANE_HEADER_PX + ROW_H_PX + 10, LANE_HEADER_PX + rows.length * ROW_H_PX + 14);
+      const minLaneH = showHeatmap ? 116 : LANE_HEADER_PX + ROW_H_PX + 10;
+      const height = Math.max(minLaneH, LANE_HEADER_PX + rows.length * ROW_H_PX + (showHeatmap ? 22 : 14));
       lanes.push({ squad, yTop: cursorY, height, rows });
       cursorY += height;
     }
 
     return { lanes, itemRects, totalHeight: Math.max(320, cursorY) };
-  }, [state.squads, items, dragPreview, weekColPx]);
+  }, [state.squads, items, dragPreview, weekColPx, showHeatmap]);
 
   const handleBarPointerDown = (
     e: React.PointerEvent,
@@ -187,8 +264,10 @@ export function PlanRoadmapView({
       itemId: item.id,
       mode,
       startX: e.clientX,
+      startY: e.clientY,
       origStart: item.startWeek,
       origDuration: item.durationWeeks,
+      origSquadId: item.squadId,
       didMove: false,
     };
     suppressNextClickRef.current = false;
@@ -197,7 +276,7 @@ export function PlanRoadmapView({
   const handleBarPointerMove = (e: React.PointerEvent) => {
     const drag = dragStateRef.current;
     if (!drag) return;
-    if (Math.abs(e.clientX - drag.startX) > 3) {
+    if (Math.abs(e.clientX - drag.startX) > 3 || Math.abs(e.clientY - drag.startY) > 6) {
       drag.didMove = true;
       suppressNextClickRef.current = true;
     }
@@ -205,10 +284,15 @@ export function PlanRoadmapView({
     const deltaWeeks = Math.round((e.clientX - drag.startX) / weekColPx);
     if (drag.mode === 'move') {
       const nextStart = Math.max(0, Math.min(totalWeeks - 1, drag.origStart + deltaWeeks));
+      const canvasRect = canvasRef.current?.getBoundingClientRect();
+      const pointerY = canvasRect ? e.clientY - canvasRect.top : 0;
+      const targetSquadId =
+        (canvasRect ? resolveSquadIdAtY(layout.lanes, pointerY) : null) || drag.origSquadId;
       setDragPreview({
         itemId: drag.itemId,
         startWeek: nextStart,
         durationWeeks: drag.origDuration,
+        targetSquadId,
       });
     } else if (drag.mode === 'resize') {
       const nextDuration = Math.max(1, Math.min(16, drag.origDuration + deltaWeeks));
@@ -216,6 +300,7 @@ export function PlanRoadmapView({
         itemId: drag.itemId,
         startWeek: drag.origStart,
         durationWeeks: nextDuration,
+        targetSquadId: drag.origSquadId,
       });
     } else if (drag.mode === 'resize-left') {
       const origEnd = drag.origStart + drag.origDuration;
@@ -225,6 +310,7 @@ export function PlanRoadmapView({
         itemId: drag.itemId,
         startWeek: nextStart,
         durationWeeks: nextDuration,
+        targetSquadId: drag.origSquadId,
       });
     }
   };
@@ -232,8 +318,15 @@ export function PlanRoadmapView({
   const handleBarPointerUp = () => {
     const drag = dragStateRef.current;
     if (drag && drag.didMove && dragPreview && dragPreview.itemId === drag.itemId) {
-      if (drag.mode === 'move' && dragPreview.startWeek !== drag.origStart) {
-        onUpdateItem(drag.itemId, { startWeek: dragPreview.startWeek });
+      if (drag.mode === 'move') {
+        const patch: Partial<PlanItem> = {};
+        if (dragPreview.startWeek !== drag.origStart) patch.startWeek = dragPreview.startWeek;
+        if (dragPreview.targetSquadId && dragPreview.targetSquadId !== drag.origSquadId) {
+          patch.squadId = dragPreview.targetSquadId;
+        }
+        if (Object.keys(patch).length > 0) {
+          onUpdateItem(drag.itemId, patch);
+        }
       } else if (drag.mode === 'resize' && dragPreview.durationWeeks !== drag.origDuration) {
         onUpdateItem(drag.itemId, { durationWeeks: dragPreview.durationWeeks });
       } else if (drag.mode === 'resize-left') {
@@ -310,18 +403,199 @@ export function PlanRoadmapView({
 
   const overflowWeeks = Math.max(0, totalWeeks - 12);
 
+  const totalActiveBars = useMemo(
+    () => layout.lanes.reduce((sum, l) => sum + l.rows.length, 0),
+    [layout.lanes]
+  );
+  const useGanttVirtual = totalActiveBars > 60;
+
   return (
     <div
       ref={scrollContainerRef}
+      onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
       data-testid="plan-roadmap-view"
       className="flex-1 overflow-auto bg-[var(--velum-canvas-bg)] text-[var(--velum-ink)]"
     >
+      {/* Slim Gantt Depth Controls Bar (Baseline Slip, Squad Heatmap, Holidays / OOO) */}
+      <div className="sticky left-0 top-0 z-40 h-9 px-3 bg-[var(--velum-surface)] border-b border-[var(--velum-border)] flex items-center justify-between gap-2 text-[11.5px]">
+        <div className="flex items-center gap-1.5 min-w-0 overflow-x-auto">
+          {onUpdateState && (
+            <button
+              type="button"
+              data-testid="roadmap-baseline-btn"
+              onClick={handleLockBaseline}
+              className="h-6 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] font-medium whitespace-nowrap cursor-pointer transition-colors"
+              title="Snapshot current schedule as baseline to highlight slip"
+            >
+              {hasBaseline ? 'Update baseline' : 'Lock baseline'}
+            </button>
+          )}
+          {hasBaseline && (
+            <>
+              <button
+                type="button"
+                data-testid="roadmap-baseline-toggle"
+                onClick={() => setShowBaseline((v) => !v)}
+                className={`h-6 px-2 rounded-[6px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                  showBaseline
+                    ? 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
+                    : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
+                }`}
+              >
+                {showBaseline ? 'Slip bars on' : 'Slip bars off'}
+              </button>
+              {onUpdateState && (
+                <button
+                  type="button"
+                  data-testid="roadmap-baseline-clear-btn"
+                  onClick={handleClearBaseline}
+                  className="h-6 px-1.5 rounded-[6px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-danger)] whitespace-nowrap cursor-pointer transition-colors"
+                >
+                  Clear
+                </button>
+              )}
+            </>
+          )}
+          <span className="w-px h-3.5 bg-[var(--velum-border)] mx-0.5 shrink-0" />
+          <button
+            type="button"
+            data-testid="roadmap-heatmap-btn"
+            onClick={() => setShowHeatmap((v) => !v)}
+            className={`h-6 px-2 rounded-[6px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
+              showHeatmap
+                ? 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
+                : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
+            }`}
+          >
+            Heatmap
+          </button>
+          {onUpdateState && (
+            <div className="relative">
+              <button
+                type="button"
+                data-testid="roadmap-holidays-btn"
+                onClick={() => setHolidaysOpen((v) => !v)}
+                className={`h-6 px-2 rounded-[6px] font-medium whitespace-nowrap cursor-pointer transition-colors tabular-nums ${
+                  holidaysOpen || holidays.length > 0
+                    ? 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
+                    : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
+                }`}
+              >
+                Holidays / OOO{holidays.length > 0 ? ` (${holidays.length})` : ''}
+              </button>
+              {holidaysOpen && (
+                <div
+                  data-testid="roadmap-holidays-popover"
+                  className="absolute left-0 top-7 z-50 w-[290px] rounded-[10px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] shadow-[var(--shadow-l3)] p-3 space-y-2.5 text-[11.5px]"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-[var(--velum-ink)]">Holidays & Freezes</span>
+                    <button
+                      type="button"
+                      onClick={() => setHolidaysOpen(false)}
+                      className="text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
+                    >
+                      Done
+                    </button>
+                  </div>
+                  <div className="space-y-1.5">
+                    <input
+                      type="text"
+                      data-testid="holiday-label-input"
+                      value={holidayLabel}
+                      onChange={(e) => setHolidayLabel(e.target.value)}
+                      placeholder="Label (e.g. Winter Break)"
+                      className="w-full h-7 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-bg)] text-[var(--velum-ink)] outline-none focus:border-[var(--velum-accent-brand)]"
+                    />
+                    <div className="grid grid-cols-3 gap-1.5">
+                      <label className="text-[10.5px] text-[var(--velum-ink-muted)]">
+                        Week
+                        <input
+                          type="number"
+                          min={1}
+                          max={totalWeeks}
+                          value={holidayStartWeek + 1}
+                          onChange={(e) =>
+                            setHolidayStartWeek(Math.max(0, (parseInt(e.target.value || '1', 10) || 1) - 1))
+                          }
+                          className="mt-0.5 w-full h-7 px-1.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-bg)] text-[var(--velum-ink)] tabular-nums"
+                        />
+                      </label>
+                      <label className="text-[10.5px] text-[var(--velum-ink-muted)]">
+                        Len (w)
+                        <input
+                          type="number"
+                          min={1}
+                          max={6}
+                          value={holidayDuration}
+                          onChange={(e) =>
+                            setHolidayDuration(Math.max(1, Math.min(6, parseInt(e.target.value || '1', 10) || 1)))
+                          }
+                          className="mt-0.5 w-full h-7 px-1.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-bg)] text-[var(--velum-ink)] tabular-nums"
+                        />
+                      </label>
+                      <label className="text-[10.5px] text-[var(--velum-ink-muted)] block">
+                        Type
+                        <div className="mt-0.5">
+                          <Select
+                            ariaLabel="Calendar block type"
+                            compact
+                            className="w-full"
+                            value={holidayKind}
+                            onChange={(val) => setHolidayKind(val as PlanHoliday['kind'])}
+                            options={[
+                              { value: 'holiday', label: 'Holiday' },
+                              { value: 'ooo', label: 'OOO' },
+                              { value: 'freeze', label: 'Freeze' },
+                            ]}
+                          />
+                        </div>
+                      </label>
+                    </div>
+                    <button
+                      type="button"
+                      data-testid="holiday-add-btn"
+                      onClick={handleAddHoliday}
+                      className="w-full h-7 rounded-[6px] bg-[var(--velum-ink)] text-[var(--velum-surface)] font-medium hover:opacity-90 cursor-pointer"
+                    >
+                      Add block
+                    </button>
+                  </div>
+                  {holidays.length > 0 && (
+                    <div className="pt-2 border-t border-[var(--velum-border)] space-y-1 max-h-32 overflow-y-auto">
+                      {holidays.map((h) => (
+                        <div key={h.id} className="flex items-center justify-between gap-2 text-[11px]">
+                          <span className="truncate text-[var(--velum-ink)]">
+                            {h.label} <span className="text-[var(--velum-ink-muted)] tabular-nums">W{h.startWeek + 1}{h.endWeek - h.startWeek > 1 ? `–W${h.endWeek}` : ''}</span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveHoliday(h.id)}
+                            className="text-[var(--velum-ink-muted)] hover:text-[var(--velum-danger)] cursor-pointer shrink-0"
+                            aria-label={`Remove ${h.label}`}
+                          >
+                            ×
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+        <span className="hidden md:inline text-[11px] text-[var(--velum-ink-muted)] whitespace-nowrap tabular-nums">
+          Drag bar vertically to move squads{useGanttVirtual ? ' · Virtualized' : ''}
+        </span>
+      </div>
+
       <div
         className="min-w-max relative"
         style={{ width: squadRailPx + timelineWidth }}
       >
         {/* Sticky Sprint & Week Timeline Header */}
-        <div className="sticky top-0 z-30 flex border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]">
+        <div className="sticky top-9 z-30 flex border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]">
           <div
             style={{ width: squadRailPx }}
             className="shrink-0 sticky left-0 z-40 bg-[var(--velum-surface-muted)] border-r border-[var(--velum-border)] px-2 sm:px-3 py-2 flex flex-col justify-between gap-1 overflow-hidden"
@@ -330,7 +604,7 @@ export function PlanRoadmapView({
               Squads · {state.quarterLabel}
             </span>
             <div className="flex items-center justify-between gap-1 min-w-0">
-              <div className="inline-flex items-center rounded-[7px] bg-[var(--velum-surface-muted)] p-0.5 shrink-0">
+              <div className="inline-flex items-center rounded-[8px] bg-[var(--velum-surface-muted)] p-0.5 shrink-0">
                 {[
                   { px: 52, label: 'S' },
                   { px: 72, label: 'M' },
@@ -342,7 +616,7 @@ export function PlanRoadmapView({
                     data-testid={`roadmap-zoom-${opt.label.toLowerCase()}`}
                     onClick={() => setWeekColPx(opt.px)}
                     title={`Timeline zoom: ${opt.label === 'S' ? 'Compact' : opt.label === 'M' ? 'Default' : 'Wide'}`}
-                    className={`h-7 min-w-[24px] sm:min-w-[28px] px-1.5 sm:px-2 rounded-[5px] text-[11.5px] leading-none cursor-pointer transition-all ${
+                    className={`h-7 min-w-[24px] sm:min-w-[28px] px-1.5 sm:px-2 rounded-[6px] text-[11.5px] leading-none cursor-pointer transition-all ${
                       weekColPx === opt.px
                         ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] font-semibold shadow-[0_1px_2px_rgba(16,24,40,0.08)]'
                         : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] font-medium'
@@ -360,7 +634,7 @@ export function PlanRoadmapView({
                     const targetX = Math.max(0, todayOffsetWeeks * weekColPx - 220);
                     scrollContainerRef.current?.scrollTo({ left: targetX, behavior: 'smooth' });
                   }}
-                  className="h-7 text-[11.5px] font-medium px-2 sm:px-2.5 rounded-[7px] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] border border-[var(--velum-border)] cursor-pointer shrink-0 transition-colors"
+                  className="h-7 text-[11.5px] font-medium px-2 sm:px-2.5 rounded-[8px] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] border border-[var(--velum-border)] cursor-pointer shrink-0 transition-colors"
                 >
                   Today
                 </button>
@@ -422,7 +696,7 @@ export function PlanRoadmapView({
                 <div
                   data-testid="roadmap-today-badge"
                   style={{ left: todayOffsetWeeks * weekColPx }}
-                  className="absolute top-0.5 -translate-x-1/2 px-1.5 h-[16px] leading-[16px] rounded-[4px] bg-[#b91c1c] text-white font-mono text-[10px] uppercase tracking-[0.05em] font-semibold pointer-events-none z-10 whitespace-nowrap"
+                  className="absolute top-0.5 -translate-x-1/2 px-1.5 h-[16px] leading-[16px] rounded-[6px] bg-[var(--velum-danger)] text-white tabular-nums text-[10px] uppercase tracking-[0.05em] font-semibold pointer-events-none z-10 whitespace-nowrap"
                 >
                   Today
                 </div>
@@ -438,37 +712,76 @@ export function PlanRoadmapView({
             style={{ width: squadRailPx }}
             className="shrink-0 sticky left-0 z-30 bg-[var(--velum-surface)] border-r border-[var(--velum-border)]"
           >
-            {layout.lanes.map((lane) => (
-              <div
-                key={lane.squad.id}
-                style={{ height: lane.height }}
-                className="border-b border-[var(--velum-border)] p-3 flex flex-col justify-between bg-[var(--velum-surface)]"
-              >
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="w-2.5 h-2.5 rounded-full shrink-0 ring-2 ring-black/5"
-                      style={{ backgroundColor: lane.squad.color }}
-                    />
-                    <span className="text-[13px] font-semibold text-[var(--velum-ink)] truncate">
-                      {lane.squad.name}
-                    </span>
-                  </div>
-                  <div className="text-[11.5px] text-[var(--velum-ink-muted)] tabular-nums">
-                    {lane.rows.length} {lane.rows.length === 1 ? 'item' : 'items'} · Cap {lane.squad.capacityPerSprint}p
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  data-testid={`roadmap-quick-add-${lane.squad.id}`}
-                  onClick={() => onQuickAdd(lane.squad.id, 1)}
-                  className="self-start h-8 px-2 -ml-2 rounded-[5px] inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
+            {layout.lanes.map((lane) => {
+              const isDropTarget =
+                Boolean(dragPreview) &&
+                dragStateRef.current?.mode === 'move' &&
+                dragPreview?.targetSquadId === lane.squad.id &&
+                dragStateRef.current?.origSquadId !== lane.squad.id;
+              const heatCells = heatmapBySquad.get(lane.squad.id) || [];
+              return (
+                <div
+                  key={lane.squad.id}
+                  data-testid={`roadmap-squad-lane-${lane.squad.id}`}
+                  style={{ height: lane.height }}
+                  className={`border-b border-[var(--velum-border)] px-2.5 py-2 flex flex-col justify-between overflow-hidden transition-colors ${
+                    isDropTarget
+                      ? 'bg-[var(--velum-accent-brand)]/10 ring-1 ring-inset ring-[var(--velum-accent-brand)]'
+                      : 'bg-[var(--velum-surface)]'
+                  }`}
                 >
-                  <IconPlus size={12} />
-                  <span>Add item</span>
-                </button>
-              </div>
-            ))}
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className="w-2.5 h-2.5 rounded-full shrink-0 ring-2 ring-black/5"
+                        style={{ backgroundColor: lane.squad.color }}
+                      />
+                      <span className="text-[12.5px] font-semibold text-[var(--velum-ink)] truncate">
+                        {lane.squad.name}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-[var(--velum-ink-muted)] tabular-nums truncate">
+                      {lane.rows.length} {lane.rows.length === 1 ? 'item' : 'items'} · Cap {lane.squad.capacityPerSprint}p
+                    </div>
+                    {showHeatmap && heatCells.length > 0 && (
+                      <div
+                        data-testid={`roadmap-heatmap-${lane.squad.id}`}
+                        className="grid grid-cols-6 gap-0.5 pt-0.5"
+                      >
+                        {heatCells.slice(0, 6).map((cell) => {
+                          const tone =
+                            cell.severity === 'overloaded'
+                              ? 'bg-[var(--velum-danger)]/20 text-[var(--velum-danger)] font-semibold'
+                              : cell.severity === 'high'
+                              ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300 font-medium'
+                              : cell.severity === 'healthy'
+                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                              : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)]';
+                          return (
+                            <span
+                              key={cell.sprintId}
+                              title={`${cell.sprintLabel}: ${cell.allocatedPoints}/${cell.capacity} pts (${cell.utilizationPct}%)`}
+                              className={`text-center py-px rounded-[3px] text-[8.5px] leading-tight tabular-nums truncate ${tone}`}
+                            >
+                              {cell.sprintLabel}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    data-testid={`roadmap-quick-add-${lane.squad.id}`}
+                    onClick={() => onQuickAdd(lane.squad.id, 1)}
+                    className="self-start h-7 px-1.5 -ml-1.5 rounded-[5px] inline-flex items-center gap-1 text-[11px] font-medium text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors shrink-0"
+                  >
+                    <IconPlus size={11} />
+                    <span>Add item</span>
+                  </button>
+                </div>
+              );
+            })}
           </div>
 
           {/* Right Timeline Canvas (overflow-hidden clips bars cleanly at the left rail edge) */}
@@ -477,17 +790,42 @@ export function PlanRoadmapView({
             className="relative overflow-hidden z-0"
             style={{ width: timelineWidth, height: layout.totalHeight }}
           >
-            {/* Background Vertical Week Gridlines */}
+            {/* Background Vertical Week Gridlines + Holiday/OOO/Freeze Bands */}
             <div className="absolute inset-0 flex pointer-events-none">
-              {Array.from({ length: totalWeeks }).map((_, wIdx) => (
-                <div
-                  key={wIdx}
-                  style={{ width: weekColPx }}
-                  className={`h-full border-r border-[var(--velum-border)]/60 ${
-                    wIdx % 4 >= 2 ? 'bg-[var(--velum-surface-muted)]/45' : ''
-                  }`}
-                />
-              ))}
+              {Array.from({ length: totalWeeks }).map((_, wIdx) => {
+                const weekHolidays = holidayWeeksMap.get(wIdx);
+                const topHoliday = weekHolidays?.[0];
+                const holidayBg = topHoliday
+                  ? topHoliday.kind === 'freeze'
+                    ? 'bg-rose-500/10'
+                    : topHoliday.kind === 'ooo'
+                    ? 'bg-slate-500/10'
+                    : 'bg-amber-500/10'
+                  : wIdx % 4 >= 2
+                  ? 'bg-[var(--velum-surface-muted)]/45'
+                  : '';
+                return (
+                  <div
+                    key={wIdx}
+                    style={{
+                      width: weekColPx,
+                      backgroundImage: topHoliday
+                        ? 'repeating-linear-gradient(-45deg, transparent, transparent 6px, rgba(120,120,120,0.08) 6px, rgba(120,120,120,0.08) 12px)'
+                        : undefined,
+                    }}
+                    className={`h-full border-r border-[var(--velum-border)]/60 relative ${holidayBg}`}
+                  >
+                    {topHoliday && topHoliday.startWeek === wIdx && (
+                      <span
+                        data-testid={`roadmap-holiday-band-${topHoliday.id}`}
+                        className="absolute top-1 left-1 px-1 py-px rounded-[3px] bg-[var(--velum-surface)]/90 text-[9.5px] font-medium text-[var(--velum-ink-secondary)] whitespace-nowrap z-10 border border-[var(--velum-border)]"
+                      >
+                        {topHoliday.label}
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
             </div>
 
             {/* Vertical Today Line */}
@@ -499,16 +837,25 @@ export function PlanRoadmapView({
               />
             )}
 
-            {/* Horizontal Lane Dividers */}
-            {layout.lanes.map((lane) => (
-              <div
-                key={lane.squad.id}
-                style={{ top: lane.yTop, height: lane.height }}
-                className="absolute inset-x-0 border-b border-[var(--velum-border)] pointer-events-none"
-              >
-                <div className="h-[34px] pointer-events-none" />
-              </div>
-            ))}
+            {/* Horizontal Lane Dividers + Drag-Between-Squads Drop Highlight */}
+            {layout.lanes.map((lane) => {
+              const isDropTarget =
+                Boolean(dragPreview) &&
+                dragStateRef.current?.mode === 'move' &&
+                dragPreview?.targetSquadId === lane.squad.id &&
+                dragStateRef.current?.origSquadId !== lane.squad.id;
+              return (
+                <div
+                  key={lane.squad.id}
+                  style={{ top: lane.yTop, height: lane.height }}
+                  className={`absolute inset-x-0 border-b border-[var(--velum-border)] pointer-events-none transition-colors ${
+                    isDropTarget ? 'bg-[var(--velum-accent-brand)]/6' : ''
+                  }`}
+                >
+                  <div className="h-[34px] pointer-events-none" />
+                </div>
+              );
+            })}
 
             {/* Live Finish-to-Start Dependency Connector SVG Layer */}
             <svg
@@ -595,9 +942,22 @@ export function PlanRoadmapView({
               )}
             </svg>
 
-            {/* Interactive Gantt Bars & Milestones */}
-            {layout.lanes.flatMap((lane) =>
-              lane.rows.map(({ item }) => {
+            {/* Interactive Gantt Bars, Baseline Ghosts & Milestones */}
+            {layout.lanes.flatMap((lane) => {
+              if (
+                useGanttVirtual &&
+                (lane.yTop + lane.height < scrollTop - 240 ||
+                  lane.yTop > scrollTop + viewportH + 240)
+              ) {
+                return [];
+              }
+              return lane.rows.map(({ item, y: rowY }) => {
+                if (
+                  useGanttVirtual &&
+                  (rowY + ROW_H_PX < scrollTop - 160 || rowY > scrollTop + viewportH + 160)
+                ) {
+                  return null;
+                }
                 const rect = layout.itemRects.get(item.id);
                 if (!rect) return null;
                 const squad = squadMap.get(item.squadId);
@@ -613,24 +973,59 @@ export function PlanRoadmapView({
                   item.kind === 'milestone'
                     ? evaluateMilestoneCountdown(item, state.items, state.quarterStartIso)
                     : null;
+                const slipEval = showBaseline && hasBaseline ? computeBaselineSlip(item) : null;
+                const subProg = computeSubtaskProgress(item);
+                const avatarStack = computeGanttAvatarStack(item, 2);
+                const movedSquad =
+                  isDragging && dragPreview?.targetSquadId && dragPreview.targetSquadId !== item.squadId
+                    ? squadMap.get(dragPreview.targetSquadId)
+                    : null;
 
                 return (
                   <React.Fragment key={item.id}>
+                    {/* Dashed Baseline Ghost Bar When Item Has Shifted/Slipped */}
+                    {slipEval &&
+                      slipEval.hasBaseline &&
+                      (slipEval.startSlipWeeks !== 0 || slipEval.endSlipWeeks !== 0) && (
+                        <div
+                          data-testid={`roadmap-baseline-ghost-${item.id}`}
+                          aria-hidden="true"
+                          style={{
+                            left: slipEval.baselineStartWeek * weekColPx + 4,
+                            top: rect.y + rect.h - 4,
+                            width: Math.max(weekColPx - 8, slipEval.baselineDurationWeeks * weekColPx - 8),
+                            height: 6,
+                          }}
+                          className="absolute z-10 rounded-[3px] border border-dashed border-[var(--velum-ink-muted)] bg-[var(--velum-ink)]/8 pointer-events-none"
+                        />
+                      )}
+
+                    {(() => {
+                      const barBaseColor =
+                        item.kind === 'milestone'
+                          ? 'var(--block-lilac)'
+                          : isConflict
+                          ? 'var(--block-coral)'
+                          : squad?.color || 'var(--block-mint)';
+                      const barSurface = resolveAdaptiveSurface(barBaseColor, isDark, {
+                        tintPct: 24,
+                        borderTintPct: 42,
+                        isEmphasized: isCritical,
+                      });
+                      return (
                     <div
                       data-testid={`roadmap-bar-${item.id}`}
                       tabIndex={0}
-                      title={`${item.key} · ${item.title}\n${item.owner} · ${item.points} pts · ${PLAN_STATUS_LABELS[item.status]} · ${formatWeekLabel(item.startWeek, state.quarterStartIso)} (${item.durationWeeks}w)\nTip: ←/→ move week · Shift+←/→ resize duration`}
+                      title={`${item.key} · ${item.title}\n${item.owner} · ${item.points} pts · ${PLAN_STATUS_LABELS[item.status]} · ${formatWeekLabel(item.startWeek, state.quarterStartIso)} (${item.durationWeeks}w)${slipEval?.hasBaseline ? ` · Baseline: ${slipEval.label}` : ''}\nTip: ←/→ move week · Shift+←/→ resize · Drag vertically to change squad`}
                       style={{
                         left: rect.x,
                         top: rect.y,
                         width: rect.w,
                         height: rect.h,
-                        backgroundColor:
-                          item.kind === 'milestone'
-                            ? '#e4dcf7'
-                            : isConflict
-                            ? '#f3c9b6'
-                            : squad?.color || '#c8e6cd',
+                        backgroundColor: barSurface.backgroundColor,
+                        borderColor: isConflict
+                          ? 'var(--velum-danger)'
+                          : barSurface.borderColor,
                       }}
                       onKeyDown={(e) => {
                         if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
@@ -667,7 +1062,7 @@ export function PlanRoadmapView({
                         }
                         onSelectItem(item.id);
                       }}
-                      className={`group absolute z-20 rounded-[9px] pl-3.5 pr-2 overflow-hidden flex items-center justify-between gap-1.5 text-[#111827] select-none cursor-grab active:cursor-grabbing shadow-[0_1px_2px_rgba(16,24,40,0.06),0_3px_10px_-3px_rgba(16,24,40,0.10)] hover:shadow-[0_6px_16px_-4px_rgba(16,24,40,0.16)] transition-shadow duration-150 ${
+                      className={`group absolute z-20 rounded-[8px] pl-3.5 pr-2 overflow-hidden flex items-center justify-between gap-1.5 text-[var(--velum-ink)] select-none cursor-grab active:cursor-grabbing shadow-[0_1px_2px_rgba(16,24,40,0.05),0_2px_8px_-3px_rgba(16,24,40,0.09)] hover:shadow-[0_6px_16px_-4px_rgba(16,24,40,0.16)] transition-shadow duration-150 ${
                         isWireTarget
                           ? wireDrag?.isCycleValid
                             ? 'ring-2 ring-[var(--velum-pine)] shadow-[var(--shadow-l2)]'
@@ -675,10 +1070,10 @@ export function PlanRoadmapView({
                           : isSelected
                           ? 'ring-2 ring-[var(--velum-selection-halo)] shadow-[var(--shadow-l2)]'
                           : isConflict
-                          ? 'border border-[var(--velum-danger)]'
+                          ? 'border'
                           : isCritical
-                          ? 'border border-[#111827]/70'
-                          : 'border border-black/8'
+                          ? 'border-[1.5px]'
+                          : 'border'
                       } ${isDragging ? 'opacity-92 shadow-[var(--shadow-l3)]' : isDimmed ? 'opacity-25' : ''}`}
                     >
                       {/* Left Accent Strip */}
@@ -688,18 +1083,18 @@ export function PlanRoadmapView({
                           isConflict
                             ? 'bg-[var(--velum-danger)]'
                             : isCritical
-                            ? 'bg-[#111827]'
-                            : 'bg-[#111827]/22'
+                            ? 'bg-[var(--velum-ink)]/75'
+                            : 'bg-[var(--velum-ink)]/22'
                         }`}
                       />
 
-                      {/* Live Duration Tooltip Pill While Dragging */}
+                      {/* Live Duration & Squad Reassign Tooltip Pill While Dragging */}
                       {isDragging && dragPreview && dragPreview.itemId === item.id && (
                         <div
                           data-testid={`roadmap-duration-pill-${item.id}`}
                           className="absolute -top-7 left-1/2 -translate-x-1/2 z-50 bg-[var(--velum-ink)] text-[var(--velum-surface)] text-[11px] tabular-nums font-semibold px-2 py-0.5 rounded-full shadow-[var(--shadow-l2)] pointer-events-none whitespace-nowrap"
                         >
-                          W{dragPreview.startWeek + 1} → W{dragPreview.startWeek + dragPreview.durationWeeks} · {dragPreview.durationWeeks}w
+                          W{dragPreview.startWeek + 1} → W{dragPreview.startWeek + dragPreview.durationWeeks} · {dragPreview.durationWeeks}w{movedSquad ? ` · → ${movedSquad.name}` : ''}
                         </div>
                       )}
 
@@ -715,9 +1110,9 @@ export function PlanRoadmapView({
                           }}
                           onPointerMove={handleBarPointerMove}
                           onPointerUp={handleBarPointerUp}
-                          className="absolute left-0 top-0 bottom-0 w-2.5 hover:bg-[#111827]/20 cursor-ew-resize z-30 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                          className="absolute left-0 top-0 bottom-0 w-2.5 hover:bg-[var(--velum-ink)]/15 cursor-ew-resize z-30 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
                         >
-                          <div className="w-0.5 h-3.5 rounded-full bg-[#111827]/50" />
+                          <div className="w-0.5 h-3.5 rounded-full bg-[var(--velum-ink)]/45" />
                         </div>
                       )}
 
@@ -734,7 +1129,7 @@ export function PlanRoadmapView({
                         )}
                         {!isCompactBar && (
                           <>
-                            <span className="text-[10.5px] font-semibold uppercase tracking-[0.02em] px-1.5 py-px rounded-full bg-[#111827]/10 shrink-0">
+                            <span className="text-[10px] font-semibold uppercase tracking-[0.03em] px-1.5 py-px rounded-full bg-[var(--velum-ink)]/[0.08] shrink-0">
                               {item.priority.toUpperCase()}
                             </span>
                             <span className="text-[12px] font-semibold truncate">{item.title}</span>
@@ -750,8 +1145,8 @@ export function PlanRoadmapView({
                               milestoneEval.status === 'overdue'
                                 ? 'bg-[var(--velum-danger)] text-white'
                                 : milestoneEval.status === 'soon'
-                                ? 'bg-[#d97706] text-white'
-                                : 'bg-[#111827]/10 text-[#111827]'
+                                ? 'bg-[var(--velum-brass)] text-white'
+                                : 'bg-[var(--velum-ink)]/[0.08] text-[var(--velum-ink)]'
                             }`}
                           >
                             {milestoneEval.countdownLabel}
@@ -759,12 +1154,38 @@ export function PlanRoadmapView({
                         </div>
                       ) : (
                         <div className="flex items-center gap-1.5 shrink-0">
-                          {rect.w >= 260 && item.owner && (
-                            <span className="text-[11px] opacity-75 truncate max-w-[68px]">
-                              {item.owner.split(' ')[0]}
+                          {rect.w >= 210 && slipEval && slipEval.hasBaseline && slipEval.endSlipWeeks !== 0 && (
+                            <span
+                              data-testid={`roadmap-slip-badge-${item.id}`}
+                              className={`text-[9.5px] font-semibold px-1.5 py-px rounded-full tabular-nums whitespace-nowrap ${
+                                slipEval.status === 'slipped'
+                                  ? 'bg-[var(--velum-danger)] text-white'
+                                  : 'bg-emerald-700 text-white'
+                              }`}
+                            >
+                              {slipEval.label}
                             </span>
                           )}
-                          {rect.w >= 210 && (
+                          {rect.w >= 210 && avatarStack.badges.length > 0 && (
+                            <div className="flex items-center -space-x-1.5 shrink-0" aria-label={`Assigned to ${item.owner}`}>
+                              {avatarStack.badges.map((av) => (
+                                <span
+                                  key={av.name}
+                                  title={av.name}
+                                  style={{ backgroundColor: av.color }}
+                                  className="w-5 h-5 rounded-full text-[9px] font-semibold text-white inline-flex items-center justify-center ring-1 ring-white/90"
+                                >
+                                  {av.initials}
+                                </span>
+                              ))}
+                              {avatarStack.overflowCount > 0 && (
+                                <span className="w-5 h-5 rounded-full bg-[var(--velum-ink)] text-[var(--velum-surface)] text-[9px] font-semibold inline-flex items-center justify-center ring-1 ring-[var(--velum-surface)] tabular-nums">
+                                  +{avatarStack.overflowCount}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                          {rect.w >= 190 && (
                             <span className="text-[11px] font-medium opacity-75 tabular-nums">{item.points}p</span>
                           )}
                           {/* Right Edge Resize Handle (Duration) */}
@@ -778,10 +1199,25 @@ export function PlanRoadmapView({
                             }}
                             onPointerMove={handleBarPointerMove}
                             onPointerUp={handleBarPointerUp}
-                            className="w-2.5 h-5 rounded-full bg-[#111827]/20 hover:bg-[#111827]/50 cursor-ew-resize shrink-0 flex items-center justify-center transition-colors"
+                            className="w-2.5 h-5 rounded-full bg-[var(--velum-ink)]/14 hover:bg-[var(--velum-ink)]/35 cursor-ew-resize shrink-0 flex items-center justify-center transition-colors"
                           >
-                            <div className="w-0.5 h-3 rounded-full bg-[#111827]/50" />
+                            <div className="w-0.5 h-3 rounded-full bg-[var(--velum-ink)]/45" />
                           </div>
+                        </div>
+                      )}
+
+                      {/* Subtask Rollup Progress Track (non-milestone items with subtasks) */}
+                      {item.kind !== 'milestone' && subProg.total > 0 && (
+                        <div
+                          title={`Subtasks: ${subProg.done}/${subProg.total} (${subProg.pct}%)`}
+                          className="absolute left-0 right-0 bottom-0 h-[3px] bg-[var(--velum-ink)]/10 pointer-events-none"
+                        >
+                          <div
+                            className={`h-full transition-all ${
+                              subProg.pct >= 100 ? 'bg-emerald-600' : 'bg-[var(--velum-ink)]/50'
+                            }`}
+                            style={{ width: `${subProg.pct}%` }}
+                          />
                         </div>
                       )}
 
@@ -789,7 +1225,7 @@ export function PlanRoadmapView({
                       {milestoneEval && (
                         <div
                           title={`Milestone readiness: ${milestoneEval.readinessPct}%`}
-                          className="absolute left-0 right-0 bottom-0 h-[3px] bg-[#111827]/12 pointer-events-none"
+                          className="absolute left-0 right-0 bottom-0 h-[3px] bg-[var(--velum-ink)]/10 pointer-events-none"
                         >
                           <div
                             className={`h-full ${
@@ -797,7 +1233,7 @@ export function PlanRoadmapView({
                                 ? 'bg-[var(--velum-pine)]'
                                 : milestoneEval.status === 'overdue'
                                 ? 'bg-[var(--velum-danger)]'
-                                : 'bg-[#111827]'
+                                : 'bg-[var(--velum-accent-brand)]'
                             }`}
                             style={{ width: `${milestoneEval.readinessPct}%` }}
                           />
@@ -813,10 +1249,12 @@ export function PlanRoadmapView({
                         onPointerMove={handleWirePortPointerMove}
                         onPointerUp={handleWirePortPointerUp}
                         onClick={(e) => e.stopPropagation()}
-                        className="absolute right-1.5 top-1/2 -translate-y-1/2 z-40 w-3.5 h-3.5 rounded-full border border-[#111827] bg-white hover:scale-125 transition-all opacity-0 group-hover:opacity-100 focus:opacity-100 cursor-crosshair"
+                        className="absolute right-1.5 top-1/2 -translate-y-1/2 z-40 w-3.5 h-3.5 rounded-full border-2 border-[var(--velum-surface)] bg-[var(--velum-accent-brand)] shadow-xs hover:scale-125 transition-all opacity-0 group-hover:opacity-100 focus:opacity-100 cursor-crosshair"
                         aria-label={`Connect dependency from ${item.key}`}
                       />
                     </div>
+                      );
+                    })()}
 
                     {/* External Compact Bar Label for narrow bars & milestones */}
                     {isCompactBar && (() => {
@@ -844,6 +1282,18 @@ export function PlanRoadmapView({
                           {item.kind !== 'milestone' && (
                             <span className="text-[11px] font-medium tabular-nums text-[var(--velum-ink-muted)]">{item.key}</span>
                           )}
+                          {rect.w < 210 && slipEval && slipEval.hasBaseline && slipEval.endSlipWeeks !== 0 && (
+                            <span
+                              data-testid={`roadmap-slip-badge-${item.id}`}
+                              className={`text-[9.5px] font-semibold px-1.5 py-px rounded-full tabular-nums whitespace-nowrap ${
+                                slipEval.status === 'slipped'
+                                  ? 'bg-[var(--velum-danger)] text-white'
+                                  : 'bg-emerald-700 text-white'
+                              }`}
+                            >
+                              {slipEval.label}
+                            </span>
+                          )}
                           <span className="text-[10.5px] font-semibold uppercase tracking-[0.02em] px-1.5 py-px rounded-full bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]">
                             {item.priority.toUpperCase()}
                           </span>
@@ -855,8 +1305,8 @@ export function PlanRoadmapView({
                     })()}
                   </React.Fragment>
                 );
-              })
-            )}
+              });
+            })}
           </div>
         </div>
       </div>
@@ -1000,7 +1450,7 @@ export function PlanKanbanView({
     >
       {/* Kanban Swimlane Grouping Bar + Sprint Capacity Meter */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex flex-wrap items-center gap-0.5 p-0.5 rounded-[7px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
+        <div className="inline-flex flex-wrap items-center gap-0.5 p-0.5 rounded-[7px] bg-[var(--velum-segment-track)]">
           <span className="px-2 text-[11px] font-medium text-[var(--velum-ink-muted)] whitespace-nowrap">Swimlanes</span>
           {(
             [
@@ -1027,7 +1477,7 @@ export function PlanKanbanView({
         <div className="flex items-center gap-3 flex-wrap">
           <div
             data-testid="kanban-capacity-meter"
-            className="inline-flex items-center gap-2 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface)] px-2.5 py-1 text-[11px] font-mono tabular-nums whitespace-nowrap"
+            className="inline-flex items-center gap-2 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface)] px-2.5 py-1 text-[11px] tabular-nums whitespace-nowrap"
           >
             <span className="text-[var(--velum-ink-muted)]">{insights.activeSprint.name} load:</span>
             <span
@@ -1042,7 +1492,7 @@ export function PlanKanbanView({
               {insights.committedPoints} / {currentSprintCapacity} pts ({capacityPct}%)
             </span>
           </div>
-          <span className="font-mono text-[11px] text-[var(--velum-ink-muted)] tabular-nums whitespace-nowrap">
+          <span className="tabular-nums text-[11px] text-[var(--velum-ink-muted)] whitespace-nowrap">
             {countedItems.length} matched across 5 columns
           </span>
         </div>
@@ -1075,7 +1525,7 @@ export function PlanKanbanView({
                       {PLAN_STATUS_LABELS[status]}
                     </h3>
                     <span
-                      className={`font-mono text-[11px] tabular-nums whitespace-nowrap shrink-0 ${
+                      className={`tabular-nums text-[11px] whitespace-nowrap shrink-0 ${
                         wipExceeded ? 'text-[var(--velum-brass)] font-bold' : 'text-[var(--velum-ink-muted)]'
                       }`}
                     >
@@ -1093,7 +1543,7 @@ export function PlanKanbanView({
                       data-testid={`kanban-wip-${status}`}
                       title="Cycle WIP limit"
                       onClick={() => onUpdateWipLimit(status, getNextWipLimit(wipLimit))}
-                      className="font-mono text-[11px] px-1.5 py-0.5 rounded-[5px] border border-[var(--velum-border)] text-[var(--velum-ink-muted)] hover:border-[var(--velum-border-strong)] hover:text-[var(--velum-ink)] cursor-pointer whitespace-nowrap transition-colors"
+                      className="tabular-nums text-[11px] px-1.5 py-0.5 rounded-[5px] border border-[var(--velum-border)] text-[var(--velum-ink-muted)] hover:border-[var(--velum-border-strong)] hover:text-[var(--velum-ink)] cursor-pointer whitespace-nowrap transition-colors"
                     >
                       {wipLimit === null ? 'No WIP' : `WIP ${wipLimit}`}
                     </button>
@@ -1109,7 +1559,7 @@ export function PlanKanbanView({
                   </div>
                 </div>
                 {wipExceeded && (
-                  <div className="rounded-[6px] bg-[var(--velum-brass-soft)] border border-[var(--velum-brass)]/35 text-[var(--velum-brass)] px-2 py-1 font-mono text-[11px] uppercase tracking-[0.04em] whitespace-nowrap">
+                  <div className="rounded-[6px] bg-[var(--velum-brass-soft)] border border-[var(--velum-brass)]/35 text-[var(--velum-brass)] px-2 py-1 tabular-nums text-[11px] uppercase tracking-[0.04em] whitespace-nowrap">
                     WIP cap exceeded ({globalColCount} / {wipLimit})
                   </div>
                 )}
@@ -1132,7 +1582,7 @@ export function PlanKanbanView({
               <h2 className="text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--velum-ink)]">
                 {lane.label}
               </h2>
-              <span className="font-mono text-[11px] text-[var(--velum-ink-muted)] tabular-nums">({lane.items.length})</span>
+              <span className="tabular-nums text-[11px] text-[var(--velum-ink-muted)] ">({lane.items.length})</span>
             </div>
           )}
 
@@ -1168,7 +1618,7 @@ export function PlanKanbanView({
                     setDropHoverKey(null);
                     setDragOverCardId(null);
                   }}
-                  className={`rounded-[10px] border bg-[var(--velum-surface-muted)]/60 p-2.5 sm:p-3 flex flex-col gap-2.5 transition-colors ${
+                  className={`rounded-[12px] border bg-[var(--velum-surface-muted)]/60 p-2.5 sm:p-3 flex flex-col gap-2.5 transition-colors ${
                     swimlane === 'none' ? 'min-h-[460px]' : 'min-h-[140px]'
                   } ${
                     dropHoverKey === hoverKey
@@ -1180,14 +1630,28 @@ export function PlanKanbanView({
                 >
                   {swimlane === 'none' ? (
                     <>
-                      {/* Flat Board Column Header + Live WIP Cap Control */}
+                      {/* Flat Board Column Header + Semantic Status Dot + Live WIP Cap Control */}
                       <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--velum-border)] min-w-0">
-                        <div className="flex items-center gap-1.5 min-w-0 overflow-hidden">
-                          <h3 className="text-[13px] font-semibold truncate">
+                        <div className="flex items-center gap-2 min-w-0 overflow-hidden">
+                          <span
+                            aria-hidden="true"
+                            className={`w-2 h-2 rounded-full shrink-0 ${
+                              status === 'shipped'
+                                ? 'bg-[var(--velum-pine)]'
+                                : status === 'in_progress'
+                                ? 'bg-[var(--studio-trace)]'
+                                : status === 'review'
+                                ? 'bg-[var(--studio-frame)]'
+                                : status === 'planned'
+                                ? 'bg-[var(--velum-accent-brand)]'
+                                : 'bg-[var(--velum-ink-muted)]'
+                            }`}
+                          />
+                          <h3 className="text-[13px] font-semibold truncate text-[var(--velum-ink)]">
                             {PLAN_STATUS_LABELS[status]}
                           </h3>
                           <span
-                            className={`font-mono text-[11px] tabular-nums whitespace-nowrap shrink-0 ${
+                            className={`tabular-nums text-[11px] font-medium whitespace-nowrap shrink-0 px-1.5 py-0.5 rounded-full bg-[var(--velum-surface)] border border-[var(--velum-border)] ${
                               wipExceeded ? 'text-[var(--velum-brass)] font-bold' : 'text-[var(--velum-ink-muted)]'
                             }`}
                           >
@@ -1206,7 +1670,7 @@ export function PlanKanbanView({
                             data-testid={`kanban-wip-${status}`}
                             title="Cycle WIP limit"
                             onClick={() => onUpdateWipLimit(status, getNextWipLimit(wipLimit))}
-                            className="font-mono text-[11px] px-1.5 py-0.5 rounded-[5px] border border-[var(--velum-border)] text-[var(--velum-ink-muted)] hover:border-[var(--velum-border-strong)] hover:text-[var(--velum-ink)] cursor-pointer whitespace-nowrap transition-colors"
+                            className="tabular-nums text-[11px] px-1.5 py-0.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink-muted)] hover:border-[var(--velum-border-strong)] hover:text-[var(--velum-ink)] cursor-pointer whitespace-nowrap transition-colors"
                           >
                             {wipLimit === null ? 'No WIP' : `WIP ${wipLimit}`}
                           </button>
@@ -1225,14 +1689,14 @@ export function PlanKanbanView({
                       {wipExceeded && (
                         <div
                           data-testid={`kanban-wip-warning-${status}`}
-                          className="rounded-[6px] bg-[var(--velum-brass-soft)] border border-[var(--velum-brass)]/35 text-[var(--velum-brass)] px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.04em]"
+                          className="rounded-[6px] bg-[var(--velum-brass-soft)] border border-[var(--velum-brass)]/35 text-[var(--velum-brass)] px-2.5 py-1.5 tabular-nums text-[11px] uppercase tracking-[0.04em]"
                         >
                           WIP cap exceeded ({globalColCount} / {wipLimit})
                         </div>
                       )}
                     </>
                   ) : (
-                    <div className="flex items-center justify-between text-[11px] font-mono text-[var(--velum-ink-muted)] tabular-nums px-0.5">
+                    <div className="flex items-center justify-between text-[11px] tabular-nums text-[var(--velum-ink-muted)] px-0.5">
                       <span>{PLAN_STATUS_LABELS[status]}</span>
                       <span>
                         {matchedColItems.length} · {colPoints}p
@@ -1299,15 +1763,17 @@ export function PlanKanbanView({
                         >
                           <div className="flex items-center justify-between gap-1.5 flex-wrap">
                             <div className="flex items-center gap-1.5 min-w-0">
-                              <span className="font-mono text-[11px] font-semibold px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] shrink-0">
+                              <span className="tabular-nums text-[11px] font-semibold px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] shrink-0">
                                 {item.key}
                               </span>
                               <span
-                                className={`font-mono text-[11px] font-bold uppercase px-1.5 py-0.5 rounded-[4px] shrink-0 ${
+                                className={`tabular-nums text-[11px] font-bold uppercase px-1.5 py-0.5 rounded-[6px] shrink-0 ${
                                   item.priority === 'p0'
                                     ? 'bg-[var(--velum-danger-soft)] text-[var(--velum-danger)]'
                                     : item.priority === 'p1'
                                     ? 'bg-[var(--velum-brass-soft)] text-[var(--velum-brass)]'
+                                    : item.priority === 'p2'
+                                    ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)]'
                                     : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)]'
                                 }`}
                               >
@@ -1318,7 +1784,7 @@ export function PlanKanbanView({
                               {milestoneEval && (
                                 <span
                                   data-testid={`kanban-milestone-countdown-${item.id}`}
-                                  className={`font-mono text-[11px] font-semibold px-1.5 py-0.5 rounded-[4px] whitespace-nowrap tabular-nums ${
+                                  className={`tabular-nums text-[11px] font-semibold px-1.5 py-0.5 rounded-[6px] whitespace-nowrap ${
                                     milestoneEval.status === 'overdue'
                                       ? 'bg-[var(--velum-danger)] text-white'
                                       : milestoneEval.status === 'soon'
@@ -1331,7 +1797,7 @@ export function PlanKanbanView({
                               )}
                               <span
                                 className="w-2.5 h-2.5 rounded-full border border-[var(--velum-border-strong)] shrink-0"
-                                style={{ backgroundColor: squad?.color || '#c8e6cd' }}
+                                style={{ backgroundColor: squad?.color || 'var(--block-mint)' }}
                                 title={squad?.name}
                               />
                             </div>
@@ -1346,7 +1812,7 @@ export function PlanKanbanView({
 
                           {milestoneEval && (
                             <div className="space-y-1">
-                              <div className="flex items-center justify-between font-mono text-[11px] text-[var(--velum-ink-muted)] tabular-nums">
+                              <div className="flex items-center justify-between tabular-nums text-[11px] text-[var(--velum-ink-muted)] ">
                                 <span>Target {milestoneEval.targetDateIso}</span>
                                 <span>{milestoneEval.readinessPct}% ready</span>
                               </div>
@@ -1367,19 +1833,19 @@ export function PlanKanbanView({
 
                           <div className="flex items-center justify-between text-[11.5px] text-[var(--velum-ink-muted)]">
                             <span className="truncate">{item.owner}</span>
-                            <span className="font-mono text-[11px] tabular-nums shrink-0">
+                            <span className="tabular-nums text-[11px] shrink-0">
                               {item.points}p · {formatWeekLabel(item.startWeek, state.quarterStartIso)}
                             </span>
                           </div>
 
                           {isConflict && (
-                            <div className="font-mono text-[11px] uppercase text-[var(--velum-danger)]">
+                            <div className="tabular-nums text-[11px] uppercase text-[var(--velum-danger)]">
                               Schedule conflict on blocker
                             </div>
                           )}
 
                           {(computeSubtaskProgress(item).total > 0 || computeTotalCustomerArr(item) > 0) && (
-                            <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
+                            <div className="flex items-center justify-between gap-2 text-[11px] tabular-nums ">
                               {computeSubtaskProgress(item).total > 0 ? (
                                 <span className="text-[var(--velum-ink-muted)]">
                                   ✓ {computeSubtaskProgress(item).done}/{computeSubtaskProgress(item).total} tasks
@@ -1461,6 +1927,7 @@ export function PlanDependencyGridView({
   onSelectItem,
   onAutoResolve,
 }: PlanDependencyGridViewProps) {
+  const isDark = useIsDarkTheme();
   const cells = useMemo(
     () => computeSquadSprintLoad(items, state.squads, state.sprints),
     [items, state.squads, state.sprints]
@@ -1492,7 +1959,7 @@ export function PlanDependencyGridView({
                   className="p-3.5 border-l border-[var(--velum-border)]"
                 >
                   <div className="text-[13px] font-semibold text-[var(--velum-ink)] truncate">{sp.name}</div>
-                  <div className="font-mono text-[11px] text-[var(--velum-ink-muted)] whitespace-nowrap">
+                  <div className="tabular-nums text-[11px] text-[var(--velum-ink-muted)] whitespace-nowrap">
                     {formatSprintMonthLabel(sp.startWeek, sp.endWeek, state.quarterStartIso, sp.monthLabel)} · W{sp.startWeek + 1}–W{sp.endWeek}
                   </div>
                 </th>
@@ -1513,7 +1980,7 @@ export function PlanDependencyGridView({
                     />
                     <span className="text-[13px] font-semibold text-[var(--velum-ink)]">{sq.name}</span>
                   </div>
-                  <div className="font-mono text-[11px] text-[var(--velum-ink-muted)] mt-1">
+                  <div className="tabular-nums text-[11px] text-[var(--velum-ink-muted)] mt-1">
                     Target {sq.capacityPerSprint} pts / sprint
                   </div>
                 </td>
@@ -1530,7 +1997,7 @@ export function PlanDependencyGridView({
                       }`}
                     >
                       {/* Capacity Load Bar */}
-                      <div className="flex items-center justify-between font-mono text-[11px] tabular-nums">
+                      <div className="flex items-center justify-between tabular-nums text-[11px] ">
                         <span className={overloaded ? 'text-[var(--velum-danger)] font-bold' : 'text-[var(--velum-ink-muted)]'}>
                           {allocated}/{sq.capacityPerSprint} pts
                         </span>
@@ -1552,23 +2019,29 @@ export function PlanDependencyGridView({
                       <div className="space-y-1.5 pt-1">
                         {(cell?.items || []).map((item) => {
                           const isConflict = analysis.conflictItemIds.has(item.id);
+                          const cardSurface = resolveAdaptiveSurface(
+                            isConflict ? 'var(--block-coral)' : sq.color,
+                            isDark,
+                            { tintPct: 22, borderTintPct: 38 }
+                          );
                           return (
                             <button
                               key={item.id}
                               type="button"
                               onClick={() => onSelectItem(item.id)}
                               style={{
-                                backgroundColor: isConflict ? '#f3c9b6' : sq.color,
+                                backgroundColor: cardSurface.backgroundColor,
+                                borderColor: isConflict
+                                  ? 'var(--velum-danger)'
+                                  : cardSurface.borderColor,
                               }}
-                              className={`w-full text-left rounded-[7px] px-2.5 py-2 text-[#111827] text-[12px] cursor-pointer border transition-shadow ${
+                              className={`w-full text-left rounded-[8px] px-2.5 py-2 text-[var(--velum-ink)] text-[12px] cursor-pointer border transition-shadow ${
                                 selectedItemId === item.id
-                                  ? 'border-[var(--velum-selection-halo)] ring-2 ring-[var(--velum-selection-halo)]'
-                                  : isConflict
-                                  ? 'border-[var(--velum-danger)]'
-                                  : 'border-[#111827]/12'
+                                  ? 'ring-2 ring-[var(--velum-selection-halo)]'
+                                  : ''
                               }`}
                             >
-                              <div className="font-mono text-[11px] opacity-75">
+                              <div className="tabular-nums text-[11px] opacity-75">
                                 {item.key} · {item.points}p
                               </div>
                               <div className="font-semibold leading-snug line-clamp-2 mt-0.5">
@@ -1649,7 +2122,7 @@ export function PlanDependencyGridView({
                   </div>
                 </div>
                 <span
-                  className={`font-mono text-[11px] shrink-0 ${
+                  className={`tabular-nums text-[11px] shrink-0 ${
                     edge.isConflict ? 'text-[var(--velum-danger)] font-semibold' : 'text-[var(--velum-ink-muted)]'
                   }`}
                 >
@@ -1699,6 +2172,22 @@ export function PlanTableView({
   const [editingTitleDraft, setEditingTitleDraft] = useState('');
   const [editingScheduleId, setEditingScheduleId] = useState<string | null>(null);
   const [expandedSubtaskIds, setExpandedSubtaskIds] = useState<Set<string>>(() => new Set());
+  const [tableScrollTop, setTableScrollTop] = useState(0);
+  const [tableViewportH, setTableViewportH] = useState(640);
+  const tableScrollRef = useRef<HTMLDivElement | null>(null);
+  const customFieldDefs = state.customFieldDefs || [];
+  const totalColCount = 11 + customFieldDefs.length;
+
+  useEffect(() => {
+    const syncH = () => {
+      if (tableScrollRef.current) {
+        setTableViewportH(tableScrollRef.current.clientHeight || 640);
+      }
+    };
+    syncH();
+    window.addEventListener('resize', syncH);
+    return () => window.removeEventListener('resize', syncH);
+  }, []);
 
   const toggleSubtaskExpand = (id: string) => {
     setExpandedSubtaskIds((prev) => {
@@ -1774,9 +2263,19 @@ export function PlanTableView({
     .reduce((s, i) => s + i.points, 0);
   const totalArr = sorted.reduce((s, i) => s + computeTotalCustomerArr(i), 0);
   const pct = totalPoints > 0 ? Math.round((shippedPoints / totalPoints) * 100) : 0;
+  const virtualWin = useMemo(
+    () => computeVirtualWindow(sorted.length, tableScrollTop, tableViewportH, 46, 10, 60),
+    [sorted.length, tableScrollTop, tableViewportH]
+  );
+  const visibleRows = useMemo(
+    () => sorted.slice(virtualWin.startIdx, virtualWin.endIdx),
+    [sorted, virtualWin.startIdx, virtualWin.endIdx]
+  );
 
   return (
     <div
+      ref={tableScrollRef}
+      onScroll={(e) => setTableScrollTop(e.currentTarget.scrollTop)}
       data-testid="plan-table-view"
       className="flex-1 overflow-auto bg-[var(--velum-bg)] text-[var(--velum-ink)] p-5 space-y-3"
     >
@@ -1905,10 +2404,20 @@ export function PlanTableView({
               ))}
               <th className="px-2.5 py-2.5 whitespace-nowrap">ARR</th>
               <th className="px-2.5 py-2.5 whitespace-nowrap">Owner</th>
+              {customFieldDefs.map((cf) => (
+                <th key={cf.id} className="px-2.5 py-2.5 whitespace-nowrap">
+                  {cf.name}
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody className="divide-y divide-[var(--velum-border)]">
-            {sorted.map((item) => {
+            {virtualWin.topSpacerPx > 0 && (
+              <tr aria-hidden="true" style={{ height: virtualWin.topSpacerPx }}>
+                <td colSpan={totalColCount} />
+              </tr>
+            )}
+            {visibleRows.map((item) => {
               const isConflict = analysis.conflictItemIds.has(item.id);
               const isSelected = selectedItemId === item.id;
               const isChecked = checkedIds.has(item.id);
@@ -1937,7 +2446,7 @@ export function PlanTableView({
                       }}
                     />
                   </td>
-                  <td className="px-2.5 py-2 font-mono text-[11.5px] whitespace-nowrap text-[var(--velum-ink-secondary)]">
+                  <td className="px-2.5 py-2 tabular-nums text-[11.5px] whitespace-nowrap text-[var(--velum-ink-secondary)]">
                     {item.key}
                     {isConflict && (
                       <span className="ml-1.5 text-[var(--velum-danger)] font-bold" title="Schedule conflict">
@@ -1947,7 +2456,7 @@ export function PlanTableView({
                   </td>
                   <td
                     data-testid={`table-title-${item.id}`}
-                    className="px-2.5 py-2 font-medium max-w-[260px]"
+                    className="px-2 py-2 font-medium max-w-[200px]"
                     onClick={(e) => {
                       e.stopPropagation();
                       if (editingTitleId !== item.id) {
@@ -2005,7 +2514,7 @@ export function PlanTableView({
                     {item.kind === 'milestone' && (() => {
                       const cd = evaluateMilestoneCountdown(item, state.items, state.quarterStartIso);
                       return (
-                        <div className="font-mono text-[11px] text-[var(--velum-ink-muted)] tabular-nums">
+                        <div className="tabular-nums text-[11px] text-[var(--velum-ink-muted)] ">
                           {cd.countdownLabel} · {cd.readinessPct}% ready
                         </div>
                       );
@@ -2017,17 +2526,17 @@ export function PlanTableView({
                           e.stopPropagation();
                           toggleSubtaskExpand(item.id);
                         }}
-                        className="font-mono text-[11px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] tabular-nums cursor-pointer"
+                        className="tabular-nums text-[11px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
                       >
                         ✓ {subProg.done}/{subProg.total} subtasks {expandedSubtaskIds.has(item.id) ? '▾' : '▸'}
                       </button>
                     )}
                   </td>
-                  <td className="px-2.5 py-2" onClick={(e) => e.stopPropagation()}>
+                  <td className="px-1.5 py-2" onClick={(e) => e.stopPropagation()}>
                     <Select
                       ariaLabel={`Squad for ${item.key}`}
                       compact
-                      className="min-w-[116px]"
+                      className="min-w-[100px]"
                       value={item.squadId}
                       onChange={(val) => onUpdateItem(item.id, { squadId: val })}
                       options={state.squads.map((sq) => ({
@@ -2036,12 +2545,12 @@ export function PlanTableView({
                       }))}
                     />
                   </td>
-                  <td className="px-2.5 py-2" onClick={(e) => e.stopPropagation()}>
+                  <td className="px-1.5 py-2" onClick={(e) => e.stopPropagation()}>
                     <Select
                       ariaLabel={`Status for ${item.key}`}
                       testId={`table-status-${item.id}`}
                       compact
-                      className="min-w-[116px]"
+                      className="min-w-[96px]"
                       value={item.status}
                       onChange={(val) =>
                         onUpdateItem(item.id, { status: val as PlanStatus })
@@ -2052,11 +2561,11 @@ export function PlanTableView({
                       }))}
                     />
                   </td>
-                  <td className="px-2.5 py-2" onClick={(e) => e.stopPropagation()}>
+                  <td className="px-1.5 py-2" onClick={(e) => e.stopPropagation()}>
                     <Select
                       ariaLabel={`Priority for ${item.key}`}
                       compact
-                      className="min-w-[96px]"
+                      className="min-w-[88px]"
                       value={item.priority}
                       onChange={(val) =>
                         onUpdateItem(item.id, { priority: val as PlanPriority })
@@ -2068,7 +2577,7 @@ export function PlanTableView({
                     />
                   </td>
                   <td
-                    className="px-2.5 py-2 font-mono text-[11.5px] whitespace-nowrap cursor-pointer hover:bg-[var(--velum-surface-muted)] rounded-[5px]"
+                    className="px-2.5 py-2 tabular-nums text-[11.5px] whitespace-nowrap cursor-pointer hover:bg-[var(--velum-surface-muted)] rounded-[5px]"
                     onClick={(e) => {
                       e.stopPropagation();
                       setEditingScheduleId(editingScheduleId === item.id ? null : item.id);
@@ -2105,7 +2614,24 @@ export function PlanTableView({
                         />
                       </div>
                     ) : (
-                      <span>{formatWeekLabel(item.startWeek, state.quarterStartIso)} ({item.durationWeeks}w)</span>
+                      <div className="inline-flex items-center gap-1.5">
+                        <span>{formatWeekLabel(item.startWeek, state.quarterStartIso)} ({item.durationWeeks}w)</span>
+                        {(() => {
+                          const sl = computeBaselineSlip(item);
+                          if (!sl.hasBaseline || sl.endSlipWeeks === 0) return null;
+                          return (
+                            <span
+                              className={`text-[10px] font-semibold px-1 py-px rounded-[4px] tabular-nums ${
+                                sl.status === 'slipped'
+                                  ? 'bg-[var(--velum-danger)]/15 text-[var(--velum-danger)]'
+                                  : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                              }`}
+                            >
+                              {sl.label}
+                            </span>
+                          );
+                        })()}
+                      </div>
                     )}
                   </td>
                   <td className="px-2.5 py-2" onClick={(e) => e.stopPropagation()}>
@@ -2120,30 +2646,71 @@ export function PlanTableView({
                           points: Math.max(0, parseInt(e.target.value || '0', 10) || 0),
                         })
                       }
-                      className="w-14 bg-transparent border border-[var(--velum-border)] rounded-[6px] px-2 py-1 font-mono text-[12px] tabular-nums"
+                      className="w-14 bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] rounded-[6px] px-2 py-1 tabular-nums text-[12px] focus:outline-none focus:border-[var(--velum-accent-brand)] focus:ring-2 focus:ring-[var(--velum-accent-ring)]"
                     />
                   </td>
-                  <td className="px-2.5 py-2 font-mono text-[11.5px] font-semibold tabular-nums">
+                  <td className="px-2.5 py-2 tabular-nums text-[11.5px] font-semibold ">
                     {computeRiceScore(item)}
                   </td>
-                  <td className="px-2.5 py-2 font-mono text-[11.5px] text-[var(--velum-pine)] tabular-nums whitespace-nowrap">
+                  <td className="px-2.5 py-2 tabular-nums text-[11.5px] text-[var(--velum-pine)] whitespace-nowrap">
                     {arr > 0 ? formatUsdCompact(arr) : '—'}
                   </td>
-                  <td className="px-2.5 py-2" onClick={(e) => e.stopPropagation()}>
+                  <td className="px-1.5 py-2" onClick={(e) => e.stopPropagation()}>
                     <input
                       type="text"
                       aria-label={`Owner for ${item.key}`}
                       value={item.owner}
                       onChange={(e) => onUpdateItem(item.id, { owner: e.target.value })}
-                      className="w-24 bg-transparent border border-[var(--velum-border)] rounded-[6px] px-2 py-1 text-[12px]"
+                      className="w-[74px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] rounded-[6px] px-1.5 py-1 text-[11.5px] focus:outline-none focus:border-[var(--velum-accent-brand)] focus:ring-2 focus:ring-[var(--velum-accent-ring)]"
                     />
                   </td>
+                  {customFieldDefs.map((cf) => {
+                    const rawVal = item.customFields?.[cf.id] ?? '';
+                    return (
+                      <td key={cf.id} className="px-1.5 py-2" onClick={(e) => e.stopPropagation()}>
+                        {cf.type === 'select' && (cf.options || []).length > 0 ? (
+                          <Select
+                            ariaLabel={`${cf.name} for ${item.key}`}
+                            compact
+                            className="min-w-[82px]"
+                            value={String(rawVal)}
+                            placeholder="—"
+                            onChange={(val) =>
+                              onUpdateItem(item.id, {
+                                customFields: { ...(item.customFields || {}), [cf.id]: val },
+                              })
+                            }
+                            options={(cf.options || []).map((opt) => ({ value: opt, label: opt }))}
+                          />
+                        ) : (
+                          <input
+                            type={cf.type === 'number' ? 'number' : 'text'}
+                            aria-label={`${cf.name} for ${item.key}`}
+                            value={String(rawVal)}
+                            placeholder="—"
+                            onChange={(e) =>
+                              onUpdateItem(item.id, {
+                                customFields: {
+                                  ...(item.customFields || {}),
+                                  [cf.id]:
+                                    cf.type === 'number'
+                                      ? parseFloat(e.target.value || '0') || 0
+                                      : e.target.value,
+                                },
+                              })
+                            }
+                            className="w-[78px] bg-transparent border border-[var(--velum-border)] rounded-[6px] px-1.5 py-1 text-[11.5px] tabular-nums"
+                          />
+                        )}
+                      </td>
+                    );
+                  })}
                 </tr>
                 {expandedSubtaskIds.has(item.id) && (item.subtasks || []).length > 0 && (
                   <tr key={`${item.id}-subtasks-row`} className="bg-[var(--velum-surface-muted)]/60">
                     <td />
                     <td />
-                    <td colSpan={9} className="px-3 py-2 space-y-1.5">
+                    <td colSpan={totalColCount - 2} className="px-3 py-2 space-y-1.5">
                       <div className="text-[11px] font-medium text-[var(--velum-ink-muted)]">
                         Sub-tasks ({subProg.done}/{subProg.total} completed)
                       </div>
@@ -2178,9 +2745,14 @@ export function PlanTableView({
               </React.Fragment>
               );
             })}
+            {virtualWin.bottomSpacerPx > 0 && (
+              <tr aria-hidden="true" style={{ height: virtualWin.bottomSpacerPx }}>
+                <td colSpan={totalColCount} />
+              </tr>
+            )}
           </tbody>
           <tfoot>
-            <tr className="bg-[var(--velum-surface-muted)] border-t border-[var(--velum-border)] font-mono text-[11.5px]">
+            <tr className="bg-[var(--velum-surface-muted)] border-t border-[var(--velum-border)] tabular-nums text-[11.5px]">
               <td colSpan={4} className="px-3.5 py-3 font-semibold text-[var(--velum-ink)]">
                 Roll-Up Summary · {sorted.length} work items
               </td>
@@ -2190,7 +2762,7 @@ export function PlanTableView({
               <td colSpan={2} className="px-3.5 py-3 font-semibold tabular-nums text-[var(--velum-ink)]">
                 {totalPoints} total pts
               </td>
-              <td colSpan={2} className="px-3.5 py-3 font-semibold text-[var(--velum-pine)] tabular-nums">
+              <td colSpan={2 + customFieldDefs.length} className="px-3.5 py-3 font-semibold text-[var(--velum-pine)] tabular-nums">
                 {formatUsdCompact(totalArr)} ARR
               </td>
             </tr>

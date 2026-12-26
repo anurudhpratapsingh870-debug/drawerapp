@@ -427,11 +427,7 @@ export function WorkspaceFilesPage({
                   (s) => !s.isTrashed && !s.isArchived && s.folderId === folder.id
                 ).length;
                 const isDropTarget = dropTargetFolderId === folder.id;
-                const folderColor = folder.name.toLowerCase().includes('arch')
-                  ? 'var(--studio-schema)'
-                  : folder.name.toLowerCase().includes('prod')
-                    ? 'var(--studio-plan)'
-                    : 'var(--studio-frame)';
+                const folderColors = getFolderIdentityColors(folder.name);
                 return (
                   <button
                     key={folder.id}
@@ -468,23 +464,15 @@ export function WorkspaceFilesPage({
                       'transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-brand)]',
                       isDropTarget
                         ? 'border-[var(--velum-accent-brand)] bg-[var(--velum-accent-brand-soft)]'
-                        : 'border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-subtle)]'
+                        : 'border-[var(--velum-border)] hover:border-[var(--velum-border-strong)]'
                     )}
+                    style={!isDropTarget ? { backgroundColor: folderColors.soft } : undefined}
                   >
-                    <HdFolderGlyph
-                      colorVar={
-                        folder.name.toLowerCase().includes('arch')
-                          ? 'var(--badge-cobalt)'
-                          : folder.name.toLowerCase().includes('prod')
-                            ? 'var(--badge-emerald)'
-                            : 'var(--badge-violet)'
-                      }
-                      size={15}
-                    />
+                    <HdFolderGlyph colorVar={folderColors.color} size={15} />
                     <span className="text-[12.5px] font-medium text-[var(--velum-ink)] truncate">
                       {folder.name}
                     </span>
-                    <span className="tabular-nums text-[11.5px] text-[var(--velum-ink-muted)] shrink-0">
+                    <span className="tabular-nums text-[11.5px] text-[var(--velum-ink-secondary)] shrink-0">
                       {count}
                     </span>
                   </button>
@@ -734,7 +722,7 @@ export function WorkspaceFilesPage({
                         </div>
                       </TableCell>
 
-                      <TableCell className="max-w-[220px] sm:max-w-[340px]">
+                      <TableCell className="max-w-[220px] sm:max-w-[360px]">
                         <button
                           type="button"
                           onClick={() => actions.onOpenFile(scene.id, 'split')}
@@ -745,39 +733,35 @@ export function WorkspaceFilesPage({
                             <div className="text-[13px] font-medium text-[var(--velum-ink)] truncate group-hover:text-[var(--velum-accent-brand)] transition-colors">
                               {scene.title}
                             </div>
-                            <div className="text-[12px] text-[var(--velum-ink-muted)] truncate mt-0.5 flex items-center gap-1.5">
-                              <span className="font-medium text-[var(--velum-ink-secondary)]">
-                                {scene.appType === 'sketch'
-                                  ? 'Trace'
-                                  : scene.appType === 'workshop'
-                                    ? 'Huddle'
-                                    : scene.appType === 'plan'
-                                      ? 'Plan'
-                                      : scene.appType === 'frame'
-                                        ? 'Frame'
-                                        : scene.appType === 'flow'
-                                          ? 'Flow'
-                                          : scene.appType === 'atlas'
-                                            ? 'Atlas'
-                                            : scene.appType === 'deck'
-                                              ? 'Deck'
-                                              : 'Schema'}
-                              </span>
-                              <span>
-                                · {scene.proposalMarkdown ? 'Doc + Canvas' : 'Canvas'}
-                                {scene.shareMode && scene.shareMode !== 'private'
-                                  ? ` · Shared (${scene.shareMode})`
-                                  : ''}
-                              </span>
+                            <div className="text-[11.5px] text-[var(--velum-ink-muted)] truncate mt-0.5 flex items-center gap-1.5">
+                              <StudioIdentityBadge appType={scene.appType || 'architect'} size="xs" />
+                              <Badge variant={scene.proposalMarkdown ? 'accent' : 'neutral'} className="text-[10.5px] py-0 px-1.5">
+                                {scene.proposalMarkdown ? 'Doc + Canvas' : 'Canvas'}
+                              </Badge>
+                              {scene.shareMode && scene.shareMode !== 'private' && (
+                                <Badge variant="success" className="text-[10.5px] py-0 px-1.5 capitalize">
+                                  {scene.shareMode}
+                                </Badge>
+                              )}
                             </div>
                           </div>
                         </button>
                       </TableCell>
 
-                      <TableCell className="hidden md:table-cell text-[var(--velum-ink-secondary)] max-w-[160px]">
-                        <span className="block truncate">
-                          {folderNameById.get(scene.folderId) || 'Root'}
-                        </span>
+                      <TableCell className="hidden md:table-cell text-[var(--velum-ink-secondary)] max-w-[170px]">
+                        {(() => {
+                          const fName = folderNameById.get(scene.folderId) || 'Root';
+                          const fc = getFolderIdentityColors(fName);
+                          return (
+                            <span
+                              className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[6px] text-[11.5px] font-medium max-w-full"
+                              style={{ backgroundColor: fc.soft, color: 'var(--velum-ink)' }}
+                            >
+                              <HdFolderGlyph colorVar={fc.color} size={13} />
+                              <span className="truncate">{fName}</span>
+                            </span>
+                          );
+                        })()}
                       </TableCell>
 
                       <TableCell numeric className="hidden sm:table-cell text-[var(--velum-ink-secondary)]">
@@ -1001,12 +985,17 @@ export function WorkspaceFilesPage({
                         onClick={() => actions.onOpenFile(scene.id, 'split')}
                         className="min-w-0 text-left flex-1 cursor-pointer rounded-[4px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-brand)]"
                       >
-                        <div className="text-[13px] font-medium text-[var(--velum-ink)] truncate">
-                          {scene.title}
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <HdStudioBadge appType={scene.appType || 'architect'} size={15} />
+                          <span className="text-[13px] font-medium text-[var(--velum-ink)] truncate">
+                            {scene.title}
+                          </span>
                         </div>
-                        <div className="text-[11.5px] text-[var(--velum-ink-muted)] font-mono-tabular tabular-nums mt-0.5 truncate">
-                          {folderNameById.get(scene.folderId) || 'Workspace'} · {scene.updatedAt} ·{' '}
-                          {activeEls.length} items
+                        <div className="text-[11.5px] text-[var(--velum-ink-muted)] font-mono-tabular tabular-nums mt-1 truncate flex items-center gap-1.5">
+                          <StudioIdentityBadge appType={scene.appType || 'architect'} size="xs" />
+                          <span className="truncate">
+                            · {folderNameById.get(scene.folderId) || 'Workspace'} · {activeEls.length}
+                          </span>
                         </div>
                       </button>
                       <div className="flex items-center gap-1 shrink-0">

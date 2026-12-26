@@ -195,7 +195,7 @@ export function FrameLeftRail({
                 }`}
               >
                 <span className="truncate min-w-0 flex-1">{ab.name}</span>
-                <span className="flex items-center gap-1.5 shrink-0 font-mono text-[10.5px] tabular-nums">
+                <span className="flex items-center gap-1.5 shrink-0 text-[10.5px] tabular-nums">
                   <span className={statusTone}>{statusLabel}</span>
                   <span className="text-[var(--velum-ink-muted)]">{ab.nodes.length}</span>
                 </span>
@@ -334,7 +334,7 @@ export function FrameLeftRail({
                       className="text-left min-w-0 flex-1 flex items-center gap-1.5 cursor-pointer"
                     >
                       <span
-                        className="text-[var(--velum-ink-muted)] opacity-50 group-hover:opacity-100 cursor-grab font-mono text-[11px] shrink-0"
+                        className="text-[var(--velum-ink-muted)] opacity-50 group-hover:opacity-100 cursor-grab tabular-nums text-[11px] shrink-0"
                         title="Drag to reorder layer z-index"
                       >
                         ⋮⋮
@@ -357,21 +357,21 @@ export function FrameLeftRail({
                       )}
                       {node.isMaster ? (
                         <span
-                          className="font-mono text-[11px] text-[var(--velum-accent-brand)] shrink-0"
+                          className="tabular-nums text-[11px] text-[var(--velum-accent-brand)] shrink-0"
                           title="Master Component"
                         >
                           ◆
                         </span>
                       ) : node.masterId ? (
                         <span
-                          className="font-mono text-[11px] text-[var(--velum-accent-brand)] shrink-0"
+                          className="tabular-nums text-[11px] text-[var(--velum-accent-brand)] shrink-0"
                           title="Component Instance"
                         >
                           ◇
                         </span>
                       ) : isContainer ? (
                         <span
-                          className="font-mono text-[10.5px] text-[var(--velum-ink-muted)] shrink-0"
+                          className="tabular-nums text-[10.5px] text-[var(--velum-ink-muted)] shrink-0"
                           title="Auto-Layout Container"
                         >
                           #
@@ -442,7 +442,7 @@ export function FrameLeftRail({
                       </button>
                     </div>
                   </div>
-                  <div className="flex items-center justify-between gap-1 font-mono text-[11px]">
+                  <div className="flex items-center justify-between gap-1 tabular-nums text-[11px]">
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
@@ -471,7 +471,7 @@ export function FrameLeftRail({
                         Dup
                       </button>
                     </div>
-                    <span className="font-mono text-[11px] text-[var(--velum-ink-muted)] shrink-0">
+                    <span className="tabular-nums text-[11px] text-[var(--velum-ink-muted)] shrink-0">
                       {node.sticky && node.sticky !== 'none' ? `pin:${node.sticky} · ` : ''}
                       {node.type}
                     </span>
@@ -503,11 +503,11 @@ export function FrameLeftRail({
                       <span className="text-[var(--velum-accent-brand)] mr-1">◆</span>
                       {cmp.name}
                     </span>
-                    <span className="font-mono text-[11px] text-[var(--velum-ink-muted)] tabular-nums">
+                    <span className="text-[11px] text-[var(--velum-ink-muted)] tabular-nums">
                       {countInstances(cmp.id)} uses
                     </span>
                   </div>
-                  <div className="font-mono text-[11px] text-[var(--velum-ink-muted)]">
+                  <div className="tabular-nums text-[11px] text-[var(--velum-ink-muted)]">
                     {cmp.type} · {cmp.variant} · {cmp.stateVariant} · {cmp.sizeVariant}
                   </div>
                   <div className="grid grid-cols-2 gap-1.5">

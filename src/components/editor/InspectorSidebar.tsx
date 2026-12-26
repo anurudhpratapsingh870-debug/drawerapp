@@ -13,6 +13,7 @@ import {
   StrokeStyle,
   WorkspaceTierMode,
 } from '../../types/excalidraw';
+import { Select } from '@/src/components/ui';
 import { BoundsRect } from '../../utils/excalidrawGeometry';
 import {
   CANVAS_TINT_OPTIONS,
@@ -304,11 +305,11 @@ export function InspectorSidebar({
       {/* Architect Split Pane Switcher: Spec Inspector | Docs & Code Studio */}
       {isArchitect && onSwitchToStudio && (
         <div className="px-3 pt-2.5 pb-2 border-b border-[var(--velum-border)] flex items-center justify-between gap-2 bg-[var(--velum-surface-muted)]/35">
-          <div className="flex-1 grid grid-cols-2 gap-0.5 p-0.5 rounded-[7px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
+          <div className="flex-1 grid grid-cols-2 gap-0.5 p-0.5 rounded-[8px] bg-[var(--velum-segment-track)]">
             <button
               type="button"
               data-testid="split-pane-tab-inspector"
-              className="h-6.5 rounded-[5px] text-[11px] font-medium bg-[var(--velum-segment-active)] text-[#3957a6] dark:text-[#9cb4f5] shadow-xs cursor-pointer"
+              className="h-6.5 rounded-[6px] text-[11px] font-medium bg-[var(--velum-segment-active)] text-[var(--velum-accent-ink)] shadow-xs cursor-pointer"
             >
               Spec Inspector
             </button>
@@ -316,7 +317,7 @@ export function InspectorSidebar({
               type="button"
               data-testid="split-pane-tab-studio"
               onClick={onSwitchToStudio}
-              className="h-6.5 rounded-[5px] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] transition-colors cursor-pointer"
+              className="h-6.5 rounded-[6px] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] transition-colors cursor-pointer"
             >
               Docs &amp; Code
             </button>
@@ -370,7 +371,7 @@ export function InspectorSidebar({
       {/* 3-Tab Bar for Shape(s) */}
       {primary && !isConnectorOnly && (
         <div className="px-3 pt-2 pb-2 border-b border-[var(--velum-border)]">
-          <div className="grid grid-cols-3 gap-0.5 p-0.5 rounded-[7px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
+          <div className="grid grid-cols-3 gap-0.5 p-0.5 rounded-[8px] bg-[var(--velum-segment-track)]">
             {(['style', 'text', 'arrange'] as InspectorTab[]).map((tab) => {
               const active = activeTab === tab;
               return (
@@ -379,9 +380,9 @@ export function InspectorSidebar({
                   type="button"
                   data-testid={`inspector-tab-${tab}`}
                   onClick={() => setActiveTab(tab)}
-                  className={`h-7 rounded-[5px] text-[11.5px] font-medium capitalize transition-colors cursor-pointer ${
+                  className={`h-7 rounded-[6px] text-[11.5px] font-medium capitalize transition-colors cursor-pointer ${
                     active
-                      ? 'bg-[var(--velum-segment-active)] text-[#3957a6] dark:text-[#9cb4f5] shadow-xs'
+                      ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent-ink)] shadow-xs'
                       : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
                   }`}
                 >
@@ -414,10 +415,10 @@ export function InspectorSidebar({
                           type="button"
                           data-testid={`sketch-palette-${pal.id}`}
                           onClick={() => onApplySketchPalette?.(pal.id)}
-                          className={`w-full p-2.5 rounded-[14px] border text-left transition-all cursor-pointer ${
+                          className={`w-full p-2.5 rounded-[8px] text-left transition-all cursor-pointer ${
                             active
-                              ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)]/55'
-                              : 'border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-border-strong)]'
+                              ? 'bg-[var(--velum-accent-soft)]/70 ring-1 ring-[var(--velum-accent)]'
+                              : 'bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-surface-muted)]'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
@@ -676,7 +677,7 @@ export function InspectorSidebar({
                       type="button"
                       data-testid="inspector-timer-reset"
                       onClick={() => onResetTimer?.()}
-                      className="h-8 rounded-[7px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-semibold text-[var(--velum-ink-secondary)] cursor-pointer transition-colors"
+                      className="h-8 rounded-[6px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface-hover)] text-[11.5px] font-semibold text-[var(--velum-ink-secondary)] cursor-pointer transition-colors"
                     >
                       Reset
                     </button>
@@ -753,7 +754,7 @@ export function InspectorSidebar({
                       type="button"
                       data-testid="workshop-highlight-top-voted"
                       onClick={() => onHighlightTopVoted?.()}
-                      className="h-8 px-2.5 rounded-[7px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] text-[11px] font-semibold text-[var(--velum-ink)] cursor-pointer transition-colors truncate"
+                      className="h-8 px-2.5 rounded-[6px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11px] font-semibold text-[var(--velum-ink)] cursor-pointer transition-colors truncate"
                     >
                       Highlight Top
                     </button>
@@ -761,7 +762,7 @@ export function InspectorSidebar({
                       type="button"
                       data-testid="workshop-reset-votes"
                       onClick={() => onResetVotes?.()}
-                      className="h-8 px-2.5 rounded-[7px] border border-[var(--velum-border)] hover:bg-rose-500/10 hover:text-rose-600 hover:border-rose-400/40 text-[11px] font-semibold text-[var(--velum-ink-secondary)] cursor-pointer transition-colors truncate"
+                      className="h-8 px-2.5 rounded-[6px] bg-[var(--velum-surface-muted)] hover:bg-rose-500/10 hover:text-rose-600 text-[11px] font-semibold text-[var(--velum-ink-secondary)] cursor-pointer transition-colors truncate"
                     >
                       Reset Votes
                     </button>
@@ -822,14 +823,14 @@ export function InspectorSidebar({
                       type="button"
                       data-testid="workshop-board-cluster-btn"
                       onClick={() => onAutoClusterByColor?.()}
-                      className="h-8 px-2.5 rounded-[7px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] text-[11px] font-semibold text-[var(--velum-ink)] cursor-pointer transition-colors truncate"
+                      className="h-8 px-2.5 rounded-[6px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11px] font-semibold text-[var(--velum-ink)] cursor-pointer transition-colors truncate"
                     >
                       Cluster Colors
                     </button>
                     <button
                       type="button"
                       onClick={() => onSetGridStyle(gridStyle === 'grid' ? 'dots' : gridStyle === 'dots' ? 'none' : 'grid')}
-                      className="h-8 px-2.5 rounded-[7px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[11px] font-semibold text-[var(--velum-ink-secondary)] cursor-pointer transition-colors truncate"
+                      className="h-8 px-2.5 rounded-[6px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface-hover)] text-[11px] font-semibold text-[var(--velum-ink-secondary)] cursor-pointer transition-colors truncate"
                     >
                       Grid: {gridStyle === 'grid' ? 'Open' : gridStyle === 'dots' ? 'Dots' : 'Off'}
                     </button>
@@ -941,7 +942,7 @@ export function InspectorSidebar({
                       type="button"
                       data-testid="inspector-arch-layout-lr"
                       onClick={() => onAutoLayout?.('horizontal')}
-                      className="h-8 px-2.5 rounded-[7px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] text-[11px] font-mono font-semibold text-[var(--velum-ink)] cursor-pointer transition-colors"
+                      className="h-8 px-2.5 rounded-[6px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11.5px] font-medium text-[var(--velum-ink)] cursor-pointer transition-colors"
                     >
                       Layout LR →
                     </button>
@@ -949,7 +950,7 @@ export function InspectorSidebar({
                       type="button"
                       data-testid="inspector-arch-layout-td"
                       onClick={() => onAutoLayout?.('vertical')}
-                      className="h-8 px-2.5 rounded-[7px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] text-[11px] font-mono font-semibold text-[var(--velum-ink)] cursor-pointer transition-colors"
+                      className="h-8 px-2.5 rounded-[6px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11.5px] font-medium text-[var(--velum-ink)] cursor-pointer transition-colors"
                     >
                       Layout TD ↓
                     </button>
@@ -1077,7 +1078,7 @@ export function InspectorSidebar({
                 value={primary.text || ''}
                 onChange={(e) => onPatchSelected({ text: e.target.value }, 'Edit Connector Label')}
                 placeholder="e.g., HTTPS, gRPC, Kafka"
-                className="w-full h-8 px-3 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 font-mono text-[12px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                className="w-full h-8 px-3 rounded-[6px] border border-transparent hover:border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/75 text-[12px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
               />
               {!isSketch && !isWorkshop && (
                 <div className="flex flex-wrap gap-1 pt-0.5">
@@ -1086,10 +1087,10 @@ export function InspectorSidebar({
                       key={proto}
                       type="button"
                       onClick={() => onPatchSelected({ text: proto }, `Tag ${proto}`)}
-                      className={`h-6 px-2.5 rounded-[7px] border font-mono text-[11px] font-semibold cursor-pointer transition-colors ${
+                      className={`h-6 px-2.5 rounded-[6px] text-[11px] font-medium cursor-pointer transition-colors ${
                         primary.text === proto
-                          ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
-                          : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:border-[var(--velum-accent)]'
+                          ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                          : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-accent)]'
                       }`}
                     >
                       {proto}
@@ -1101,46 +1102,46 @@ export function InspectorSidebar({
 
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1.5">
-                <label className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
+                <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)] block">
                   Start Cap
-                </label>
-                <select
+                </span>
+                <Select
+                  ariaLabel="Start Cap"
                   value={primary.startArrowhead ?? 'none'}
-                  onChange={(e) =>
+                  onChange={(val) =>
                     onPatchSelected(
-                      { startArrowhead: e.target.value === 'none' ? null : (e.target.value as ArrowheadType) },
+                      { startArrowhead: val === 'none' ? null : (val as ArrowheadType) },
                       'Change Start Arrowhead'
                     )
                   }
-                  className="w-full h-8 px-2.5 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
-                >
-                  {ARROWHEAD_CHOICES.map((c) => (
-                    <option key={String(c.id)} value={c.id ?? 'none'}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
+                  compact
+                  className="w-full"
+                  options={ARROWHEAD_CHOICES.map((c) => ({
+                    value: c.id ?? 'none',
+                    label: c.label,
+                  }))}
+                />
               </div>
               <div className="space-y-1.5">
-                <label className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
+                <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)] block">
                   End Cap
-                </label>
-                <select
+                </span>
+                <Select
+                  ariaLabel="End Cap"
                   value={primary.endArrowhead ?? 'none'}
-                  onChange={(e) =>
+                  onChange={(val) =>
                     onPatchSelected(
-                      { endArrowhead: e.target.value === 'none' ? null : (e.target.value as ArrowheadType) },
+                      { endArrowhead: val === 'none' ? null : (val as ArrowheadType) },
                       'Change End Arrowhead'
                     )
                   }
-                  className="w-full h-8 px-2.5 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
-                >
-                  {ARROWHEAD_CHOICES.map((c) => (
-                    <option key={String(c.id)} value={c.id ?? 'none'}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
+                  compact
+                  className="w-full"
+                  options={ARROWHEAD_CHOICES.map((c) => ({
+                    value: c.id ?? 'none',
+                    label: c.label,
+                  }))}
+                />
               </div>
             </div>
 
@@ -1252,7 +1253,7 @@ export function InspectorSidebar({
                 className="space-y-2 pb-3 border-b border-[var(--velum-border)]"
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-[11.5px] font-medium text-[#3957a6] dark:text-[#9cb4f5]">
+                  <span className="text-[11.5px] font-medium text-[var(--velum-accent-ink)]">
                     Architecture Spec
                   </span>
                   {primary.shapeVariant === 'erd-table' && onEditErdTable && (
@@ -1260,7 +1261,7 @@ export function InspectorSidebar({
                       type="button"
                       data-testid="inspector-edit-erd-btn"
                       onClick={() => onEditErdTable(primary)}
-                      className="h-6 px-2.5 rounded-[7px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] font-mono text-[11px] font-semibold cursor-pointer transition-colors"
+                      className="h-6 px-2.5 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11px] font-semibold cursor-pointer transition-colors"
                     >
                       Edit ERD Rows
                     </button>
@@ -1280,7 +1281,7 @@ export function InspectorSidebar({
                         onPatchSelected({ roleLayer: e.target.value }, 'Update Role / Layer')
                       }
                       placeholder="e.g., C4 Container, Edge & Ingress"
-                      className="w-full h-7.5 px-2.5 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                      className="w-full h-7.5 px-2.5 rounded-[6px] border border-transparent hover:border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/75 text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
                     />
                   </div>
 
@@ -1296,7 +1297,7 @@ export function InspectorSidebar({
                         onPatchSelected({ subtitle: e.target.value }, 'Update Tech Stack')
                       }
                       placeholder="e.g., Go · gRPC · PostgreSQL 16"
-                      className="w-full h-7.5 px-2.5 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 font-mono text-[11px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                      className="w-full h-7.5 px-2.5 rounded-[6px] border border-transparent hover:border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/75 text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
                     />
                   </div>
 
@@ -1312,7 +1313,7 @@ export function InspectorSidebar({
                         onPatchSelected({ slaMetric: e.target.value }, 'Update Protocol / SLA')
                       }
                       placeholder="e.g., p99 < 20ms · 99.99% SLA"
-                      className="w-full h-7.5 px-2.5 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 font-mono text-[11px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                      className="w-full h-7.5 px-2.5 rounded-[6px] border border-transparent hover:border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/75 text-[11.5px] tabular-nums text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
                     />
                   </div>
 
@@ -1328,7 +1329,7 @@ export function InspectorSidebar({
                         onPatchSelected({ docsUrl: e.target.value }, 'Update Docs URL')
                       }
                       placeholder="https://docs.internal/rfc-042"
-                      className="w-full h-7.5 px-2.5 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 font-mono text-[11px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)] mb-1"
+                      className="w-full h-7.5 px-2.5 rounded-[6px] border border-transparent hover:border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/75 font-mono text-[11px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)] mb-1"
                     />
                     <textarea
                       rows={2}
@@ -1338,7 +1339,7 @@ export function InspectorSidebar({
                         onPatchSelected({ description: e.target.value }, 'Update Architecture Notes')
                       }
                       placeholder="Service ownership, scaling notes, failover policy..."
-                      className="w-full px-2.5 py-1.5 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[11px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)] resize-none"
+                      className="w-full px-2.5 py-1.5 rounded-[6px] border border-transparent hover:border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/75 text-[11px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)] resize-none"
                     />
                   </div>
                 </div>
@@ -1351,7 +1352,7 @@ export function InspectorSidebar({
                 {/* Multi-Selection Arrange: Tidy Grid & Auto-Cluster by Color */}
                 {selectedElements.length >= 2 && (
                   <div data-testid="workshop-multi-sticky-actions" className="space-y-1.5">
-                    <div className="text-[11.5px] font-medium text-[#3957a6] dark:text-[#9cb4f5]">
+                    <div className="text-[11.5px] font-medium text-[var(--velum-accent-ink)]">
                       Workshop Arrange
                     </div>
                     <div className="grid grid-cols-2 gap-1.5">
@@ -1359,7 +1360,7 @@ export function InspectorSidebar({
                         type="button"
                         data-testid="workshop-tidy-grid-btn"
                         onClick={() => onTidyGrid?.()}
-                        className="h-8 px-2.5 rounded-[7px] border border-[var(--velum-accent)]/40 bg-[var(--velum-accent-soft)]/50 hover:border-[var(--velum-accent)] text-[11px] font-semibold text-[var(--velum-accent)] cursor-pointer transition-colors"
+                        className="h-8 px-2.5 rounded-[6px] bg-[var(--velum-accent-soft)]/70 hover:bg-[var(--velum-accent-soft)] text-[11px] font-semibold text-[var(--velum-accent)] cursor-pointer transition-colors"
                       >
                         Tidy Grid
                       </button>
@@ -1367,7 +1368,7 @@ export function InspectorSidebar({
                         type="button"
                         data-testid="workshop-auto-cluster-btn"
                         onClick={() => onAutoClusterByColor?.()}
-                        className="h-8 px-2.5 rounded-[7px] border border-[var(--velum-accent)]/40 bg-[var(--velum-accent-soft)]/50 hover:border-[var(--velum-accent)] text-[11px] font-semibold text-[var(--velum-accent)] cursor-pointer transition-colors truncate"
+                        className="h-8 px-2.5 rounded-[6px] bg-[var(--velum-accent-soft)]/70 hover:bg-[var(--velum-accent-soft)] text-[11px] font-semibold text-[var(--velum-accent)] cursor-pointer transition-colors truncate"
                       >
                         Auto-Cluster
                       </button>
@@ -1437,7 +1438,7 @@ export function InspectorSidebar({
                             onPatchSelected({ authorName: e.target.value }, 'Update Sticky Author')
                           }
                           placeholder="e.g., Maya"
-                          className="w-full h-7.5 px-2.5 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[12px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                          className="w-full h-7.5 px-2.5 rounded-[6px] border border-transparent hover:border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/75 text-[12px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
                         />
                       </div>
                     )}
@@ -1459,7 +1460,7 @@ export function InspectorSidebar({
                           onPatchSelected({ ownerName: e.target.value }, 'Update Action Owner')
                         }
                         placeholder="e.g., Alex"
-                        className="w-full h-7.5 px-2.5 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[12px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                        className="w-full h-7.5 px-2.5 rounded-[6px] border border-transparent hover:border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/75 text-[12px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
                       />
                     </div>
                   )}
@@ -1475,21 +1476,21 @@ export function InspectorSidebar({
                       value={primary.stageEmotion || ''}
                       onChange={(e) => onPatchSelected({ stageEmotion: e.target.value }, 'Update Emotion')}
                       placeholder="Emotion (e.g., 😊 Delighted)"
-                      className="w-full h-7.5 px-2.5 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                      className="w-full h-7.5 px-2.5 rounded-[6px] border border-transparent hover:border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/75 text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
                     />
                     <input
                       type="text"
                       value={primary.stageTouchpoint || ''}
                       onChange={(e) => onPatchSelected({ stageTouchpoint: e.target.value }, 'Update Touchpoint')}
                       placeholder="Touchpoint..."
-                      className="w-full h-7.5 px-2.5 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                      className="w-full h-7.5 px-2.5 rounded-[6px] border border-transparent hover:border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/75 text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
                     />
                     <input
                       type="text"
                       value={primary.stagePainPoint || ''}
                       onChange={(e) => onPatchSelected({ stagePainPoint: e.target.value }, 'Update Opportunity')}
                       placeholder="Pain point / Opportunity..."
-                      className="w-full h-7.5 px-2.5 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                      className="w-full h-7.5 px-2.5 rounded-[6px] border border-transparent hover:border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/75 text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
                     />
                   </div>
                 )}
@@ -1952,7 +1953,7 @@ export function InspectorSidebar({
                 <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                   Size
                 </span>
-                <div className="inline-flex items-center gap-1 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 px-1 py-0.5">
+                <div className="inline-flex items-center gap-1 rounded-[6px] bg-[var(--velum-surface-muted)]/75 px-1 py-0.5">
                   <button
                     type="button"
                     data-testid="inspector-size-dec"
@@ -1967,7 +1968,7 @@ export function InspectorSidebar({
                   >
                     −
                   </button>
-                  <span className="text-[11px] font-mono-tabular font-semibold min-w-[30px] text-center">
+                  <span className="text-[11px] tabular-nums font-semibold min-w-[30px] text-center">
                     {Math.round(primary.fontSize || (primary.type === 'text' ? 20 : 15))}px
                   </span>
                   <button
@@ -1994,10 +1995,10 @@ export function InspectorSidebar({
                       key={sz.id}
                       type="button"
                       onClick={() => onPatchSelected({ fontSize: sz.size }, `Set Text Size ${sz.id}`)}
-                      className={`h-8 rounded-[7px] border text-[12px] font-bold cursor-pointer ${
+                      className={`h-8 rounded-[6px] text-[12px] font-semibold cursor-pointer ${
                         active
-                          ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
-                          : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)]'
+                          ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                          : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
                       }`}
                     >
                       {sz.id}
@@ -2023,10 +2024,10 @@ export function InspectorSidebar({
                       'Toggle Bold'
                     )
                   }
-                  className={`h-8 rounded-[7px] border text-[12px] font-bold cursor-pointer ${
+                  className={`h-8 rounded-[6px] text-[12px] font-bold cursor-pointer ${
                     primary.fontWeight === 'bold'
-                      ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
-                      : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
+                      ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                      : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-hover)]'
                   }`}
                 >
                   B
@@ -2041,10 +2042,10 @@ export function InspectorSidebar({
                       'Toggle Italic'
                     )
                   }
-                  className={`h-8 rounded-[7px] border text-[12px] italic font-semibold cursor-pointer ${
+                  className={`h-8 rounded-[6px] text-[12px] italic font-semibold cursor-pointer ${
                     primary.fontStyle === 'italic'
-                      ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
-                      : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
+                      ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                      : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-hover)]'
                   }`}
                 >
                   I
@@ -2054,7 +2055,7 @@ export function InspectorSidebar({
                   data-testid="inspector-underline-btn"
                   title="Underline"
                   onClick={() => onApplyInlineFormat?.('underline')}
-                  className="h-8 rounded-[7px] border border-[var(--velum-border)] text-[12px] underline font-semibold text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                  className="h-8 rounded-[6px] bg-[var(--velum-surface-muted)] text-[12px] underline font-semibold text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-hover)] cursor-pointer"
                 >
                   U
                 </button>
@@ -2063,7 +2064,7 @@ export function InspectorSidebar({
                   data-testid="inspector-strike-btn"
                   title="Strikethrough"
                   onClick={() => onApplyInlineFormat?.('strike')}
-                  className="h-8 rounded-[7px] border border-[var(--velum-border)] text-[12px] line-through font-semibold text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                  className="h-8 rounded-[6px] bg-[var(--velum-surface-muted)] text-[12px] line-through font-semibold text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-hover)] cursor-pointer"
                 >
                   S
                 </button>
@@ -2072,7 +2073,7 @@ export function InspectorSidebar({
                   data-testid="inspector-code-btn"
                   title="Inline Code"
                   onClick={() => onApplyInlineFormat?.('code')}
-                  className="h-8 rounded-[7px] border border-[var(--velum-border)] text-[11px] font-mono-tabular font-semibold text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                  className="h-8 rounded-[6px] bg-[var(--velum-surface-muted)] text-[11px] font-mono font-semibold text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-hover)] cursor-pointer"
                 >
                   {'</>'}
                 </button>
@@ -2082,21 +2083,21 @@ export function InspectorSidebar({
                   <button
                     type="button"
                     onClick={() => onToggleListPrefix('bullet')}
-                    className="h-7 rounded-[7px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[11px] font-semibold text-[var(--velum-ink-secondary)] cursor-pointer"
+                    className="h-7 rounded-[6px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface-hover)] text-[11px] font-medium text-[var(--velum-ink-secondary)] cursor-pointer"
                   >
                     • Bullet
                   </button>
                   <button
                     type="button"
                     onClick={() => onToggleListPrefix('numbered')}
-                    className="h-7 rounded-[7px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[11px] font-semibold text-[var(--velum-ink-secondary)] cursor-pointer"
+                    className="h-7 rounded-[6px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface-hover)] text-[11px] font-medium text-[var(--velum-ink-secondary)] cursor-pointer"
                   >
                     1. List
                   </button>
                   <button
                     type="button"
                     onClick={() => onToggleListPrefix('checkbox')}
-                    className="h-7 rounded-[7px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[11px] font-semibold text-[var(--velum-ink-secondary)] cursor-pointer"
+                    className="h-7 rounded-[6px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface-hover)] text-[11px] font-medium text-[var(--velum-ink-secondary)] cursor-pointer"
                   >
                     ☑ Check
                   </button>
@@ -2196,7 +2197,7 @@ export function InspectorSidebar({
                     value={primary.subtitle || ''}
                     onChange={(e) => onPatchSelected({ subtitle: e.target.value }, 'Edit Subtitle')}
                     placeholder="e.g., Go · gRPC · PostgreSQL"
-                    className="w-full h-8 px-2.5 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[11.5px] font-mono text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                    className="w-full h-8 px-2.5 rounded-[6px] border border-transparent hover:border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/75 text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
                   />
                 </div>
 
@@ -2211,7 +2212,7 @@ export function InspectorSidebar({
                         value={primary.description || ''}
                         onChange={(e) => onPatchSelected({ description: e.target.value }, 'Edit C4 Description')}
                         placeholder="Concise service role..."
-                        className="w-full h-8 px-2.5 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                        className="w-full h-8 px-2.5 rounded-[6px] border border-transparent hover:border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/75 text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
                       />
                     </div>
                     <div className="space-y-1.5">
@@ -2229,10 +2230,10 @@ export function InspectorSidebar({
                                 'Set Health Status'
                               )
                             }
-                            className={`h-7 rounded-[7px] border text-[11px] font-semibold capitalize cursor-pointer ${
+                            className={`h-7 rounded-[6px] text-[11px] font-semibold capitalize cursor-pointer ${
                               primary.healthStatus === hs
-                                ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
-                                : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)]'
+                                ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                                : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
                             }`}
                           >
                             {hs === 'production' ? 'Prod' : hs}
@@ -2260,7 +2261,7 @@ export function InspectorSidebar({
                           onPatchSelected({ swimlanes: lanes }, 'Edit Swimlanes');
                         }
                       }}
-                      className="w-full h-8 px-2.5 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                      className="w-full h-8 px-2.5 rounded-[6px] border border-transparent hover:border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/75 text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
                     />
                   </div>
                 )}
@@ -2276,7 +2277,7 @@ export function InspectorSidebar({
                       onChange={(e) =>
                         onPatchSelected({ slaMetric: e.target.value, text: e.target.value }, 'Edit SLA Pill')
                       }
-                      className="w-full h-8 px-2.5 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[11.5px] font-mono text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                      className="w-full h-8 px-2.5 rounded-[6px] border border-transparent hover:border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/75 text-[11.5px] tabular-nums text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
                     />
                   </div>
                 )}
@@ -2292,10 +2293,10 @@ export function InspectorSidebar({
                           key={p}
                           type="button"
                           onClick={() => onPatchSelected({ priority: p }, `Set Priority ${p}`)}
-                          className={`h-7 rounded-[7px] border text-[11px] font-bold cursor-pointer ${
+                          className={`h-7 rounded-[6px] text-[11px] font-bold cursor-pointer ${
                             (primary.priority || 'P1') === p
-                              ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
-                              : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)]'
+                              ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                              : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
                           }`}
                         >
                           {p}
@@ -2318,7 +2319,7 @@ export function InspectorSidebar({
                   value={primary.authorName || ''}
                   onChange={(e) => onPatchSelected({ authorName: e.target.value }, 'Edit Author')}
                   placeholder="e.g., Alex"
-                  className="w-full h-8 px-2.5 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                  className="w-full h-8 px-2.5 rounded-[6px] border border-transparent hover:border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/75 text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
                 />
               </div>
             )}
@@ -2390,7 +2391,7 @@ export function InspectorSidebar({
                     key={l.id}
                     type="button"
                     onClick={() => onReorderLayer(l.id)}
-                    className="h-7 rounded-[7px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] text-[11px] font-semibold cursor-pointer"
+                    className="h-7 rounded-[6px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11px] font-medium cursor-pointer"
                   >
                     {l.label}
                   </button>
@@ -2418,7 +2419,7 @@ export function InspectorSidebar({
                     key={a.id}
                     type="button"
                     onClick={() => onAlign(a.id)}
-                    className="h-7 rounded-[7px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] text-[11px] font-medium cursor-pointer"
+                    className="h-7 rounded-[6px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11px] font-medium cursor-pointer"
                   >
                     {a.label}
                   </button>
@@ -2436,14 +2437,14 @@ export function InspectorSidebar({
                   <button
                     type="button"
                     onClick={() => onDistribute('horizontal')}
-                    className="h-7.5 rounded-[7px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] text-[11px] font-semibold cursor-pointer"
+                    className="h-7.5 rounded-[6px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11px] font-medium cursor-pointer"
                   >
                     Distribute H
                   </button>
                   <button
                     type="button"
                     onClick={() => onDistribute('vertical')}
-                    className="h-7.5 rounded-[7px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] text-[11px] font-semibold cursor-pointer"
+                    className="h-7.5 rounded-[6px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11px] font-medium cursor-pointer"
                   >
                     Distribute V
                   </button>
@@ -2457,7 +2458,7 @@ export function InspectorSidebar({
                 <button
                   type="button"
                   onClick={onToggleGroup}
-                  className="col-span-2 h-8 rounded-[7px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] text-[11.5px] font-semibold cursor-pointer"
+                  className="col-span-2 h-8 rounded-[6px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11.5px] font-medium cursor-pointer"
                 >
                   Group / Ungroup (⌘G)
                 </button>
@@ -2465,7 +2466,7 @@ export function InspectorSidebar({
               <button
                 type="button"
                 onClick={() => onPatchSelected({ locked: !primary.locked }, 'Toggle Lock')}
-                className="h-8 rounded-[7px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] inline-flex items-center justify-center gap-1.5 text-[11.5px] font-semibold cursor-pointer"
+                className="h-8 rounded-[6px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface-hover)] inline-flex items-center justify-center gap-1.5 text-[11.5px] font-medium cursor-pointer"
               >
                 {primary.locked ? <IconLock size={13} /> : <IconUnlock size={13} />}
                 <span>{primary.locked ? 'Unlock' : 'Lock'}</span>
@@ -2473,7 +2474,7 @@ export function InspectorSidebar({
               <button
                 type="button"
                 onClick={onDuplicate}
-                className="h-8 rounded-[7px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] inline-flex items-center justify-center gap-1.5 text-[11.5px] font-semibold cursor-pointer"
+                className="h-8 rounded-[6px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface-hover)] inline-flex items-center justify-center gap-1.5 text-[11.5px] font-medium cursor-pointer"
               >
                 <IconCopy size={13} />
                 <span>Duplicate</span>
@@ -2481,7 +2482,7 @@ export function InspectorSidebar({
               <button
                 type="button"
                 onClick={onDelete}
-                className="col-span-2 h-8 rounded-[7px] border border-[var(--velum-danger)]/35 text-[var(--velum-danger)] hover:bg-[var(--velum-danger)]/10 inline-flex items-center justify-center gap-1.5 text-[11.5px] font-semibold cursor-pointer"
+                className="col-span-2 h-8 rounded-[6px] bg-[var(--velum-danger)]/8 text-[var(--velum-danger)] hover:bg-[var(--velum-danger)]/15 inline-flex items-center justify-center gap-1.5 text-[11.5px] font-semibold cursor-pointer"
               >
                 <IconTrash size={13} />
                 <span>Delete Selection</span>

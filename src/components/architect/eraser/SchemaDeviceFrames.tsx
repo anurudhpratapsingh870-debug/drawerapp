@@ -33,9 +33,9 @@ export function SchemaDeviceFrame({
       >
         <div className="h-8 px-3 border-b border-[var(--border-hairline)] bg-[var(--bg-surface-low)] flex items-center gap-2">
           <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#EC2C40]/75" />
-            <span className="w-2.5 h-2.5 rounded-full bg-[#B4780A]/70" />
-            <span className="w-2.5 h-2.5 rounded-full bg-[#16803C]/70" />
+            <span className="w-2.5 h-2.5 rounded-full bg-red-500/75" />
+            <span className="w-2.5 h-2.5 rounded-full bg-amber-600/70" />
+            <span className="w-2.5 h-2.5 rounded-full bg-emerald-600/70" />
           </div>
           <div className="ml-2 flex-1 max-w-[260px] h-5 px-2.5 rounded-[5px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[11px] font-mono text-[var(--text-muted)] flex items-center truncate">
             {title}
@@ -50,15 +50,15 @@ export function SchemaDeviceFrame({
     return (
       <div
         data-testid="device-frame-terminal"
-        className={`rounded-[12px] border border-[#2F333D] bg-[#0F1013] text-[#ECEEF2] overflow-hidden shadow-[var(--shadow-card)] ${className}`}
+        className={`rounded-[12px] border border-zinc-700 bg-zinc-950 text-zinc-100 overflow-hidden shadow-[var(--shadow-card)] ${className}`}
       >
-        <div className="h-8 px-3 border-b border-[#22252D] bg-[#131418] flex items-center justify-between">
+        <div className="h-8 px-3 border-b border-zinc-800 bg-zinc-900 flex items-center justify-between">
           <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#3A3F4B]" />
-            <span className="w-2.5 h-2.5 rounded-full bg-[#3A3F4B]" />
-            <span className="w-2.5 h-2.5 rounded-full bg-[#3A3F4B]" />
+            <span className="w-2.5 h-2.5 rounded-full bg-zinc-600" />
+            <span className="w-2.5 h-2.5 rounded-full bg-zinc-600" />
+            <span className="w-2.5 h-2.5 rounded-full bg-zinc-600" />
           </div>
-          <span className="font-mono text-[11px] text-[#989DA8]">{title}</span>
+          <span className="font-mono text-[11px] text-zinc-400">{title}</span>
           <span className="w-8" />
         </div>
         <div className="min-h-[140px] p-4 font-mono text-[12px]">{children}</div>
@@ -70,10 +70,10 @@ export function SchemaDeviceFrame({
     return (
       <div
         data-testid="device-frame-phone"
-        className={`w-[220px] rounded-[28px] border-[6px] border-[#242424] dark:border-[#2F333D] bg-[var(--bg-surface)] overflow-hidden shadow-[var(--shadow-float)] ${className}`}
+        className={`w-[220px] rounded-[28px] border-[6px] border-zinc-800 dark:border-zinc-700 bg-[var(--bg-surface)] overflow-hidden shadow-[var(--shadow-float)] ${className}`}
       >
         <div className="h-6 flex items-center justify-center bg-[var(--bg-surface-low)]">
-          <div className="w-16 h-3 rounded-full bg-[#242424] dark:bg-[#0F1013]" />
+          <div className="w-16 h-3 rounded-full bg-zinc-800 dark:bg-zinc-950" />
         </div>
         <div className="min-h-[320px] p-3 bg-[var(--bg-page)]">{children}</div>
         <div className="h-5 flex items-center justify-center bg-[var(--bg-surface-low)]">
@@ -90,7 +90,7 @@ export function SchemaDeviceFrame({
         data-testid="device-frame-tablet"
         className={`${
           isLandscape ? 'w-[420px] min-h-[260px]' : 'w-[280px] min-h-[360px]'
-        } rounded-[20px] border-[8px] border-[#242424] dark:border-[#2F333D] bg-[var(--bg-surface)] overflow-hidden shadow-[var(--shadow-float)] flex flex-col ${className}`}
+        } rounded-[20px] border-[8px] border-zinc-800 dark:border-zinc-700 bg-[var(--bg-surface)] overflow-hidden shadow-[var(--shadow-float)] flex flex-col ${className}`}
       >
         <div className="h-4 flex items-center justify-center bg-[var(--bg-surface-low)] shrink-0">
           <span className="w-1.5 h-1.5 rounded-full bg-[var(--border-strong)]" />
@@ -103,9 +103,9 @@ export function SchemaDeviceFrame({
   // laptop / MacBook
   return (
     <div data-testid="device-frame-laptop" className={`inline-flex flex-col items-center ${className}`}>
-      <div className="w-full max-w-[520px] rounded-t-[12px] border-[6px] border-[#242424] dark:border-[#2F333D] bg-[var(--bg-surface)] overflow-hidden">
-        <div className="h-4 bg-[#171717] dark:bg-[#0F1013] flex items-center justify-center">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#4A505E]" />
+      <div className="w-full max-w-[520px] rounded-t-[12px] border-[6px] border-zinc-800 dark:border-zinc-700 bg-[var(--bg-surface)] overflow-hidden">
+        <div className="h-4 bg-zinc-900 dark:bg-zinc-950 flex items-center justify-center">
+          <span className="w-1.5 h-1.5 rounded-full bg-zinc-600" />
         </div>
         <div className="min-h-[220px] p-4 bg-[var(--bg-page)]">{children}</div>
       </div>

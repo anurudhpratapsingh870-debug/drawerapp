@@ -1,5 +1,6 @@
 import * as React from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
+import { motion, useReducedMotion } from 'motion/react';
 import { X } from 'lucide-react';
 import { cn } from '../../utils/cn';
 
@@ -41,23 +42,36 @@ const DRAWER_SIDE_CLASS: Record<NonNullable<DrawerContentProps['side']>, string>
 export const DrawerContent = React.forwardRef<
   React.ComponentRef<typeof DialogPrimitive.Content>,
   DrawerContentProps
->(({ className, children, side = 'right', hideCloseButton = false, ...props }, ref) => (
-  <DrawerPortal>
-    <DrawerOverlay />
-    <DialogPrimitive.Content
-      ref={ref}
-      onPointerDown={(e) => e.stopPropagation()}
-      className={cn(
-        'fixed z-[61] flex flex-col overflow-hidden',
-        'bg-[var(--velum-surface)] text-[var(--velum-ink)] border-[var(--velum-border-strong)] shadow-[var(--shadow-l2)]',
-        'transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] calque-surface-in',
-        'focus:outline-none',
-        DRAWER_SIDE_CLASS[side],
-        className
-      )}
-      {...props}
-    >
-      {children}
+>(({ className, children, side = 'right', hideCloseButton = false, ...props }, ref) => {
+  const reducedMotion = useReducedMotion();
+  const initialOffset =
+    side === 'right' ? { x: 18, y: 0 } : side === 'left' ? { x: -18, y: 0 } : { x: 0, y: 18 };
+  return (
+    <DrawerPortal>
+      <DrawerOverlay />
+      <DialogPrimitive.Content
+        ref={ref}
+        onPointerDown={(e) => e.stopPropagation()}
+        className={cn(
+          'fixed z-[61] flex flex-col overflow-hidden',
+          'bg-[var(--velum-surface)] text-[var(--velum-ink)] border-[var(--velum-border)] shadow-[var(--shadow-l2)]',
+          'focus:outline-none',
+          DRAWER_SIDE_CLASS[side],
+          className
+        )}
+        {...props}
+      >
+        <motion.div
+          initial={reducedMotion ? false : { opacity: 0, ...initialOffset }}
+          animate={{ opacity: 1, x: 0, y: 0 }}
+          transition={
+            reducedMotion
+              ? { duration: 0 }
+              : { type: 'spring', stiffness: 460, damping: 38, mass: 0.72 }
+          }
+          className="relative flex flex-col flex-1 min-h-0"
+        >
+          {children}
       {!hideCloseButton && (
         <DialogPrimitive.Close
           aria-label="Close drawer"
@@ -72,9 +86,11 @@ export const DrawerContent = React.forwardRef<
           <X className="h-4 w-4" aria-hidden="true" />
         </DialogPrimitive.Close>
       )}
-    </DialogPrimitive.Content>
-  </DrawerPortal>
-));
+        </motion.div>
+      </DialogPrimitive.Content>
+    </DrawerPortal>
+  );
+});
 DrawerContent.displayName = 'DrawerContent';
 
 export function DrawerHeader({

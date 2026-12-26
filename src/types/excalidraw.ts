@@ -317,6 +317,7 @@ export interface ExcalidrawElement {
   facilitatorLocked?: boolean;
   author?: string;
   name?: string;
+  frameId?: string | null;
   frameName?: string;
   slideOrder?: number;
   imageDataUrl?: string;
@@ -582,7 +583,7 @@ export type SubAppId =
   | 'flow'
   | 'atlas'
   | 'deck';
-export type ArchitectWorkspaceView = 'maps' | 'models' | 'proposals' | 'reviews';
+export type ArchitectWorkspaceView = 'maps' | 'models' | 'rules' | 'proposals' | 'reviews' | 'approvals';
 
 export type ArchitectLayoutMode = 'doc' | 'split' | 'canvas';
 

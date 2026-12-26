@@ -9,6 +9,7 @@ import {
   exportRaciCsv,
 } from '../../utils/flowEngine';
 import { IconCheck, IconDownload } from '../icons/VelumIcons';
+import { Select } from '../ui';
 
 interface FlowRaciComplianceViewProps {
   title: string;
@@ -21,8 +22,8 @@ const RACI_CYCLE: RaciRoleCode[] = ['', 'R', 'A', 'C', 'I'];
 
 function raciToneClass(code: RaciRoleCode): string {
   if (code === 'A') return 'bg-[var(--velum-ink)] text-[var(--velum-bg)] font-bold';
-  if (code === 'R') return 'bg-[#dcfce7] text-[#166534] dark:bg-[#14532d]/50 dark:text-[#86efac] font-bold';
-  if (code === 'C') return 'bg-[#fef3c7] text-[#92400e] dark:bg-[#78350f]/45 dark:text-[#fcd34d] font-semibold';
+  if (code === 'R') return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 font-bold';
+  if (code === 'C') return 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 font-semibold';
   if (code === 'I') return 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] font-medium';
   return 'opacity-40 hover:opacity-85';
 }
@@ -185,10 +186,10 @@ export function FlowRaciComplianceView({
         </div>
 
         {/* Summary Strip */}
-        <div className="flex flex-wrap items-center gap-4 text-[12px] font-mono text-[var(--velum-ink-secondary)]">
-          <span>{state.nodes.length} Steps</span>
+        <div className="flex flex-wrap items-center gap-3 text-[12px] text-[var(--velum-ink-muted)] tabular-nums">
+          <span><strong className="font-semibold text-[var(--velum-ink)]">{state.nodes.length}</strong> steps</span>
           <span aria-hidden="true">·</span>
-          <span>{state.lanes.length} Actor Lanes</span>
+          <span><strong className="font-semibold text-[var(--velum-ink)]">{state.lanes.length}</strong> actor lanes</span>
           <span aria-hidden="true">·</span>
           <span className={raciIssuesCount > 0 ? 'text-[var(--velum-brass)] font-semibold' : 'text-[var(--velum-pine)] font-semibold'}>
             {raciIssuesCount === 0
@@ -314,48 +315,54 @@ export function FlowRaciComplianceView({
                         />
                       </td>
                       <td className="px-3 py-2">
-                        <select
+                        <Select
+                          compact
+                          ariaLabel={`Risk level for ${node.label}`}
                           value={node.riskLevel || 'none'}
-                          onChange={(e) =>
+                          onChange={(val) =>
                             onUpdateState({
                               ...state,
                               nodes: state.nodes.map((n) =>
                                 n.id === node.id
-                                  ? { ...n, riskLevel: e.target.value as FlowRiskLevel }
+                                  ? { ...n, riskLevel: val as FlowRiskLevel }
                                   : n
                               ),
                             })
                           }
-                          className="rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] px-2 py-1 font-mono text-[11px] focus:outline-none focus:border-[var(--velum-accent)]"
-                        >
-                          <option value="none">None</option>
-                          <option value="low">Low</option>
-                          <option value="medium">Medium</option>
-                          <option value="high">High</option>
-                        </select>
+                          options={[
+                            { value: 'none', label: 'None' },
+                            { value: 'low', label: 'Low' },
+                            { value: 'medium', label: 'Medium' },
+                            { value: 'high', label: 'High' },
+                          ]}
+                          className="min-w-[92px]"
+                        />
                       </td>
                       <td className="px-3 py-2">
-                        <select
+                        <Select
+                          compact
+                          ariaLabel={`Regulation tag for ${node.label}`}
                           value={node.regulationTag || 'none'}
-                          onChange={(e) =>
+                          onChange={(val) =>
                             onUpdateState({
                               ...state,
                               nodes: state.nodes.map((n) =>
                                 n.id === node.id
-                                  ? { ...n, regulationTag: e.target.value as FlowRegulationTag }
+                                  ? { ...n, regulationTag: val as FlowRegulationTag }
                                   : n
                               ),
                             })
                           }
-                          className="rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] px-2 py-1 font-mono text-[11px] focus:outline-none focus:border-[var(--velum-accent)]"
-                        >
-                          <option value="none">None</option>
-                          <option value="SOX">SOX</option>
-                          <option value="SOC2">SOC 2</option>
-                          <option value="GDPR">GDPR</option>
-                          <option value="HIPAA">HIPAA</option>
-                          <option value="ISO9001">ISO 9001</option>
-                        </select>
+                          options={[
+                            { value: 'none', label: 'None' },
+                            { value: 'SOX', label: 'SOX' },
+                            { value: 'SOC2', label: 'SOC 2' },
+                            { value: 'GDPR', label: 'GDPR' },
+                            { value: 'HIPAA', label: 'HIPAA' },
+                            { value: 'ISO9001', label: 'ISO 9001' },
+                          ]}
+                          className="min-w-[98px]"
+                        />
                       </td>
                       <td className="px-3 py-2">
                         <input

@@ -34,7 +34,7 @@ export const DEFAULT_BOARD_POLISH_PREFS: BoardPolishPrefs = {
   untangleConnectorStyle: 'keep',
   swapMode: 'off',
   formatPainterContinuous: false,
-  smartSnap: false,
+  smartSnap: true,
   autoSplitArrows: false,
 };
 

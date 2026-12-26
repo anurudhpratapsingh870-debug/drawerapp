@@ -9,6 +9,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
+  Select,
 } from '@/src/components/ui';
 
 export interface SchemaShareModalProps {
@@ -101,21 +102,20 @@ export function SchemaShareModal({
 
         <div className="p-5 space-y-4 overflow-y-auto velum-thin-scroll">
           <div className="space-y-1.5">
-            <label htmlFor="schema-share-link-access" className="text-[11.5px] font-medium text-[var(--text-variant)] block">
+            <span className="text-[11.5px] font-medium text-[var(--text-variant)] block">
               Link access (6 canonical modes)
-            </label>
-            <select
-              id="schema-share-link-access"
+            </span>
+            <Select
+              ariaLabel="Link access mode"
+              testId="schema-share-link-access"
               value={linkAccess}
-              onChange={(e) => setLinkAccess(e.target.value as LinkAccessMode)}
-              className="w-full h-9 px-3 rounded-[10px] bg-[var(--bg-subtle)] border border-[var(--border-default)] text-[12.5px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-blue)]"
-            >
-              {LINK_ACCESS_MODES.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setLinkAccess(val as LinkAccessMode)}
+              options={LINK_ACCESS_MODES.map((m) => ({
+                value: m.id,
+                label: m.label,
+              }))}
+              className="w-full"
+            />
             <p className="text-[11px] text-[var(--text-muted)]">
               {LINK_ACCESS_MODES.find((m) => m.id === linkAccess)?.desc}
             </p>
@@ -124,26 +124,30 @@ export function SchemaShareModal({
           <div className="pt-3 border-t border-[var(--border-hairline)] space-y-2.5">
             <div className="text-[12px] font-semibold">Signed Live Embed Token</div>
             <div className="grid grid-cols-2 gap-2">
-              <select
-                aria-label="Embed theme"
+              <Select
+                compact
+                ariaLabel="Embed theme"
                 value={embedTheme}
-                onChange={(e) => setEmbedTheme(e.target.value as 'light' | 'dark')}
-                className="h-8.5 px-2.5 rounded-[10px] bg-[var(--bg-subtle)] border border-[var(--border-default)] text-[12px]"
-              >
-                <option value="light">Light embed</option>
-                <option value="dark">Dark embed</option>
-              </select>
-              <select
-                aria-label="Embed expiration"
+                onChange={(val) => setEmbedTheme(val as 'light' | 'dark')}
+                options={[
+                  { value: 'light', label: 'Light embed' },
+                  { value: 'dark', label: 'Dark embed' },
+                ]}
+                className="w-full"
+              />
+              <Select
+                compact
+                ariaLabel="Embed expiration"
                 value={expiresIn}
-                onChange={(e) => setExpiresIn(e.target.value)}
-                className="h-8.5 px-2.5 rounded-[10px] bg-[var(--bg-subtle)] border border-[var(--border-default)] text-[12px]"
-              >
-                <option value="1h">Expires in 1 hour</option>
-                <option value="1d">Expires in 1 day</option>
-                <option value="7d">Expires in 7 days</option>
-                <option value="30d">Expires in 30 days</option>
-              </select>
+                onChange={(val) => setExpiresIn(val)}
+                options={[
+                  { value: '1h', label: 'Expires in 1 hour' },
+                  { value: '1d', label: 'Expires in 1 day' },
+                  { value: '7d', label: 'Expires in 7 days' },
+                  { value: '30d', label: 'Expires in 30 days' },
+                ]}
+                className="w-full"
+              />
             </div>
             <button
               type="button"

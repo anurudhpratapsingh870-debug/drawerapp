@@ -195,7 +195,7 @@ export function WorkshopProductLanding({
   };
 
   return (
-    <main className="bg-[#ffffff] dark:bg-[#0a0a0b] text-[#000000] dark:text-[#ffffff]">
+    <main className="bg-[var(--velum-bg)] text-[var(--velum-ink)]">
       {/* ---------------------------------------------------------------------
        * 1. HERO (Warm Cream FigJam-style Color-Block Hero + Live Board)
        * --------------------------------------------------------------------- */}
@@ -204,14 +204,14 @@ export function WorkshopProductLanding({
           <div className="lg:col-span-7 space-y-6">
             <div className="inline-flex items-center gap-2.5">
               <VelumStudioEmblem app="workshop" size={24} />
-              <p className="font-mono text-[12px] uppercase tracking-[0.60px] text-[#000000] opacity-75">
+              <p className="tabular-nums text-[12px] uppercase tracking-[0.60px] text-zinc-950 opacity-75">
                 Calque Huddle · Collaborative Team Whiteboard
               </p>
             </div>
-            <h1 className="figma-display-xl text-[#000000]">
+            <h1 className="figma-display-xl text-zinc-950">
               Run workshops that actually reach decisions.
             </h1>
-            <p className="text-[18px] sm:text-[20px] font-normal leading-[1.4] tracking-[-0.14px] text-[#000000] max-w-xl">
+            <p className="text-[18px] sm:text-[20px] font-normal leading-[1.4] tracking-[-0.14px] text-zinc-950 max-w-xl">
               Bring product, design, and engineering onto one energetic canvas. Capture ideas on sticky notes, run timed brainstorms, vote on priorities, and turn clusters into action plans.
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -241,7 +241,7 @@ export function WorkshopProductLanding({
             </div>
             <div
               data-testid="workshop-real-app-strip"
-              className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-3 border-t border-[#000000]/15 text-[12px] font-mono uppercase tracking-[0.06em] text-[#000000]"
+              className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-3 border-t border-zinc-950/15 text-[12px] tabular-nums uppercase tracking-[0.06em] text-zinc-950"
             >
               <span className="opacity-65">Built for rituals in</span>
               <span className="inline-flex items-center gap-1.5 font-medium">
@@ -272,15 +272,15 @@ export function WorkshopProductLanding({
             >
               <rect x="190" y="18" width="160" height="170" rx="16" fill="#c5b0f4" />
               <rect x="24" y="88" width="76" height="76" rx="12" fill="#dceeb1" stroke="#000000" strokeWidth="2" />
-              <text x="62" y="137" textAnchor="middle" className="fill-[#000000] text-[28px] font-bold font-mono">
+              <text x="62"y="137"textAnchor="middle"className="fill-[#000000] text-[28px] font-bold tabular-nums">
                 1
               </text>
               <rect x="150" y="28" width="66" height="66" rx="33" fill="#c8e6cd" stroke="#000000" strokeWidth="2" />
-              <text x="183" y="70" textAnchor="middle" className="fill-[#000000] text-[26px] font-bold font-mono">
+              <text x="183"y="70"textAnchor="middle"className="fill-[#000000] text-[26px] font-bold tabular-nums">
                 2
               </text>
               <rect x="306" y="124" width="78" height="72" rx="12" fill="#efd4d4" stroke="#000000" strokeWidth="2" />
-              <text x="345" y="170" textAnchor="middle" className="fill-[#000000] text-[28px] font-bold font-mono">
+              <text x="345"y="170"textAnchor="middle"className="fill-[#000000] text-[28px] font-bold tabular-nums">
                 3
               </text>
               <path
@@ -306,24 +306,24 @@ export function WorkshopProductLanding({
         <div
           id="workshop-playground"
           data-testid="workshop-live-board"
-          className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] overflow-hidden scroll-mt-20"
+          className="rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface)] overflow-hidden scroll-mt-20"
         >
           {/* Board Facilitation Header */}
-          <div className="px-6 py-4 border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] flex flex-wrap items-center justify-between gap-4">
+          <div className="px-6 py-4 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)] flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <span className="text-[16px] font-semibold text-[#000000] dark:text-[#ffffff]">
+              <span className="text-[16px] font-semibold text-[var(--velum-ink)]">
                 Q4 Ideation Session
               </span>
-              <span className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-70">
+              <span className="tabular-nums text-[11px] uppercase tracking-[0.06em] opacity-70">
                 · {stickies.length} stickies · {stickies.reduce((acc, s) => acc + s.votes, 0)} votes
               </span>
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
-              <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-[8px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e]">
+              <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-[8px] bg-[var(--velum-surface)] border border-[var(--velum-border)]">
                 <span
                   data-testid="workshop-demo-timer"
-                  className="font-mono text-[13px] font-medium text-[#000000] dark:text-[#ffffff] pl-1"
+                  className="tabular-nums text-[13px] font-medium text-[var(--velum-ink)] pl-1"
                 >
                   {formatTimer(secondsLeft)}
                 </span>
@@ -334,7 +334,7 @@ export function WorkshopProductLanding({
                     playTactileSound('toggle');
                     setTimerRunning((v) => !v);
                   }}
-                  className="t-raise min-h-[44px] min-w-[44px] px-3.5 py-1.5 rounded-[6px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12px] font-medium cursor-pointer transition-transform active:scale-[0.97]"
+                  className="t-raise min-h-[44px] min-w-[44px] px-3.5 py-1.5 rounded-[6px] bg-[var(--velum-ink)] text-[var(--velum-bg)] text-[12px] font-medium cursor-pointer transition-transform active:scale-[0.97]"
                 >
                   {timerRunning ? 'Pause' : 'Start'}
                 </button>
@@ -346,7 +346,7 @@ export function WorkshopProductLanding({
                     setTimerRunning(false);
                     setSecondsLeft(300);
                   }}
-                  className="t-raise min-w-[44px] min-h-[44px] rounded-[6px] bg-[#f7f7f5] dark:bg-[#26262b] hover:bg-[#ebebea] flex items-center justify-center cursor-pointer"
+                  className="t-raise min-w-[44px] min-h-[44px] rounded-[6px] bg-[var(--velum-surface-muted)] hover:bg-stone-200 flex items-center justify-center cursor-pointer"
                 >
                   <IconRotateCcw size={14} />
                 </button>
@@ -366,15 +366,15 @@ export function WorkshopProductLanding({
           </div>
 
           {/* Facilitation Canvas */}
-          <div className="p-6 sm:p-8 space-y-7 bg-[#ffffff] dark:bg-[#141416]">
+          <div className="p-6 sm:p-8 space-y-7 bg-[var(--velum-surface)]">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <h2
-                className="text-[28px] sm:text-[34px] leading-tight text-[#000000] dark:text-[#ffffff]"
+                className="text-[28px] sm:text-[34px] leading-tight text-[var(--velum-ink)]"
                 style={{ fontFamily: 'Caveat, cursive', fontWeight: 700 }}
               >
                 How might we improve team onboarding?
               </h2>
-              <span className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-70">
+              <span className="tabular-nums text-[11px] uppercase tracking-[0.06em] opacity-70">
                 Click any sticky to vote, or drop your own idea below
               </span>
             </div>
@@ -389,11 +389,11 @@ export function WorkshopProductLanding({
                     className={`rounded-[6px] p-5 flex flex-col justify-between min-h-[164px] transition-transform duration-150 hover:rotate-0 ${style.tilt}`}
                     style={{ backgroundColor: style.bg }}
                   >
-                    <p className="text-[15px] font-normal text-[#000000] leading-[1.45]">
+                    <p className="text-[15px] font-normal text-zinc-950 leading-[1.45]">
                       {sticky.text}
                     </p>
                     <div className="mt-5 pt-3 border-t border-black/10 flex items-center justify-between">
-                      <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[#000000] opacity-75">
+                      <span className="tabular-nums text-[11px] uppercase tracking-[0.05em] text-zinc-950 opacity-75">
                         {sticky.author}
                       </span>
                       <button
@@ -401,10 +401,10 @@ export function WorkshopProductLanding({
                         data-testid={`workshop-vote-btn-${sticky.id}`}
                         onClick={() => handleToggleVote(sticky.id)}
                         aria-pressed={Boolean(sticky.votedByMe)}
-                        className={`min-h-[44px] min-w-[44px] px-3 rounded-[6px] text-[12px] font-mono font-medium inline-flex items-center justify-center gap-1 cursor-pointer transition-transform active:scale-[0.96] ${
+                        className={`min-h-[44px] min-w-[44px] px-3 rounded-[6px] text-[12px] tabular-nums font-medium inline-flex items-center justify-center gap-1 cursor-pointer transition-transform active:scale-[0.96] ${
                           sticky.votedByMe
-                            ? 'bg-[#000000] text-[#ffffff]'
-                            : 'bg-[#ffffff] text-[#000000] hover:bg-[#f7f7f5]'
+                            ? 'bg-zinc-950 text-white'
+                            : 'bg-white text-zinc-950 hover:bg-stone-100'
                         }`}
                       >
                         <span>+{sticky.votes}</span>
@@ -421,7 +421,7 @@ export function WorkshopProductLanding({
             {/* Add Sticky Composer */}
             <form
               onSubmit={handleAddSticky}
-              className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-3"
+              className="rounded-[16px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-3.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-3"
             >
               <div className="flex items-center gap-1 shrink-0">
                 {(Object.keys(STICKY_COLORS) as DemoSticky['color'][]).map((c) => (
@@ -435,7 +435,7 @@ export function WorkshopProductLanding({
                     <span
                       className={`w-7 h-7 rounded-full border block transition-transform ${
                         draftColor === c
-                          ? 'scale-110 ring-2 ring-[#000000] dark:ring-[#ffffff] border-[#000000]'
+                          ? 'scale-110 ring-2 ring-[var(--velum-ink)] border-zinc-950'
                           : 'border-black/20 group-hover:scale-105'
                       }`}
                       style={{ backgroundColor: STICKY_COLORS[c].swatch }}
@@ -472,13 +472,13 @@ export function WorkshopProductLanding({
         {/* Mint Color Block */}
         <div className="figma-color-block figma-color-block-bleed figma-block-mint grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           <div className="lg:col-span-6 space-y-4">
-            <p className="font-mono text-[12px] uppercase tracking-[0.60px] text-[#000000] opacity-75">
+            <p className="tabular-nums text-[12px] uppercase tracking-[0.60px] text-zinc-950 opacity-75">
               01 — Sections, Stickies &amp; AI Affinity Clustering
             </p>
-            <h2 className="font-sans font-semibold text-[clamp(1.75rem,3vw,2.5rem)] leading-[1.12] tracking-[-0.025em] text-[#000000]">
+            <h2 className="font-sans font-semibold text-[clamp(1.75rem,3vw,2.5rem)] leading-[1.12] tracking-[-0.025em] text-zinc-950">
               Turn fifty scattered ideas into crisp, prioritized themes in seconds.
             </h2>
-            <p className="text-[17px] font-normal leading-[1.45] tracking-[-0.14px] text-[#000000]">
+            <p className="text-[17px] font-normal leading-[1.45] tracking-[-0.14px] text-zinc-950">
               Organize brainstorms inside resizable section frames, attach checklist tasks directly on sticky cards, and let the Workshop AI helper cluster duplicate notes and summarize top decisions.
             </p>
           </div>
@@ -492,7 +492,7 @@ export function WorkshopProductLanding({
             ].map((item) => (
               <div
                 key={item}
-                className="rounded-[16px] bg-[#ffffff] text-[#000000] p-5 flex items-start gap-3"
+                className="rounded-[16px] bg-white text-zinc-950 p-5 flex items-start gap-3"
               >
                 <span className="figma-checkmark mt-0.5" aria-hidden="true">✓</span>
                 <span className="text-[15px] font-normal leading-[1.45]">{item}</span>
@@ -508,8 +508,8 @@ export function WorkshopProductLanding({
           </div>
 
           <div className="lg:col-span-6 space-y-5">
-            <div className="rounded-[12px] bg-[#ffffff] text-[#000000] p-6 sm:p-7 space-y-3.5">
-              <div className="flex items-center gap-2 font-mono text-[12px] uppercase tracking-[0.60px] opacity-75">
+            <div className="rounded-[12px] bg-white text-zinc-950 p-6 sm:p-7 space-y-3.5">
+              <div className="flex items-center gap-2 tabular-nums text-[12px] uppercase tracking-[0.60px] opacity-75">
                 <IconPlay size={14} />
                 <span>02 — Built-In Timer &amp; Dot Voting</span>
               </div>
@@ -521,8 +521,8 @@ export function WorkshopProductLanding({
               </p>
             </div>
 
-            <div className="rounded-[12px] bg-[#ffffff] text-[#000000] p-6 sm:p-7 space-y-3.5">
-              <div className="flex items-center gap-2 font-mono text-[12px] uppercase tracking-[0.60px] opacity-75">
+            <div className="rounded-[12px] bg-white text-zinc-950 p-6 sm:p-7 space-y-3.5">
+              <div className="flex items-center gap-2 tabular-nums text-[12px] uppercase tracking-[0.60px] opacity-75">
                 <IconSpark size={14} />
                 <span>03 — Connected to Your Calque Workspace</span>
               </div>
@@ -542,13 +542,13 @@ export function WorkshopProductLanding({
        * --------------------------------------------------------------------- */}
       <section
         id="workshop-templates"
-        className="border-t border-[#e6e6e6] dark:border-[#2a2a2e] py-20 lg:py-24 scroll-mt-20"
+        className="border-t border-[var(--velum-border)] py-20 lg:py-24 scroll-mt-20"
       >
         <div className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-12 space-y-10">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="space-y-3 max-w-xl">
               <p className="figma-eyebrow">Ready-to-run rituals</p>
-              <h2 className="figma-display-lg text-[#000000] dark:text-[#ffffff]">
+              <h2 className="figma-display-lg text-[var(--velum-ink)]">
                 Launch a structured workshop in seconds.
               </h2>
             </div>
@@ -569,7 +569,7 @@ export function WorkshopProductLanding({
             {WORKSHOP_TEMPLATES.map((tpl) => (
               <CalqueGlareCard
                 key={tpl.id}
-                className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#141416] hover:border-[#000000] dark:hover:border-[#ffffff] transition-colors"
+                className="rounded-[12px] border border-[var(--velum-border)] bg-zinc-100/80 dark:bg-zinc-900 hover:border-[var(--velum-ink)] transition-colors"
               >
                 <button
                   type="button"
@@ -582,13 +582,13 @@ export function WorkshopProductLanding({
                 >
                   <div className="space-y-3">
                     <div
-                      className="h-24 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 flex items-end justify-between"
+                      className="h-24 rounded-[6px] border border-[var(--velum-border)] p-3 flex items-end justify-between"
                       style={{ backgroundColor: tpl.swatch }}
                     >
-                      <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#000000] opacity-75">
+                      <span className="tabular-nums text-[11px] uppercase tracking-[0.06em] text-zinc-950 opacity-75">
                         {tpl.meta}
                       </span>
-                      <IconUsers size={14} className="text-[#000000]" />
+                      <IconUsers size={14} className="text-zinc-950" />
                     </div>
                     <div className="font-sans text-[18px] font-semibold tracking-[-0.015em]">
                       {tpl.title}

@@ -18,6 +18,7 @@ import {
   IconSpark,
   IconTidyGrid,
 } from '../icons/VelumIcons';
+import { Select } from '@/src/components/ui';
 
 interface WorkspaceModeHUDProps {
   mode: WorkspaceTierMode;
@@ -484,18 +485,17 @@ export function WorkspaceModeHUD({
             </button>
 
             {votingSession.active && (
-              <select
-                aria-label="Vote budget"
-                value={votingSession.budgetPerUser}
-                onChange={(e) => onChangeVoteBudget(Number(e.target.value))}
-                className="h-6.5 px-2 rounded-full border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11px] font-semibold cursor-pointer"
-              >
-                {[3, 5, 8, 10].map((n) => (
-                  <option key={n} value={n}>
-                    {n} dots
-                  </option>
-                ))}
-              </select>
+              <Select
+                ariaLabel="Vote budget"
+                value={String(votingSession.budgetPerUser)}
+                onChange={(val) => onChangeVoteBudget(Number(val))}
+                compact
+                className="w-[88px]"
+                options={[3, 5, 8, 10].map((n) => ({
+                  value: String(n),
+                  label: `${n} dots`,
+                }))}
+              />
             )}
 
             <button

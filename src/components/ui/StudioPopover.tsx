@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { motion, useReducedMotion } from 'motion/react';
 import { computeFloatingPanelPlacement, FloatingSide } from '../../utils/uiMotionEngine';
 import { playTactileSound } from '../../utils/tactileSound';
 
@@ -38,6 +39,7 @@ export function StudioPopover({
   const panelRef = useRef<HTMLDivElement | null>(null);
   const [coords, setCoords] = useState<PopoverCoords | null>(null);
   const prevOpenRef = useRef(open);
+  const reducedMotion = useReducedMotion();
 
   useEffect(() => {
     if (open && !prevOpenRef.current) {
@@ -110,22 +112,29 @@ export function StudioPopover({
       {open &&
         typeof document !== 'undefined' &&
         createPortal(
-          <div
+          <motion.div
             ref={panelRef}
             role="dialog"
             aria-label={ariaLabel}
             data-testid={testId}
             data-side={coords?.side ?? side}
             onPointerDown={(e) => e.stopPropagation()}
+            initial={reducedMotion ? false : { opacity: 0, scale: 0.97, y: side === 'top' ? 4 : -4 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={
+              reducedMotion
+                ? { duration: 0 }
+                : { duration: 0.16, ease: [0.23, 1, 0.32, 1] }
+            }
             style={{
               position: 'fixed',
               top: `${coords?.top ?? 8}px`,
               left: `${coords?.left ?? 8}px`,
             }}
-            className={`oc-floating-paper oc-popover-panel z-[95] max-h-[min(76vh,540px)] overflow-y-auto velum-thin-scroll rounded-[18px] text-[var(--velum-ink)] p-2.5 ${widthClass}`}
+            className={`oc-floating-paper oc-popover-panel z-[95] max-h-[min(76vh,540px)] overflow-y-auto velum-thin-scroll rounded-[12px] text-[var(--velum-ink)] p-2 ${widthClass}`}
           >
             {children}
-          </div>,
+          </motion.div>,
           document.body
         )}
     </div>

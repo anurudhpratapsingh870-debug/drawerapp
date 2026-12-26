@@ -1,12 +1,15 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ExcalidrawElement, ScenePage } from '../../types/excalidraw';
 import { generateArchitectDesignDoc } from '../../utils/architectMapEngine';
 import {
   DocCalloutKind,
+  DocImageAlign,
+  DocImageWidth,
   extractDocHeadings,
   isCompilableDslLanguage,
   parseArchitectMarkdownDoc,
   toggleMarkdownChecklistLine,
+  updateDocImageLine,
 } from '../../utils/architectDocMarkdown';
 import { SceneThumbnailSVG } from '../SceneThumbnailSVG';
 import {
@@ -120,7 +123,82 @@ export function ArchitectDocSplitPane({
   const [showOutline, setShowOutline] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [quickPopover, setQuickPopover] = useState<'wikilink' | 'mention' | null>(null);
+  const [lightboxImg, setLightboxImg] = useState<{ src: string; caption: string } | null>(null);
+  const [editingCaptionLine, setEditingCaptionLine] = useState<number | null>(null);
+  const [captionDraft, setCaptionDraft] = useState('');
   const previewContainerRef = useRef<HTMLDivElement | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (lightboxImg) setLightboxImg(null);
+        else if (quickPopover) setQuickPopover(null);
+        else if (moreMenuOpen) setMoreMenuOpen(false);
+        else if (editingCaptionLine !== null) setEditingCaptionLine(null);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [lightboxImg, quickPopover, moreMenuOpen, editingCaptionLine]);
+
+  const mentionOptions = useMemo(() => {
+    const roles = [
+      { id: 'platform', label: 'platform', meta: 'Platform Team' },
+      { id: 'security', label: 'security', meta: 'Security Review' },
+      { id: 'sre', label: 'sre', meta: 'Site Reliability' },
+      { id: 'data', label: 'data', meta: 'Data Engineering' },
+      { id: 'product', label: 'product', meta: 'Product Owner' },
+      { id: 'oncall', label: 'oncall', meta: 'On-Call Rotation' },
+    ];
+    return roles;
+  }, []);
+
+  const wikilinkOptions = useMemo(() => {
+    const pageLinks = pages.map((p) => ({
+      id: `page_${p.id}`,
+      label: p.name || 'Untitled Page',
+      meta: 'Page',
+      snippet: `[[diagram:${p.id}|${p.name || 'Architecture View'}]]`,
+    }));
+    const nodeLinks = allPageElements
+      .filter((el) => !el.isDeleted && el.type !== 'arrow' && el.type !== 'line' && el.text?.trim())
+      .slice(0, 12)
+      .map((el) => {
+        const name = (el.text || '').split('\n')[0].trim().slice(0, 40);
+        return {
+          id: `node_${el.id}`,
+          label: name,
+          meta: 'Node',
+          snippet: `[[diagram:fig:${el.id}|${name}]]`,
+        };
+      });
+    return [...pageLinks, ...nodeLinks];
+  }, [pages, allPageElements]);
+
+  const insertAtCursor = (before: string, after = '', placeholder = '') => {
+    const ta = textareaRef.current;
+    if (!ta) {
+      onChangeMarkdown(`${effectiveMarkdown}${before}${placeholder}${after}`);
+      return;
+    }
+    const start = ta.selectionStart ?? effectiveMarkdown.length;
+    const end = ta.selectionEnd ?? start;
+    const selected = effectiveMarkdown.slice(start, end) || placeholder;
+    const next =
+      effectiveMarkdown.slice(0, start) +
+      before +
+      selected +
+      after +
+      effectiveMarkdown.slice(end);
+    onChangeMarkdown(next);
+    window.setTimeout(() => {
+      ta.focus();
+      const cursorStart = start + before.length;
+      ta.setSelectionRange(cursorStart, cursorStart + selected.length);
+    }, 0);
+  };
 
   const activePage = pages.find((p) => p.id === activePageId) || pages[0];
 
@@ -393,13 +471,136 @@ export function ArchitectDocSplitPane({
 
       {/* Editor or Rich Formatted Live Preview */}
       {docMode === 'write' ? (
-        <textarea
-          data-testid="architect-doc-textarea"
-          aria-label="Architecture Design Document Markdown"
-          value={effectiveMarkdown}
-          onChange={(e) => onChangeMarkdown(e.target.value)}
-          className="flex-1 w-full resize-none p-4 bg-[var(--velum-surface)] font-mono text-[12px] leading-[1.65] text-[var(--velum-ink)] focus:outline-none velum-thin-scroll"
-        />
+        <div className="flex-1 min-h-0 flex flex-col relative">
+          <textarea
+            ref={textareaRef}
+            data-testid="architect-doc-textarea"
+            aria-label="Architecture Design Document Markdown"
+            value={effectiveMarkdown}
+            onChange={(e) => onChangeMarkdown(e.target.value)}
+            className="flex-1 w-full resize-none p-4 pb-12 bg-[var(--velum-surface)] font-mono text-[12px] leading-[1.65] text-[var(--velum-ink)] focus:outline-none velum-thin-scroll"
+          />
+
+          {/* Quick-insert + Wikilink / @ Mention Popover */}
+          {quickPopover && (
+            <div
+              role="listbox"
+              aria-label={quickPopover === 'wikilink' ? 'Insert wikilink' : 'Insert mention'}
+              data-testid={`architect-doc-${quickPopover}-popover`}
+              className="oc-floating-paper absolute left-3 bottom-11 z-30 w-64 max-h-52 overflow-y-auto rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-1.5 shadow-lg velum-thin-scroll"
+            >
+              <div className="px-2 py-1 flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                <span>{quickPopover === 'wikilink' ? 'Link Page or Node' : 'Mention Team'}</span>
+                <button
+                  type="button"
+                  onClick={() => setQuickPopover(null)}
+                  className="text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
+                >
+                  ×
+                </button>
+              </div>
+              {quickPopover === 'wikilink'
+                ? wikilinkOptions.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      role="option"
+                      aria-selected={false}
+                      onClick={() => {
+                        insertAtCursor(`\n${opt.snippet}\n`);
+                        setQuickPopover(null);
+                      }}
+                      className="w-full px-2 py-1.5 rounded-[6px] text-left flex items-center justify-between gap-2 text-[12px] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                    >
+                      <span className="truncate text-[var(--velum-ink)]">{opt.label}</span>
+                      <span className="text-[11px] text-[var(--velum-ink-muted)] shrink-0">{opt.meta}</span>
+                    </button>
+                  ))
+                : mentionOptions.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      role="option"
+                      aria-selected={false}
+                      onClick={() => {
+                        insertAtCursor(`@${opt.label} `);
+                        setQuickPopover(null);
+                      }}
+                      className="w-full px-2 py-1.5 rounded-[6px] text-left flex items-center justify-between gap-2 text-[12px] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                    >
+                      <span className="font-medium text-[var(--velum-accent-brand)]">@{opt.label}</span>
+                      <span className="text-[11px] text-[var(--velum-ink-muted)] shrink-0">{opt.meta}</span>
+                    </button>
+                  ))}
+            </div>
+          )}
+
+          {/* Floating 36px Bottom Formatting Strip */}
+          <div
+            data-testid="architect-doc-format-strip"
+            className="h-9 px-2 border-t border-[var(--velum-border)] bg-[var(--velum-surface)]/95 backdrop-blur-sm flex items-center gap-0.5 overflow-x-auto no-scrollbar shrink-0"
+          >
+            {[
+              { id: 'bold', label: 'B', title: 'Bold', cls: 'font-bold', fn: () => insertAtCursor('**', '**', 'bold') },
+              { id: 'italic', label: 'I', title: 'Italic', cls: 'italic', fn: () => insertAtCursor('*', '*', 'italic') },
+              { id: 'code', label: '</>', title: 'Inline code', cls: 'font-mono text-[11px]', fn: () => insertAtCursor('`', '`', 'code') },
+              { id: 'h2', label: 'H2', title: 'Heading 2', cls: 'font-semibold', fn: () => insertAtCursor('\n## ', '\n', 'Section') },
+              { id: 'quote', label: '“ ”', title: 'Quote', cls: '', fn: () => insertAtCursor('\n> ', '\n', 'Design rationale') },
+              { id: 'check', label: '☑', title: 'Checklist', cls: '', fn: () => insertAtCursor('\n- [ ] ', '\n', 'Review item') },
+              {
+                id: 'table',
+                label: 'Table',
+                title: 'Insert Table',
+                cls: '',
+                fn: () => insertAtCursor('\n| Service | SLO | Owner |\n| --- | --- | --- |\n| API | 99.9% | @platform |\n'),
+              },
+              {
+                id: 'image',
+                label: 'Image',
+                title: 'Insert Image',
+                cls: '',
+                fn: () => insertAtCursor('\n![Architecture snapshot|width=l|align=center](', ')\n', 'https://example.com/diagram.png'),
+              },
+            ].map((tool) => (
+              <button
+                key={tool.id}
+                type="button"
+                title={tool.title}
+                aria-label={tool.title}
+                data-testid={`doc-fmt-${tool.id}`}
+                onClick={tool.fn}
+                className={`h-7 px-2 rounded-[6px] text-[11.5px] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] whitespace-nowrap shrink-0 cursor-pointer transition-colors ${tool.cls}`}
+              >
+                {tool.label}
+              </button>
+            ))}
+            <div className="w-px h-4 bg-[var(--velum-border)] mx-1 shrink-0" />
+            <button
+              type="button"
+              data-testid="doc-fmt-wikilink"
+              onClick={() => setQuickPopover((p) => (p === 'wikilink' ? null : 'wikilink'))}
+              className={`h-7 px-2 rounded-[6px] text-[11.5px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                quickPopover === 'wikilink'
+                  ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                  : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
+              }`}
+            >
+              + Link
+            </button>
+            <button
+              type="button"
+              data-testid="doc-fmt-mention"
+              onClick={() => setQuickPopover((p) => (p === 'mention' ? null : 'mention'))}
+              className={`h-7 px-2 rounded-[6px] text-[11.5px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                quickPopover === 'mention'
+                  ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                  : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
+              }`}
+            >
+              @ Mention
+            </button>
+          </div>
+        </div>
       ) : (
         <div
           ref={previewContainerRef}
@@ -637,6 +838,104 @@ export function ArchitectDocSplitPane({
                 );
               }
 
+              if (block.type === 'image') {
+                const widthCls: Record<DocImageWidth, string> = {
+                  s: 'max-w-[240px]',
+                  m: 'max-w-[380px]',
+                  l: 'max-w-[540px]',
+                  full: 'max-w-full',
+                };
+                const alignCls: Record<DocImageAlign, string> = {
+                  left: 'mr-auto',
+                  center: 'mx-auto',
+                  right: 'ml-auto',
+                };
+                return (
+                  <figure
+                    key={idx}
+                    data-testid={`doc-image-block-${idx}`}
+                    className={`my-3 group ${widthCls[block.width]} ${alignCls[block.align]} w-full`}
+                  >
+                    <div className="relative rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-bg)] overflow-hidden">
+                      <button
+                        type="button"
+                        aria-label={`Open ${block.caption || 'image'} in lightbox`}
+                        onClick={() => setLightboxImg({ src: block.src, caption: block.caption })}
+                        className="block w-full cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)]"
+                      >
+                        <img
+                          src={block.src}
+                          alt={block.caption || 'Architecture document image'}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-auto block object-contain max-h-[380px]"
+                        />
+                      </button>
+                      <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity flex items-center gap-0.5 p-0.5 rounded-[7px] bg-zinc-900/85 text-white text-[11px] shadow-md">
+                        {(['s', 'm', 'l', 'full'] as DocImageWidth[]).map((w) => (
+                          <button
+                            key={w}
+                            type="button"
+                            onClick={() => onChangeMarkdown(updateDocImageLine(effectiveMarkdown, block.lineIndex, { width: w }))}
+                            className={`px-1.5 py-0.5 rounded-[5px] uppercase cursor-pointer ${
+                              block.width === w ? 'bg-white text-zinc-900 font-semibold' : 'hover:bg-white/15'
+                            }`}
+                          >
+                            {w}
+                          </button>
+                        ))}
+                        <span className="w-px h-3 bg-white/25 mx-0.5" />
+                        {(['left', 'center', 'right'] as DocImageAlign[]).map((a) => (
+                          <button
+                            key={a}
+                            type="button"
+                            aria-label={`Align ${a}`}
+                            onClick={() => onChangeMarkdown(updateDocImageLine(effectiveMarkdown, block.lineIndex, { align: a }))}
+                            className={`px-1.5 py-0.5 rounded-[5px] uppercase cursor-pointer ${
+                              block.align === a ? 'bg-white text-zinc-900 font-semibold' : 'hover:bg-white/15'
+                            }`}
+                          >
+                            {a[0]}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <figcaption className="mt-1.5 text-center">
+                      {editingCaptionLine === block.lineIndex ? (
+                        <input
+                          type="text"
+                          value={captionDraft}
+                          autoFocus
+                          onChange={(e) => setCaptionDraft(e.target.value)}
+                          onBlur={() => {
+                            onChangeMarkdown(updateDocImageLine(effectiveMarkdown, block.lineIndex, { caption: captionDraft }));
+                            setEditingCaptionLine(null);
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              onChangeMarkdown(updateDocImageLine(effectiveMarkdown, block.lineIndex, { caption: captionDraft }));
+                              setEditingCaptionLine(null);
+                            }
+                          }}
+                          aria-label="Edit image caption"
+                          className="w-full max-w-xs h-7 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11.5px] text-center text-[var(--velum-ink)]"
+                        />
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCaptionDraft(block.caption);
+                            setEditingCaptionLine(block.lineIndex);
+                          }}
+                          className="text-[11.5px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
+                        >
+                          {block.caption || 'Add caption…'}
+                        </button>
+                      )}
+                    </figcaption>
+                  </figure>
+                );
+              }
+
               if (block.type === 'blockquote') {
                 return (
                   <blockquote
@@ -689,12 +988,43 @@ export function ArchitectDocSplitPane({
           </div>
         </div>
       )}
+
+      {/* Lightbox Modal for inline document images */}
+      {lightboxImg && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={lightboxImg.caption || 'Image preview'}
+          data-testid="doc-image-lightbox"
+          onClick={() => setLightboxImg(null)}
+          className="fixed inset-0 z-[100] bg-black/85 backdrop-blur-sm p-6 flex flex-col items-center justify-center gap-3"
+        >
+          <button
+            type="button"
+            aria-label="Close image preview"
+            onClick={() => setLightboxImg(null)}
+            className="absolute top-4 right-4 h-9 w-9 rounded-full bg-zinc-900 border border-zinc-700 text-white hover:bg-zinc-800 cursor-pointer flex items-center justify-center text-lg"
+          >
+            ×
+          </button>
+          <img
+            src={lightboxImg.src}
+            alt={lightboxImg.caption || 'Architecture document image'}
+            referrerPolicy="no-referrer"
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-[92vw] max-h-[82vh] object-contain rounded-[10px] shadow-2xl"
+          />
+          {lightboxImg.caption && (
+            <p className="text-[13px] text-zinc-200 max-w-xl text-center">{lightboxImg.caption}</p>
+          )}
+        </div>
+      )}
     </section>
   );
 }
 
 function renderInlineMarkdown(text: string): React.ReactNode {
-  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*|\[[^\]]+\]\([^)]+\))/g);
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*|\[[^\]]+\]\([^)]+\)|@[a-zA-Z0-9_-]+)/g);
   return parts.map((part, i) => {
     if (part.startsWith('**') && part.endsWith('**')) {
       return (
@@ -718,6 +1048,16 @@ function renderInlineMarkdown(text: string): React.ReactNode {
         <em key={i} className="italic text-[var(--velum-ink)]">
           {part.slice(1, -1)}
         </em>
+      );
+    }
+    if (/^@[a-zA-Z0-9_-]+$/.test(part)) {
+      return (
+        <span
+          key={i}
+          className="px-1 py-0.5 rounded bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] font-medium text-[12px]"
+        >
+          {part}
+        </span>
       );
     }
     const linkMatch = part.match(/^\[([^\]]+)\]\((https?:\/\/[^)]+)\)$/);

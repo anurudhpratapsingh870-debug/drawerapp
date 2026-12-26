@@ -20,7 +20,7 @@ import {
   SkeletonCardGrid,
   emitCalqueToast,
 } from '../ui';
-import { Check, Cpu, Download, GitBranch, Plug, Server, Webhook } from 'lucide-react';
+import { Cpu } from 'lucide-react';
 
 interface WorkspaceIntegrationsPageProps {
   router: WorkspaceRouterContext;
@@ -185,7 +185,7 @@ export function WorkspaceIntegrationsPage({
                             </div>
                           </div>
                         </div>
-                        <span className="inline-flex items-center gap-1.5 text-[12px] shrink-0 text-[var(--velum-ink-secondary)]">
+                        <Badge variant={p.configured ? 'success' : 'neutral'} className="shrink-0">
                           <span
                             className="w-1.5 h-1.5 rounded-full"
                             style={{
@@ -193,8 +193,8 @@ export function WorkspaceIntegrationsPage({
                             }}
                             aria-hidden="true"
                           />
-                          {p.configured ? 'Configured' : 'Not configured'}
-                        </span>
+                          <span>{p.configured ? 'Configured' : 'Not configured'}</span>
+                        </Badge>
                       </div>
                     ))}
                   </div>
@@ -250,7 +250,9 @@ export function WorkspaceIntegrationsPage({
                         </p>
                       </div>
                     </div>
-                    <span className="text-[12px] text-[var(--velum-ink-muted)] shrink-0">Setup required</span>
+                    <Badge variant="warning" className="shrink-0">
+                      Setup required
+                    </Badge>
                   </div>
 
                   <div className="py-3 px-4 flex items-center justify-between gap-4 hover:bg-[var(--velum-surface-subtle)]/60 transition-colors">
@@ -265,7 +267,9 @@ export function WorkspaceIntegrationsPage({
                         </p>
                       </div>
                     </div>
-                    <code className="font-mono text-[11.5px] text-[var(--velum-ink-secondary)] shrink-0">/api/mcp</code>
+                    <Badge variant="mono" className="shrink-0">
+                      /api/mcp
+                    </Badge>
                   </div>
 
                   <div className="py-3 px-4 flex items-center justify-between gap-4 hover:bg-[var(--velum-surface-subtle)]/60 transition-colors">
@@ -280,7 +284,9 @@ export function WorkspaceIntegrationsPage({
                         </p>
                       </div>
                     </div>
-                    <span className="text-[12px] text-[var(--velum-ink-muted)] shrink-0">Not connected</span>
+                    <Badge variant="neutral" className="shrink-0">
+                      Not connected
+                    </Badge>
                   </div>
                 </div>
               </FramePanel>
