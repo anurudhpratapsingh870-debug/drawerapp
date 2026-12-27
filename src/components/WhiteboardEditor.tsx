@@ -121,6 +121,7 @@ import {
   reparentElements,
 } from '../utils/canvasSceneGraph';
 import { drawSnapAndEqualGapOverlay } from '../utils/canvasSnapOverlay';
+import { Path2DCache } from '../utils/canvasOffscreenCache';
 import {
   createHistoryState,
   pushHistorySnapshot,
@@ -1444,6 +1445,7 @@ export function WhiteboardEditor({
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
   const [showQuickTips, setShowQuickTips] = useState<boolean>(false);
   const roughCacheRef = useRef<RoughDrawableCache>(new RoughDrawableCache(1800));
+  const path2DCacheRef = useRef<Path2DCache>(new Path2DCache(1024));
   const roughGenRef = useRef(rough.generator());
   const mobileAutoFitDoneRef = useRef<string | null>(null);
   const pinchGestureRef = useRef<{
@@ -8355,6 +8357,27 @@ export function WhiteboardEditor({
 
     // Defer connector label pills until all arrow strokes finish so crossing lines never slash through labels
     const deferredConnectorLabels: Array<() => void> = [];
+    // Precompute connector polylines once per frame (O(E) instead of O(E^2)) using obstacle-avoided geometry
+    const hasElbowConnector = renderList.some(
+      (item) => !item.isDeleted && (item.type === 'arrow' || item.type === 'line') && item.arrowRouting === 'elbow'
+    );
+    const frameConnectorPolylines: Array<{ id: string; renderIdx: number; pts: Point[] }> = [];
+    if (hasElbowConnector) {
+      for (let ci = 0; ci < renderList.length; ci++) {
+        const cand = renderList[ci];
+        if (cand.isDeleted || (cand.type !== 'arrow' && cand.type !== 'line')) continue;
+        const cg = computeConnectorGeometry(cand, visibleElements);
+        const pts =
+          cand.arrowRouting === 'elbow' && cg.elbowPoints.length >= 2
+            ? cg.elbowPoints
+            : cg.start && cg.end
+            ? [cg.start, cg.end]
+            : [];
+        if (pts.length >= 2) {
+          frameConnectorPolylines.push({ id: cand.id, renderIdx: ci, pts });
+        }
+      }
+    }
 
     for (let renderIdx = 0; renderIdx < renderList.length; renderIdx++) {
       const el = renderList[renderIdx];
@@ -8463,7 +8486,7 @@ export function WhiteboardEditor({
             width: mb.width,
             height: mb.height,
           });
-          ctx.clip(new Path2D(clipD));
+          ctx.clip(path2DCacheRef.current.get(clipD));
         } else if (maskEl.type === 'ellipse') {
           ctx.ellipse(mb.centerX, mb.centerY, mb.width / 2, mb.height / 2, 0, 0, Math.PI * 2);
           ctx.clip();
@@ -8690,7 +8713,7 @@ export function WhiteboardEditor({
           ctx.ellipse(b.centerX, b.centerY, b.width / 2, b.height / 2, 0, 0, Math.PI * 2);
           ctx.clip();
         } else if (maskMode === 'squircle') {
-          const squirclePath = new Path2D(buildSquircleSvgPath(b.minX, b.minY, b.width, b.height));
+          const squirclePath = path2DCacheRef.current.get(buildSquircleSvgPath(b.minX, b.minY, b.width, b.height));
           ctx.clip(squirclePath);
         } else if (maskMode === 'rounded' || maskMode === 'frame') {
           ctx.beginPath();
@@ -8908,7 +8931,7 @@ export function WhiteboardEditor({
           });
         if (!signatureVariantHandled) {
           const spec = getSpecializedShapeSVGPath(el.shapeVariant, b.minX, b.minY, b.width, b.height);
-          const mainPath2D = new Path2D(spec.mainPath);
+          const mainPath2D = path2DCacheRef.current.get(spec.mainPath);
           ctx.save();
           if (fill) {
             ctx.globalAlpha = fillAlpha;
@@ -8924,7 +8947,7 @@ export function WhiteboardEditor({
           else if (el.strokeStyle === 'dotted') ctx.setLineDash([3, 6]);
           ctx.stroke(mainPath2D);
           for (const dp of spec.detailPaths) {
-            ctx.stroke(new Path2D(dp));
+            ctx.stroke(path2DCacheRef.current.get(dp));
           }
           ctx.restore();
         }
@@ -8941,7 +8964,7 @@ export function WhiteboardEditor({
           width: b.width,
           height: b.height,
         });
-        const vecPath2D = new Path2D(svgD);
+        const vecPath2D = path2DCacheRef.current.get(svgD);
         ctx.save();
         if (fill || isGradientFill) {
           ctx.globalAlpha = fillAlpha;
@@ -9033,7 +9056,11 @@ export function WhiteboardEditor({
             ctx.fill();
             ctx.restore();
           }
-          if (el.roughness === 0) {
+          const hasPatternTexture =
+            el.fillStyle === 'hachure' ||
+            el.fillStyle === 'cross-hatch' ||
+            el.fillStyle === 'zigzag';
+          if (el.roughness === 0 && !hasPatternTexture) {
             ctx.save();
             if (fill && !isGradientFill && !isPartialFillAlpha) {
               ctx.fillStyle = fill;
@@ -9221,23 +9248,22 @@ export function WhiteboardEditor({
             startFromX = geom.control.x;
             startFromY = geom.control.y;
           } else if (routing === 'elbow') {
+            // Only jump over connectors drawn underneath (lower renderIdx) to avoid double-bridge artifacts
             const otherConnPolylines: Point[][] = [];
-            for (const other of visibleElements) {
-              if (other.id !== el.id && (other.type === 'arrow' || other.type === 'line') && !other.isDeleted) {
-                const otherGeom = computeConnectorGeometry(other);
-                if (other.arrowRouting === 'elbow' && otherGeom.elbowPoints.length >= 2) {
-                  otherConnPolylines.push(otherGeom.elbowPoints);
-                } else if (otherGeom.start && otherGeom.end) {
-                  otherConnPolylines.push([otherGeom.start, otherGeom.end]);
-                }
+            for (const entry of frameConnectorPolylines) {
+              if (entry.id !== el.id && entry.renderIdx < renderIdx) {
+                otherConnPolylines.push(entry.pts);
               }
             }
-            const crossings = findPolylineCrossings(geom.elbowPoints, otherConnPolylines);
+            const crossings =
+              otherConnPolylines.length > 0
+                ? findPolylineCrossings(geom.elbowPoints, otherConnPolylines)
+                : [];
             if (crossings.length > 0) {
               const jumpPathD = buildJumpArcPolylineSVGPath(geom.elbowPoints, crossings, 7);
-              ctx.stroke(new Path2D(jumpPathD));
+              ctx.stroke(path2DCacheRef.current.get(jumpPathD));
             } else if (el.roundness !== false && geom.elbowPoints.length > 2) {
-              ctx.stroke(new Path2D(buildRoundedElbowPath(geom.elbowPoints, 16)));
+              ctx.stroke(path2DCacheRef.current.get(buildRoundedElbowPath(geom.elbowPoints, 16)));
             } else {
               ctx.beginPath();
               ctx.moveTo(geom.elbowPoints[0].x, geom.elbowPoints[0].y);
@@ -12210,11 +12236,10 @@ export function WhiteboardEditor({
           const vMinY = -scene.appState.scrollY / z - pad;
           const vMaxX = (viewportSize.width - scene.appState.scrollX) / z + pad;
           const vMaxY = (viewportSize.height - scene.appState.scrollY) / z + pad;
-          const nearbyOthers = others.filter((el) => {
-            const b = getNormalizedBounds(el);
-            return b.maxX >= vMinX && b.minX <= vMaxX && b.maxY >= vMinY && b.minY <= vMaxY;
-          });
-          const tol = 4 / z;
+          const nearbyOthers = spatialIndex
+            .queryRect({ minX: vMinX, minY: vMinY, maxX: vMaxX, maxY: vMaxY })
+            .filter((el) => !movingIds.has(el.id) && !el.isDeleted && !el.isHidden);
+          const tol = 7 / z;
           const lockX = e.shiftKey && Math.abs(rawDx) < Math.abs(rawDy);
           const lockY = e.shiftKey && Math.abs(rawDy) < Math.abs(rawDx);
           const snap = computeSmartSnapGuides(movingBounds, nearbyOthers, tol);
@@ -12223,19 +12248,22 @@ export function WhiteboardEditor({
 
           // Equal-gap spacing pills & parent-frame midline snapping (fills axes not snapped by edge guides)
           let parentFrameBounds: BoundsRect | null = null;
-          const sceneGraph = buildSceneGraph(scene.elements);
-          const primaryMoved = tempMoved.find((el) => movingIds.has(el.id));
-          if (primaryMoved) {
-            const enclosingId =
-              primaryMoved.frameId ??
-              findEnclosingFrameId(sceneGraph, primaryMoved, movingIds);
-            const frameEl = enclosingId ? sceneGraph.byId.get(enclosingId) : null;
-            if (frameEl && frameEl.type === 'frame') {
-              parentFrameBounds = getNormalizedBounds(frameEl);
+          const hasAnyFrame = nearbyOthers.some((o) => o.type === 'frame');
+          if (hasAnyFrame) {
+            const sceneGraph = buildSceneGraph(scene.elements);
+            const primaryMoved = tempMoved.find((el) => movingIds.has(el.id));
+            if (primaryMoved) {
+              const enclosingId =
+                primaryMoved.frameId ??
+                findEnclosingFrameId(sceneGraph, primaryMoved, movingIds);
+              const frameEl = enclosingId ? sceneGraph.byId.get(enclosingId) : null;
+              if (frameEl && frameEl.type === 'frame') {
+                parentFrameBounds = getNormalizedBounds(frameEl);
+              }
             }
           }
           const eqSnap = computeEqualGapSnaps(movingBounds, nearbyOthers, {
-            threshold: tol * 1.6,
+            threshold: tol * 1.4,
             parentFrameBounds,
           });
           if (!lockX && snapDx === 0 && eqSnap.snappedX) {
@@ -12244,12 +12272,22 @@ export function WhiteboardEditor({
           if (!lockY && snapDy === 0 && eqSnap.snappedY) {
             snapDy = eqSnap.dy;
           }
-          setEqualGapOverlay({
-            indicators: eqSnap.indicators,
-            midlineSnapX: eqSnap.midlineSnapX,
-            midlineSnapY: eqSnap.midlineSnapY,
-            midlineFrameBounds: parentFrameBounds,
-          });
+          const hasEqChanges =
+            eqSnap.indicators.length > 0 ||
+            eqSnap.midlineSnapX !== null ||
+            eqSnap.midlineSnapY !== null;
+          const hadEqOverlay =
+            equalGapOverlay.indicators.length > 0 ||
+            equalGapOverlay.midlineSnapX !== null ||
+            equalGapOverlay.midlineSnapY !== null;
+          if (hasEqChanges || hadEqOverlay) {
+            setEqualGapOverlay({
+              indicators: eqSnap.indicators,
+              midlineSnapX: eqSnap.midlineSnapX,
+              midlineSnapY: eqSnap.midlineSnapY,
+              midlineFrameBounds: parentFrameBounds,
+            });
+          }
 
           for (const g of activeGuides) {
             if (g.axis === 'x' && snapDx === 0) {
@@ -12268,7 +12306,9 @@ export function WhiteboardEditor({
               }
             }
           }
-          setSnapGuides(snap.guides);
+          if (snap.guides.length > 0 || snapGuides.length > 0) {
+            setSnapGuides(snap.guides);
+          }
         } else {
           if (snapGuides.length > 0) setSnapGuides([]);
           if (equalGapOverlay.indicators.length > 0 || equalGapOverlay.midlineSnapX !== null || equalGapOverlay.midlineSnapY !== null) {
@@ -15566,7 +15606,11 @@ export function WhiteboardEditor({
 
       {/* Rotation Angle Live Readout */}
       {rotationReadout !== null && selectedElements.length > 0 && (
-        <div className="absolute top-4 left-1/2 -translate-x-1/2 z-40 px-2.5 py-1 rounded-md bg-[var(--velum-ink)] text-[var(--velum-surface)] text-xs font-mono-tabular shadow-md">
+        <div
+          className={`absolute ${
+            workspaceMode === 'workshop' ? 'top-[68px]' : 'top-4'
+          } left-1/2 -translate-x-1/2 z-40 px-2.5 py-1 rounded-md bg-[var(--velum-ink)] text-[var(--velum-surface)] text-xs font-mono-tabular shadow-md`}
+        >
           {rotationReadout}°
         </div>
       )}
@@ -16172,7 +16216,7 @@ export function WhiteboardEditor({
           <div
             data-testid="workshop-phase-action-strip"
             onPointerDown={(e) => e.stopPropagation()}
-            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 oc-floating-paper !rounded-full absolute top-3 left-1/2 -translate-x-1/2 z-30"
+            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 oc-floating-paper !rounded-full absolute top-[68px] left-1/2 -translate-x-1/2 z-30"
           >
             {workshopStage === 'cluster' ? (
               <>
@@ -16427,7 +16471,7 @@ export function WhiteboardEditor({
           <div
             data-testid="workshop-voting-results-panel"
             onPointerDown={(e) => e.stopPropagation()}
-            className="absolute top-14 right-4 z-40 w-[min(22rem,calc(100vw-2rem))] oc-floating-paper oc-popover-panel !rounded-[20px] p-4 space-y-3"
+            className="absolute top-[68px] right-4 z-40 w-[min(22rem,calc(100vw-2rem))] oc-floating-paper oc-popover-panel !rounded-[20px] p-4 space-y-3"
           >
             <div className="flex items-center justify-between pb-2 border-b border-[var(--velum-border)]">
               <div>
@@ -16568,7 +16612,7 @@ export function WhiteboardEditor({
         <div
           data-testid="workshop-summary-card-panel"
           onPointerDown={(e) => e.stopPropagation()}
-          className="absolute top-14 left-1/2 -translate-x-1/2 z-40 w-[min(25rem,calc(100vw-2rem))] oc-floating-paper oc-popover-panel !rounded-[20px] p-4 space-y-2.5"
+          className="absolute top-[68px] left-1/2 -translate-x-1/2 z-40 w-[min(25rem,calc(100vw-2rem))] oc-floating-paper oc-popover-panel !rounded-[20px] p-4 space-y-2.5"
         >
           <div className="flex items-center justify-between pb-1.5 border-b border-[var(--velum-border)]">
             <div>
@@ -16708,6 +16752,11 @@ export function WhiteboardEditor({
       {/* Phase 3 Workshop Floating Facilitation Overlays: Breakout Bar, Announcement, Spotlight Banner */}
       {workspaceMode === 'workshop' && !isPresenting && !scene.appState.zenModeEnabled && (
         <WorkshopBreakoutOverlays
+          topOffsetClass={
+            !customerReviewMode && (workshopStage === 'cluster' || workshopStage === 'decide')
+              ? 'top-[116px]'
+              : 'top-[68px]'
+          }
           breakoutSession={scene.breakoutSession}
           activePageId={activePageId}
           timerSeconds={timerSeconds}
@@ -19337,6 +19386,7 @@ export function WhiteboardEditor({
               mode={colorStudioMode}
               value={colorStudioMode === 'stroke' ? strokeColor : backgroundColor}
               recentColors={recentColors}
+              fillStyle={selectedElements[0]?.fillStyle || fillStyle}
               gradientEnabled={
                 selectedElements[0]?.fillStyle === 'gradient' || Boolean(selectedElements[0]?.gradientEndColor)
               }
@@ -19346,6 +19396,15 @@ export function WhiteboardEditor({
               fillOpacity={selectedElements[0]?.fillOpacity ?? 100}
               borderRadius={selectedElements[0]?.borderRadius ?? 12}
               onChangeColor={(hex) => handlePickColor(colorStudioMode, hex)}
+              onChangeFillStyle={(nextStyle) => {
+                setFillStyle(nextStyle);
+                const updates: Partial<ExcalidrawElement> = { fillStyle: nextStyle };
+                if (nextStyle !== 'gradient') {
+                  updates.gradientConfig = undefined;
+                  updates.gradientEndColor = undefined;
+                }
+                applyPropertyToSelected(updates);
+              }}
               onActivateEyedropper={() => {
                 setColorStudioMode(null);
                 setTool('eyedropper');

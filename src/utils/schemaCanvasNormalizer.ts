@@ -10,7 +10,8 @@ export function hasLegacySketchElements(elements: ExcalidrawElement[]): boolean 
     if (el.isDeleted || el.isHidden) continue;
     if (el.type === 'freedraw' || el.type === 'image') continue;
     if ((el.roughness ?? 0) > 0) return true;
-    if (el.fillStyle === 'hachure' || el.fillStyle === 'cross-hatch') return true;
+    if (el.fillStyle === 'hachure' || el.fillStyle === 'cross-hatch' || el.fillStyle === 'gradient') return true;
+    if (el.gradientConfig || el.gradientEndColor) return true;
     if (el.fontFamily === 1 || el.fontFamily === 5) return true;
     const bg = (el.backgroundColor || '').toLowerCase();
     if (bg.startsWith('linear-gradient') || bg.startsWith('radial-gradient')) return true;
@@ -45,8 +46,16 @@ export function normalizeElementsToCrispVector(
       patch.bowing = 0;
       changed = true;
     }
-    if (el.fillStyle === 'hachure' || el.fillStyle === 'cross-hatch') {
+    if (el.fillStyle === 'hachure' || el.fillStyle === 'cross-hatch' || el.fillStyle === 'gradient') {
       patch.fillStyle = 'solid';
+      changed = true;
+    }
+    if (el.gradientConfig !== undefined) {
+      patch.gradientConfig = undefined;
+      changed = true;
+    }
+    if (el.gradientEndColor !== undefined) {
+      patch.gradientEndColor = undefined;
       changed = true;
     }
     if (el.type !== 'arrow' && el.type !== 'line' && el.type !== 'text') {

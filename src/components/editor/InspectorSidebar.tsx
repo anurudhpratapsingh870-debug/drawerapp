@@ -50,7 +50,7 @@ interface InspectorSidebarProps {
   onChangeSketchRoughness?: (r: RoughnessLevel) => void;
   sketchFillStyle?: FillStyle;
   sketchFillSoftWash?: boolean;
-  onChangeSketchFillTexture?: (texture: 'solid' | 'hachure' | 'cross-hatch' | 'soft-wash') => void;
+  onChangeSketchFillTexture?: (texture: 'solid' | 'hachure' | 'cross-hatch' | 'zigzag' | 'soft-wash') => void;
   sketchPaletteId?: SketchPaletteId;
   onApplySketchPalette?: (paletteId: SketchPaletteId) => void;
   sketchHeadingFont?: SketchHeadingFont;

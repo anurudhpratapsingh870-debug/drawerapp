@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ElementShadow } from '../types/excalidraw';
+import { ElementShadow, FillStyle } from '../types/excalidraw';
 import {
   CURATED_COLOR_GROUPS,
   hexToHsl,
@@ -50,6 +50,7 @@ interface ColorStudioPopoverProps {
   mode: 'stroke' | 'fill';
   value: string;
   recentColors: string[];
+  fillStyle?: FillStyle;
   gradientEnabled?: boolean;
   gradientEndColor?: string;
   gradientAngle?: number;
@@ -58,6 +59,7 @@ interface ColorStudioPopoverProps {
   borderRadius?: number;
   onChangeColor: (color: string) => void;
   onActivateEyedropper: () => void;
+  onChangeFillStyle?: (style: FillStyle) => void;
   onChangeGradient?: (patch: { enabled?: boolean; endColor?: string; angle?: number }) => void;
   onChangeShadow?: (shadow: ElementShadow) => void;
   onChangeFillOpacity?: (opacity: number) => void;
@@ -69,6 +71,7 @@ export function ColorStudioPopover({
   mode,
   value,
   recentColors,
+  fillStyle = 'solid',
   gradientEnabled = false,
   gradientEndColor = '#ffffff',
   gradientAngle = 135,
@@ -77,6 +80,7 @@ export function ColorStudioPopover({
   borderRadius = 12,
   onChangeColor,
   onActivateEyedropper,
+  onChangeFillStyle,
   onChangeGradient,
   onChangeShadow,
   onChangeFillOpacity,
@@ -408,6 +412,31 @@ export function ColorStudioPopover({
       {/* Fill Surface Extras */}
       {mode === 'fill' && (
         <div className="space-y-3 pt-2.5 border-t border-[var(--velum-border)]">
+          {onChangeFillStyle && (
+            <div className="space-y-1.5">
+              <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
+                Texture
+              </span>
+              <CalqueGlidingTabs
+                ariaLabel="Fill texture"
+                size="sm"
+                className="w-full grid grid-cols-5"
+                value={fillStyle}
+                onChange={(v) => {
+                  playTactileSound('click');
+                  onChangeFillStyle(v as FillStyle);
+                }}
+                items={[
+                  { id: 'solid', label: 'Solid' },
+                  { id: 'hachure', label: 'Hatch' },
+                  { id: 'cross-hatch', label: 'Cross' },
+                  { id: 'zigzag', label: 'Zigzag' },
+                  { id: 'gradient', label: 'Grad' },
+                ]}
+              />
+            </div>
+          )}
+
           {onChangeGradient && (
             <div className="space-y-2">
               <div className="flex items-center justify-between">

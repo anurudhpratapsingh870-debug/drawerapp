@@ -25,9 +25,14 @@ import {
 import { drawSnapAndEqualGapOverlay } from './canvasSnapOverlay';
 import {
   ElementBitmapCache,
+  Path2DCache,
   buildElementCacheKey,
   getZoomCacheBucket,
 } from './canvasOffscreenCache';
+import {
+  hasLegacySketchElements,
+  normalizeElementsToCrispVector,
+} from './schemaCanvasNormalizer';
 
 function makeEl(overrides: Partial<ExcalidrawElement> & { id: string }): ExcalidrawElement {
   return {
@@ -456,4 +461,70 @@ test('ElementBitmapCache buckets zoom LOD, tracks hits/misses, evicts LRU, and i
   assert.equal(cache.getStats().evictions, 4);
   assert.equal(cache.get('el_0|v1'), null);
   assert.equal(cache.get('el_19|v1'), 'bmp-19');
+});
+
+// ---------------------------------------------------------------------------
+// Path2DCache & Schema Legacy Gradient Normalizer
+// ---------------------------------------------------------------------------
+test('Path2DCache compiles once, serves hits, and evicts LRU entries', () => {
+  const origPath2D = (globalThis as unknown as { Path2D?: unknown }).Path2D;
+  let compiledCount = 0;
+  (globalThis as unknown as { Path2D: unknown }).Path2D = class FakePath2D {
+    d: string;
+    constructor(d: string) {
+      compiledCount += 1;
+      this.d = d;
+    }
+  };
+  try {
+    const cache = new Path2DCache(64);
+    const p1 = cache.get('M 0 0 L 10 10');
+    const p2 = cache.get('M 0 0 L 10 10');
+    assert.equal(p1, p2);
+    assert.equal(compiledCount, 1);
+    assert.equal(cache.getStats().hits, 1);
+    assert.equal(cache.getStats().misses, 1);
+
+    for (let i = 0; i < 70; i++) {
+      cache.get(`M 0 0 L ${i} ${i}`);
+    }
+    assert.equal(cache.getStats().size, 64);
+  } finally {
+    (globalThis as unknown as { Path2D?: unknown }).Path2D = origPath2D;
+  }
+});
+
+test('schemaCanvasNormalizer detects and upgrades legacy gradient & sketchy boxes', () => {
+  const legacyBox = makeEl({
+    id: 'legacy-1',
+    type: 'rectangle',
+    fillStyle: 'gradient',
+    backgroundColor: '#eff6ff',
+    strokeColor: '#2563eb',
+    strokeWidth: 2,
+    roughness: 1,
+    gradientEndColor: '#dbeafe',
+    gradientConfig: {
+      kind: 'linear',
+      angle: 135,
+      stops: [
+        { offset: 0, color: '#eff6ff' },
+        { offset: 1, color: '#dbeafe' },
+      ],
+    },
+    fontFamily: 1,
+  });
+
+  assert.equal(hasLegacySketchElements([legacyBox]), true);
+  const { elements: upgraded, changedCount } = normalizeElementsToCrispVector([legacyBox], 'light');
+  assert.equal(changedCount, 1);
+  assert.equal(upgraded[0].fillStyle, 'solid');
+  assert.equal(upgraded[0].backgroundColor, '#ffffff');
+  assert.equal(upgraded[0].strokeColor, '#111216');
+  assert.equal(upgraded[0].strokeWidth, 1.5);
+  assert.equal(upgraded[0].roughness, 0);
+  assert.equal(upgraded[0].gradientConfig, undefined);
+  assert.equal(upgraded[0].gradientEndColor, undefined);
+  assert.equal(upgraded[0].fontFamily, 7);
+  assert.equal(hasLegacySketchElements(upgraded), false);
 });

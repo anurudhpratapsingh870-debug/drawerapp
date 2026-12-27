@@ -180,7 +180,7 @@ export interface SketchDesignShellProps {
   onChangeSketchRoughness: (r: RoughnessLevel) => void;
   sketchFillStyle: FillStyle;
   sketchFillSoftWash: boolean;
-  onChangeSketchFillTexture: (texture: 'solid' | 'hachure' | 'cross-hatch' | 'soft-wash') => void;
+  onChangeSketchFillTexture: (texture: 'solid' | 'hachure' | 'cross-hatch' | 'zigzag' | 'soft-wash') => void;
   sketchStrokeWidth: number;
   onChangeSketchStrokeWidth: (w: number) => void;
   sketchStrokeStyle: StrokeStyle;
@@ -1308,12 +1308,14 @@ export function SketchDesignShell({
     if (primary) {
       if (primary.fillStyle === 'hachure') return 'hachure';
       if (primary.fillStyle === 'cross-hatch') return 'cross-hatch';
+      if (primary.fillStyle === 'zigzag') return 'zigzag';
       if ((primary.fillOpacity ?? 100) < 75) return 'soft-wash';
       return 'solid';
     }
     if (sketchFillSoftWash) return 'soft-wash';
     if (sketchFillStyle === 'hachure') return 'hachure';
     if (sketchFillStyle === 'cross-hatch') return 'cross-hatch';
+    if (sketchFillStyle === 'zigzag') return 'zigzag';
     return 'solid';
   }, [primary, sketchFillSoftWash, sketchFillStyle]);
 
@@ -1364,6 +1366,8 @@ export function SketchDesignShell({
       ? 'hachure'
       : el.fillStyle === 'cross-hatch'
       ? 'cross-hatch'
+      : el.fillStyle === 'zigzag'
+      ? 'zigzag'
       : (el.fillOpacity ?? 100) < 75
       ? 'soft-wash'
       : 'solid'
@@ -2891,7 +2895,7 @@ export function SketchDesignShell({
                   {(mixedFill || (primary?.backgroundColor ?? sketchFillColor).toLowerCase() !== 'transparent') && (
                     <div className="space-y-1.5">
                       <div className="text-[12px] font-medium text-[var(--velum-ink-muted)]">Texture</div>
-                      <div className="grid grid-cols-3 gap-1.5">
+                      <div className="grid grid-cols-4 gap-1.5">
                         <button
                           type="button"
                           data-testid="sketch-fill-texture-hachure"
@@ -2923,6 +2927,27 @@ export function SketchDesignShell({
                           }`}
                         >
                           <IconFillCrossHatch className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="sketch-fill-texture-zigzag"
+                          title="Zigzag"
+                          aria-label="Zigzag fill texture"
+                          onClick={() => {
+                            if (primary) onPatchSelected({ fillStyle: 'zigzag', fillOpacity: 100 }, 'Zigzag Fill');
+                            else onChangeSketchFillTexture('zigzag');
+                          }}
+                          className={`h-7.5 rounded-[10px] flex items-center justify-center cursor-pointer transition-colors ${
+                            !mixedFillStyle && activeFillTexture === 'zigzag'
+                              ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] ring-1 ring-[var(--velum-accent)]/35'
+                              : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                          }`}
+                        >
+                          <svg viewBox="0 0 16 16" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <rect x="2.25" y="2.25" width="11.5" height="11.5" rx="2.2" />
+                            <path d="M4.2 6.2 6.1 4.4l1.9 1.8 1.9-1.8 1.9 1.8" />
+                            <path d="M4.2 10.2 6.1 8.4l1.9 1.8 1.9-1.8 1.9 1.8" />
+                          </svg>
                         </button>
                         <button
                           type="button"

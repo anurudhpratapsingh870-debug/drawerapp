@@ -25,6 +25,7 @@ interface WorkshopBreakoutOverlaysProps {
   onSummonAll: () => void;
   onToggleSpotlight: () => void;
   onTakeLead: () => void;
+  topOffsetClass?: string;
 }
 
 export function WorkshopBreakoutOverlays({
@@ -49,11 +50,12 @@ export function WorkshopBreakoutOverlays({
   onSummonAll,
   onToggleSpotlight,
   onTakeLead,
+  topOffsetClass = 'top-[68px]',
 }: WorkshopBreakoutOverlaysProps) {
   return (
     <div
       onPointerDown={(e) => e.stopPropagation()}
-      className="absolute top-3 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-2 max-w-[calc(100%-2rem)] pointer-events-none"
+      className={`absolute ${topOffsetClass} left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-2 max-w-[calc(100%-2rem)] pointer-events-none`}
     >
       {breakoutSession?.active && (
         <div

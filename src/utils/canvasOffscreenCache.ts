@@ -145,3 +145,44 @@ export class ElementBitmapCache<TBitmap = unknown> {
     }
   }
 }
+
+/**
+ * Bounded LRU cache for compiled `Path2D` instances so steady pan/zoom frames
+ * do not re-parse SVG path strings (rounded elbows, jump arcs, squircles, icons).
+ */
+export class Path2DCache {
+  private readonly maxEntries: number;
+  private readonly map = new Map<string, Path2D>();
+  private hits = 0;
+  private misses = 0;
+
+  constructor(maxEntries = 1024) {
+    this.maxEntries = Math.max(64, maxEntries);
+  }
+
+  get(svgPath: string): Path2D {
+    const existing = this.map.get(svgPath);
+    if (existing) {
+      this.hits += 1;
+      this.map.delete(svgPath);
+      this.map.set(svgPath, existing);
+      return existing;
+    }
+    this.misses += 1;
+    const compiled = new Path2D(svgPath);
+    this.map.set(svgPath, compiled);
+    if (this.map.size > this.maxEntries) {
+      const oldest = this.map.keys().next().value as string | undefined;
+      if (oldest) this.map.delete(oldest);
+    }
+    return compiled;
+  }
+
+  clear(): void {
+    this.map.clear();
+  }
+
+  getStats(): { size: number; hits: number; misses: number } {
+    return { size: this.map.size, hits: this.hits, misses: this.misses };
+  }
+}
