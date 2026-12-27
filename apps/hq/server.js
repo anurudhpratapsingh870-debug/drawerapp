@@ -276,8 +276,21 @@ function createCalqueAppServer(options) {
     await fsp.rename(tmp, storePath);
   };
   const requireAuth = (minScope = "read") => {
-    return (req, res, next) => {
+    return async (req, res, next) => {
       const token = extractBearerToken(req.header("authorization"));
+      if (token && options.verifyExternalToken && token.startsWith("cs_") && !token.startsWith("cs_jwt.")) {
+        const ext = await options.verifyExternalToken(token).catch(() => ({ ok: false }));
+        if (ext.ok) {
+          if (!hasRequiredScope(ext.scope, minScope)) {
+            res.status(403).json({ error: "Insufficient token scope." });
+            return;
+          }
+          next();
+          return;
+        }
+        res.status(401).json({ error: "Invalid, expired, or revoked API token." });
+        return;
+      }
       const claims = token ? verifyCalqueSessionToken(token, sessionSecret) : null;
       if (!claims) {
         res.status(401).json({ error: "Authentication required." });
@@ -356,7 +369,14 @@ function createCalqueAppServer(options) {
     createLink
   };
   const app = express();
-  app.use(express.json({ limit: "5mb" }));
+  app.use(
+    express.json({
+      limit: "5mb",
+      verify: (req, _res, buf) => {
+        req.rawBody = buf.toString("utf8");
+      }
+    })
+  );
   app.use((req, res, next) => {
     const reqId = req.header("x-calque-request-id") || `req_${crypto2.randomBytes(5).toString("hex")}`;
     res.setHeader("x-calque-request-id", reqId);
@@ -754,9 +774,10 @@ function createCalqueAppServer(options) {
       res.sendFile(path.join(options.staticDistDir, "index.html"));
     });
   }
-  const start = () => app.listen(port, "127.0.0.1", () => {
+  const host = process.env.HOST?.trim() || "127.0.0.1";
+  const start = () => app.listen(port, host, () => {
     console.log(
-      `${manifest.name} standalone service v${CALQUE_CONTRACT_VERSION} running on http://localhost:${port} (data: ${dataDir})`
+      `${manifest.name} standalone service v${CALQUE_CONTRACT_VERSION} running on http://${host === "0.0.0.0" ? "localhost" : host}:${port} (data: ${dataDir})`
     );
   });
   return { app, port, dataDir, ctx, start };

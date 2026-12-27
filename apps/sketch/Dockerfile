@@ -11,6 +11,7 @@ RUN npm run build && npm run build:sketch
 FROM node:24-bookworm-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production
+ENV HOST=0.0.0.0
 ENV PORT=3102
 ENV SKETCH_DATA_DIR=/data
 RUN groupadd -r calque && useradd -r -g calque calque

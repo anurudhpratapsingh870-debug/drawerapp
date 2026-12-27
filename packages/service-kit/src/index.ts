@@ -680,10 +680,11 @@ export function createCalqueAppServer(options: CreateCalqueAppServerOptions): {
     });
   }
 
+  const host = process.env.HOST?.trim() || '127.0.0.1';
   const start = () =>
-    app.listen(port, '127.0.0.1', () => {
+    app.listen(port, host, () => {
       console.log(
-        `${manifest.name} standalone service v${CALQUE_CONTRACT_VERSION} running on http://localhost:${port} (data: ${dataDir})`
+        `${manifest.name} standalone service v${CALQUE_CONTRACT_VERSION} running on http://${host === '0.0.0.0' ? 'localhost' : host}:${port} (data: ${dataDir})`
       );
     });
 
