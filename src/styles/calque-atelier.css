@@ -1,0 +1,525 @@
+/* ============================================================================
+ * CALQUE ATELIER v2.0 — Shared Design Engineering Tokens
+ *
+ * Swiss architectural drafting clarity x tactile studio objects.
+ * Strictly scoped to `.calque-atelier`, `.sketch-calm-studio`, and
+ * `.workshop-calm-studio` (Light & Dark). Zero clashes with `.schema-eraser-studio`.
+ *
+ * Hard locks:
+ *  - Radii: 6px (sm) / 10px (md) / 12px (lg) — rounded-full for avatars/dots ONLY.
+ *  - Shadows: 3-tier directional daylight elevation.
+ *  - Text floor: 12px (11px uppercase tracking ONLY on status pills).
+ *  - Motion: <= 200ms cubic-bezier(0.22, 1, 0.36, 1), prefers-reduced-motion safe.
+ * ============================================================================ */
+
+.calque-atelier,
+.sketch-calm-studio,
+.workshop-calm-studio {
+  /* Default surface ground — Trace Gallery Mist */
+  --at-canvas: #f3f4f6;
+  --at-canvas-alt: #ffffff;
+  --at-canvas-warm: #faf7f1;
+  --at-canvas-dot: #d1d5db;
+  --at-surface: #ffffff;
+  --at-surface-sub: #f7f8fa;
+  --at-surface-hover: #f0f2f5;
+  --at-border: rgba(15, 23, 42, 0.08);
+  --at-border-strong: rgba(15, 23, 42, 0.16);
+  --at-ink: #111317;
+  --at-ink-2: #2c313c;
+  --at-ink-muted: #4b5260;
+  --at-accent: #1e56d9;
+  --at-accent-hover: #1746b8;
+  --at-accent-soft: rgba(30, 86, 217, 0.09);
+  --at-accent-ring: rgba(30, 86, 217, 0.28);
+  --at-on-accent: #ffffff;
+  --at-on-ink: #ffffff;
+  --at-danger: #b91c1c;
+  --at-danger-bg: #fee2e2;
+  --at-success: #15803d;
+  --at-success-bg: #dcfce7;
+  --at-warning: #b45309;
+  --at-warning-bg: #fef3c7;
+
+  /* 8 Matte Flat Pastel Pairings (WCAG AA!) */
+  --at-pastel-butter-bg: #fef08a;
+  --at-pastel-butter-ink: #1f1d0e;
+  --at-pastel-apricot-bg: #fed7aa;
+  --at-pastel-apricot-ink: #27180c;
+  --at-pastel-blush-bg: #fbcfe8;
+  --at-pastel-blush-ink: #2a1216;
+  --at-pastel-sage-bg: #d1fae5;
+  --at-pastel-sage-ink: #0f291e;
+  --at-pastel-sky-bg: #dbeafe;
+  --at-pastel-sky-ink: #0f2342;
+  --at-pastel-periwinkle-bg: #e0e7ff;
+  --at-pastel-periwinkle-ink: #191f45;
+  --at-pastel-stone-bg: #eceef1;
+  --at-pastel-stone-ink: #1f2229;
+  --at-pastel-charcoal-bg: #1e2026;
+  --at-pastel-charcoal-ink: #f4f5f7;
+
+  /* Task Status Pill Pairings */
+  --at-status-todo-bg: #f1f3f5;
+  --at-status-todo-ink: #475569;
+  --at-status-progress-bg: #dbeafe;
+  --at-status-progress-ink: #1d4ed8;
+  --at-status-review-bg: #fef3c7;
+  --at-status-review-ink: #b45309;
+  --at-status-blocked-bg: #fee2e2;
+  --at-status-blocked-ink: #b91c1c;
+  --at-status-done-bg: #dcfce7;
+  --at-status-done-ink: #15803d;
+
+  /* Priority Flag Colors */
+  --at-priority-low: #64748b;
+  --at-priority-medium: #1d4ed8;
+  --at-priority-high: #b45309;
+  --at-priority-urgent: #b91c1c;
+
+  /* Tactile Miniature Tool Icon Tokens */
+  --at-icon-dark: #141518;
+  --at-icon-slate: #475569;
+  --at-icon-paper: #ffffff;
+  --at-icon-sticky: #facc15;
+  --at-icon-sticky-fold: #eab308;
+  --at-icon-amber: #fde047;
+  --at-icon-cobalt: #1e56d9;
+  --at-icon-graphite: #334155;
+  --at-icon-line: #94a3b8;
+  --at-icon-halo: #ffffff;
+  --at-icon-surface: #e2e8f0;
+  --at-icon-rose: #ec4899;
+
+  /* Exact Chart Series Colors */
+  --at-chart-1: #eab308;
+  --at-chart-2: #1e56d9;
+  --at-chart-3: #10b981;
+  --at-chart-4: #6366f1;
+
+  /* Exact 3-Step Radius Lock */
+  --at-r-sm: 6px;
+  --at-r-md: 10px;
+  --at-r-lg: 12px;
+
+  /* Exact 3-Tier Directional Daylight Elevation */
+  --at-sh-card:
+    0 1px 2px rgba(15, 23, 42, 0.05),
+    0 8px 20px -6px rgba(15, 23, 42, 0.07),
+    0 0 0 1px var(--at-border);
+  --at-sh-island:
+    0 1px 3px rgba(15, 23, 42, 0.05),
+    0 8px 24px -4px rgba(15, 23, 42, 0.09),
+    0 0 0 1px var(--at-border);
+  --at-sh-popover:
+    0 4px 12px rgba(15, 23, 42, 0.08),
+    0 20px 44px -8px rgba(15, 23, 42, 0.14),
+    0 0 0 1px rgba(15, 23, 42, 0.08);
+
+  /* Exact 4-Font System */
+  --at-font-sans: "Plus Jakarta Sans", "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --at-font-editorial: "Newsreader", "Instrument Serif", Georgia, serif;
+  --at-font-hand: "Shantell Sans", "Excalifont", cursive;
+  --at-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Motion */
+  --at-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --at-dur-fast: 120ms;
+  --at-dur-norm: 160ms;
+  --at-dur-drawer: 200ms;
+
+  /* Swiss Draft Code Viewer & Scrollbar Tokens (Calque Assistant Popover) */
+  --at-code-bg: #f6f7f9;
+  --at-code-gutter: #646b78;
+  --at-tok-kw: #1d4ed8;
+  --at-tok-str: #15803d;
+  --at-tok-prop: #6d28d9;
+  --at-tok-op: #475569;
+  --at-tok-num: #b45309;
+  --at-scrollbar-thumb: rgba(15, 23, 42, 0.22);
+  --at-scrollbar-thumb-hover: rgba(15, 23, 42, 0.36);
+
+  font-family: var(--at-font-sans);
+  text-rendering: optimizeLegibility;
+}
+
+/* Huddle uses warm Studio Linen substrate */
+.workshop-calm-studio {
+  --at-canvas: #f5f3ee;
+  --at-canvas-dot: #dcd8ce;
+  --at-surface-sub: #f7f5f0;
+  --at-surface-hover: #eeebe4;
+  --at-border: rgba(28, 25, 23, 0.10);
+  --at-border-strong: rgba(28, 25, 23, 0.20);
+  --at-ink: #161412;
+  --at-ink-2: #2f2b27;
+  --at-ink-muted: #544e46;
+}
+
+/* Obsidian Dark Mode (Both Trace & Huddle) */
+.dark .calque-atelier,
+.calque-atelier.dark,
+.dark .sketch-calm-studio,
+.sketch-calm-studio.dark,
+.dark .workshop-calm-studio,
+.workshop-calm-studio.dark {
+  --at-canvas: #0d0e12;
+  --at-canvas-alt: #111216;
+  --at-canvas-warm: #161412;
+  --at-canvas-dot: #232732;
+  --at-surface: #161820;
+  --at-surface-sub: #1c1f28;
+  --at-surface-hover: #252935;
+  --at-border: rgba(255, 255, 255, 0.08);
+  --at-border-strong: rgba(255, 255, 255, 0.16);
+  --at-ink: #f4f5f8;
+  --at-ink-2: #d5d9e2;
+  --at-ink-muted: #a6adbc;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  --at-accent: #60a5fa;
+  --at-accent-hover: #93c5fd;
+  --at-accent-soft: rgba(96, 165, 250, 0.14);
+  --at-accent-ring: rgba(96, 165, 250, 0.34);
+  --at-on-accent: #0d0e12;
+  --at-on-ink: #0d0e12;
+  --at-danger: #f87171;
+  --at-danger-bg: rgba(248, 113, 113, 0.16);
+  --at-success: #4ade80;
+  --at-success-bg: rgba(74, 222, 128, 0.15);
+  --at-warning: #fbbf24;
+  --at-warning-bg: rgba(251, 191, 36, 0.16);
+
+  --at-pastel-butter-bg: #3d3612;
+  --at-pastel-butter-ink: #fef08a;
+  --at-pastel-apricot-bg: #3f2918;
+  --at-pastel-apricot-ink: #fed7aa;
+  --at-pastel-blush-bg: #402026;
+  --at-pastel-blush-ink: #fecdd3;
+  --at-pastel-sage-bg: #153328;
+  --at-pastel-sage-ink: #bbf7d0;
+  --at-pastel-sky-bg: #172b47;
+  --at-pastel-sky-ink: #bfdbfe;
+  --at-pastel-periwinkle-bg: #22284a;
+  --at-pastel-periwinkle-ink: #c7d2fe;
+  --at-pastel-stone-bg: #262933;
+  --at-pastel-stone-ink: #e5e7eb;
+  --at-pastel-charcoal-bg: #0b0c10;
+  --at-pastel-charcoal-ink: #f4f5f7;
+
+  --at-status-todo-bg: #232732;
+  --at-status-todo-ink: #cbd5e1;
+  --at-status-progress-bg: rgba(59, 130, 246, 0.22);
+  --at-status-progress-ink: #93c5fd;
+  --at-status-review-bg: rgba(245, 158, 11, 0.22);
+  --at-status-review-ink: #fcd34d;
+  --at-status-blocked-bg: rgba(239, 68, 68, 0.22);
+  --at-status-blocked-ink: #fca5a5;
+  --at-status-done-bg: rgba(34, 197, 94, 0.20);
+  --at-status-done-ink: #86efac;
+
+  --at-priority-low: #94a3b8;
+  --at-priority-medium: #60a5fa;
+  --at-priority-high: #fbbf24;
+  --at-priority-urgent: #f87171;
+
+  --at-icon-dark: #f2f4f8;
+  --at-icon-slate: #cbd5e1;
+  --at-icon-paper: #1e222e;
+  --at-icon-graphite: #cbd5e1;
+  --at-icon-line: #64748b;
+  --at-icon-halo: #0d0e12;
+  --at-icon-surface: #2d3342;
+
+  --at-code-bg: #111318;
+  --at-code-gutter: #8891a4;
+  --at-tok-kw: #7aa2ff;
+  --at-tok-str: #4ade80;
+  --at-tok-prop: #c4b5fd;
+  --at-tok-op: #94a3b8;
+  --at-tok-num: #fbbf24;
+  --at-scrollbar-thumb: rgba(255, 255, 255, 0.16);
+  --at-scrollbar-thumb-hover: rgba(255, 255, 255, 0.28);
+
+  --at-sh-card:
+    0 1px 2px rgba(0, 0, 0, 0.4),
+    0 10px 24px -6px rgba(0, 0, 0, 0.45),
+    0 0 0 1px var(--at-border);
+  --at-sh-island:
+    0 1px 3px rgba(0, 0, 0, 0.42),
+    0 10px 28px -4px rgba(0, 0, 0, 0.5),
+    0 0 0 1px var(--at-border);
+  --at-sh-popover:
+    0 6px 16px rgba(0, 0, 0, 0.5),
+    0 24px 48px -8px rgba(0, 0, 0, 0.62),
+    0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+
+/* Reusable Atelier Surface Primitives */
+.at-island {
+  background-color: var(--at-surface);
+  color: var(--at-ink);
+  border-radius: var(--at-r-lg);
+  box-shadow: var(--at-sh-island);
+}
+
+.at-card {
+  background-color: var(--at-surface);
+  color: var(--at-ink);
+  border-radius: var(--at-r-md);
+  box-shadow: var(--at-sh-card);
+  transition: box-shadow var(--at-dur-fast) var(--at-ease), background-color var(--at-dur-fast) var(--at-ease);
+}
+
+.at-card-selected {
+  box-shadow:
+    0 0 0 1.5px var(--at-accent),
+    0 8px 24px -6px rgba(30, 86, 217, 0.16);
+}
+
+.at-popover {
+  background-color: var(--at-surface);
+  color: var(--at-ink);
+  border-radius: var(--at-r-lg);
+  box-shadow: var(--at-sh-popover);
+  animation: at-popover-enter var(--at-dur-norm) var(--at-ease);
+}
+
+.at-ai-popover-active {
+  box-shadow:
+    0 0 0 1.5px var(--at-accent),
+    0 12px 36px -6px rgba(30, 86, 217, 0.18),
+    0 4px 12px rgba(15, 23, 42, 0.08);
+}
+
+.at-btn-primary {
+  background-color: var(--at-ink);
+  color: var(--at-on-ink);
+  border-radius: var(--at-r-sm);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1;
+  transition: background-color var(--at-dur-fast) var(--at-ease), transform 90ms var(--at-ease), opacity var(--at-dur-fast) var(--at-ease);
+}
+
+.at-btn-primary:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.at-btn-primary:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.at-btn-ghost {
+  background-color: transparent;
+  color: var(--at-ink-2);
+  border-radius: var(--at-r-sm);
+  font-size: 13.5px;
+  font-weight: 500;
+  transition: background-color var(--at-dur-fast) var(--at-ease), color var(--at-dur-fast) var(--at-ease), transform 90ms var(--at-ease);
+}
+
+.at-btn-ghost:hover:not(:disabled) {
+  background-color: var(--at-surface-hover);
+  color: var(--at-ink);
+}
+
+.at-btn-ghost:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.at-btn-tool {
+  background-color: transparent;
+  color: var(--at-ink-2);
+  border-radius: var(--at-r-sm);
+  transition: background-color var(--at-dur-fast) var(--at-ease), color var(--at-dur-fast) var(--at-ease), transform 90ms var(--at-ease);
+}
+
+.at-btn-tool:hover:not(:disabled) {
+  background-color: var(--at-surface-hover);
+  color: var(--at-ink);
+}
+
+.at-btn-tool[data-active="true"] {
+  background-color: var(--at-accent-soft);
+  color: var(--at-accent);
+}
+
+.at-focus-ring:focus-visible {
+  outline: 2px solid var(--at-accent);
+  outline-offset: 2px;
+}
+
+.at-skel {
+  background: linear-gradient(
+    90deg,
+    var(--at-surface-sub) 25%,
+    var(--at-surface-hover) 50%,
+    var(--at-surface-sub) 75%
+  );
+  background-size: 200% 100%;
+  animation: at-shimmer 1.4s ease-in-out infinite;
+  border-radius: var(--at-r-sm);
+}
+
+/* Status dot-matrix canvas substrate utility */
+.at-dot-grid {
+  background-color: var(--at-canvas);
+  background-image: radial-gradient(var(--at-canvas-dot) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.at-divider-v {
+  width: 1px;
+  height: 20px;
+  background-color: var(--at-border-strong);
+  flex-shrink: 0;
+}
+
+/* Unified Swiss Draft Header Primitives (Schema, Trace, Huddle) */
+.at-icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--at-r-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background-color: transparent;
+  color: var(--at-ink-2);
+  cursor: pointer;
+  transition: background-color var(--at-dur-fast) var(--at-ease), color var(--at-dur-fast) var(--at-ease);
+}
+
+.at-icon-btn:hover:not(:disabled) {
+  background-color: var(--at-surface-hover);
+  color: var(--at-ink);
+}
+
+.at-icon-btn[data-active="true"] {
+  background-color: var(--at-accent-soft);
+  color: var(--at-accent);
+}
+
+.at-seg-track {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 8px;
+  background-color: var(--at-surface-sub);
+  border: 1px solid var(--at-border);
+}
+
+.at-seg-tab {
+  height: 100%;
+  padding: 0 12px;
+  border-radius: var(--at-r-sm);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--at-ink-muted);
+  background-color: transparent;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--at-dur-fast) var(--at-ease), color var(--at-dur-fast) var(--at-ease), box-shadow var(--at-dur-fast) var(--at-ease);
+}
+
+.at-seg-tab:hover:not([data-active="true"]) {
+  color: var(--at-ink);
+}
+
+.at-seg-tab[data-active="true"] {
+  background-color: var(--at-surface);
+  color: var(--at-ink);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+/* Thin custom scrollbars for code output and popovers */
+.at-thin-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--at-scrollbar-thumb) transparent;
+}
+
+.at-thin-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.at-thin-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.at-thin-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--at-scrollbar-thumb);
+  border-radius: 9999px;
+}
+
+.at-thin-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: var(--at-scrollbar-thumb-hover);
+}
+
+/* Code output token classes (zero inline hex in JSX) */
+.at-code-pane {
+  background-color: var(--at-code-bg);
+  font-family: var(--at-font-mono);
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--at-ink);
+}
+
+.at-code-gutter {
+  color: var(--at-code-gutter);
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.at-tok-kw {
+  color: var(--at-tok-kw);
+}
+
+.at-tok-str {
+  color: var(--at-tok-str);
+}
+
+.at-tok-prop {
+  color: var(--at-tok-prop);
+}
+
+.at-tok-op {
+  color: var(--at-tok-op);
+}
+
+.at-tok-num {
+  color: var(--at-tok-num);
+}
+
+@keyframes at-popover-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes at-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .calque-atelier *,
+  .calque-atelier *::before,
+  .calque-atelier *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

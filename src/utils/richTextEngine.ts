@@ -136,7 +136,7 @@ export function resolveFontStack(fontFamily?: FontFamilyId | number): string {
     case 3:
       return '"Cascadia", "JetBrains Mono", "IBM Plex Mono", ui-monospace, monospace';
     case 4:
-      return '"Comic Shanns", "Lilita One", "Playfair Display", Georgia, serif';
+      return '"Newsreader", "Instrument Serif", Georgia, serif';
     case 5:
     case 1:
       return '"Excalifont", "Caveat", "Kalam", cursive, sans-serif';

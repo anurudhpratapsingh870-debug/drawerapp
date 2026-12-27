@@ -27,6 +27,8 @@ import {
   IconTidyGrid,
   IconMoreHorizontal,
 } from './icons/VelumIcons';
+import { HdStudioBadge } from './icons/HdUiIcons';
+import { SchemaLogoMark } from './architect/eraser/SchemaIllustrations';
 import {
   Drawer,
   DrawerContent,
@@ -144,14 +146,14 @@ export function MobileStudioChrome({
           type="button"
           onClick={onOpenMainMenu}
           aria-label="Open Calque Studio Menu"
-          className="pointer-events-auto w-11 h-11 rounded-[16px] bg-[var(--velum-surface)]/95 border border-[var(--velum-border-strong)] shadow-[var(--velum-shadow-sm)] flex items-center justify-center text-[var(--velum-ink)] cursor-pointer"
+          className="pointer-events-auto w-11 h-11 rounded-[12px] bg-[var(--velum-surface)]/95 border border-[var(--velum-border-strong)] shadow-[var(--velum-shadow-sm)] flex items-center justify-center text-[var(--velum-ink)] cursor-pointer"
         >
           <IconMenu className="w-4 h-4" />
         </button>
         <button
           type="button"
           onClick={onExitZen}
-          className="pointer-events-auto h-10 px-3.5 rounded-[16px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-xs font-semibold shadow-md cursor-pointer"
+          className="pointer-events-auto h-10 px-3.5 rounded-[6px] bg-[var(--velum-ink)] text-[var(--velum-surface)] text-[12px] font-medium shadow-md cursor-pointer"
         >
           Exit Focus
         </button>
@@ -161,56 +163,43 @@ export function MobileStudioChrome({
 
   return (
     <>
-      {/* SLIM SINGLE-ROW MOBILE TOP BAR (48px) */}
+      {/* SLIM SINGLE-ROW MOBILE TOP BAR (44px — Unified Swiss Draft chrome) */}
       <header
         data-testid="mobile-studio-topbar"
         onPointerDown={(e) => e.stopPropagation()}
-        className="velum-instrument-rail sm:hidden fixed top-2 inset-x-2 z-40 h-12 px-1.5 flex items-center justify-between gap-1 text-[var(--velum-ink)]"
+        className="at-island sm:hidden fixed top-2 inset-x-2 z-40 h-[44px] px-1.5 flex items-center justify-between gap-1 text-[var(--at-ink)]"
       >
         <div className="flex items-center gap-1 min-w-0 flex-1">
           <button
             type="button"
             onClick={onOpenMainMenu}
             aria-label="Open Studio Menu"
-            className="w-10 h-10 rounded-[8px] flex items-center justify-center hover:bg-[var(--velum-surface-muted)] shrink-0 cursor-pointer"
+            className="at-icon-btn at-focus-ring min-w-[36px] min-h-[36px] text-[var(--at-ink)]"
           >
-            <IconMenu className="w-4 h-4" />
+            {complexityMode === 'workshop' ? (
+              <HdStudioBadge appType="workshop" size={19} />
+            ) : complexityMode === 'sketch' || complexityMode === 'simple' || complexityMode === 'focus' ? (
+              <HdStudioBadge appType="sketch" size={19} />
+            ) : (
+              <SchemaLogoMark size={19} />
+            )}
           </button>
           <input
             type="text"
             aria-label="Board Title"
             value={title}
             onChange={(e) => onChangeTitle(e.target.value)}
-            className="min-w-0 flex-1 bg-transparent text-[13px] font-semibold text-[var(--velum-ink)] truncate px-1 focus:outline-none focus:ring-1 focus:ring-[var(--velum-accent)] rounded"
+            className="min-w-0 flex-1 bg-transparent text-[15px] font-semibold tracking-[-0.02em] text-[var(--at-ink)] truncate px-1 focus:outline-none focus:ring-2 focus:ring-[var(--at-accent)] rounded-[6px] h-8"
           />
         </div>
 
-        <div className="flex items-center gap-0.5 shrink-0">
-          <button
-            type="button"
-            aria-label="Undo"
-            disabled={!canUndo}
-            onClick={onUndo}
-            className="w-10 h-10 rounded-[8px] flex items-center justify-center hover:bg-[var(--velum-surface-muted)] disabled:opacity-30 cursor-pointer"
-          >
-            <IconUndo className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            aria-label="Redo"
-            disabled={!canRedo}
-            onClick={onRedo}
-            className="w-10 h-10 rounded-[8px] flex items-center justify-center hover:bg-[var(--velum-surface-muted)] disabled:opacity-30 cursor-pointer"
-          >
-            <IconRedo className="w-4 h-4" />
-          </button>
+        <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
             aria-label="Share Board"
             onClick={onOpenShare}
-            className="h-9 px-2.5 rounded-[8px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+            className="at-btn-primary at-focus-ring h-8 px-3 inline-flex items-center gap-1.5 cursor-pointer shrink-0"
           >
-            <IconShare className="w-3.5 h-3.5" />
             <span>Share</span>
           </button>
           <button
@@ -222,13 +211,10 @@ export function MobileStudioChrome({
               playTactileSound('pop');
               setActiveSheet((s) => (s === 'actions' ? null : 'actions'));
             }}
-            className={`w-10 h-10 rounded-[8px] flex items-center justify-center cursor-pointer ${
-              activeSheet === 'actions'
-                ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
-                : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
-            }`}
+            data-active={activeSheet === 'actions' ? 'true' : 'false'}
+            className="at-icon-btn at-focus-ring min-w-[36px] min-h-[36px]"
           >
-            <IconMoreHorizontal size={18} />
+            <IconMoreHorizontal size={17} />
           </button>
         </div>
       </header>
@@ -239,7 +225,7 @@ export function MobileStudioChrome({
           data-testid="mobile-studio-dock"
           aria-label="Mobile Drawing Tools"
           onPointerDown={(e) => e.stopPropagation()}
-          className="velum-instrument-rail sm:hidden fixed bottom-2 inset-x-2 z-40 h-[52px] px-1.5 flex items-center justify-between gap-0.5"
+          className="velum-instrument-rail sm:hidden fixed bottom-2 inset-x-2 z-40 h-[56px] px-1.5 rounded-[12px] flex items-center justify-between gap-0.5"
         >
           {primaryTools.map((item) => {
             const active = tool === item.id;
@@ -281,7 +267,7 @@ export function MobileStudioChrome({
             }`}
           >
             <span>+</span>
-            <span className="text-[11px]">More</span>
+            <span className="text-[12px]">More</span>
           </button>
         </nav>
       )}
@@ -347,7 +333,7 @@ export function MobileStudioChrome({
                           onSelectTool(item.id);
                           setActiveSheet(null);
                         }}
-                        className={`min-h-[52px] px-2 py-2.5 rounded-[16px] border flex flex-col items-center justify-center gap-1.5 text-[11px] font-medium cursor-pointer ${
+                        className={`min-h-[52px] px-2 py-2.5 rounded-[12px] border flex flex-col items-center justify-center gap-1.5 text-[12px] font-medium cursor-pointer ${
                           active
                             ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
                             : 'border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink)]'
@@ -364,7 +350,7 @@ export function MobileStudioChrome({
                       setActiveSheet(null);
                       onInsertImage();
                     }}
-                    className="min-h-[52px] px-2 py-2.5 rounded-[16px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 flex flex-col items-center justify-center gap-1.5 text-[11px] font-medium cursor-pointer"
+                    className="min-h-[52px] px-2 py-2.5 rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 flex flex-col items-center justify-center gap-1.5 text-[12px] font-medium cursor-pointer"
                   >
                     <IconImage className="w-4 h-4" />
                     <span>Image</span>
@@ -378,7 +364,7 @@ export function MobileStudioChrome({
                         setActiveSheet(null);
                         onOpenTraceReference();
                       }}
-                      className="min-h-[52px] px-2 py-2.5 rounded-[16px] border border-[var(--velum-accent)]/40 bg-[var(--velum-accent-soft)]/45 text-[var(--velum-accent)] flex flex-col items-center justify-center gap-1.5 text-[11px] font-semibold cursor-pointer"
+                      className="min-h-[52px] px-2 py-2.5 rounded-[12px] border border-[var(--velum-accent)]/40 bg-[var(--velum-accent-soft)]/45 text-[var(--velum-accent)] flex flex-col items-center justify-center gap-1.5 text-[12px] font-semibold cursor-pointer"
                     >
                       <IconLayers className="w-4 h-4" />
                       <span className="truncate max-w-full">Trace / Vectorize</span>
@@ -393,7 +379,7 @@ export function MobileStudioChrome({
                       setActiveSheet(null);
                       onOpenAI();
                     }}
-                    className="min-h-[46px] px-3 rounded-[16px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
+                    className="min-h-[46px] px-3 rounded-[12px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <IconSpark className="w-4 h-4" />
                     <span>AI Studio</span>
@@ -404,7 +390,7 @@ export function MobileStudioChrome({
                       setActiveSheet(null);
                       onOpenStencils();
                     }}
-                    className="min-h-[46px] px-3 rounded-[16px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface-muted)] text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
+                    className="min-h-[46px] px-3 rounded-[12px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface-muted)] text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <IconTidyGrid className="w-4 h-4" />
                     <span>Stencils</span>
@@ -420,7 +406,7 @@ export function MobileStudioChrome({
                     onAutoBeautify();
                     setActiveSheet(null);
                   }}
-                  className="w-full min-h-[46px] px-4 rounded-[16px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full min-h-[46px] px-4 rounded-[12px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <IconSpark className="w-4 h-4" />
                   <span>Make It Clean (Auto-Beautify Board)</span>
@@ -428,7 +414,7 @@ export function MobileStudioChrome({
 
                 {/* 1-Click Board Looks */}
                 <div className="space-y-2">
-                  <div className="text-[11px] font-semibold text-[var(--velum-ink-muted)]">
+                  <div className="text-[12px] font-semibold text-[var(--velum-ink-muted)]">
                     1-Click Board Looks
                   </div>
                   <div className="grid grid-cols-2 gap-2">
@@ -459,7 +445,7 @@ export function MobileStudioChrome({
 
                 {/* Pages Switcher */}
                 <div className="space-y-1.5">
-                  <div className="text-[11px] font-semibold text-[var(--velum-ink-muted)]">
+                  <div className="text-[12px] font-semibold text-[var(--velum-ink-muted)]">
                     Pages ({pages.length})
                   </div>
                   <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
@@ -512,17 +498,39 @@ export function MobileStudioChrome({
                 )}
 
                 {/* Utility Grid */}
-                <div className="grid grid-cols-3 gap-2 text-[11px] font-semibold">
+                <div className="grid grid-cols-3 gap-2 text-[12px] font-medium">
+                  <button
+                    type="button"
+                    disabled={!canUndo}
+                    onClick={() => {
+                      onUndo();
+                    }}
+                    className="min-h-[44px] rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 flex items-center justify-center gap-1.5 disabled:opacity-35 cursor-pointer"
+                  >
+                    <IconUndo className="w-3.5 h-3.5" />
+                    <span>Undo</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!canRedo}
+                    onClick={() => {
+                      onRedo();
+                    }}
+                    className="min-h-[44px] rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 flex items-center justify-center gap-1.5 disabled:opacity-35 cursor-pointer"
+                  >
+                    <IconRedo className="w-3.5 h-3.5" />
+                    <span>Redo</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => {
                       onFitCanvas();
                       setActiveSheet(null);
                     }}
-                    className="min-h-[48px] rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 flex flex-col items-center justify-center gap-1 cursor-pointer"
+                    className="min-h-[44px] rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 flex items-center justify-center gap-1 cursor-pointer"
                   >
-                    <IconMaximize className="w-4 h-4" />
-                    <span className="tabular-nums">Fit ({zoomPct}%)</span>
+                    <IconMaximize className="w-3.5 h-3.5" />
+                    <span className="tabular-nums">{zoomPct}%</span>
                   </button>
                   <button
                     type="button"

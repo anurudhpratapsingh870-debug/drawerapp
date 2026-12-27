@@ -52,15 +52,17 @@ test('Sketch canonical defaults match Excalidraw stroke widths, font presets, an
   assert.deepEqual(
     SKETCH_FONT_FAMILIES.map((f) => [f.id, f.label]),
     [
-      [1, 'Excalifont'],
-      [2, 'Nunito'],
-      [3, 'Cascadia'],
-      [4, 'Comic Shanns'],
+      [7, 'Studio Sans'],
+      [4, 'Editorial'],
+      [1, 'Drafting Hand'],
+      [3, 'JetBrains Mono'],
     ]
   );
-  assert.equal(SKETCH_TOOL_DEFAULTS.strokeWidth, 2);
-  assert.equal(SKETCH_TOOL_DEFAULTS.fontFamily, 1);
-  assert.equal(SKETCH_TOOL_DEFAULTS.fontSize, 20);
+  assert.equal(SKETCH_TOOL_DEFAULTS.strokeWidth, 1.5);
+  assert.equal(SKETCH_TOOL_DEFAULTS.fontFamily, 7);
+  assert.equal(SKETCH_TOOL_DEFAULTS.fontSize, 16);
+  assert.equal(SKETCH_TOOL_DEFAULTS.roughness, 0);
+  assert.equal(SKETCH_TOOL_DEFAULTS.backgroundColor, '#FFFFFF');
   assert.equal(SKETCH_TOOL_DEFAULTS.fillStyle, 'solid');
   assert.equal(SKETCH_TOOL_DEFAULTS.roundness, true);
 });
@@ -69,7 +71,7 @@ test('Self-hosted Excalidraw font stacks resolve without 1.12x inflation on Exca
   assert.ok(resolveFontStack(1).startsWith('"Excalifont"'));
   assert.ok(resolveFontStack(2).startsWith('"Nunito"'));
   assert.ok(resolveFontStack(3).startsWith('"Cascadia"'));
-  assert.ok(resolveFontStack(4).startsWith('"Comic Shanns"'));
+  assert.ok(resolveFontStack(4).startsWith('"Newsreader"'));
 
   const eff1 = getEffectiveFontSize({
     type: 'text',

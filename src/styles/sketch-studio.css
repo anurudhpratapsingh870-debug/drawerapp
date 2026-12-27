@@ -1,0 +1,125 @@
+/* ============================================================================
+ * CALQUE TRACE+ STUDIO — Calque Atelier v2.0 (Gallery Mist x Tactile Dock)
+ *
+ * Strictly scoped to `.sketch-calm-studio` (Light) and
+ * `.dark .sketch-calm-studio` (Dark). Enforces 6px/10px/12px radii, Gallery
+ * Mist ground (#f3f4f6) so pure #ffffff flat drafting cards detach with zero
+ * harsh borders, Graphite #141518 primary CTA, and Drafting Cobalt #1e56d9
+ * focus/selection accent.
+ * ============================================================================ */
+
+.sketch-calm-studio {
+  --sketch-bg: #f3f4f6;
+  --sketch-surface: #ffffff;
+  --sketch-surface-muted: #f7f8fa;
+  --sketch-border: rgba(15, 23, 42, 0.08);
+  --sketch-border-strong: rgba(15, 23, 42, 0.16);
+  --sketch-ink: #141518;
+  --sketch-ink-secondary: #3f4450;
+  --sketch-ink-muted: #646b78;
+  --sketch-accent: #1e56d9;
+  --sketch-accent-hover: #1746b8;
+  --sketch-accent-soft: rgba(30, 86, 217, 0.09);
+  --sketch-on-accent: #ffffff;
+
+  --sketch-radius-xs: 6px;
+  --sketch-radius-sm: 6px;
+  --sketch-radius-md: 10px;
+  --sketch-radius-lg: 12px;
+  --sketch-shadow-float:
+    0 1px 3px rgba(15, 23, 42, 0.05),
+    0 8px 24px -4px rgba(15, 23, 42, 0.09),
+    0 0 0 1px var(--sketch-border);
+  --sketch-shadow-popover:
+    0 4px 12px rgba(15, 23, 42, 0.08),
+    0 20px 44px -8px rgba(15, 23, 42, 0.14),
+    0 0 0 1px rgba(15, 23, 42, 0.08);
+
+  /* Substrate presets */
+  --sketch-bg-mist: #f3f4f6;
+  --sketch-bg-white: #ffffff;
+  --sketch-bg-warm: #f5f3ee;
+  --sketch-bg-blueprint: #eff3fa;
+
+  --velum-bg: var(--sketch-bg);
+  --velum-canvas: var(--sketch-bg);
+  --velum-canvas-bg: var(--sketch-bg);
+  --velum-surface: var(--sketch-surface);
+  --velum-surface-muted: var(--sketch-surface-muted);
+  --velum-segment-track: var(--sketch-surface-muted);
+  --velum-segment-active: var(--sketch-surface);
+  --velum-border: var(--sketch-border);
+  --velum-border-strong: var(--sketch-border-strong);
+  --velum-ink: var(--sketch-ink);
+  --velum-ink-secondary: var(--sketch-ink-secondary);
+  --velum-ink-muted: var(--sketch-ink-muted);
+  --velum-accent: var(--sketch-ink);
+  --velum-accent-brand: var(--sketch-accent);
+  --velum-accent-hover: var(--sketch-accent-hover);
+  --velum-accent-soft: var(--sketch-accent-soft);
+  --velum-accent-ink: var(--sketch-accent);
+  --velum-on-accent: var(--sketch-on-accent);
+  --velum-accent-ring: rgba(30, 86, 217, 0.28);
+  --shadow-l1: var(--sketch-shadow-float);
+  --shadow-l2: var(--sketch-shadow-popover);
+
+  font-family: var(--at-font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.dark .sketch-calm-studio,
+.sketch-calm-studio.dark {
+  --sketch-bg: #0d0e12;
+  --sketch-surface: #161820;
+  --sketch-surface-muted: #1c1f28;
+  --sketch-border: rgba(255, 255, 255, 0.08);
+  --sketch-border-strong: rgba(255, 255, 255, 0.16);
+  --sketch-ink: #f2f4f8;
+  --sketch-ink-secondary: #c7cbd6;
+  --sketch-ink-muted: #8f96a6;
+  --sketch-accent: #60a5fa;
+  --sketch-accent-hover: #93c5fd;
+  --sketch-accent-soft: rgba(96, 165, 250, 0.14);
+  --sketch-on-accent: #0d0e12;
+  --sketch-shadow-float:
+    0 1px 3px rgba(0, 0, 0, 0.42),
+    0 10px 28px -4px rgba(0, 0, 0, 0.5),
+    0 0 0 1px var(--sketch-border);
+  --sketch-shadow-popover:
+    0 6px 16px rgba(0, 0, 0, 0.5),
+    0 24px 48px -8px rgba(0, 0, 0, 0.62),
+    0 0 0 1px rgba(255, 255, 255, 0.1);
+  --velum-accent-ring: rgba(96, 165, 250, 0.34);
+}
+
+.sketch-calm-studio .calque-btn-primary {
+  background-color: var(--sketch-ink) !important;
+  color: var(--sketch-surface) !important;
+  border-color: var(--sketch-ink) !important;
+  border-radius: var(--sketch-radius-sm);
+  box-shadow: none;
+}
+
+.sketch-calm-studio .calque-btn-secondary {
+  background-color: var(--sketch-surface);
+  border: 1px solid var(--sketch-border);
+  color: var(--sketch-ink);
+  border-radius: var(--sketch-radius-sm);
+  box-shadow: none;
+}
+
+.sketch-calm-studio .sketch-dock-island {
+  background-color: var(--sketch-surface);
+  border-radius: var(--sketch-radius-lg);
+  box-shadow: var(--sketch-shadow-float);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sketch-calm-studio *,
+  .sketch-calm-studio *::before,
+  .sketch-calm-studio *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

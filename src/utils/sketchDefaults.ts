@@ -23,10 +23,10 @@ export interface SketchFontFamilyPreset {
 }
 
 export const SKETCH_FONT_FAMILIES: readonly SketchFontFamilyPreset[] = [
-  { id: 1, label: 'Excalifont', shortLabel: 'Hand' },
-  { id: 2, label: 'Nunito', shortLabel: 'Normal' },
-  { id: 3, label: 'Cascadia', shortLabel: 'Code' },
-  { id: 4, label: 'Comic Shanns', shortLabel: 'Comic' },
+  { id: 7, label: 'Studio Sans', shortLabel: 'Sans' },
+  { id: 4, label: 'Editorial', shortLabel: 'Serif' },
+  { id: 1, label: 'Drafting Hand', shortLabel: 'Hand' },
+  { id: 3, label: 'JetBrains Mono', shortLabel: 'Mono' },
 ];
 
 export interface SketchDefaultsSpec {
@@ -43,18 +43,18 @@ export interface SketchDefaultsSpec {
   textAlign: 'left' | 'center' | 'right';
 }
 
-/** Excalidraw-faithful initial defaults for Velum Sketch mode. */
+/** Calque Atelier v2.0 crisp flat drafting defaults for Trace (toggle Sketch Mode for roughness=1). */
 export const SKETCH_TOOL_DEFAULTS: SketchDefaultsSpec = {
-  strokeColor: '#1e1e1e',
-  backgroundColor: 'transparent',
+  strokeColor: '#141518',
+  backgroundColor: '#FFFFFF',
   fillStyle: 'solid',
-  strokeWidth: 2,
+  strokeWidth: 1.5,
   strokeStyle: 'solid',
-  roughness: 1,
+  roughness: 0,
   roundness: true,
   opacity: 100,
-  fontFamily: 1,
-  fontSize: 20,
+  fontFamily: 7,
+  fontSize: 16,
   textAlign: 'center',
 };
 

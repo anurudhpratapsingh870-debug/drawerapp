@@ -1,0 +1,137 @@
+/* ============================================================================
+ * CALQUE HUDDLE+ STUDIO — Calque Atelier v2.0 (Studio Linen x Tactile Cards)
+ *
+ * Strictly scoped to `.workshop-calm-studio` (Light & Dark).
+ * Enforces 6px/10px/12px radii, Studio Linen ground (#f5f3ee) so pure #ffffff
+ * cards float off the canvas with zero harsh borders, Graphite #141518 primary
+ * Share CTA, and Drafting Cobalt #1e56d9 selection/focus accent only.
+ * ============================================================================ */
+
+.workshop-calm-studio {
+  --ws-bg: #f5f3ee;
+  --ws-surface: #ffffff;
+  --ws-surface-muted: #f7f5f0;
+  --ws-border: rgba(28, 25, 23, 0.08);
+  --ws-border-strong: rgba(28, 25, 23, 0.16);
+  --ws-ink: #181614;
+  --ws-ink-secondary: #44403c;
+  --ws-ink-muted: #6b655d;
+  --ws-accent: #141518;
+  --ws-accent-hover: #27272a;
+  --ws-accent-soft: rgba(30, 86, 217, 0.09);
+  --ws-on-accent: #ffffff;
+  --ws-focus: #1e56d9;
+
+  /* 8 Matte Flat Pastel Pairings (WCAG AA) */
+  --ws-sticky-butter: #fef08a;
+  --ws-sticky-peach: #fed7aa;
+  --ws-sticky-blush: #fbcfe8;
+  --ws-sticky-sage: #d1fae5;
+  --ws-sticky-sky: #dbeafe;
+  --ws-sticky-lavender: #e0e7ff;
+  --ws-sticky-stone: #eceef1;
+  --ws-sticky-ink: #1f1d0e;
+
+  --ws-radius-xs: 6px;
+  --ws-radius-sm: 6px;
+  --ws-radius-md: 10px;
+  --ws-radius-lg: 12px;
+  --ws-shadow-float:
+    0 1px 3px rgba(15, 23, 42, 0.05),
+    0 8px 24px -4px rgba(15, 23, 42, 0.09),
+    0 0 0 1px var(--ws-border);
+  --ws-shadow-popover:
+    0 4px 12px rgba(15, 23, 42, 0.08),
+    0 20px 44px -8px rgba(15, 23, 42, 0.14),
+    0 0 0 1px rgba(15, 23, 42, 0.08);
+
+  --velum-bg: var(--ws-bg);
+  --velum-canvas: var(--ws-bg);
+  --velum-canvas-bg: var(--ws-bg);
+  --velum-surface: var(--ws-surface);
+  --velum-surface-muted: var(--ws-surface-muted);
+  --velum-segment-track: var(--ws-surface-muted);
+  --velum-segment-active: var(--ws-surface);
+  --velum-border: var(--ws-border);
+  --velum-border-strong: var(--ws-border-strong);
+  --velum-ink: var(--ws-ink);
+  --velum-ink-secondary: var(--ws-ink-secondary);
+  --velum-ink-muted: var(--ws-ink-muted);
+  --velum-accent: var(--ws-accent);
+  --velum-accent-brand: var(--ws-focus);
+  --velum-accent-hover: var(--ws-accent-hover);
+  --velum-accent-soft: var(--ws-accent-soft);
+  --velum-accent-ink: var(--ws-focus);
+  --velum-on-accent: var(--ws-on-accent);
+  --velum-accent-ring: rgba(30, 86, 217, 0.28);
+  --shadow-l1: var(--ws-shadow-float);
+  --shadow-l2: var(--ws-shadow-popover);
+
+  font-family: var(--at-font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.dark .workshop-calm-studio,
+.workshop-calm-studio.dark {
+  --ws-bg: #0d0e12;
+  --ws-surface: #161820;
+  --ws-surface-muted: #1c1f28;
+  --ws-border: rgba(255, 255, 255, 0.08);
+  --ws-border-strong: rgba(255, 255, 255, 0.16);
+  --ws-ink: #f2f4f8;
+  --ws-ink-secondary: #c7cbd6;
+  --ws-ink-muted: #8f96a6;
+  --ws-accent: #f2f4f8;
+  --ws-accent-hover: #d8dce4;
+  --ws-accent-soft: rgba(96, 165, 250, 0.14);
+  --ws-on-accent: #0d0e12;
+  --ws-focus: #60a5fa;
+  --ws-shadow-float:
+    0 1px 3px rgba(0, 0, 0, 0.42),
+    0 10px 28px -4px rgba(0, 0, 0, 0.5),
+    0 0 0 1px var(--ws-border);
+  --ws-shadow-popover:
+    0 6px 16px rgba(0, 0, 0, 0.5),
+    0 24px 48px -8px rgba(0, 0, 0, 0.62),
+    0 0 0 1px rgba(255, 255, 255, 0.1);
+  --velum-accent-ring: rgba(96, 165, 250, 0.34);
+}
+
+.workshop-calm-studio .calque-header {
+  height: 44px;
+  background-color: var(--ws-surface);
+  border-bottom: 1px solid var(--ws-border);
+  box-shadow: none;
+}
+
+.workshop-calm-studio .calque-btn-primary {
+  background-color: var(--ws-accent) !important;
+  color: var(--ws-on-accent) !important;
+  border-color: var(--ws-accent) !important;
+  border-radius: var(--ws-radius-sm);
+  box-shadow: none;
+}
+
+.workshop-calm-studio .calque-btn-secondary {
+  background-color: var(--ws-surface);
+  border: 1px solid var(--ws-border);
+  color: var(--ws-ink);
+  border-radius: var(--ws-radius-sm);
+  box-shadow: none;
+}
+
+.workshop-calm-studio .workshop-island {
+  background-color: var(--ws-surface);
+  border-radius: var(--ws-radius-lg);
+  box-shadow: var(--ws-shadow-float);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workshop-calm-studio *,
+  .workshop-calm-studio *::before,
+  .workshop-calm-studio *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
