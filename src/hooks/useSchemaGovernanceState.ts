@@ -179,9 +179,16 @@ export function useSchemaGovernanceState(opts: UseSchemaGovernanceStateOptions) 
       } else {
         const bundle = loadLocalGovernanceBundle(scopeKey);
         if (loadTokenRef.current !== token) return;
-        setModels(bundle.models);
+        const liveEls = (elementsRef.current || []).filter((e) => !e.isDeleted);
+        const projectedModels =
+          bundle.models.length === 0 && liveEls.length > 0
+            ? projectElementsToArchModels(liveEls)
+            : bundle.models;
+        const initialRules =
+          bundle.rules.length === 0 ? buildStarterGovernanceRules() : bundle.rules;
+        setModels(projectedModels);
         setHistoryByModelId(bundle.historyByModelId);
-        setRules(bundle.rules);
+        setRules(initialRules);
         setProposals(bundle.proposals);
         setRunsByProposalId(bundle.runsByProposalId);
         setThreads(bundle.threads);

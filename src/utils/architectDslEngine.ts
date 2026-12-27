@@ -168,22 +168,27 @@ export interface ParsedArchitectDsl {
 }
 
 const NAMED_COLORS: Record<string, { stroke: string; pastel: string; bold: string }> = {
-  blue: { stroke: '#2563eb', pastel: '#eff6ff', bold: '#1d4ed8' },
-  indigo: { stroke: '#4f46e5', pastel: '#eef2ff', bold: '#4338ca' },
-  violet: { stroke: '#7c3aed', pastel: '#f5f3ff', bold: '#6d28d9' },
-  purple: { stroke: '#9333ea', pastel: '#faf5ff', bold: '#7e22ce' },
-  emerald: { stroke: '#059669', pastel: '#ecfdf5', bold: '#047857' },
-  green: { stroke: '#16a34a', pastel: '#f0fdf4', bold: '#15803d' },
-  teal: { stroke: '#0d9488', pastel: '#f0fdfa', bold: '#0f766e' },
-  amber: { stroke: '#d97706', pastel: '#fffbeb', bold: '#b45309' },
-  yellow: { stroke: '#ca8a04', pastel: '#fefce8', bold: '#a16207' },
-  orange: { stroke: '#ea580c', pastel: '#fff7ed', bold: '#c2410c' },
-  red: { stroke: '#dc2626', pastel: '#fef2f2', bold: '#b91c1c' },
-  rose: { stroke: '#e11d48', pastel: '#fff1f2', bold: '#be123c' },
-  pink: { stroke: '#db2777', pastel: '#fdf2f8', bold: '#be185d' },
-  slate: { stroke: '#475569', pastel: '#f8fafc', bold: '#334155' },
-  gray: { stroke: '#64748b', pastel: '#f8fafc', bold: '#475569' },
-  cyan: { stroke: '#0891b2', pastel: '#ecfeff', bold: '#0e7490' },
+  white: { stroke: '#b4b9c2', pastel: '#ffffff', bold: '#ffffff' },
+  black: { stroke: '#18181b', pastel: '#f4f4f5', bold: '#18181b' },
+  neutral: { stroke: '#71717a', pastel: '#fafafa', bold: '#3f3f46' },
+  zinc: { stroke: '#71717a', pastel: '#fafafa', bold: '#3f3f46' },
+  blue: { stroke: '#3b66b0', pastel: '#f3f6fb', bold: '#294c87' },
+  lightblue: { stroke: '#2c7ea8', pastel: '#f2f8fb', bold: '#1e6082' },
+  indigo: { stroke: '#4f46e5', pastel: '#f3f4fc', bold: '#4338ca' },
+  violet: { stroke: '#6d4db8', pastel: '#f6f4fb', bold: '#563996' },
+  purple: { stroke: '#7e49ab', pastel: '#f7f4fa', bold: '#62338a' },
+  emerald: { stroke: '#25795b', pastel: '#f2f8f5', bold: '#1c5f47' },
+  green: { stroke: '#2f7a4a', pastel: '#f2f8f4', bold: '#215d37' },
+  teal: { stroke: '#227873', pastel: '#f2f8f8', bold: '#195c58' },
+  amber: { stroke: '#a86c1c', pastel: '#faf7f2', bold: '#855312' },
+  yellow: { stroke: '#a68219', pastel: '#faf8f1', bold: '#82640f' },
+  orange: { stroke: '#bd5c28', pastel: '#faf4f0', bold: '#96461b' },
+  red: { stroke: '#b53838', pastel: '#faf3f3', bold: '#8f2727' },
+  rose: { stroke: '#b83758', pastel: '#faf3f5', bold: '#912541' },
+  pink: { stroke: '#b53a71', pastel: '#faf3f6', bold: '#8e2857' },
+  slate: { stroke: '#64748b', pastel: '#f8fafc', bold: '#334155' },
+  gray: { stroke: '#6b7280', pastel: '#f9fafb', bold: '#374151' },
+  cyan: { stroke: '#227d96', pastel: '#f2f8fa', bold: '#186075' },
 };
 
 const ICON_ALIAS_MAP: Record<string, ArchitectureIconKey> = {
@@ -533,29 +538,31 @@ function resolveIconKey(raw?: string): ArchitectureIconKey {
 function resolveColorSpec(
   rawColor: string | undefined,
   colorMode: ArchitectDslColorMode,
-  fallbackKey = 'blue'
+  fallbackKey = 'white'
 ): { strokeColor: string; backgroundColor: string; textColor: string } {
   const key = (rawColor || fallbackKey).trim().toLowerCase().replace(/^["']|["']$/g, '');
   if (key.startsWith('#') && (key.length === 4 || key.length === 7)) {
+    const isWhiteHex = key === '#fff' || key === '#ffffff';
     return {
-      strokeColor: key,
-      backgroundColor: colorMode === 'outline' ? '#ffffff' : colorMode === 'bold' ? key : `${key}18`,
-      textColor: colorMode === 'bold' ? '#ffffff' : '#0f172a',
+      strokeColor: isWhiteHex ? '#b4b9c2' : key,
+      backgroundColor: colorMode === 'outline' || isWhiteHex ? '#ffffff' : colorMode === 'bold' ? key : `${key}18`,
+      textColor: colorMode === 'bold' && !isWhiteHex ? '#ffffff' : '#111827',
     };
   }
-  const palette = NAMED_COLORS[key] || NAMED_COLORS[fallbackKey] || NAMED_COLORS.blue;
+  const palette = NAMED_COLORS[key] || NAMED_COLORS[fallbackKey] || NAMED_COLORS.white;
   if (colorMode === 'outline') {
     return {
       strokeColor: palette.stroke,
       backgroundColor: '#ffffff',
-      textColor: '#0f172a',
+      textColor: '#111827',
     };
   }
   if (colorMode === 'bold') {
+    const isLight = key === 'white';
     return {
-      strokeColor: palette.bold,
+      strokeColor: isLight ? '#d1d5db' : palette.bold,
       backgroundColor: palette.bold,
-      textColor: '#ffffff',
+      textColor: isLight ? '#111827' : '#ffffff',
     };
   }
   return {
@@ -1107,7 +1114,7 @@ function parseSequenceDsl(lines: string[], result: ParsedArchitectDsl): ParsedAr
     const p: ParsedSequenceParticipant = {
       id,
       label: props.label || id,
-      color: props.color || 'blue',
+      color: props.color || 'white',
       iconKey: resolveIconKey(props.icon),
       subtitle: props.subtitle,
     };
@@ -1444,7 +1451,7 @@ export function parseArchitectDsl(source: string): ParsedArchitectDsl {
       label: props.label || id,
       groupId: parentGroupId,
       iconKey: resolveIconKey(props.icon),
-      color: props.color || 'blue',
+      color: props.color || 'white',
       colorMode: validColorMode(props.colorMode),
       shape: validShape(props.shape),
       subtitle: props.subtitle,
@@ -1554,7 +1561,7 @@ export function parseArchitectDsl(source: string): ParsedArchitectDsl {
         id: name,
         label: props.label || name,
         parentId,
-        color: props.color || 'blue',
+        color: props.color || 'white',
         iconKey: props.icon ? resolveIconKey(props.icon) : undefined,
         childrenIds: [],
         childGroupIds: [],
@@ -2144,7 +2151,7 @@ function compileSequenceToElements(
     const cx = actorCenters.get(act.participantId);
     if (cx === undefined) return;
     const p = parsed.sequenceParticipants.find((it) => it.id === act.participantId);
-    const colors = resolveColorSpec(p?.color || 'blue', 'pastel', 'blue');
+    const colors = resolveColorSpec(p?.color || 'white', 'pastel', 'white');
     const barW = 14;
     const topY = FIRST_STEP_Y + act.startStep * STEP_H - 8;
     const botY = FIRST_STEP_Y + act.endStep * STEP_H + 14;
@@ -2177,7 +2184,7 @@ function compileSequenceToElements(
   // 4. Top & Bottom Participant Header Cards
   for (const p of parsed.sequenceParticipants) {
     const box = actorBoxes.get(p.id)!;
-    const colors = resolveColorSpec(p.color, parsed.colorMode, 'blue');
+    const colors = resolveColorSpec(p.color, parsed.colorMode, 'white');
     const topId = `dsl_seq_actor_${hashSeed(p.id)}`;
     elements.push({
       id: topId,
@@ -2257,7 +2264,7 @@ function compileSequenceToElements(
     const isDashed = msg.operator === '-->' || msg.operator === '<--' || msg.operator === '<-->';
     const hasStartArrow = msg.operator === '<' || msg.operator === '<>' || msg.operator === '<--' || msg.operator === '<-->';
     const hasEndArrow = msg.operator === '>' || msg.operator === '<>' || msg.operator === '-->' || msg.operator === '<-->';
-    const edgeColors = resolveColorSpec(msg.color || (isDashed ? 'slate' : 'blue'), 'outline', 'blue');
+    const edgeColors = resolveColorSpec(msg.color || 'slate', 'outline', 'slate');
     const id = `dsl_seq_msg_${hashSeed(msg.id)}`;
 
     // Offset slightly from lifeline center so arrow meets activation bar cleanly
@@ -2695,7 +2702,7 @@ export function compileArchitectDslToElements(
   const outerToInnerGroups = [...parsed.groups].sort((a, b) => groupDepth(a) - groupDepth(b));
   for (const grp of outerToInnerGroups) {
     const box = groupBoxes.get(grp.id)!;
-    const colors = resolveColorSpec(grp.color, 'pastel', 'blue');
+    const colors = resolveColorSpec(grp.color, 'pastel', 'white');
     const id = `dsl_grp_${hashSeed(grp.id)}`;
     entityElementId.set(grp.id, id);
 
@@ -2739,7 +2746,7 @@ export function compileArchitectDslToElements(
   for (const node of parsed.nodes) {
     const box = nodeBoxes.get(node.id)!;
     const effectiveColorMode = node.colorMode || parsed.colorMode;
-    const colors = resolveColorSpec(node.color, effectiveColorMode, 'blue');
+    const colors = resolveColorSpec(node.color, effectiveColorMode, 'white');
     const id = `dsl_node_${hashSeed(node.id)}`;
     entityElementId.set(node.id, id);
 
@@ -2920,7 +2927,7 @@ export function compileArchitectDslToElements(
     const legendRows: string[][] = [
       ['__HEADER__', 'DIAGRAM LEGEND', protoList || 'HTTPS · gRPC · Events'],
       ...parsed.legendItems.map((it) => {
-        const swatch = resolveColorSpec(it.color || 'blue', 'outline', 'blue').strokeColor;
+        const swatch = resolveColorSpec(it.color || 'slate', 'outline', 'slate').strokeColor;
         const badge = it.connection ? it.connection : it.icon ? it.icon : '';
         return [swatch, it.label, badge];
       }),
@@ -2943,7 +2950,7 @@ export function compileArchitectDslToElements(
       width: legendW,
       height: legendH,
       angle: 0,
-      strokeColor: '#2563eb',
+      strokeColor: '#d4d4d8',
       backgroundColor: '#ffffff',
       fillStyle: 'solid',
       strokeWidth: 1.5,
@@ -3121,7 +3128,7 @@ export function serializeElementsToArchitectDsl(
       name
     );
 
-  const normalizeSerializedColor = (color?: string, fallback = 'blue') => {
+  const normalizeSerializedColor = (color?: string, fallback = 'white') => {
     if (!color) return fallback;
     const lower = color.toLowerCase();
     if (lower === '#000000' || lower === '#000' || lower === 'black') return fallback;
@@ -3161,7 +3168,7 @@ export function serializeElementsToArchitectDsl(
       const cy = n.y + n.height / 2;
       return cx >= b.x && cx <= b.x + b.width && cy >= b.y && cy <= b.y + b.height;
     });
-    lines.push(`${quotedBoundary} [color: ${normalizeSerializedColor(b.strokeColor, 'blue')}] {`);
+    lines.push(`${quotedBoundary} [color: ${normalizeSerializedColor(b.strokeColor, 'white')}] {`);
     for (const n of inside) {
       assignedNodeIds.add(n.id);
       lines.push(formatNodeLine(n, '  '));

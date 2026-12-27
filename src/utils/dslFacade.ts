@@ -244,7 +244,7 @@ export function convertDslToFreeformDiagram(source: string): FreeformDiagram {
       y: cursorY,
       width: gw,
       height: gh,
-      color: g.color || 'blue',
+      color: g.color || 'white',
       title: { text: g.label || g.id, icon: g.iconKey },
     });
     children.forEach((node, idx) => {
@@ -262,7 +262,7 @@ export function convertDslToFreeformDiagram(source: string): FreeformDiagram {
         y: cursorY + 46 + row * 100,
         width: 156,
         height: 62,
-        color: node.color || g.color || 'blue',
+        color: node.color || g.color || 'white',
         icon: node.iconKey,
         containerId: g.id,
         texts: [{ text: node.label || node.id }],
@@ -287,7 +287,7 @@ export function convertDslToFreeformDiagram(source: string): FreeformDiagram {
       y: cursorY + Math.floor(idx / 3) * 100,
       width: 156,
       height: 62,
-      color: node.color || 'purple',
+      color: node.color || 'white',
       icon: node.iconKey,
       texts: [{ text: node.label || node.id }],
       link: node.link,

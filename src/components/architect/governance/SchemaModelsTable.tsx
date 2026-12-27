@@ -125,15 +125,15 @@ export const SchemaModelsTable: React.FC<SchemaModelsTableProps> = ({
   const uniqueKinds = Array.from(new Set(models.map((m) => m.kind)));
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col bg-[var(--bg-page)]">
-      {/* Header */}
-      <div className="px-5 py-3 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] flex flex-wrap items-center justify-between gap-3">
+    <div className="flex-1 min-h-0 flex flex-col bg-[var(--bg-surface)]">
+      {/* Header matching Schema Dashboard #16 */}
+      <div className="px-6 py-3.5 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-3">
             <h1 className="text-[15px] font-semibold tracking-tight text-[var(--text-primary)]">
               Models
             </h1>
-            <div role="tablist" aria-label="Models view" className="flex items-center gap-1 bg-[var(--bg-subtle)] p-0.5 rounded-[var(--radius-md)]">
+            <div role="tablist" aria-label="Models view" className="at-seg-track !h-8">
               {(
                 [
                   { id: 'catalog' as const, label: 'CMDB Catalog' },
@@ -145,19 +145,16 @@ export const SchemaModelsTable: React.FC<SchemaModelsTableProps> = ({
                   type="button"
                   role="tab"
                   aria-selected={subTab === t.id}
+                  data-active={subTab === t.id ? 'true' : 'false'}
                   onClick={() => setSubTab(t.id)}
-                  className={`px-2.5 py-1 rounded-[var(--radius-sm)] text-[11.5px] font-medium cursor-pointer transition-colors ${
-                    subTab === t.id
-                      ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-card)]'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                  }`}
+                  className="at-seg-tab !px-2.5 !text-[12.5px]"
                 >
                   {t.label}
                 </button>
               ))}
             </div>
           </div>
-          <p className="mt-0.5 text-[11.5px] text-[var(--text-muted)]">
+          <p className="mt-0.5 text-[12.5px] text-[var(--text-muted)]">
             Canonical, versioned inventory backing every map, proposal, and review.
           </p>
         </div>
@@ -166,7 +163,7 @@ export const SchemaModelsTable: React.FC<SchemaModelsTableProps> = ({
           <button
             type="button"
             onClick={onOpenImport}
-            className="h-8 px-3 rounded-[var(--radius-md)] calque-btn-secondary text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
+            className="h-8 px-3 rounded-[6px] border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] text-[13px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
           >
             <Upload className="w-3.5 h-3.5" />
             Import
@@ -175,7 +172,7 @@ export const SchemaModelsTable: React.FC<SchemaModelsTableProps> = ({
             type="button"
             data-testid="models-new-record-btn"
             onClick={() => setShowNewForm((v) => !v)}
-            className="h-8 px-3 rounded-[var(--radius-md)] calque-btn-primary text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
+            className="h-8 px-3 rounded-[6px] border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] text-[13px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             New record
@@ -242,23 +239,23 @@ export const SchemaModelsTable: React.FC<SchemaModelsTableProps> = ({
       )}
 
       {/* Filter & Group Toolbar */}
-      <div className="px-5 py-2.5 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] flex flex-wrap items-center justify-between gap-2">
+      <div className="px-6 py-2.5 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[200px]">
-          <div className="relative flex-1 max-w-xs min-w-[160px]">
-            <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-subtle)]" />
+          <div className="relative flex-1 max-w-xs min-w-[180px]">
+            <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search name, key, owner, tech..."
-              className="w-full h-7.5 pl-8 pr-2.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-page)] text-[12px] focus:outline-none focus:border-[var(--accent-blue)]"
+              className="w-full h-8 pl-8 pr-2.5 rounded-[6px] border border-[var(--border-default)] bg-[var(--bg-surface)] text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--text-primary)]"
             />
           </div>
           <select
             aria-label="Filter by kind"
             value={kindFilter}
             onChange={(e) => setKindFilter(e.target.value)}
-            className="h-7.5 px-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-surface)] text-[11.5px]"
+            className="h-8 px-2.5 rounded-[6px] border border-[var(--border-default)] bg-[var(--bg-surface)] text-[12.5px] text-[var(--text-primary)]"
           >
             <option value="all">All kinds</option>
             {uniqueKinds.map((k) => (
@@ -271,7 +268,7 @@ export const SchemaModelsTable: React.FC<SchemaModelsTableProps> = ({
             aria-label="Filter by lifecycle"
             value={lifecycleFilter}
             onChange={(e) => setLifecycleFilter(e.target.value)}
-            className="h-7.5 px-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-surface)] text-[11.5px]"
+            className="h-8 px-2.5 rounded-[6px] border border-[var(--border-default)] bg-[var(--bg-surface)] text-[12.5px] text-[var(--text-primary)]"
           >
             <option value="all">All lifecycles</option>
             <option value="active">Active</option>
@@ -283,13 +280,13 @@ export const SchemaModelsTable: React.FC<SchemaModelsTableProps> = ({
           </select>
         </div>
 
-        <div className="flex items-center gap-2 text-[11.5px]">
+        <div className="flex items-center gap-2 text-[12.5px]">
           <span className="text-[var(--text-muted)]">Group:</span>
           <select
             aria-label="Group models by"
             value={groupBy}
             onChange={(e) => setGroupBy(e.target.value as GroupByOption)}
-            className="h-7.5 px-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-surface)] text-[11.5px]"
+            className="h-8 px-2.5 rounded-[6px] border border-[var(--border-default)] bg-[var(--bg-surface)] text-[12.5px] text-[var(--text-primary)]"
           >
             <option value="systemGroup">System</option>
             <option value="region">Region</option>
@@ -342,14 +339,14 @@ export const SchemaModelsTable: React.FC<SchemaModelsTableProps> = ({
               <button
                 type="button"
                 onClick={() => void onSyncFromCanvas()}
-                className="h-8 px-3.5 rounded-[var(--radius-md)] calque-btn-primary text-[12px] font-medium cursor-pointer"
+                className="h-8 px-3.5 rounded-[6px] border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] text-[13px] font-medium cursor-pointer"
               >
                 Sync from canvas
               </button>
               <button
                 type="button"
                 onClick={onOpenImport}
-                className="h-8 px-3 rounded-[var(--radius-md)] calque-btn-secondary text-[12px] font-medium cursor-pointer"
+                className="h-8 px-3 rounded-[6px] border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] text-[13px] font-medium cursor-pointer"
               >
                 Import file
               </button>
@@ -361,29 +358,29 @@ export const SchemaModelsTable: React.FC<SchemaModelsTableProps> = ({
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-left border-collapse text-[11.5px]">
-              <thead className="sticky top-0 z-10 bg-[var(--bg-surface-low)] border-b border-[var(--border-hairline)] text-[11px] font-medium text-[var(--text-muted)]">
+            <table className="w-full min-w-[640px] text-left border-collapse text-[13px] bg-[var(--bg-surface)]">
+              <thead className="sticky top-0 z-10 bg-[var(--bg-surface)] border-b border-[var(--border-hairline)] text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">
                 <tr>
-                  <th className="w-8 px-2.5 py-2" />
-                  <th className="px-2.5 py-2">Resource</th>
-                  <th className="px-2.5 py-2">Kind</th>
-                  <th className="px-2.5 py-2">Owner</th>
-                  <th className="px-2.5 py-2">Tier</th>
-                  <th className="px-2.5 py-2">Placement</th>
-                  <th className="px-2.5 py-2">Runtime / DB</th>
-                  <th className="px-2.5 py-2">Source</th>
-                  <th className="px-2.5 py-2 text-right">Rev</th>
-                  <th className="px-2.5 py-2 text-right">Findings</th>
+                  <th className="w-10 px-4 py-2.5" />
+                  <th className="px-3 py-2.5">Resource</th>
+                  <th className="px-3 py-2.5">Kind</th>
+                  <th className="px-3 py-2.5">Owner</th>
+                  <th className="px-3 py-2.5">Tier</th>
+                  <th className="px-3 py-2.5">Placement</th>
+                  <th className="px-3 py-2.5">Runtime / DB</th>
+                  <th className="px-3 py-2.5">Source</th>
+                  <th className="px-3 py-2.5 text-right">Rev</th>
+                  <th className="px-4 py-2.5 text-right">Findings</th>
                 </tr>
               </thead>
               <tbody>
                 {groups.map((grp) => (
                   <React.Fragment key={grp.label}>
                     {groupBy !== 'none' && (
-                      <tr className="bg-[var(--bg-subtle)]/60 border-b border-[var(--border-hairline)]">
-                        <td colSpan={10} className="px-3 py-1.5 text-[11px] font-semibold text-[var(--text-variant)]">
+                      <tr className="bg-[var(--bg-subtle)]/45 border-b border-[var(--border-hairline)]">
+                        <td colSpan={10} className="px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">
                           {grp.label}{' '}
-                          <span className="font-normal text-[var(--text-muted)] tabular-nums">
+                          <span className="font-medium tabular-nums">
                             ({grp.items.length})
                           </span>
                         </td>
@@ -399,12 +396,12 @@ export const SchemaModelsTable: React.FC<SchemaModelsTableProps> = ({
                           onClick={() => onInspectModel(m.key)}
                           className={`border-b border-[var(--border-hairline)] cursor-pointer transition-colors ${
                             active
-                              ? 'bg-[var(--accent-blue-soft)]'
-                              : 'hover:bg-[var(--bg-subtle)]/50'
+                              ? 'bg-[var(--bg-subtle)]'
+                              : 'hover:bg-[var(--bg-hover)]/50'
                           }`}
                         >
                           <td
-                            className="px-3 py-2"
+                            className="px-4 py-3"
                             onClick={(e) => {
                               e.stopPropagation();
                               toggleSelect(m.key);
@@ -413,27 +410,27 @@ export const SchemaModelsTable: React.FC<SchemaModelsTableProps> = ({
                             <button
                               type="button"
                               aria-label={`Select ${m.name}`}
-                              className="text-[var(--text-subtle)] hover:text-[var(--text-primary)] cursor-pointer"
+                              className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
                             >
                               {isSel ? (
-                                <CheckSquare className="w-3.5 h-3.5 text-[var(--accent-blue)]" />
+                                <CheckSquare className="w-4 h-4 text-[var(--accent-blue)]" />
                               ) : (
-                                <Square className="w-3.5 h-3.5" />
+                                <Square className="w-4 h-4" />
                               )}
                             </button>
                           </td>
-                          <td className="px-3 py-2 max-w-[220px]">
+                          <td className="px-3 py-3 max-w-[240px]">
                             <div className="font-semibold text-[var(--text-primary)] truncate">
                               {m.name}
                             </div>
-                            <div className="font-mono text-[10.5px] text-[var(--text-muted)] truncate">
+                            <div className="font-mono text-[12px] text-[var(--text-muted)] truncate">
                               {m.key}
                             </div>
                           </td>
-                          <td className="px-3 py-2 text-[var(--text-variant)] whitespace-nowrap">
+                          <td className="px-3 py-3 text-[var(--text-variant)] whitespace-nowrap">
                             {m.kind}
                           </td>
-                          <td className="px-3 py-2 whitespace-nowrap">
+                          <td className="px-3 py-3 whitespace-nowrap">
                             <span
                               className={
                                 m.owner.toLowerCase() === 'unassigned'
@@ -444,28 +441,28 @@ export const SchemaModelsTable: React.FC<SchemaModelsTableProps> = ({
                               {m.owner}
                             </span>
                           </td>
-                          <td className="px-3 py-2 tabular-nums whitespace-nowrap text-[var(--text-variant)]">
+                          <td className="px-3 py-3 tabular-nums whitespace-nowrap text-[var(--text-variant)]">
                             {m.criticality}
                           </td>
-                          <td className="px-3 py-2 font-mono text-[11px] text-[var(--text-muted)] whitespace-nowrap">
+                          <td className="px-3 py-3 font-mono text-[12px] text-[var(--text-muted)] whitespace-nowrap">
                             {m.region} / {m.subnetTier}
                           </td>
-                          <td className="px-3 py-2 font-mono text-[11px] text-[var(--text-variant)] truncate max-w-[160px]">
+                          <td className="px-3 py-3 font-mono text-[12px] text-[var(--text-variant)] truncate max-w-[180px]">
                             {m.database || m.runtime || '—'}
                           </td>
-                          <td className="px-3 py-2 capitalize text-[var(--text-muted)] whitespace-nowrap">
+                          <td className="px-3 py-3 capitalize text-[var(--text-muted)] whitespace-nowrap">
                             {m.source}
                           </td>
-                          <td className="px-3 py-2 text-right font-mono tabular-nums text-[var(--text-muted)]">
+                          <td className="px-3 py-3 text-right font-mono tabular-nums text-[var(--text-muted)]">
                             {m.rev}
                           </td>
-                          <td className="px-3 py-2 text-right tabular-nums">
+                          <td className="px-4 py-3 text-right tabular-nums">
                             {fCount > 0 ? (
                               <span className="font-semibold text-[var(--accent-red)]">
                                 {fCount}
                               </span>
                             ) : (
-                              <span className="text-[var(--text-subtle)]">0</span>
+                              <span className="text-[var(--text-muted)]">0</span>
                             )}
                           </td>
                         </tr>

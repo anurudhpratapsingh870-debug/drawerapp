@@ -116,10 +116,19 @@ function isModelEligibleElement(el: ExcalidrawElement): boolean {
 export function extractArchitectureModels(elements: ExcalidrawElement[]): ArchitectureModelRecord[] {
   const active = elements.filter((e) => !e.isDeleted && !e.isHidden);
   const connectors = active.filter((e) => e.type === 'arrow' || e.type === 'line');
+  const boundTextByContainer = new Map<string, string>();
+  for (const el of active) {
+    const cId = (el as ExcalidrawElement & { containerId?: string }).containerId;
+    if (el.type === 'text' && cId && el.text?.trim()) {
+      const prev = boundTextByContainer.get(cId);
+      boundTextByContainer.set(cId, prev ? `${prev}\n${el.text.trim()}` : el.text.trim());
+    }
+  }
 
   return active.filter(isModelEligibleElement).map((el) => {
     const kind = classifyElementKind(el);
-    const rawName = (el.text || el.name || kind).split('\n')[0].trim() || kind;
+    const labelSource = el.text?.trim() || boundTextByContainer.get(el.id) || el.name?.trim() || '';
+    const rawName = (labelSource || kind).split('\n')[0].trim() || kind;
     const erdColCount =
       el.tableData && el.tableData.rows.length > 0
         ? Math.max(0, el.tableData.rows.length - 1)
@@ -128,7 +137,7 @@ export function extractArchitectureModels(elements: ExcalidrawElement[]): Archit
       el.tableData && el.tableData.rows.length > 0
         ? `${erdColCount} ${erdColCount === 1 ? 'column' : 'columns'}`
         : '';
-    const technology = el.subtitle?.trim() || techFromErd || el.roleLayer?.trim() || 'Unspecified';
+    const technology = el.subtitle?.trim() || techFromErd || el.roleLayer?.trim() || '—';
     const fanIn = connectors.filter((c) => c.endBinding?.elementId === el.id).length;
     const fanOut = connectors.filter((c) => c.startBinding?.elementId === el.id).length;
     const connectionCount = fanIn + fanOut;
@@ -146,7 +155,7 @@ export function extractArchitectureModels(elements: ExcalidrawElement[]): Archit
       name: rawName,
       kind,
       technology,
-      owner: el.ownerName?.trim() || 'Platform Team',
+      owner: el.ownerName?.trim() || '—',
       roleLayer: el.roleLayer?.trim() || kind,
       criticality,
       status: el.healthStatus || 'production',

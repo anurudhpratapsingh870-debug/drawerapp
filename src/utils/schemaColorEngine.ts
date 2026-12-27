@@ -13,17 +13,17 @@
  */
 
 export const IDENTITY_COLOR_NAMES = [
+  'white',
+  'black',
+  'gray',
   'blue',
+  'lightblue',
   'green',
+  'teal',
   'purple',
   'orange',
   'red',
   'yellow',
-  'teal',
-  'lightblue',
-  'gray',
-  'black',
-  'white',
 ] as const;
 
 export type IdentityColorName = (typeof IDENTITY_COLOR_NAMES)[number];
@@ -45,21 +45,25 @@ export const BADGE_ANCHORS = [
 export type BadgeAnchor = (typeof BADGE_ANCHORS)[number];
 
 const NAMED_HSL: Record<IdentityColorName, [number, number, number]> = {
-  blue: [219, 75, 52],
-  lightblue: [199, 82, 50],
-  green: [142, 64, 38],
-  teal: [173, 72, 36],
-  purple: [262, 66, 54],
-  red: [353, 82, 54],
-  orange: [26, 86, 50],
-  yellow: [42, 92, 48],
-  gray: [220, 10, 46],
-  black: [220, 8, 16],
-  white: [40, 20, 99],
+  white: [220, 0, 100],
+  black: [222, 10, 12],
+  gray: [220, 8, 46],
+  blue: [220, 56, 46],
+  lightblue: [201, 58, 45],
+  green: [152, 46, 34],
+  teal: [176, 48, 34],
+  purple: [258, 42, 48],
+  orange: [26, 62, 46],
+  red: [354, 58, 46],
+  yellow: [40, 66, 44],
 };
 
-function hexToHsl(hex: string): [number, number, number] | null {
-  const clean = hex.trim().replace(/^#/, '');
+function hexToHsl(input: string): [number, number, number] | null {
+  const hslMatch = input.trim().match(/^hsl\(\s*([\d.]+)\s+([\d.]+)%\s+([\d.]+)%\s*\)$/i);
+  if (hslMatch) {
+    return [Number(hslMatch[1]), Number(hslMatch[2]), Number(hslMatch[3])];
+  }
+  const clean = input.trim().replace(/^#/, '');
   if (!/^[0-9a-f]{3}([0-9a-f]{3})?$/i.test(clean)) return null;
   const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
   const r = parseInt(full.slice(0, 2), 16) / 255;
@@ -107,91 +111,150 @@ export function deriveDiagramSurface(
   const variant = options?.variant || 'pastel';
   const theme = options?.theme || 'light';
   const styleMode = options?.styleMode || 'shadow';
-  const key = (color || 'blue').trim().toLowerCase();
+  const key = (color || 'white').trim().toLowerCase();
+  const aliasKey =
+    key === 'slate' || key === 'zinc' || key === 'neutral' || key === 'stone'
+      ? 'gray'
+      : key === '#fff' || key === '#ffffff' || key === 'transparent'
+      ? 'white'
+      : key === '#000' || key === '#000000' || key === '#111216' || key === '#171717'
+      ? 'black'
+      : key;
 
-  const [h, s] =
-    key in NAMED_HSL
-      ? NAMED_HSL[key as IdentityColorName]
-      : hexToHsl(key) || NAMED_HSL.blue;
+  const parsedHex = hexToHsl(aliasKey);
+  const [h, s, l] =
+    aliasKey in NAMED_HSL
+      ? NAMED_HSL[aliasKey as IdentityColorName]
+      : parsedHex || NAMED_HSL.white;
 
-  const isNeutralWhite = key === 'white';
-  const isNeutralBlack = key === 'black';
-  const effSat = isNeutralWhite ? 8 : isNeutralBlack ? 6 : Math.min(82, Math.max(12, s));
+  const isNeutralWhite =
+    aliasKey === 'white' ||
+    (!(aliasKey in NAMED_HSL) && !parsedHex) ||
+    Boolean(parsedHex && parsedHex[1] <= 4 && parsedHex[2] >= 96);
+  const isNeutralBlack =
+    aliasKey === 'black' || Boolean(parsedHex && parsedHex[1] <= 12 && parsedHex[2] <= 16);
+  const isNeutralGray =
+    aliasKey === 'gray' || Boolean(parsedHex && parsedHex[1] <= 10 && !isNeutralWhite && !isNeutralBlack);
+  const effSat = isNeutralWhite || isNeutralBlack || isNeutralGray ? Math.min(8, s) : Math.min(58, Math.max(12, s));
 
   if (theme === 'dark') {
-    const border = hsl(h, effSat, isNeutralWhite ? 72 : 63);
+    const border = isNeutralWhite
+      ? '#4A4F5A'
+      : isNeutralBlack
+      ? '#71717A'
+      : isNeutralGray
+      ? '#525866'
+      : hsl(h, effSat, 62);
     const shapeFill =
       variant === 'outline'
         ? 'transparent'
         : variant === 'bold'
-        ? hsl(h, effSat, isNeutralBlack ? 26 : 44)
-        : hsl(h, Math.min(effSat, 48), isNeutralWhite ? 20 : 21);
-    const groupFill = variant === 'outline' ? 'transparent' : hsl(h, Math.min(effSat, 36), 13);
-    const groupHeaderFill = variant === 'bold' ? hsl(h, effSat, 42) : hsl(h, Math.min(effSat, 40), 17);
+        ? isNeutralWhite
+          ? '#F4F4F5'
+          : isNeutralBlack
+          ? '#09090B'
+          : hsl(h, effSat, 40)
+        : isNeutralWhite
+        ? '#181A1F'
+        : isNeutralBlack
+        ? '#111216'
+        : isNeutralGray
+        ? '#1E2026'
+        : hsl(h, Math.min(effSat, 32), 18);
+    const groupFill =
+      variant === 'outline'
+        ? 'transparent'
+        : isNeutralWhite || isNeutralGray || isNeutralBlack
+        ? '#131418'
+        : hsl(h, Math.min(effSat, 24), 13);
+    const groupHeaderFill =
+      variant === 'bold' ? (isNeutralWhite ? '#27272A' : hsl(h, effSat, 36)) : hsl(h, Math.min(effSat, 26), 17);
     return {
-      identityColor: color,
+      identityColor: color || 'white',
       variant,
       shapeFill,
       groupFill,
       groupHeaderFill,
       border,
-      icon: border,
-      text: variant === 'bold' ? '#FFFFFF' : '#ECEEF2',
-      badgeBg: variant === 'outline' ? '#0F1013' : hsl(h, Math.min(effSat, 42), 26),
-      strokeWidth: variant === 'outline' ? 1.75 : 1.35,
-      offsetShadow: styleMode === 'shadow' ? '2px 3px 0 rgba(0, 0, 0, 0.45)' : undefined,
+      icon: isNeutralWhite && variant === 'bold' ? '#18181B' : border,
+      text: variant === 'bold' ? (isNeutralWhite ? '#18181B' : '#FFFFFF') : '#ECEEF2',
+      badgeBg: variant === 'outline' ? '#0F1013' : hsl(h, Math.min(effSat, 28), 24),
+      strokeWidth: variant === 'outline' ? 1.5 : 1.25,
+      offsetShadow: styleMode === 'shadow' ? '0 1px 2px rgba(0, 0, 0, 0.35)' : undefined,
     };
   }
 
-  // Light mode
-  const border = hsl(h, effSat, isNeutralWhite ? 62 : isNeutralBlack ? 18 : 44);
+  // Light mode (crisp calm monochrome defaults; zero candy saturation)
+  const border = isNeutralWhite
+    ? '#C9CDD4'
+    : isNeutralBlack
+    ? '#1F2329'
+    : isNeutralGray
+    ? '#8B929E'
+    : hsl(h, Math.min(effSat, 50), Math.min(46, Math.max(36, l)));
   if (variant === 'outline') {
     return {
-      identityColor: color,
+      identityColor: color || 'white',
       variant,
       shapeFill: 'transparent',
       groupFill: 'transparent',
       groupHeaderFill: 'transparent',
-      border,
-      icon: border,
+      border: isNeutralWhite ? '#6B7280' : border,
+      icon: isNeutralWhite ? '#242424' : border,
       text: '#242424',
-      badgeBg: '#FCFBF9',
-      strokeWidth: 1.75,
-      offsetShadow: styleMode === 'shadow' ? `2px 3px 0 ${hsl(h, effSat, 88)}` : undefined,
+      badgeBg: '#FFFFFF',
+      strokeWidth: 1.5,
+      offsetShadow: styleMode === 'shadow' ? '0 1px 2px rgba(17, 18, 22, 0.06)' : undefined,
     };
   }
 
   if (variant === 'bold') {
-    const boldFill = isNeutralWhite ? '#FFFFFF' : isNeutralBlack ? '#171717' : hsl(h, effSat, 46);
+    const boldFill = isNeutralWhite
+      ? '#FFFFFF'
+      : isNeutralBlack
+      ? '#18181B'
+      : isNeutralGray
+      ? '#3F4652'
+      : hsl(h, effSat, 42);
     return {
-      identityColor: color,
+      identityColor: color || 'white',
       variant,
       shapeFill: boldFill,
-      groupFill: hsl(h, Math.min(effSat, 42), 94),
+      groupFill: isNeutralWhite ? '#FFFFFF' : '#F8F9FA',
       groupHeaderFill: boldFill,
-      border: isNeutralWhite ? '#D0D0D0' : hsl(h, effSat, 36),
+      border: isNeutralWhite ? '#D0D4DC' : isNeutralBlack ? '#18181B' : hsl(h, effSat, 34),
       icon: isNeutralWhite ? '#242424' : '#FFFFFF',
       text: isNeutralWhite ? '#242424' : '#FFFFFF',
-      badgeBg: isNeutralWhite ? '#F6F6F5' : hsl(h, effSat, 36),
+      badgeBg: isNeutralWhite ? '#F4F5F7' : hsl(h, effSat, 34),
       strokeWidth: 1.25,
-      offsetShadow: styleMode === 'shadow' ? '2px 3px 0 rgba(23, 23, 23, 0.14)' : undefined,
+      offsetShadow: styleMode === 'shadow' ? '0 1px 2px rgba(17, 18, 22, 0.08)' : undefined,
     };
   }
 
-  // Default: pastel
-  const shapeFill = isNeutralWhite ? '#FFFFFF' : isNeutralBlack ? '#E8E8EA' : hsl(h, Math.min(effSat, 64), 86);
-  const groupFill = isNeutralWhite ? '#FCFBF9' : hsl(h, Math.min(effSat, 50), 97);
+  // Default: calm architectural surface (pure crisp #FFFFFF for white; whisper-soft tint for accents)
+  const shapeFill = isNeutralWhite
+    ? '#FFFFFF'
+    : isNeutralBlack
+    ? '#ECEEF2'
+    : isNeutralGray
+    ? '#F4F5F7'
+    : hsl(h, Math.min(effSat, 38), 95);
+  const groupFill = isNeutralWhite
+    ? '#FFFFFF'
+    : isNeutralGray || isNeutralBlack
+    ? '#FAFAFB'
+    : hsl(h, Math.min(effSat, 24), 97.5);
   return {
-    identityColor: color,
+    identityColor: color || 'white',
     variant,
     shapeFill,
     groupFill,
-    groupHeaderFill: hsl(h, Math.min(effSat, 56), 92),
+    groupHeaderFill: isNeutralWhite ? '#F4F5F7' : hsl(h, Math.min(effSat, 28), 93),
     border,
-    icon: hsl(h, effSat, isNeutralBlack ? 18 : 40),
+    icon: isNeutralWhite || isNeutralBlack || isNeutralGray ? '#242424' : hsl(h, effSat, 38),
     text: '#242424',
-    badgeBg: hsl(h, Math.min(effSat, 58), 92),
-    strokeWidth: 1.35,
-    offsetShadow: styleMode === 'shadow' ? `2px 3px 0 ${hsl(h, Math.min(effSat, 30), 82)}` : undefined,
+    badgeBg: isNeutralWhite ? '#F4F5F7' : hsl(h, Math.min(effSat, 30), 93),
+    strokeWidth: 1.25,
+    offsetShadow: styleMode === 'shadow' ? '0 1px 2px rgba(17, 18, 22, 0.05)' : undefined,
   };
 }

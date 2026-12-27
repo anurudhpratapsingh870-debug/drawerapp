@@ -195,7 +195,7 @@ export function SchemaCanvasBackground({
   );
 }
 
-const SOLID_TINTS_LIGHT = ['#FCFBF9', '#FFFFFF', '#F2FAFB', '#F6F6F5', '#F8F5EE', '#F3F6FA'];
+const SOLID_TINTS_LIGHT = ['#FFFFFF', '#FCFBF9', '#F6F6F5', '#F3F6FA', '#F2FAFB', '#F8F5EE'];
 const SOLID_TINTS_DARK = ['#0F1013', '#131418', '#141B22', '#17161B', '#141918', '#181A1F'];
 
 export interface SchemaBackgroundSwitcherProps {

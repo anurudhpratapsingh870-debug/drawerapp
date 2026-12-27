@@ -189,17 +189,17 @@ export interface ResolvedDiagramColor {
 }
 
 const LIGHT_PALETTE: Record<NamedDiagramColor, ResolvedDiagramColor> = {
-  white: { stroke: '#64748b', fill: '#ffffff', groupFill: 'rgba(248,250,252,0.85)', text: '#0f172a' },
-  yellow: { stroke: '#ca8a04', fill: '#fef9c3', groupFill: 'rgba(254,249,195,0.45)', text: '#713f12' },
-  green: { stroke: '#16a34a', fill: '#dcfce7', groupFill: 'rgba(220,252,231,0.45)', text: '#14532d' },
-  blue: { stroke: '#2563eb', fill: '#dbeafe', groupFill: 'rgba(219,234,254,0.45)', text: '#1e3a8a' },
-  purple: { stroke: '#7c3aed', fill: '#ede9fe', groupFill: 'rgba(237,233,254,0.45)', text: '#4c1d95' },
-  red: { stroke: '#dc2626', fill: '#fee2e2', groupFill: 'rgba(254,226,226,0.45)', text: '#7f1d1d' },
-  orange: { stroke: '#ea580c', fill: '#ffedd5', groupFill: 'rgba(255,237,213,0.45)', text: '#7c2d12' },
-  black: { stroke: '#0f172a', fill: '#e2e8f0', groupFill: 'rgba(226,232,240,0.45)', text: '#0f172a' },
-  teal: { stroke: '#0d9488', fill: '#ccfbf1', groupFill: 'rgba(204,251,241,0.45)', text: '#134e4a' },
-  gray: { stroke: '#475569', fill: '#f1f5f9', groupFill: 'rgba(241,245,249,0.55)', text: '#1e293b' },
-  lightblue: { stroke: '#0284c7', fill: '#e0f2fe', groupFill: 'rgba(224,242,254,0.45)', text: '#0c4a6e' },
+  white: { stroke: '#b4b9c2', fill: '#ffffff', groupFill: 'rgba(255,255,255,0.92)', text: '#111827' },
+  yellow: { stroke: '#a68219', fill: '#faf8f1', groupFill: 'rgba(250,248,241,0.55)', text: '#5c450a' },
+  green: { stroke: '#2f7a4a', fill: '#f2f8f4', groupFill: 'rgba(242,248,244,0.55)', text: '#174428' },
+  blue: { stroke: '#3b66b0', fill: '#f3f6fb', groupFill: 'rgba(243,246,251,0.55)', text: '#1e3a6d' },
+  purple: { stroke: '#7e49ab', fill: '#f7f4fa', groupFill: 'rgba(247,244,250,0.55)', text: '#422261' },
+  red: { stroke: '#b53838', fill: '#faf3f3', groupFill: 'rgba(250,243,243,0.55)', text: '#6e1c1c' },
+  orange: { stroke: '#bd5c28', fill: '#faf4f0', groupFill: 'rgba(250,244,240,0.55)', text: '#6d3011' },
+  black: { stroke: '#18181b', fill: '#f4f4f5', groupFill: 'rgba(244,244,245,0.65)', text: '#111827' },
+  teal: { stroke: '#227873', fill: '#f2f8f8', groupFill: 'rgba(242,248,248,0.55)', text: '#134642' },
+  gray: { stroke: '#6b7280', fill: '#f9fafb', groupFill: 'rgba(249,250,251,0.65)', text: '#1f2937' },
+  lightblue: { stroke: '#2c7ea8', fill: '#f2f8fb', groupFill: 'rgba(242,248,251,0.55)', text: '#15445c' },
 };
 
 const DARK_PALETTE: Record<NamedDiagramColor, ResolvedDiagramColor> = {
@@ -244,7 +244,7 @@ export function resolveDiagramColor(
   color: string | undefined,
   theme: 'light' | 'dark' = 'light'
 ): ResolvedDiagramColor {
-  const key = (color || 'blue').trim().toLowerCase() as NamedDiagramColor;
+  const key = (color || 'white').trim().toLowerCase() as NamedDiagramColor;
   const palette = theme === 'dark' ? DARK_PALETTE : LIGHT_PALETTE;
   if (key in palette) return palette[key];
 

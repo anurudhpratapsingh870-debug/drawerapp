@@ -47,14 +47,14 @@ export const SchemaReviewsView: React.FC<SchemaReviewsViewProps> = ({
   const optionalCount = activeFindings.filter((f) => f.severity === 'optional' && !f.resolved).length;
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col bg-[var(--bg-page)]">
-      {/* Header */}
-      <div className="px-5 py-3 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] flex flex-wrap items-center justify-between gap-3">
+    <div className="flex-1 min-h-0 flex flex-col bg-[var(--bg-surface)]">
+      {/* Header matching Schema Dashboard #16 */}
+      <div className="px-6 py-3.5 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[15px] font-semibold tracking-tight text-[var(--text-primary)]">
             Design Review
           </h1>
-          <p className="mt-0.5 text-[11.5px] text-[var(--text-muted)] tabular-nums">
+          <p className="mt-0.5 text-[12.5px] text-[var(--text-muted)] tabular-nums">
             {latestRun
               ? `${latestRun.versionLabel} · ${latestRun.commitRef} · ${mustFixCount} must fix · ${optionalCount} optional`
               : `Live baseline check · ${mustFixCount} must fix · ${optionalCount} optional`}
@@ -67,7 +67,7 @@ export const SchemaReviewsView: React.FC<SchemaReviewsViewProps> = ({
             type="button"
             onClick={() => void onRunReview(activeProposal?.id, false)}
             disabled={busyAction === 'run-review'}
-            className="h-8 px-3 rounded-[var(--radius-md)] calque-btn-secondary text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            className="h-8 px-3 rounded-[6px] border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] text-[13px] font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             <Play className="w-3.5 h-3.5" />
             Programmatic only
@@ -77,7 +77,7 @@ export const SchemaReviewsView: React.FC<SchemaReviewsViewProps> = ({
             data-testid="reviews-rerun-btn"
             onClick={() => void onRunReview(activeProposal?.id, true)}
             disabled={busyAction === 'run-review'}
-            className="h-8 px-3.5 rounded-[var(--radius-md)] calque-btn-primary text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            className="h-8 px-3.5 rounded-[6px] border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] text-[13px] font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             {busyAction === 'run-review' ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -90,16 +90,16 @@ export const SchemaReviewsView: React.FC<SchemaReviewsViewProps> = ({
       </div>
 
       {/* Main Content */}
-      <div className="flex-1 overflow-auto p-5">
+      <div className="flex-1 overflow-auto p-6 bg-[var(--bg-surface)]">
         <div className="max-w-4xl mx-auto space-y-5">
           {/* 8-Category Eraser Matrix Card */}
-          <section className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--bg-surface)] overflow-hidden">
+          <section className="rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] overflow-hidden">
             <div className="px-4 py-3 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-[12.5px] font-semibold">
+              <div className="flex items-center gap-2 text-[13.5px] font-semibold">
                 <ShieldAlert className="w-4 h-4 text-[var(--accent-blue)]" />
                 8-Category Review Matrix
               </div>
-              <div className="flex items-center gap-4 text-[11px] text-[var(--text-muted)]">
+              <div className="flex items-center gap-4 text-[12px] text-[var(--text-muted)]">
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full bg-[var(--accent-green)]" />
                   Programmatic check

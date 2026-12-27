@@ -257,7 +257,7 @@ export function buildMapHierarchyFromModels(models: ArchModelRecord[]): ArchMapR
 
   const byRegion = new Map<string, ArchModelRecord[]>();
   for (const m of models) {
-    const region = m.region.trim() || 'global';
+    const region = (m.region || '').trim() || 'global';
     const list = byRegion.get(region) || [];
     list.push(m);
     byRegion.set(region, list);
@@ -281,7 +281,7 @@ export function buildMapHierarchyFromModels(models: ArchModelRecord[]): ArchMapR
 
     const byVpc = new Map<string, ArchModelRecord[]>();
     for (const m of regionModels) {
-      const vpc = m.vpcName.trim() || 'default-vpc';
+      const vpc = (m.vpcName || '').trim() || 'default-vpc';
       const list = byVpc.get(vpc) || [];
       list.push(m);
       byVpc.set(vpc, list);
@@ -541,7 +541,7 @@ export function evaluateGovernanceRules(
         const missing = models.filter(
           (m) =>
             m.criticality === 'Tier 1' &&
-            (!m.owner.trim() || m.owner.trim().toLowerCase() === 'unassigned')
+            (!(m.owner || '').trim() || (m.owner || '').trim().toLowerCase() === 'unassigned')
         );
         if (missing.length > 0) {
           findings.push({
@@ -561,7 +561,7 @@ export function evaluateGovernanceRules(
 
       case 'require_sla': {
         const missing = models.filter(
-          (m) => m.criticality === 'Tier 1' && !m.slaTarget.trim()
+          (m) => m.criticality === 'Tier 1' && !(m.slaTarget || '').trim()
         );
         if (missing.length > 0) {
           findings.push({
@@ -585,7 +585,7 @@ export function evaluateGovernanceRules(
           (m) =>
             m.kind !== 'Boundary' &&
             m.kind !== 'ERD Table' &&
-            (!m.description.trim() || (!m.runtime.trim() && !m.database.trim()))
+            (!(m.description || '').trim() || (!(m.runtime || '').trim() && !(m.database || '').trim()))
         );
         if (missing.length > 0) {
           findings.push({

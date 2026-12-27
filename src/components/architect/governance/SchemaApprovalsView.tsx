@@ -92,9 +92,9 @@ export const SchemaApprovalsView: React.FC<SchemaApprovalsViewProps> = ({
   };
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col bg-[var(--bg-page)]">
-      {/* Header */}
-      <div className="px-5 py-3 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] flex flex-wrap items-center justify-between gap-3">
+    <div className="flex-1 min-h-0 flex flex-col bg-[var(--bg-surface)]">
+      {/* Header matching Schema Dashboard #16 */}
+      <div className="px-6 py-3.5 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3 min-w-0">
           <h1 className="text-[15px] font-semibold tracking-tight text-[var(--text-primary)]">
             Approvals
@@ -104,7 +104,7 @@ export const SchemaApprovalsView: React.FC<SchemaApprovalsViewProps> = ({
               aria-label="Select proposal for approval"
               value={activeProposal?.id || ''}
               onChange={(e) => onSelectProposal(e.target.value)}
-              className="h-7.5 px-2.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-page)] text-[12px] max-w-[260px]"
+              className="h-8 px-2.5 rounded-[6px] border border-[var(--border-default)] bg-[var(--bg-surface)] text-[13px] max-w-[260px]"
             >
               {proposals.map((p) => (
                 <option key={p.id} value={p.id}>

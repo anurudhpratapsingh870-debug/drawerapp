@@ -1,4 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AtSign,
+  CheckSquare,
+  ChevronDown,
+  Code2,
+  Info,
+  Link2,
+  List,
+  ListOrdered,
+  Plus,
+  Quote,
+  Sparkles,
+  Type,
+} from 'lucide-react';
 import { ExcalidrawElement, ScenePage } from '../../types/excalidraw';
 import { generateArchitectDesignDoc } from '../../utils/architectMapEngine';
 import {
@@ -43,36 +57,65 @@ const CALLOUT_STYLES: Record<
   { border: string; bg: string; badge: string; label: string }
 > = {
   note: {
-    border: 'border-blue-500/25',
-    bg: 'bg-blue-500/[0.06]',
-    badge: 'text-blue-600 dark:text-blue-300',
+    border: 'border-l-blue-600/80 dark:border-l-blue-400',
+    bg: 'bg-[var(--bg-surface-low)]',
+    badge: 'text-blue-700 dark:text-blue-300',
     label: 'NOTE',
   },
   tip: {
-    border: 'border-emerald-500/25',
-    bg: 'bg-emerald-500/[0.06]',
-    badge: 'text-emerald-600 dark:text-emerald-300',
+    border: 'border-l-emerald-600/80 dark:border-l-emerald-400',
+    bg: 'bg-[var(--bg-surface-low)]',
+    badge: 'text-emerald-700 dark:text-emerald-300',
     label: 'TIP',
   },
   important: {
-    border: 'border-indigo-500/25',
-    bg: 'bg-indigo-500/[0.06]',
-    badge: 'text-indigo-600 dark:text-indigo-300',
+    border: 'border-l-slate-700 dark:border-l-slate-300',
+    bg: 'bg-[var(--bg-surface-low)]',
+    badge: 'text-slate-700 dark:text-slate-300',
     label: 'DECISION',
   },
   warning: {
-    border: 'border-amber-500/30',
-    bg: 'bg-amber-500/[0.07]',
+    border: 'border-l-amber-600/85 dark:border-l-amber-400',
+    bg: 'bg-[var(--bg-surface-low)]',
     badge: 'text-amber-700 dark:text-amber-300',
     label: 'WARNING',
   },
   caution: {
-    border: 'border-rose-500/30',
-    bg: 'bg-rose-500/[0.07]',
+    border: 'border-l-rose-600/85 dark:border-l-rose-400',
+    bg: 'bg-[var(--bg-surface-low)]',
     badge: 'text-rose-700 dark:text-rose-300',
     label: 'CAUTION',
   },
 };
+
+import {
+  mutateMarkdownTable,
+  type TableMutationOp,
+} from '../../utils/markdownTableUtils';
+export { mutateMarkdownTable, type TableMutationOp };
+
+const CODE_BLOCK_LANGUAGES = [
+  { id: 'text', label: 'Auto detect' },
+  { id: 'json', label: 'JSON' },
+  { id: 'yaml', label: 'YAML' },
+  { id: 'ts', label: 'TypeScript' },
+  { id: 'js', label: 'JavaScript' },
+  { id: 'md', label: 'Markdown' },
+  { id: 'python', label: 'Python' },
+  { id: 'java', label: 'Java' },
+  { id: 'sql', label: 'SQL' },
+  { id: 'c', label: 'C' },
+  { id: 'csharp', label: 'C#' },
+  { id: 'css', label: 'CSS' },
+  { id: 'html', label: 'HTML/XML' },
+  { id: 'bash', label: 'Bash' },
+  { id: 'sh', label: 'Shell' },
+  { id: 'php', label: 'PHP' },
+  { id: 'go', label: 'Go' },
+  { id: 'kotlin', label: 'Kotlin' },
+  { id: 'rust', label: 'Rust' },
+  { id: 'hcl', label: 'HCL' },
+] as const;
 
 const WRITE_INSERT_BLOCKS: Array<{ id: string; label: string; snippet: string }> = [
   { id: 'h2', label: '+ Section', snippet: '\n## New Architecture Section\nDescribe design rationale and trade-offs.\n' },
@@ -123,7 +166,8 @@ export function ArchitectDocSplitPane({
   const [showOutline, setShowOutline] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [quickPopover, setQuickPopover] = useState<'wikilink' | 'mention' | null>(null);
+  const [quickPopover, setQuickPopover] = useState<'wikilink' | 'mention' | 'insert' | 'text' | 'code' | null>(null);
+  const [hasSelection, setHasSelection] = useState(false);
   const [lightboxImg, setLightboxImg] = useState<{ src: string; caption: string } | null>(null);
   const [editingCaptionLine, setEditingCaptionLine] = useState<number | null>(null);
   const [captionDraft, setCaptionDraft] = useState('');
@@ -271,147 +315,135 @@ export function ArchitectDocSplitPane({
     document.getElementById(headingId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  const insertFromAnyMode = (before: string, after = '', placeholder = '') => {
+    if (docMode !== 'write') setDocMode('write');
+    window.setTimeout(() => insertAtCursor(before, after, placeholder), docMode === 'write' ? 0 : 40);
+  };
+
   return (
     <section
       data-testid="architect-doc-split-pane"
       onPointerDown={(e) => e.stopPropagation()}
-      className="h-full flex flex-col bg-[var(--velum-surface)] border-r border-[var(--velum-border)] select-text"
+      className="group/doc relative h-full flex flex-col bg-[var(--bg-surface)] border-r border-[var(--border-hairline)] select-text"
     >
-      {/* Doc Header Bar (calm Eraser/Linear editorial chrome — zero pill-border soup) */}
-      <div className="h-10 px-3 border-b border-[var(--velum-border)] bg-[var(--velum-surface)] flex items-center justify-between gap-2 shrink-0 min-w-0">
-        <div className="flex items-center gap-1.5 min-w-0 shrink">
-          <div className="inline-flex items-center p-0.5 rounded-[8px] bg-[var(--velum-surface-muted)]/80 shrink-0">
+      {/* Clean normal-flow 44px Document header bar — zero overlap at any width */}
+      <div className="shrink-0 h-[44px] px-3.5 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] z-20 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 min-w-0">
+          {headings.length > 0 && (
+            <button
+              type="button"
+              data-testid="architect-doc-outline-toggle"
+              title="Toggle Document Outline"
+              aria-label="Toggle Document Outline"
+              onClick={() => setShowOutline((v) => !v)}
+              className={`h-8 w-8 rounded-[6px] text-[14px] flex items-center justify-center cursor-pointer transition-colors shrink-0 ${
+                showOutline
+                  ? 'bg-[var(--bg-subtle)] text-[var(--text-primary)]'
+                  : 'text-[var(--text-variant)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
+              }`}
+            >
+              <span aria-hidden="true">≡</span>
+            </button>
+          )}
+          <span className="text-[13px] font-medium text-[var(--text-muted)] truncate">
+            Specification
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1 relative shrink-0">
+          <div className="at-seg-track !h-8 shrink-0">
             {(['preview', 'write'] as const).map((m) => (
               <button
                 key={m}
                 type="button"
                 data-testid={`architect-doc-mode-${m}`}
+                data-active={docMode === m ? 'true' : 'false'}
                 onClick={() => setDocMode(m)}
-                className={`h-6 px-2.5 rounded-[6px] text-[11.5px] font-medium capitalize whitespace-nowrap cursor-pointer transition-all ${
-                  docMode === m
-                    ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
-                    : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
-                }`}
+                className="at-seg-tab !px-2.5 !text-[12.5px] capitalize"
               >
                 {m}
               </button>
             ))}
           </div>
-          {headings.length > 0 && (
-            <button
-              type="button"
-              data-testid="architect-doc-outline-toggle"
-              onClick={() => setShowOutline((v) => !v)}
-              className={`h-7 px-2 rounded-[7px] text-[11.5px] font-medium whitespace-nowrap cursor-pointer transition-colors shrink-0 ${
-                showOutline
-                  ? 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] font-semibold'
-                  : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]/70'
-              }`}
-            >
-              Outline ({headings.length})
-            </button>
-          )}
-        </div>
-
-        <div className="flex items-center gap-1 shrink-0 relative">
-          <button
-            type="button"
-            data-testid="architect-doc-embed-btn"
-            onClick={handleInsertDiagramEmbed}
-            className="hidden xl:inline-flex h-7 px-2 rounded-[7px] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] items-center cursor-pointer whitespace-nowrap transition-colors"
-          >
-            + Embed
-          </button>
-          {onOpenAiDocAssist && (
-            <button
-              type="button"
-              data-testid="architect-doc-ai-btn"
-              onClick={onOpenAiDocAssist}
-              className="hidden sm:inline-flex h-7 px-2 rounded-[7px] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] items-center gap-1 cursor-pointer whitespace-nowrap transition-colors"
-            >
-              <IconSpark className="w-3 h-3 text-[var(--velum-accent)]" />
-              <span>AI</span>
-            </button>
-          )}
           <button
             type="button"
             data-testid="architect-doc-generate-btn"
             onClick={handleGenerateFromCanvas}
-            className="h-7 px-2.5 rounded-[7px] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium text-[var(--velum-ink)] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors"
+            title="Sync document from canvas"
+            aria-label="Sync document from canvas"
+            className="h-8 px-2.5 rounded-[6px] hover:bg-[var(--bg-hover)] text-[13px] font-medium text-[var(--text-variant)] hover:text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
           >
-            <IconSpark className="w-3 h-3 text-[var(--velum-accent)]" />
-            <span>Sync</span>
+            <IconSpark className="w-3.5 h-3.5 text-[var(--accent-blue)]" />
+            <span className="hidden lg:inline">Sync</span>
           </button>
           <button
             type="button"
-            data-testid="architect-doc-copy-btn"
-            title="Copy Markdown"
-            aria-label="Copy Markdown"
-            onClick={() => void handleCopyText(effectiveMarkdown, 'doc_all')}
-            className="hidden xl:flex w-7 h-7 rounded-[7px] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] items-center justify-center cursor-pointer shrink-0 transition-colors"
+            data-testid="architect-doc-more-btn"
+            title="More Doc actions"
+            aria-label="More Doc actions"
+            aria-expanded={moreMenuOpen}
+            onClick={() => setMoreMenuOpen((v) => !v)}
+            className="w-8 h-8 rounded-[6px] hover:bg-[var(--bg-hover)] text-[var(--text-variant)] hover:text-[var(--text-primary)] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
           >
-            {copiedId === 'doc_all' ? <IconCheck className="w-3.5 h-3.5 text-emerald-500" /> : <IconCopy className="w-3.5 h-3.5" />}
+            <span aria-hidden="true" className="text-[14px] leading-none font-bold">⋯</span>
           </button>
-          <button
-            type="button"
-            data-testid="architect-doc-export-md-btn"
-            title="Export .md"
-            aria-label="Export Markdown File"
-            onClick={handleDownloadMarkdown}
-            className="hidden xl:flex w-7 h-7 rounded-[7px] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] items-center justify-center cursor-pointer shrink-0 transition-colors"
-          >
-            <IconDownload className="w-3.5 h-3.5" />
-          </button>
-          <div className="relative xl:hidden">
-            <button
-              type="button"
-              data-testid="architect-doc-more-btn"
-              title="More Doc actions"
-              aria-label="More Doc actions"
-              aria-expanded={moreMenuOpen}
-              onClick={() => setMoreMenuOpen((v) => !v)}
-              className="w-7 h-7 rounded-[7px] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+          {moreMenuOpen && (
+            <div
+              data-testid="architect-doc-more-menu"
+              className="oc-popover-panel absolute right-0 top-9 z-40 w-52 rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-[var(--shadow-popover)] p-1.5 text-[13px]"
             >
-              <span aria-hidden="true" className="text-[13px] leading-none font-bold">⋯</span>
-            </button>
-            {moreMenuOpen && (
-              <div
-                data-testid="architect-doc-more-menu"
-                className="oc-floating-paper oc-popover-panel absolute right-0 top-9 z-40 w-44 !rounded-[12px] p-1.5 text-[11.5px]"
+              <button
+                type="button"
+                data-testid="architect-doc-embed-btn"
+                onClick={() => {
+                  handleInsertDiagramEmbed();
+                  setMoreMenuOpen(false);
+                }}
+                className="w-full h-8 px-2.5 rounded-[6px] text-left text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer transition-colors"
               >
+                + Embed Diagram
+              </button>
+              {onOpenAiDocAssist && (
                 <button
                   type="button"
+                  data-testid="architect-doc-ai-btn"
                   onClick={() => {
-                    handleInsertDiagramEmbed();
+                    onOpenAiDocAssist();
                     setMoreMenuOpen(false);
                   }}
-                  className="w-full px-2.5 py-1.5 rounded-[10px] text-left text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
+                  className="w-full h-8 px-2.5 rounded-[6px] text-left text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer transition-colors flex items-center gap-1.5"
                 >
-                  + Embed Diagram
+                  <IconSpark className="w-3 h-3 text-[var(--accent-blue)]" />
+                  <span>Ask AI to Write</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    void handleCopyText(effectiveMarkdown, 'doc_all');
-                    setMoreMenuOpen(false);
-                  }}
-                  className="w-full px-2.5 py-1.5 rounded-[10px] text-left text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
-                >
-                  Copy Markdown
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    handleDownloadMarkdown();
-                    setMoreMenuOpen(false);
-                  }}
-                  className="w-full px-2.5 py-1.5 rounded-[10px] text-left text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
-                >
-                  Export .md
-                </button>
-              </div>
-            )}
-          </div>
+              )}
+              <div className="h-px bg-[var(--border-hairline)] my-1" />
+              <button
+                type="button"
+                data-testid="architect-doc-copy-btn"
+                onClick={() => {
+                  void handleCopyText(effectiveMarkdown, 'doc_all');
+                  setMoreMenuOpen(false);
+                }}
+                className="w-full h-8 px-2.5 rounded-[6px] text-left text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer transition-colors flex items-center gap-1.5"
+              >
+                {copiedId === 'doc_all' ? <IconCheck className="w-3.5 h-3.5 text-emerald-500" /> : <IconCopy className="w-3.5 h-3.5 text-[var(--text-muted)]" />}
+                <span>Copy Markdown</span>
+              </button>
+              <button
+                type="button"
+                data-testid="architect-doc-export-md-btn"
+                onClick={() => {
+                  handleDownloadMarkdown();
+                  setMoreMenuOpen(false);
+                }}
+                className="w-full h-8 px-2.5 rounded-[6px] text-left text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer transition-colors flex items-center gap-1.5"
+              >
+                <IconDownload className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                <span>Export .md</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -420,14 +452,14 @@ export function ArchitectDocSplitPane({
         <nav
           aria-label="Document Outline"
           data-testid="architect-doc-outline-nav"
-          className="px-3 py-2 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40 max-h-36 overflow-y-auto velum-thin-scroll shrink-0"
+          className="px-3.5 pt-2.5 pb-2 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40 max-h-44 overflow-y-auto velum-thin-scroll shrink-0"
         >
           <div className="flex items-center justify-between mb-1">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+            <span className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
               Document Outline
             </span>
             {checklistStats.total > 0 && (
-              <span className="font-mono-tabular text-[11px] text-[var(--velum-ink-muted)]">
+              <span className="font-mono-tabular text-[12px] text-[var(--velum-ink-muted)]">
                 Checklist {checklistStats.done}/{checklistStats.total}
               </span>
             )}
@@ -438,8 +470,8 @@ export function ArchitectDocSplitPane({
                 key={h.id}
                 type="button"
                 onClick={() => handleScrollToHeading(h.id)}
-                className={`w-full text-left py-1 px-2 rounded-[8px] text-[11.5px] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface)] truncate cursor-pointer transition-colors ${
-                  h.level === 1 ? 'font-semibold' : h.level === 2 ? 'pl-3.5' : 'pl-6 text-[11px]'
+                className={`w-full text-left py-1 px-2 rounded-[8px] text-[12px] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface)] truncate cursor-pointer transition-colors ${
+                  h.level === 1 ? 'font-semibold' : h.level === 2 ? 'pl-3.5' : 'pl-6 text-[12px]'
                 }`}
               >
                 {h.text}
@@ -453,7 +485,7 @@ export function ArchitectDocSplitPane({
       {docMode === 'write' && (
         <div
           data-testid="architect-doc-insert-toolbar"
-          className="px-3 py-2 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/35 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0"
+          className="px-3.5 pt-2.5 pb-2 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/35 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0"
         >
           {WRITE_INSERT_BLOCKS.map((blk) => (
             <button
@@ -461,7 +493,7 @@ export function ArchitectDocSplitPane({
               type="button"
               data-testid={`architect-doc-insert-${blk.id}`}
               onClick={() => onChangeMarkdown(`${effectiveMarkdown.trimEnd()}\n${blk.snippet.trimStart()}`)}
-              className="h-6 px-2.5 rounded-full border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] whitespace-nowrap cursor-pointer transition-colors"
+              className="h-6 px-2.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[12px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] whitespace-nowrap cursor-pointer transition-colors"
             >
               {blk.label}
             </button>
@@ -477,24 +509,82 @@ export function ArchitectDocSplitPane({
             data-testid="architect-doc-textarea"
             aria-label="Architecture Design Document Markdown"
             value={effectiveMarkdown}
-            onChange={(e) => onChangeMarkdown(e.target.value)}
-            className="flex-1 w-full resize-none p-4 pb-12 bg-[var(--velum-surface)] font-mono text-[12px] leading-[1.65] text-[var(--velum-ink)] focus:outline-none velum-thin-scroll"
+            onChange={(e) => {
+              const nextVal = e.target.value;
+              onChangeMarkdown(nextVal);
+              const pos = e.target.selectionStart ?? nextVal.length;
+              const charBefore = pos > 0 ? nextVal[pos - 1] : '';
+              const charTwoBefore = pos > 1 ? nextVal[pos - 2] : ' ';
+              if (charBefore === '@' && /\s/.test(charTwoBefore)) {
+                setQuickPopover('mention');
+              } else if (charBefore === '+' && /\s/.test(charTwoBefore)) {
+                setQuickPopover('wikilink');
+              }
+            }}
+            onSelect={(e) => {
+              const ta = e.currentTarget;
+              setHasSelection(ta.selectionEnd > ta.selectionStart);
+            }}
+            placeholder="Type your notes or architecture spec — use markdown, @mention, or +link…"
+            className="flex-1 w-full resize-none px-5 sm:px-6 pt-5 pb-16 bg-[var(--bg-surface)] font-mono text-[13px] leading-[1.7] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none velum-thin-scroll"
           />
 
+          {/* Selection Quick Action Pill (Eraser margin Comment/AI/Copy) */}
+          {hasSelection && (
+            <div className="absolute right-4 bottom-16 z-20 inline-flex items-center gap-1 p-1 rounded-[7px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-[var(--shadow-float)] text-[12px]">
+              {onOpenAiDocAssist && (
+                <button
+                  type="button"
+                  onClick={onOpenAiDocAssist}
+                  className="h-6 px-2 rounded-[5px] text-[var(--accent-blue)] hover:bg-[var(--accent-blue-soft)] font-medium inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <IconSpark className="w-3 h-3" />
+                  <span>Ask AI</span>
+                </button>
+              )}
+              <button
+                type="button"
+                data-testid="doc-selection-comment-btn"
+                onClick={() => {
+                  const ta = textareaRef.current;
+                  const snippet = ta ? ta.value.slice(ta.selectionStart, ta.selectionEnd).trim() : '';
+                  if (snippet) {
+                    const nextMd = `${effectiveMarkdown.trimEnd()}\n\n> **Comment** on "${snippet.slice(0, 60)}": `;
+                    onChangeMarkdown(nextMd);
+                  }
+                  setHasSelection(false);
+                }}
+                className="h-6 px-2 rounded-[5px] text-[var(--text-variant)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+              >
+                Comment
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const ta = textareaRef.current;
+                  if (ta) void handleCopyText(ta.value.slice(ta.selectionStart, ta.selectionEnd), 'sel');
+                }}
+                className="h-6 px-2 rounded-[5px] text-[var(--text-variant)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+              >
+                Copy
+              </button>
+            </div>
+          )}
+
           {/* Quick-insert + Wikilink / @ Mention Popover */}
-          {quickPopover && (
+          {quickPopover === 'wikilink' || quickPopover === 'mention' ? (
             <div
               role="listbox"
               aria-label={quickPopover === 'wikilink' ? 'Insert wikilink' : 'Insert mention'}
               data-testid={`architect-doc-${quickPopover}-popover`}
-              className="oc-floating-paper absolute left-3 bottom-11 z-30 w-64 max-h-52 overflow-y-auto rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-1.5 shadow-lg velum-thin-scroll"
+              className="oc-popover-panel absolute left-3 bottom-14 z-30 w-64 max-h-56 overflow-y-auto rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 shadow-[var(--shadow-popover)] velum-thin-scroll"
             >
-              <div className="px-2 py-1 flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+              <div className="px-2 py-1 flex items-center justify-between text-[12px] font-semibold uppercase tracking-[0.05em] text-[var(--text-subtle)]">
                 <span>{quickPopover === 'wikilink' ? 'Link Page or Node' : 'Mention Team'}</span>
                 <button
                   type="button"
                   onClick={() => setQuickPopover(null)}
-                  className="text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
+                  className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
                 >
                   ×
                 </button>
@@ -510,10 +600,10 @@ export function ArchitectDocSplitPane({
                         insertAtCursor(`\n${opt.snippet}\n`);
                         setQuickPopover(null);
                       }}
-                      className="w-full px-2 py-1.5 rounded-[6px] text-left flex items-center justify-between gap-2 text-[12px] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                      className="w-full px-2 py-1.5 rounded-[6px] text-left flex items-center justify-between gap-2 text-[12px] hover:bg-[var(--bg-subtle)] cursor-pointer"
                     >
-                      <span className="truncate text-[var(--velum-ink)]">{opt.label}</span>
-                      <span className="text-[11px] text-[var(--velum-ink-muted)] shrink-0">{opt.meta}</span>
+                      <span className="truncate text-[var(--text-primary)]">{opt.label}</span>
+                      <span className="text-[12px] text-[var(--text-muted)] shrink-0">{opt.meta}</span>
                     </button>
                   ))
                 : mentionOptions.map((opt) => (
@@ -526,88 +616,47 @@ export function ArchitectDocSplitPane({
                         insertAtCursor(`@${opt.label} `);
                         setQuickPopover(null);
                       }}
-                      className="w-full px-2 py-1.5 rounded-[6px] text-left flex items-center justify-between gap-2 text-[12px] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                      className="w-full px-2 py-1.5 rounded-[6px] text-left flex items-center justify-between gap-2 text-[12px] hover:bg-[var(--bg-subtle)] cursor-pointer"
                     >
-                      <span className="font-medium text-[var(--velum-accent-brand)]">@{opt.label}</span>
-                      <span className="text-[11px] text-[var(--velum-ink-muted)] shrink-0">{opt.meta}</span>
+                      <span className="font-medium text-[var(--accent-blue)]">@{opt.label}</span>
+                      <span className="text-[12px] text-[var(--text-muted)] shrink-0">{opt.meta}</span>
                     </button>
                   ))}
             </div>
-          )}
-
-          {/* Floating 36px Bottom Formatting Strip */}
-          <div
-            data-testid="architect-doc-format-strip"
-            className="h-9 px-2 border-t border-[var(--velum-border)] bg-[var(--velum-surface)]/95 backdrop-blur-sm flex items-center gap-0.5 overflow-x-auto no-scrollbar shrink-0"
-          >
-            {[
-              { id: 'bold', label: 'B', title: 'Bold', cls: 'font-bold', fn: () => insertAtCursor('**', '**', 'bold') },
-              { id: 'italic', label: 'I', title: 'Italic', cls: 'italic', fn: () => insertAtCursor('*', '*', 'italic') },
-              { id: 'code', label: '</>', title: 'Inline code', cls: 'font-mono text-[11px]', fn: () => insertAtCursor('`', '`', 'code') },
-              { id: 'h2', label: 'H2', title: 'Heading 2', cls: 'font-semibold', fn: () => insertAtCursor('\n## ', '\n', 'Section') },
-              { id: 'quote', label: '“ ”', title: 'Quote', cls: '', fn: () => insertAtCursor('\n> ', '\n', 'Design rationale') },
-              { id: 'check', label: '☑', title: 'Checklist', cls: '', fn: () => insertAtCursor('\n- [ ] ', '\n', 'Review item') },
-              {
-                id: 'table',
-                label: 'Table',
-                title: 'Insert Table',
-                cls: '',
-                fn: () => insertAtCursor('\n| Service | SLO | Owner |\n| --- | --- | --- |\n| API | 99.9% | @platform |\n'),
-              },
-              {
-                id: 'image',
-                label: 'Image',
-                title: 'Insert Image',
-                cls: '',
-                fn: () => insertAtCursor('\n![Architecture snapshot|width=l|align=center](', ')\n', 'https://example.com/diagram.png'),
-              },
-            ].map((tool) => (
-              <button
-                key={tool.id}
-                type="button"
-                title={tool.title}
-                aria-label={tool.title}
-                data-testid={`doc-fmt-${tool.id}`}
-                onClick={tool.fn}
-                className={`h-7 px-2 rounded-[6px] text-[11.5px] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] whitespace-nowrap shrink-0 cursor-pointer transition-colors ${tool.cls}`}
-              >
-                {tool.label}
-              </button>
-            ))}
-            <div className="w-px h-4 bg-[var(--velum-border)] mx-1 shrink-0" />
-            <button
-              type="button"
-              data-testid="doc-fmt-wikilink"
-              onClick={() => setQuickPopover((p) => (p === 'wikilink' ? null : 'wikilink'))}
-              className={`h-7 px-2 rounded-[6px] text-[11.5px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                quickPopover === 'wikilink'
-                  ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
-                  : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
-              }`}
-            >
-              + Link
-            </button>
-            <button
-              type="button"
-              data-testid="doc-fmt-mention"
-              onClick={() => setQuickPopover((p) => (p === 'mention' ? null : 'mention'))}
-              className={`h-7 px-2 rounded-[6px] text-[11.5px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                quickPopover === 'mention'
-                  ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
-                  : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
-              }`}
-            >
-              @ Mention
-            </button>
-          </div>
+          ) : null}
         </div>
       ) : (
         <div
           ref={previewContainerRef}
           data-testid="architect-doc-preview"
-          className="flex-1 overflow-y-auto p-5 velum-thin-scroll"
+          className="flex-1 overflow-y-auto px-5 sm:px-7 pt-6 pb-10 velum-thin-scroll"
         >
-          <div className="max-w-2xl mx-auto space-y-1.5">
+          <div className="max-w-2xl mx-auto space-y-2">
+            {effectiveMarkdown.trim().length === 0 && (
+              <div
+                data-testid="doc-empty-generate-cta"
+                className="py-20 flex flex-col items-center justify-center gap-3 text-center"
+              >
+                <p className="text-[13px] text-[var(--text-subtle)]">
+                  Type your notes or architecture spec — or generate a structured RFC from your canvas.
+                </p>
+                <button
+                  type="button"
+                  data-testid="doc-generate-document-btn"
+                  onClick={() => {
+                    if (onOpenAiDocAssist) onOpenAiDocAssist();
+                    else handleGenerateFromCanvas();
+                  }}
+                  className="h-9 px-4 rounded-[8px] border border-[var(--border-default)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] shadow-[var(--shadow-float)] text-[13px] font-medium text-[var(--text-primary)] inline-flex items-center gap-2 cursor-pointer transition-colors"
+                >
+                  <IconSpark className="w-3.5 h-3.5 text-[var(--accent-blue)]" />
+                  <span>Generate document</span>
+                  <kbd className="text-[12px] font-mono text-[var(--text-subtle)] border border-[var(--border-hairline)] rounded-[3px] px-1">
+                    Ctrl J
+                  </kbd>
+                </button>
+              </div>
+            )}
             {parsedBlocks.map((block, idx) => {
               if (block.type === 'heading') {
                 if (block.level === 1) {
@@ -615,7 +664,7 @@ export function ArchitectDocSplitPane({
                     <h1
                       key={idx}
                       id={block.id}
-                      className="font-display text-[20px] font-bold tracking-[-0.02em] text-[var(--velum-ink)] mt-1 mb-2"
+                      className="font-display text-[24px] leading-[1.25] font-semibold tracking-[-0.025em] text-[var(--velum-ink)] mt-0 mb-3"
                     >
                       {block.text}
                     </h1>
@@ -626,7 +675,7 @@ export function ArchitectDocSplitPane({
                     <h2
                       key={idx}
                       id={block.id}
-                      className="font-display text-[15px] font-bold text-[var(--velum-ink)] mt-4 mb-1.5 pt-2.5 border-t border-[var(--velum-border)]/70"
+                      className="font-display text-[16px] leading-[1.35] font-semibold tracking-[-0.015em] text-[var(--velum-ink)] mt-7 mb-2"
                     >
                       {block.text}
                     </h2>
@@ -636,7 +685,7 @@ export function ArchitectDocSplitPane({
                   <h3
                     key={idx}
                     id={block.id}
-                    className="text-[13.5px] font-semibold text-[var(--velum-ink)] mt-3 mb-1"
+                    className="text-[14px] leading-[1.4] font-semibold text-[var(--velum-ink)] mt-5 mb-1"
                   >
                     {block.text}
                   </h3>
@@ -649,17 +698,18 @@ export function ArchitectDocSplitPane({
                   <div
                     key={idx}
                     data-testid={`doc-callout-${block.kind}`}
-                    className={`my-3 rounded-[14px] border ${st.border} ${st.bg} px-4 py-3 space-y-1`}
+                    className={`my-3 rounded-[6px] border border-[var(--border-hairline)] border-l-[3px] ${st.border} ${st.bg} px-3.5 py-2.5 space-y-1`}
                   >
-                    <div className="flex items-center gap-2">
-                      <span className={`font-mono text-[11px] font-bold tracking-[0.06em] ${st.badge}`}>
+                    <div className="flex items-center gap-1.5">
+                      <Info className={`w-3.5 h-3.5 shrink-0 ${st.badge}`} strokeWidth={1.75} aria-hidden="true" />
+                      <span className={`font-mono text-[11px] font-semibold tracking-[0.05em] ${st.badge}`}>
                         {st.label}
                       </span>
-                      <span className="text-[12.5px] font-semibold text-[var(--velum-ink)]">
+                      <span className="text-[13px] font-semibold text-[var(--velum-ink)]">
                         {block.title}
                       </span>
                     </div>
-                    <div className="space-y-0.5 text-[12.5px] leading-relaxed text-[var(--velum-ink-secondary)]">
+                    <div className="space-y-0.5 text-[13px] leading-[1.55] text-[var(--velum-ink-secondary)]">
                       {block.lines.map((line, lIdx) => (
                         <div key={lIdx}>{renderInlineMarkdown(line)}</div>
                       ))}
@@ -675,10 +725,10 @@ export function ArchitectDocSplitPane({
                   <div
                     key={idx}
                     data-testid={`doc-code-block-${block.language}`}
-                    className="my-3 rounded-[14px] border border-[var(--velum-border)] bg-[var(--velum-bg)] overflow-hidden"
+                    className="my-3 rounded-[6px] border border-[var(--border-hairline)] bg-[var(--bg-surface-low)] overflow-hidden"
                   >
-                    <div className="px-3.5 py-2 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 flex items-center justify-between gap-2">
-                      <span className="font-mono text-[11px] font-semibold uppercase tracking-wide text-[var(--velum-ink-muted)]">
+                    <div className="px-3 py-1.5 border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)]/50 flex items-center justify-between gap-2">
+                      <span className="font-mono text-[12px] font-medium uppercase tracking-wide text-[var(--velum-ink-muted)]">
                         {block.language}
                       </span>
                       <div className="flex items-center gap-1.5">
@@ -687,7 +737,7 @@ export function ArchitectDocSplitPane({
                             type="button"
                             data-testid={`doc-compile-dsl-btn-${idx}`}
                             onClick={() => onCompileDslSnippet?.(block.code)}
-                            className="h-6 px-2.5 rounded-full bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors"
+                            className="h-6 px-2 rounded-[4px] bg-[var(--bg-inverse)] hover:opacity-90 text-[var(--text-on-inverse)] text-[12px] font-medium inline-flex items-center gap-1 cursor-pointer whitespace-nowrap transition-opacity"
                           >
                             <IconPlay className="w-2.5 h-2.5" />
                             <span>Compile to Canvas</span>
@@ -696,7 +746,7 @@ export function ArchitectDocSplitPane({
                         <button
                           type="button"
                           onClick={() => void handleCopyText(block.code, copyKey)}
-                          className="h-6 px-2.5 rounded-full border border-[var(--velum-border)] hover:bg-[var(--velum-surface)] text-[11px] font-medium text-[var(--velum-ink-secondary)] inline-flex items-center gap-1 cursor-pointer transition-colors"
+                          className="h-6 px-2 rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-[12px] font-medium text-[var(--velum-ink-secondary)] inline-flex items-center gap-1 cursor-pointer transition-colors"
                         >
                           {copiedId === copyKey ? (
                             <>
@@ -712,7 +762,7 @@ export function ArchitectDocSplitPane({
                         </button>
                       </div>
                     </div>
-                    <pre className="p-3.5 overflow-x-auto font-mono text-[11.5px] leading-[1.6] text-[var(--velum-ink)] velum-thin-scroll">
+                    <pre className="p-3.5 overflow-x-auto font-mono text-[12px] leading-[1.6] text-[var(--velum-ink)] velum-thin-scroll">
                       <code>{block.code}</code>
                     </pre>
                   </div>
@@ -755,36 +805,71 @@ export function ArchitectDocSplitPane({
               }
 
               if (block.type === 'table') {
+                const tableOrdinal = parsedBlocks.slice(0, idx).filter((b) => b.type === 'table').length;
                 return (
                   <div
                     key={idx}
-                    className="overflow-x-auto rounded-[14px] border border-[var(--velum-border)] my-3"
+                    data-testid={`doc-table-block-${tableOrdinal}`}
+                    className="my-3 space-y-1.5 group/table"
                   >
-                    <table className="w-full text-left border-collapse text-[12px]">
-                      <thead>
-                        <tr className="bg-[var(--velum-surface-muted)]/70 border-b border-[var(--velum-border)]">
-                          {block.headers.map((h, i) => (
-                            <th
-                              key={i}
-                              className="px-3 py-2 font-semibold text-[var(--velum-ink)] whitespace-nowrap"
-                            >
-                              {h}
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[var(--velum-border)]">
-                        {block.rows.map((cells, rIdx) => (
-                          <tr key={rIdx} className="hover:bg-[var(--velum-surface-muted)]/30">
-                            {cells.map((cell, cIdx) => (
-                              <td key={cIdx} className="px-3 py-1.5 text-[var(--velum-ink-secondary)]">
-                                {renderInlineMarkdown(cell)}
-                              </td>
+                    <div className="overflow-x-auto rounded-[8px] border border-[var(--border-hairline)]">
+                      <table className="w-full text-left border-collapse text-[13px]">
+                        <thead>
+                          <tr className="bg-[var(--bg-subtle)] border-b border-[var(--border-hairline)]">
+                            {block.headers.map((h, i) => (
+                              <th
+                                key={i}
+                                className="px-3.5 py-2.5 font-semibold text-[12.5px] text-[var(--text-muted)] whitespace-nowrap"
+                              >
+                                {h}
+                              </th>
                             ))}
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                        </thead>
+                        <tbody className="divide-y divide-[var(--border-hairline)]">
+                          {block.rows.map((cells, rIdx) => (
+                            <tr key={rIdx} className="hover:bg-[var(--bg-hover)]/60">
+                              {cells.map((cell, cIdx) => {
+                                const trimmed = cell.trim();
+                                const isEmptyDash = trimmed === '—' || trimmed === '`—`' || trimmed === '-';
+                                return (
+                                  <td
+                                    key={cIdx}
+                                    className={`px-3.5 py-2.5 text-[var(--text-variant)] tabular-nums align-top ${
+                                      cIdx >= 2 ? 'whitespace-nowrap' : 'min-w-[120px]'
+                                    }`}
+                                  >
+                                    {isEmptyDash ? (
+                                      <span className="text-[var(--text-muted)]">—</span>
+                                    ) : (
+                                      renderInlineMarkdown(cell)
+                                    )}
+                                  </td>
+                                );
+                              })}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1 opacity-80 group-hover/table:opacity-100 transition-opacity">
+                      {([
+                        { op: 'add-row', label: '+ Row' },
+                        { op: 'remove-row', label: '- Row' },
+                        { op: 'add-col', label: '+ Col' },
+                        { op: 'remove-col', label: '- Col' },
+                      ] as const).map((btn) => (
+                        <button
+                          key={btn.op}
+                          type="button"
+                          data-testid={`doc-table-${tableOrdinal}-${btn.op}`}
+                          onClick={() => onChangeMarkdown(mutateMarkdownTable(effectiveMarkdown, tableOrdinal, btn.op))}
+                          className="h-6 px-2 rounded-[5px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-[12px] font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+                        >
+                          {btn.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 );
               }
@@ -800,14 +885,21 @@ export function ArchitectDocSplitPane({
                   <div
                     key={idx}
                     data-testid={`doc-diagram-embed-${block.pageId}`}
-                    className="my-3 rounded-[16px] border border-[var(--velum-border)] bg-[var(--velum-surface)] overflow-hidden"
+                    className="my-3 rounded-[6px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] overflow-hidden group/embed"
                   >
-                    <div className="px-3.5 py-2 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/50 flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[var(--velum-ink)] truncate">
-                        <IconLayers className="w-3.5 h-3.5 text-[var(--velum-accent)] shrink-0" />
-                        <span className="truncate">{block.caption}</span>
-                        <span className="font-mono-tabular text-[11px] font-normal text-[var(--velum-ink-muted)] shrink-0">
-                          ({activeCount} items)
+                    <div className="h-[196px] w-full bg-[var(--bg-surface)] p-2">
+                      <SceneThumbnailSVG
+                        elements={previewElements}
+                        backgroundColor={theme === 'dark' ? '#0f1013' : '#ffffff'}
+                        theme={theme}
+                      />
+                    </div>
+                    <div className="px-3 py-1.5 border-t border-[var(--border-hairline)] flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 text-[12px] text-[var(--velum-ink-muted)] truncate">
+                        <IconLayers className="w-3.5 h-3.5 shrink-0 opacity-75" />
+                        <span className="truncate font-medium text-[var(--velum-ink)]">{block.caption}</span>
+                        <span className="font-mono tabular-nums text-[12px] text-[var(--text-subtle)] shrink-0">
+                          {activeCount} items
                         </span>
                       </div>
                       <button
@@ -821,18 +913,11 @@ export function ArchitectDocSplitPane({
                             onFocusElement(block.pageId);
                           }
                         }}
-                        className="text-[11px] font-semibold text-[var(--velum-accent)] hover:underline inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                        className="text-[12px] font-medium text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] inline-flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
                       >
-                        <span>Focus View</span>
+                        <span>Focus</span>
                         <IconArrowRight size={12} />
                       </button>
-                    </div>
-                    <div className="h-[204px] w-full bg-[var(--velum-bg)] p-2">
-                      <SceneThumbnailSVG
-                        elements={previewElements}
-                        backgroundColor={theme === 'dark' ? '#17191d' : '#f8f7f4'}
-                        theme={theme}
-                      />
                     </div>
                   </div>
                 );
@@ -870,7 +955,7 @@ export function ArchitectDocSplitPane({
                           className="w-full h-auto block object-contain max-h-[380px]"
                         />
                       </button>
-                      <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity flex items-center gap-0.5 p-0.5 rounded-[7px] bg-zinc-900/85 text-white text-[11px] shadow-md">
+                      <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity flex items-center gap-0.5 p-0.5 rounded-[7px] bg-zinc-900/85 text-white text-[12px] shadow-md">
                         {(['s', 'm', 'l', 'full'] as DocImageWidth[]).map((w) => (
                           <button
                             key={w}
@@ -917,7 +1002,7 @@ export function ArchitectDocSplitPane({
                             }
                           }}
                           aria-label="Edit image caption"
-                          className="w-full max-w-xs h-7 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11.5px] text-center text-[var(--velum-ink)]"
+                          className="w-full max-w-xs h-7 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[12px] text-center text-[var(--velum-ink)]"
                         />
                       ) : (
                         <button
@@ -926,7 +1011,7 @@ export function ArchitectDocSplitPane({
                             setCaptionDraft(block.caption);
                             setEditingCaptionLine(block.lineIndex);
                           }}
-                          className="text-[11.5px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
+                          className="text-[12px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
                         >
                           {block.caption || 'Add caption…'}
                         </button>
@@ -940,7 +1025,7 @@ export function ArchitectDocSplitPane({
                 return (
                   <blockquote
                     key={idx}
-                    className="my-2.5 px-4 py-2.5 rounded-[14px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/35 text-[12.5px] italic text-[var(--velum-ink-secondary)]"
+                    className="my-2.5 px-4 py-2.5 rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/35 text-[12.5px] italic text-[var(--velum-ink-secondary)]"
                   >
                     {block.lines.map((l, i) => (
                       <div key={i}>{renderInlineMarkdown(l)}</div>
@@ -971,7 +1056,7 @@ export function ArchitectDocSplitPane({
                     key={idx}
                     className="flex items-start gap-2 text-[13px] leading-relaxed text-[var(--velum-ink-secondary)] pl-1"
                   >
-                    <span className="font-mono-tabular text-[11.5px] font-semibold text-[var(--velum-accent)] mt-0.5">
+                    <span className="font-mono-tabular text-[12px] font-semibold text-[var(--velum-accent)] mt-0.5">
                       {block.index}.
                     </span>
                     <span>{renderInlineMarkdown(block.text)}</span>
@@ -979,15 +1064,245 @@ export function ArchitectDocSplitPane({
                 );
               }
 
-              return (
-                <p key={idx} className="text-[13px] leading-[1.65] text-[var(--velum-ink-secondary)]">
-                  {renderInlineMarkdown(block.text)}
-                </p>
-              );
-            })}
+                return (
+                  <p key={idx} className="text-[14px] leading-[1.68] text-[var(--text-variant)]">
+                    {renderInlineMarkdown(block.text)}
+                  </p>
+                );
+              })}
+            </div>
           </div>
+        )}
+
+      {/* Docked Slim Bottom Formatting Strip (44px, uniform 32px crisp buttons) */}
+      <div className="relative shrink-0 h-[44px] px-3 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] z-20 flex items-center justify-center">
+        <div
+          data-testid="architect-doc-format-strip"
+          className="relative inline-flex items-center gap-1 max-w-full overflow-x-auto no-scrollbar"
+        >
+          <button
+            type="button"
+            data-testid="doc-dock-insert-btn"
+            title="Insert block"
+            aria-label="Insert block"
+            onClick={() => setQuickPopover((p) => (p === 'insert' ? null : 'insert'))}
+            className={`h-8 px-2 rounded-[6px] inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors ${
+              quickPopover === 'insert' ? 'bg-[var(--bg-subtle)] text-[var(--text-primary)]' : 'text-[var(--text-variant)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <Plus className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+            <ChevronDown className="w-3 h-3" strokeWidth={1.75} aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            data-testid="doc-dock-text-btn"
+            title="Text styles (H1–H4, B, I, S)"
+            aria-label="Text styles"
+            onClick={() => setQuickPopover((p) => (p === 'text' ? null : 'text'))}
+            className={`h-8 px-2 rounded-[6px] inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors ${
+              quickPopover === 'text' ? 'bg-[var(--bg-subtle)] text-[var(--text-primary)]' : 'text-[var(--text-variant)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <Type className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+            <ChevronDown className="w-3 h-3" strokeWidth={1.75} aria-hidden="true" />
+          </button>
+
+          <div className="w-px h-5 bg-[var(--border-hairline)] mx-1 shrink-0" />
+
+          <button
+            type="button"
+            title="Bulleted list"
+            aria-label="Bulleted list"
+            onClick={() => insertFromAnyMode('\n- ', '\n', 'List item')}
+            className="h-8 w-8 rounded-[6px] flex items-center justify-center text-[var(--text-variant)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
+          >
+            <List className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            title="Numbered list"
+            aria-label="Numbered list"
+            onClick={() => insertFromAnyMode('\n1. ', '\n', 'Step')}
+            className="h-8 w-8 rounded-[6px] flex items-center justify-center text-[var(--text-variant)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
+          >
+            <ListOrdered className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            data-testid="doc-fmt-check"
+            title="Todo checkbox"
+            aria-label="Todo checkbox"
+            onClick={() => insertFromAnyMode('\n- [ ] ', '\n', 'Review item')}
+            className="h-8 w-8 rounded-[6px] flex items-center justify-center text-[var(--text-variant)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
+          >
+            <CheckSquare className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            data-testid="doc-fmt-code"
+            title="Insert Code Block (20 languages)"
+            aria-label="Insert code block"
+            onClick={() => setQuickPopover((p) => (p === 'code' ? null : 'code'))}
+            className={`h-8 w-8 rounded-[6px] flex items-center justify-center cursor-pointer shrink-0 transition-colors ${
+              quickPopover === 'code' ? 'bg-[var(--bg-subtle)] text-[var(--text-primary)]' : 'text-[var(--text-variant)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <Code2 className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            data-testid="doc-fmt-quote"
+            title="Blockquote / Callout"
+            aria-label="Insert blockquote"
+            onClick={() => insertFromAnyMode('\n> ', '\n', 'Design rationale')}
+            className="h-7 w-7 rounded-[4px] flex items-center justify-center text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
+          >
+            <Quote className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            data-testid="doc-fmt-wikilink"
+            title="Schema Link (+)"
+            aria-label="Insert schema link"
+            onClick={() => {
+              if (docMode !== 'write') setDocMode('write');
+              setQuickPopover((p) => (p === 'wikilink' ? null : 'wikilink'));
+            }}
+            className="h-7 w-7 rounded-[4px] flex items-center justify-center text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
+          >
+            <Link2 className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            data-testid="doc-fmt-mention"
+            title="Mention (@)"
+            aria-label="Insert mention"
+            onClick={() => {
+              if (docMode !== 'write') setDocMode('write');
+              setQuickPopover((p) => (p === 'mention' ? null : 'mention'));
+            }}
+            className="h-7 w-7 rounded-[4px] flex items-center justify-center text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
+          >
+            <AtSign className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+          </button>
+
+          {onOpenAiDocAssist && (
+            <>
+              <div className="w-px h-4 bg-[var(--border-hairline)] mx-1 shrink-0" />
+              <button
+                type="button"
+                data-testid="doc-dock-ai-btn"
+                title="Generate document with Schema AI (Ctrl+J)"
+                aria-label="Generate document with Schema AI"
+                onClick={onOpenAiDocAssist}
+                className="h-7 w-7 rounded-[4px] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+              >
+                <Sparkles className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            </>
+          )}
         </div>
-      )}
+
+        {/* `+` Insert Menu */}
+        {quickPopover === 'insert' && (
+          <div className="pointer-events-auto absolute bottom-full mb-2 left-0 z-30 w-52 rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-[var(--shadow-popover)] p-1 text-[12px]">
+            {[
+              { label: 'Table', kbd: 'Ctrl Alt T', run: () => insertFromAnyMode('\n| Service | SLO | Owner |\n| --- | --- | --- |\n| API | 99.9% | @platform |\n') },
+              { label: 'Image', kbd: 'Ctrl I', run: () => insertFromAnyMode('\n![Architecture snapshot|width=l|align=center](', ')\n', 'https://example.com/diagram.png') },
+              { label: 'Divider Line', kbd: '---', run: () => insertFromAnyMode('\n---\n') },
+              { label: 'DSL Diagram', kbd: 'eraser', run: () => insertFromAnyMode('\n```eraser\ntitle Service Flow\nClient [icon: browser] > API [icon: gateway] > DB [icon: postgres]\n```\n') },
+              { label: 'ADR Block', kbd: 'RFC', run: () => insertFromAnyMode('\n## ADR: Decision Record\n- **Status:** Proposed\n- **Context:** \n- **Decision:** \n') },
+            ].map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                onClick={() => {
+                  item.run();
+                  setQuickPopover(null);
+                }}
+                className="w-full h-8 px-2.5 rounded-[6px] flex items-center justify-between text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+              >
+                <span>{item.label}</span>
+                <span className="font-mono text-[12px] text-[var(--text-subtle)]">{item.kbd}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* `T` Text Formatting Popover */}
+        {quickPopover === 'text' && (
+          <div className="pointer-events-auto absolute bottom-full mb-2 left-10 z-30 w-44 rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-[var(--shadow-popover)] p-1.5 space-y-1 text-[12px]">
+            <div className="grid grid-cols-4 gap-1">
+              {[
+                { label: 'H1', run: () => insertFromAnyMode('\n# ', '\n', 'Heading 1') },
+                { label: 'H2', run: () => insertFromAnyMode('\n## ', '\n', 'Heading 2') },
+                { label: 'H3', run: () => insertFromAnyMode('\n### ', '\n', 'Heading 3') },
+                { label: 'H4', run: () => insertFromAnyMode('\n#### ', '\n', 'Heading 4') },
+              ].map((h) => (
+                <button
+                  key={h.label}
+                  type="button"
+                  onClick={() => {
+                    h.run();
+                    setQuickPopover(null);
+                  }}
+                  className="h-7 rounded-[5px] hover:bg-[var(--bg-subtle)] font-semibold cursor-pointer"
+                >
+                  {h.label}
+                </button>
+              ))}
+            </div>
+            <div className="h-px bg-[var(--border-hairline)]" />
+            <div className="grid grid-cols-4 gap-1">
+              {[
+                { label: 'B', cls: 'font-bold', run: () => insertFromAnyMode('**', '**', 'bold') },
+                { label: 'I', cls: 'italic', run: () => insertFromAnyMode('*', '*', 'italic') },
+                { label: 'S', cls: 'line-through', run: () => insertFromAnyMode('~~', '~~', 'strike') },
+                { label: '`', cls: 'font-mono', run: () => insertFromAnyMode('`', '`', 'code') },
+              ].map((f) => (
+                <button
+                  key={f.label}
+                  type="button"
+                  onClick={() => {
+                    f.run();
+                    setQuickPopover(null);
+                  }}
+                  className={`h-7 rounded-[5px] hover:bg-[var(--bg-subtle)] cursor-pointer ${f.cls}`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* 20-Language Code Block Selector Popover (Exact Eraser Match) */}
+        {quickPopover === 'code' && (
+          <div
+            data-testid="doc-code-language-popover"
+            className="pointer-events-auto absolute bottom-full mb-2 left-28 z-30 w-48 max-h-60 overflow-y-auto velum-thin-scroll rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-[var(--shadow-popover)] p-1 text-[12px]"
+          >
+            <div className="px-2 py-1 text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--text-subtle)]">
+              Code Language (20)
+            </div>
+            {CODE_BLOCK_LANGUAGES.map((lang) => (
+              <button
+                key={lang.id}
+                type="button"
+                onClick={() => {
+                  insertFromAnyMode(`\n\`\`\`${lang.id}\n`, '\n```\n', '// code');
+                  setQuickPopover(null);
+                }}
+                className="w-full h-7 px-2 rounded-[5px] flex items-center justify-between text-left hover:bg-[var(--bg-subtle)] cursor-pointer"
+              >
+                <span>{lang.label}</span>
+                <span className="font-mono text-[12px] text-[var(--text-subtle)]">{lang.id}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
 
       {/* Lightbox Modal for inline document images */}
       {lightboxImg && (
@@ -1003,7 +1318,7 @@ export function ArchitectDocSplitPane({
             type="button"
             aria-label="Close image preview"
             onClick={() => setLightboxImg(null)}
-            className="absolute top-4 right-4 h-9 w-9 rounded-full bg-zinc-900 border border-zinc-700 text-white hover:bg-zinc-800 cursor-pointer flex items-center justify-center text-lg"
+            className="absolute top-4 right-4 h-9 w-9 rounded-[6px] bg-zinc-900 border border-zinc-700 text-white hover:bg-zinc-800 cursor-pointer flex items-center justify-center text-lg"
           >
             ×
           </button>
@@ -1024,7 +1339,7 @@ export function ArchitectDocSplitPane({
 }
 
 function renderInlineMarkdown(text: string): React.ReactNode {
-  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*|\[[^\]]+\]\([^)]+\)|@[a-zA-Z0-9_-]+)/g);
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*|_[^_\n]+_|\[[^\]]+\]\([^)]+\)|@[a-zA-Z0-9_-]+)/g);
   return parts.map((part, i) => {
     if (part.startsWith('**') && part.endsWith('**')) {
       return (
@@ -1037,15 +1352,15 @@ function renderInlineMarkdown(text: string): React.ReactNode {
       return (
         <code
           key={i}
-          className="px-1.5 py-0.5 rounded bg-[var(--velum-surface-muted)] font-mono text-[11px] text-[var(--velum-ink)]"
+          className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-surface-muted)] font-mono text-[12px] text-[var(--velum-ink)]"
         >
           {part.slice(1, -1)}
         </code>
       );
     }
-    if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+    if (((part.startsWith('*') && part.endsWith('*')) || (part.startsWith('_') && part.endsWith('_'))) && part.length > 2) {
       return (
-        <em key={i} className="italic text-[var(--velum-ink)]">
+        <em key={i} className="italic text-[var(--velum-ink-muted)]">
           {part.slice(1, -1)}
         </em>
       );

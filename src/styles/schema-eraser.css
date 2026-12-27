@@ -1,83 +1,96 @@
 /* ============================================================================
- * CALQUE SCHEMA STUDIO — SCOPED ERASER.IO DESIGN SYSTEM TOKENS & UTILITIES
+ * CALQUE SCHEMA STUDIO — Calque Atelier v2.0 (Drafting Mist x Obsidian)
  *
  * Strictly scoped to `.schema-eraser-studio` (Light) and
  * `.dark .schema-eraser-studio` (Dark) so Trace, Huddle, Plan, Frame, Flow,
- * Atlas, Deck, and marketing pages remain 100% untouched.
+ * Atlas, Deck, and marketing pages remain cleanly isolated.
+ *
+ * Evolved beyond flat white boxiness into Calque's signature Swiss drafting
+ * studio aesthetic: soft Drafting Mist ground (#f4f5f7) so pure white spec
+ * sheets, diagram cards, tool rails, and popovers float with crisp directional
+ * daylight elevation; Obsidian (#0d0e12) dark mode matching Trace & Huddle.
  * ============================================================================ */
 
 .schema-eraser-studio {
-  /* === SURFACES (Eraser.io exact) === */
-  --bg-page: #fcfbf9;
+  /* === SURFACES (Drafting Mist ground + pure white elevated cards) === */
+  --bg-page: #f4f5f7;
   --bg-surface: #ffffff;
-  --bg-surface-low: #fdfdfd;
-  --bg-surface-cool: #f2fafb;
-  --bg-hover: #f2f6e8;
-  --bg-subtle: #f6f6f5;
-  --bg-inverse: #171717;
-  --bg-canvas-dot: #cfcec8;
-  --bg-canvas-line: #e8e7e2;
-  --bg-canvas-line-major: #d6d5cf;
+  --bg-surface-low: #f7f8fa;
+  --bg-surface-cool: #f0f5fc;
+  --bg-hover: #eef0f4;
+  --bg-subtle: #f1f3f6;
+  --bg-inverse: #141518;
+  --bg-canvas-dot: #cfd4dc;
+  --bg-canvas-line: #e4e7ec;
+  --bg-canvas-line-major: #d0d5dd;
 
-  /* === TEXT RAMP === */
-  --text-primary: #242424;
-  --text-variant: #3a3a3a;
-  --text-muted: #666666;
-  --text-subtle: #878787; /* Placeholders, keycaps, icons ONLY */
+  /* === TEXT RAMP (High-clarity mature SaaS ink hierarchy, 7.2:1+ AA+) === */
+  --text-primary: #111317;
+  --text-variant: #2c313c;
+  --text-muted: #4b5260;
+  --text-subtle: #565e6d;
   --text-on-inverse: #ffffff;
 
-  /* === BORDERS === */
-  --border-default: #d0d0d0;
-  --border-hairline: #ececec;
-  --border-strong: #a5a5a5;
+  /* === BORDERS (Whisper-quiet cool hairlines) === */
+  --border-default: rgba(15, 23, 42, 0.14);
+  --border-hairline: rgba(15, 23, 42, 0.08);
+  --border-strong: rgba(15, 23, 42, 0.22);
 
-  /* === ACCENTS === */
-  --accent-blue: #2866df;
-  --accent-blue-soft: #2866df1c;
-  --accent-blue-hover: #1e54c2;
-  --accent-cyan: #00a9e5;
-  --accent-red: #ec2c40;
-  --accent-amber: #b4780a;
-  --accent-amber-soft: #b4780a1c;
-  --accent-green: #16803c;
-  --accent-green-soft: #16a34a1a;
+  /* === ACCENTS (Drafting Cobalt strictly for selection/focus/links) === */
+  --accent-blue: #1e56d9;
+  --accent-blue-soft: rgba(30, 86, 217, 0.09);
+  --accent-blue-hover: #1746b8;
+  --accent-cyan: #0284c7;
+  --accent-red: #b91c1c;
+  --accent-amber: #b45309;
+  --accent-amber-soft: rgba(180, 83, 9, 0.11);
+  --accent-green: #15803d;
+  --accent-green-soft: rgba(21, 128, 61, 0.11);
 
-  /* === ELEVATION === */
-  --shadow-card: 0 1px 0 0 rgba(236, 236, 236, 0.5), 0 0 6px 0 rgba(23, 23, 23, 0.05);
-  --shadow-float: 0 1px 2px rgba(23, 23, 23, 0.06), 0 6px 20px rgba(23, 23, 23, 0.08);
-  --shadow-popover: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 8px 28px rgba(0, 0, 0, 0.12);
+  /* === ELEVATION (3-tier directional daylight shadows) === */
+  --shadow-card:
+    0 1px 2px rgba(15, 23, 42, 0.05),
+    0 8px 20px -6px rgba(15, 23, 42, 0.07),
+    0 0 0 1px var(--border-hairline);
+  --shadow-float:
+    0 1px 3px rgba(15, 23, 42, 0.05),
+    0 8px 24px -4px rgba(15, 23, 42, 0.09),
+    0 0 0 1px var(--border-hairline);
+  --shadow-popover:
+    0 4px 12px rgba(15, 23, 42, 0.08),
+    0 20px 44px -8px rgba(15, 23, 42, 0.14),
+    0 0 0 1px rgba(15, 23, 42, 0.08);
 
-  /* === RADII === */
-  --radius-xs: 3px;
-  --radius-sm: 5px;
-  --radius-md: 8px;
+  /* === RADII (Locked Atelier 6px / 10px / 12px scale) === */
+  --radius-xs: 6px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
   --radius-lg: 12px;
   --radius-full: 9999px;
 
-  /* === FONTS (unified IBM Plex Sans + JetBrains Mono stack) === */
-  --font-ui: "IBM Plex Sans", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  /* === FONTS (Single grotesque UI + JetBrains Mono metrics) === */
+  --font-ui: "Plus Jakarta Sans", "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia", ui-monospace, "SFMono-Regular", Menlo, monospace;
-  --font-diagram-rough: "Excalifont", "Shantell Sans", "Kalam", cursive;
-  --font-diagram-clean: "IBM Plex Sans", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-diagram-rough: "Shantell Sans", "Excalifont", cursive;
+  --font-diagram-clean: "Plus Jakarta Sans", "DM Sans", system-ui, sans-serif;
   --font-diagram-mono: "JetBrains Mono", "Cascadia", ui-monospace, Menlo, monospace;
 
   /* === DIAGRAM SUBSTRATE === */
-  --er-ground: #fcfbf9;
+  --er-ground: #f4f5f7;
   --er-surface: #ffffff;
-  --er-text: #242424;
-  --er-line: #4a4a4a;
+  --er-text: #141518;
+  --er-line: #475569;
 
   /* === CHECKERBOARD (Export Transparency Preview) === */
-  --er-checker-a: #f3f3f1;
+  --er-checker-a: #eceef2;
   --er-checker-b: #ffffff;
 
   /* === MOTION === */
-  --ease-ui: cubic-bezier(0.2, 0, 0, 1);
-  --dur-fast: 150ms;
-  --dur-norm: 200ms;
+  --ease-ui: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 120ms;
+  --dur-norm: 180ms;
 
-  /* Remap existing --velum-* aliases ONLY inside Schema Studio so every child view
-     inherits exact Eraser.io monochrome chrome with zero CSS fork bugs */
+  /* Remap --velum-* aliases ONLY inside Schema Studio */
   --velum-bg: var(--bg-page);
   --velum-canvas: var(--bg-page);
   --velum-surface: var(--bg-surface);
@@ -98,53 +111,65 @@
   --shadow-l2: var(--shadow-float);
 
   font-family: var(--font-ui);
-  letter-spacing: normal;
+  letter-spacing: -0.006em;
+  text-rendering: optimizeLegibility;
   color: var(--text-primary);
   background-color: var(--bg-page);
 }
 
 .dark .schema-eraser-studio,
 .schema-eraser-studio.dark {
-  --bg-page: #0f1013;
-  --bg-surface: #181a1f;
-  --bg-surface-low: #131418;
-  --bg-surface-cool: #141b22;
-  --bg-hover: #22252c;
-  --bg-subtle: #1f2128;
-  --bg-inverse: #f4f4f5;
-  --bg-canvas-dot: #313643;
-  --bg-canvas-line: #1f232c;
-  --bg-canvas-line-major: #2d323e;
+  --bg-page: #0d0e12;
+  --bg-surface: #161820;
+  --bg-surface-low: #1c1f28;
+  --bg-surface-cool: #131c29;
+  --bg-hover: #252935;
+  --bg-subtle: #1c1f28;
+  --bg-inverse: #f2f4f8;
+  --bg-canvas-dot: #232732;
+  --bg-canvas-line: #1c202a;
+  --bg-canvas-line-major: #282d3a;
 
-  --text-primary: #f6f6f6;
-  --text-variant: #d1d4dc;
-  --text-muted: #a3a8b4;
-  --text-subtle: #8b92a1;
-  --text-on-inverse: #111214;
+  --text-primary: #f4f5f8;
+  --text-variant: #d5d9e2;
+  --text-muted: #a6adbc;
+  --text-subtle: #8f98ab;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  --text-on-inverse: #0d0e12;
 
-  --border-default: #2f333d;
-  --border-hairline: #22252d;
-  --border-strong: #4a505e;
+  --border-default: rgba(255, 255, 255, 0.14);
+  --border-hairline: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.22);
 
-  --accent-blue: #3898ec;
-  --accent-blue-soft: #3898ec24;
-  --accent-blue-hover: #53aafa;
-  --accent-amber: #f59e0b;
-  --accent-amber-soft: #f59e0b24;
-  --accent-green: #22c55e;
-  --accent-green-soft: #22c55e20;
+  --accent-blue: #60a5fa;
+  --accent-blue-soft: rgba(96, 165, 250, 0.14);
+  --accent-blue-hover: #93c5fd;
+  --accent-amber: #fbbf24;
+  --accent-amber-soft: rgba(251, 191, 36, 0.16);
+  --accent-green: #4ade80;
+  --accent-green-soft: rgba(74, 222, 128, 0.15);
 
-  --shadow-card: 0 1px 0 0 rgba(255, 255, 255, 0.03), 0 0 8px 0 rgba(0, 0, 0, 0.35);
-  --shadow-float: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.5);
-  --shadow-popover: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 10px 32px rgba(0, 0, 0, 0.6);
+  --shadow-card:
+    0 1px 2px rgba(0, 0, 0, 0.4),
+    0 10px 24px -6px rgba(0, 0, 0, 0.45),
+    0 0 0 1px var(--border-hairline);
+  --shadow-float:
+    0 1px 3px rgba(0, 0, 0, 0.42),
+    0 10px 28px -4px rgba(0, 0, 0, 0.5),
+    0 0 0 1px var(--border-hairline);
+  --shadow-popover:
+    0 6px 16px rgba(0, 0, 0, 0.5),
+    0 24px 48px -8px rgba(0, 0, 0, 0.62),
+    0 0 0 1px rgba(255, 255, 255, 0.1);
 
-  --er-ground: #0f1013;
-  --er-surface: #1a1d24;
-  --er-text: #eceef2;
-  --er-line: #b8bec9;
+  --er-ground: #0d0e12;
+  --er-surface: #161820;
+  --er-text: #f2f4f8;
+  --er-line: #9ca3af;
 
-  --er-checker-a: #16181d;
-  --er-checker-b: #1e2027;
+  --er-checker-a: #15171e;
+  --er-checker-b: #1e212a;
 }
 
 /* Transparency checkerboard for Export modal preview */
@@ -159,19 +184,20 @@
   background-position: 0 0, 0 8px, 8px -8px, -8px 0;
 }
 
-/* Scoped Eraser.io monochrome header chrome (Schema Studio ONLY) */
+/* Polished Swiss Atelier header chrome for Schema Studio */
 .schema-eraser-studio.calque-header {
-  height: 44px;
+  height: 48px;
   background-color: var(--bg-surface);
   border-bottom: 1px solid var(--border-hairline);
   color: var(--text-primary);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
 }
 
 .schema-eraser-studio .calque-btn-primary {
   background-color: var(--bg-inverse) !important;
   color: var(--text-on-inverse) !important;
   border-color: var(--bg-inverse) !important;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   box-shadow: none;
 }
 
@@ -181,25 +207,45 @@
 
 .schema-eraser-studio .calque-btn-secondary {
   background-color: var(--bg-surface);
-  border: 1px solid var(--border-default);
+  border: 1px solid var(--border-hairline);
   color: var(--text-primary);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
-/* Crisp 3px keycap */
+/* Subtle ultra-thin scrollbars across Schema spec, DSL, and inspector panes */
+.schema-eraser-studio *::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.schema-eraser-studio *::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.schema-eraser-studio *::-webkit-scrollbar-thumb {
+  background-color: var(--border-default);
+  border-radius: 6px;
+}
+
+.schema-eraser-studio *::-webkit-scrollbar-thumb:hover {
+  background-color: var(--border-strong);
+}
+
+/* Crisp Atelier keycap */
 .er-kbd {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 4px;
-  border-radius: 3px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 5px;
   border: 1px solid var(--border-default);
-  background: var(--bg-subtle);
+  background: var(--bg-surface);
   color: var(--text-muted);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 500;
   line-height: 1;
 }
@@ -236,11 +282,10 @@
   animation: er-drawer-in var(--dur-norm) var(--ease-ui);
 }
 
-/* Step 5: Subtle GPU-friendly motion (transform + opacity only, 150-220ms) */
 @keyframes er-pop-in {
   from {
     opacity: 0;
-    transform: translateY(4px) scale(0.985);
+    transform: translateY(6px) scale(0.98);
   }
   to {
     opacity: 1;
@@ -267,12 +312,12 @@
 }
 
 .er-pop-in {
-  animation: er-pop-in 170ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: er-pop-in 160ms var(--ease-ui);
   will-change: transform, opacity;
 }
 
 .er-fade-in {
-  animation: er-fade-in 150ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: er-fade-in 140ms var(--ease-ui);
 }
 
 .er-shimmer {
@@ -281,7 +326,7 @@
 
 .schema-eraser-studio button:active:not(:disabled) {
   transform: scale(0.985);
-  transition: transform 100ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 90ms var(--ease-ui);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { FilePlus2, FileText, Plus, Trash2, Upload } from 'lucide-react';
 import { authorizedFetch } from '../../../services/clientAuth';
 import type { AiPresetRecord } from '../../../utils/eraserAiPlatformEngine';
 import { EmptyState } from '../../ui/EmptyState';
@@ -12,11 +13,11 @@ export interface SchemaPresetsDrawerProps {
 }
 
 /**
- * Eraser.io AI Presets Drawer with 3 underline tabs (`Rules`, `Templates`, `References`)
- * wired directly to `GET/POST/PUT/DELETE /api/presets`.
+ * Eraser.io AI Presets Drawer with 3 accessible tabs (`Rules`, `References`, `Templates`),
+ * inline `# | Rule` table entry, and 3-path creation cards wired to `/api/presets`.
  */
 export function SchemaPresetsDrawer({ open, onClose }: SchemaPresetsDrawerProps) {
-  const [tab, setTab] = useState<'rules' | 'templates' | 'references'>('rules');
+  const [tab, setTab] = useState<'rules' | 'references' | 'templates'>('rules');
   const [presets, setPresets] = useState<AiPresetRecord[]>([]);
   const [newRule, setNewRule] = useState('');
   const [newPresetName, setNewPresetName] = useState('');
@@ -143,45 +144,119 @@ export function SchemaPresetsDrawer({ open, onClose }: SchemaPresetsDrawerProps)
     }
   };
 
+  const renderCreationPaths = (kind: 'Reference' | 'Template') => (
+    <div className="grid grid-cols-1 gap-2 pt-1">
+      {[
+        {
+          id: 'upload',
+          title: 'Upload files (AI)',
+          desc:
+            kind === 'Reference'
+              ? 'Extract architecture patterns from PDF, image, or Draw.io'
+              : 'Convert an existing diagram into a reusable template',
+          icon: Upload,
+        },
+        {
+          id: 'existing',
+          title: 'Use existing workspace file',
+          desc: `Link a current Calque file as a ${kind.toLowerCase()}`,
+          icon: FileText,
+        },
+        {
+          id: 'scratch',
+          title: 'Start from scratch',
+          desc: `Draft a blank ${kind.toLowerCase()} with AI Rules attached`,
+          icon: FilePlus2,
+        },
+      ].map((opt) => {
+        const Icon = opt.icon;
+        return (
+          <button
+            key={opt.id}
+            type="button"
+            onClick={() =>
+              emitCalqueToast({
+                title: `${kind}: ${opt.title}`,
+                description: 'Configure full preset workflows from Workspace → Reference Library.',
+                kind: 'info',
+              })
+            }
+            className="w-full p-3 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] hover:border-[var(--velum-border-strong)] flex items-start gap-2.5 text-left cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-brand)]"
+          >
+            <span className="w-7 h-7 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] flex items-center justify-center shrink-0 mt-0.5">
+              <Icon className="w-3.5 h-3.5 text-[var(--velum-ink-secondary)]" aria-hidden="true" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[12.5px] font-medium text-[var(--velum-ink)] truncate">
+                {opt.title}
+              </span>
+              <span className="block text-[11px] text-[var(--velum-ink-muted)] leading-snug">
+                {opt.desc}
+              </span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+
   return (
     <aside
       data-testid="schema-presets-drawer"
       onPointerDown={(e) => e.stopPropagation()}
-      className="oc-floating-paper fixed top-14 right-3 bottom-3 w-[360px] max-w-[calc(100vw-24px)] !rounded-[20px] z-50 flex flex-col overflow-hidden text-[var(--velum-ink)]"
+      className="oc-floating-paper fixed top-14 right-3 bottom-3 w-[380px] max-w-[calc(100vw-24px)] !rounded-[12px] border border-[var(--velum-border)] z-50 flex flex-col overflow-hidden text-[var(--velum-ink)]"
     >
       <div className="px-4 py-3 border-b border-[var(--velum-border)] flex items-center justify-between shrink-0">
-        <div>
-          <h2 className="text-[14px] font-semibold">AI Presets</h2>
-          <p className="text-[11px] text-[var(--velum-ink-muted)]">
-            {activePreset ? activePreset.name : 'Create a preset to enforce rules'}
+        <div className="min-w-0">
+          <h2 className="text-[14px] font-semibold truncate">AI Presets</h2>
+          <p className="text-[11px] text-[var(--velum-ink-muted)] truncate">
+            {activePreset ? `AI Preset: ${activePreset.name}` : 'Rules, references & templates for AI'}
           </p>
         </div>
         <button
           type="button"
           onClick={onClose}
-          className="px-2.5 h-7 rounded-full border border-[var(--velum-border)] text-[11.5px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
+          className="px-2.5 h-7 rounded-[6px] border border-[var(--velum-border)] text-[11.5px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-brand)]"
         >
           Close
         </button>
       </div>
 
-      {/* 3 Segmented Pill Tabs */}
+      {/* 3 Accessible Segmented Tabs (matching Eraser: Rules | References | Templates) */}
       <div className="px-4 py-2 border-b border-[var(--velum-border)] shrink-0">
-        <div className="inline-flex items-center p-0.5 rounded-full bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
-          {(['rules', 'templates', 'references'] as const).map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => setTab(t)}
-              className={`h-6.5 px-3 rounded-full text-[11.5px] font-medium capitalize transition-all cursor-pointer ${
-                tab === t
-                  ? 'bg-[var(--velum-segment-active)] text-[var(--velum-ink)] font-semibold shadow-xs'
-                  : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
-              }`}
-            >
-              {t}
-            </button>
-          ))}
+        <div
+          role="tablist"
+          aria-label="AI Preset sections"
+          className="inline-flex items-center p-0.5 rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)]"
+        >
+          {(
+            [
+              { id: 'rules', label: 'Rules', count: activePreset?.rules.length ?? 0 },
+              { id: 'references', label: 'References', count: activePreset?.references.length ?? 0 },
+              { id: 'templates', label: 'Templates', count: activePreset?.templates.length ?? 0 },
+            ] as const
+          ).map((t) => {
+            const active = tab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setTab(t.id)}
+                className={`h-7 px-2.5 rounded-[6px] text-[11.5px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-brand)] ${
+                  active
+                    ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] font-semibold shadow-xs'
+                    : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
+                }`}
+              >
+                <span>{t.label}</span>
+                <span className="tabular-nums text-[10.5px] text-[var(--velum-ink-muted)]">
+                  {t.count}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -195,126 +270,176 @@ export function SchemaPresetsDrawer({ open, onClose }: SchemaPresetsDrawerProps)
             retrying={loading}
           />
         )}
+
         {loading && presets.length === 0 ? (
           <div className="space-y-2.5" aria-busy="true">
-            <Skeleton className="h-9 w-full rounded-[10px]" />
-            <Skeleton className="h-14 w-full rounded-[14px]" />
-            <Skeleton className="h-14 w-full rounded-[14px]" />
+            <Skeleton className="h-9 w-full rounded-[8px]" />
+            <Skeleton className="h-12 w-full rounded-[8px]" />
+            <Skeleton className="h-12 w-full rounded-[8px]" />
           </div>
-        ) : tab === 'rules' && (
+        ) : tab === 'rules' ? (
           <>
-            <div className="flex gap-1.5">
-              <input
-                type="text"
-                aria-label="New preset rule"
-                value={newRule}
-                onChange={(e) => setNewRule(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && void handleAddRule()}
-                placeholder="Add single-statement rule..."
-                className="flex-1 min-w-0 h-8 px-3 rounded-[10px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[12px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)]"
-              />
-              <button
-                type="button"
-                disabled={busy}
-                aria-busy={busy}
-                onClick={handleAddRule}
-                className="h-8 px-3.5 rounded-full bg-[var(--bg-inverse)] text-[var(--text-on-inverse)] text-[11.5px] font-medium cursor-pointer hover:opacity-90 transition-opacity disabled:opacity-50"
-              >
-                Add
-              </button>
-            </div>
+            <p className="text-[11.5px] text-[var(--velum-ink-muted)] leading-relaxed">
+              Use rules to control how the AI generates diagrams and docs — constraints like styling, naming, and security policies.
+            </p>
 
-            {(!activePreset || activePreset.rules.length === 0) ? (
-              <EmptyState
-                compact
-                title="No preset rules yet"
-                description="Enforce architecture conventions like 'All edges must specify TLS or gRPC.'"
-                actionLabel="Add Starter Rule"
-                onAction={() => setNewRule('All edges must specify TLS or gRPC')}
-              />
-            ) : (
-              <div className="space-y-2">
-                {activePreset.rules.map((r) => (
-                  <div
-                    key={r.id}
-                    className="p-3 rounded-[14px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 flex items-start justify-between gap-2 text-[12px]"
-                  >
-                    <span className="text-[var(--velum-ink-secondary)] leading-snug">{r.statement}</span>
+            {/* Eraser-style Inline Rule Table (`# | Rule`) */}
+            <div className="rounded-[8px] border border-[var(--velum-border)] overflow-hidden bg-[var(--velum-surface)]">
+              <div className="px-3 py-1.5 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                <span className="w-5 text-center">#</span>
+                <span className="flex-1">Rule</span>
+              </div>
+
+              {activePreset && activePreset.rules.length > 0 && (
+                <div className="divide-y divide-[var(--velum-border)]">
+                  {activePreset.rules.map((r, idx) => (
+                    <div
+                      key={r.id}
+                      className="px-3 py-2 flex items-start gap-2 text-[12px] hover:bg-[var(--velum-surface-muted)]/40 transition-colors"
+                    >
+                      <span className="w-5 text-center font-mono tabular-nums text-[11px] text-[var(--velum-ink-muted)] pt-0.5 shrink-0">
+                        {idx + 1}
+                      </span>
+                      <span className="flex-1 text-[var(--velum-ink-secondary)] leading-snug min-w-0">
+                        {r.statement}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={`Remove rule ${idx + 1}`}
+                        onClick={() => void handleRemoveRule(r.id)}
+                        className="p-1 rounded-[4px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-danger)] hover:bg-[var(--velum-surface-muted)] cursor-pointer shrink-0 transition-colors"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Inline Add & Continue row */}
+              <div className="p-2 border-t border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/25 space-y-2">
+                <div className="flex items-start gap-2">
+                  <span className="w-5 text-center font-mono tabular-nums text-[11px] text-[var(--velum-ink-muted)] pt-2 shrink-0">
+                    {(activePreset?.rules.length ?? 0) + 1}
+                  </span>
+                  <input
+                    type="text"
+                    aria-label="New preset rule"
+                    value={newRule}
+                    onChange={(e) => setNewRule(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && void handleAddRule()}
+                    placeholder="Enter rule (e.g., Label every edge with TLS or gRPC)…"
+                    className="flex-1 min-w-0 h-8 px-2.5 rounded-[6px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] text-[12px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent-brand)]"
+                  />
+                </div>
+                <div className="flex items-center justify-end gap-1.5">
+                  {newRule.trim() && (
                     <button
                       type="button"
-                      onClick={() => handleRemoveRule(r.id)}
-                      className="text-[11px] text-[var(--velum-ink-muted)] hover:text-rose-500 cursor-pointer shrink-0 transition-colors"
+                      onClick={() => setNewRule('')}
+                      className="h-7 px-2.5 rounded-[6px] text-[11.5px] text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
                     >
-                      Remove
+                      Cancel
                     </button>
-                  </div>
-                ))}
+                  )}
+                  <button
+                    type="button"
+                    disabled={busy || !newRule.trim()}
+                    aria-busy={busy}
+                    onClick={() => void handleAddRule()}
+                    className="h-7 px-3 rounded-[6px] bg-[var(--bg-inverse)] text-[var(--text-on-inverse)] text-[11.5px] font-medium inline-flex items-center gap-1 cursor-pointer hover:opacity-90 transition-opacity disabled:opacity-45"
+                  >
+                    <Plus className="w-3 h-3" aria-hidden="true" />
+                    <span>Add &amp; Continue</span>
+                  </button>
+                </div>
               </div>
-            )}
+            </div>
 
             <div className="pt-3 border-t border-[var(--velum-border)] space-y-1.5">
-              <div className="text-[11px] font-medium text-[var(--velum-ink-muted)]">New Preset</div>
+              <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                New Preset Profile
+              </div>
               <div className="flex gap-1.5">
                 <input
                   type="text"
                   aria-label="New preset name"
                   value={newPresetName}
                   onChange={(e) => setNewPresetName(e.target.value)}
-                  placeholder="Preset name..."
-                  className="flex-1 h-8 px-3 rounded-[10px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[12px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)]"
+                  onKeyDown={(e) => e.key === 'Enter' && void handleCreatePreset()}
+                  placeholder="Preset name (e.g., Cloud Security)…"
+                  className="flex-1 min-w-0 h-8 px-2.5 rounded-[6px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[12px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent-brand)]"
                 />
                 <button
                   type="button"
-                  disabled={busy}
-                  onClick={handleCreatePreset}
-                  className="h-8 px-3.5 rounded-full border border-[var(--velum-border)] text-[11.5px] font-medium hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
+                  disabled={busy || !newPresetName.trim()}
+                  onClick={() => void handleCreatePreset()}
+                  className="h-8 px-3 rounded-[6px] border border-[var(--velum-border-strong)] text-[11.5px] font-medium hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors disabled:opacity-45"
                 >
                   Create
                 </button>
               </div>
             </div>
           </>
-        )}
-
-        {tab === 'templates' && (
-          <div className="space-y-2 text-[12px] text-[var(--velum-ink-muted)]">
-            {activePreset?.templates.length ? (
-              activePreset.templates.map((tpl) => (
-                <div key={tpl.fileId} className="p-3 rounded-[14px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/50">
-                  <div className="font-medium text-[var(--velum-ink)]">{tpl.title}</div>
-                  <div className="text-[11px]">Template · {tpl.fileId}</div>
-                </div>
-              ))
-            ) : (
-              <EmptyState
-                compact
-                title="No templates linked yet"
-                description="No template files are linked to this preset yet. Switch to Rules to configure defaults."
-                actionLabel="Manage Rules"
-                onAction={() => setTab('rules')}
-              />
-            )}
-          </div>
-        )}
-
-        {tab === 'references' && (
-          <div className="space-y-2 text-[12px] text-[var(--velum-ink-muted)]">
+        ) : tab === 'references' ? (
+          <div className="space-y-3">
+            <p className="text-[11.5px] text-[var(--velum-ink-muted)] leading-relaxed">
+              Attach example architecture files so the AI learns your team&apos;s naming, grouping, and visual patterns.
+            </p>
             {activePreset?.references.length ? (
-              activePreset.references.map((ref) => (
-                <div key={ref.fileId} className="p-3 rounded-[14px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/50">
-                  <div className="font-medium text-[var(--velum-ink)]">{ref.title}</div>
-                  <div className="text-[11px]">Reference · {ref.fileId}</div>
-                </div>
-              ))
+              <div className="space-y-1.5">
+                {activePreset.references.map((ref) => (
+                  <div
+                    key={ref.fileId}
+                    className="p-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] flex items-center justify-between gap-2 text-[12px]"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-medium text-[var(--velum-ink)] truncate">{ref.title}</div>
+                      <div className="text-[11px] font-mono text-[var(--velum-ink-muted)] truncate">
+                        Reference · {ref.fileId}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
             ) : (
               <EmptyState
                 compact
                 title="No references linked yet"
-                description="No reference architecture files are linked to this preset yet."
-                actionLabel="Manage Rules"
-                onAction={() => setTab('rules')}
+                description="Choose how to add a reference diagram or spec."
               />
             )}
+            {renderCreationPaths('Reference')}
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <p className="text-[11.5px] text-[var(--velum-ink-muted)] leading-relaxed">
+              Reusable templates let teammates generate new files with AI or duplicate an exact starting structure.
+            </p>
+            {activePreset?.templates.length ? (
+              <div className="space-y-1.5">
+                {activePreset.templates.map((tpl) => (
+                  <div
+                    key={tpl.fileId}
+                    className="p-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] flex items-center justify-between gap-2 text-[12px]"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-medium text-[var(--velum-ink)] truncate">{tpl.title}</div>
+                      <div className="text-[11px] font-mono text-[var(--velum-ink-muted)] truncate">
+                        Template · {tpl.fileId}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <EmptyState
+                compact
+                title="No templates linked yet"
+                description="Create a reusable template starting point."
+              />
+            )}
+            {renderCreationPaths('Template')}
           </div>
         )}
       </div>

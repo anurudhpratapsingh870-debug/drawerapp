@@ -80,9 +80,9 @@ export const SchemaProposalsView: React.FC<SchemaProposalsViewProps> = ({
   };
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col bg-[var(--bg-page)]">
-      {/* Header */}
-      <div className="px-5 py-3 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] flex flex-wrap items-center justify-between gap-3">
+    <div className="flex-1 min-h-0 flex flex-col bg-[var(--bg-surface)]">
+      {/* Header matching Schema Dashboard #16 */}
+      <div className="px-6 py-3.5 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 flex flex-wrap items-center gap-3">
           <h1 className="text-[15px] font-semibold tracking-tight text-[var(--text-primary)]">
             Proposals
@@ -92,7 +92,7 @@ export const SchemaProposalsView: React.FC<SchemaProposalsViewProps> = ({
               aria-label="Select active proposal"
               value={activeProposal?.id || ''}
               onChange={(e) => onSelectProposal(e.target.value)}
-              className="h-7.5 px-2.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-page)] text-[12px] max-w-[260px]"
+              className="h-8 px-2.5 rounded-[6px] border border-[var(--border-default)] bg-[var(--bg-surface)] text-[13px] max-w-[260px]"
             >
               {proposals.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -102,7 +102,7 @@ export const SchemaProposalsView: React.FC<SchemaProposalsViewProps> = ({
             </select>
           )}
           {activeProposal && (
-            <span className="px-2 py-0.5 rounded-[var(--radius-xs)] bg-[var(--bg-subtle)] text-[10.5px] font-semibold uppercase tracking-wide text-[var(--text-variant)]">
+            <span className="px-2 py-0.5 rounded-[6px] bg-[var(--bg-subtle)] text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-variant)]">
               {activeProposal.status.replace(/_/g, ' ')}
             </span>
           )}
@@ -114,7 +114,7 @@ export const SchemaProposalsView: React.FC<SchemaProposalsViewProps> = ({
               type="button"
               onClick={() => void onRunReview(activeProposal.id)}
               disabled={busyAction === 'run-review'}
-              className="h-8 px-3 rounded-[var(--radius-md)] calque-btn-secondary text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="h-8 px-3 rounded-[6px] border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] text-[13px] font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               {busyAction === 'run-review' ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />

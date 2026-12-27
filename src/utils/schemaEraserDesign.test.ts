@@ -57,7 +57,7 @@ describe('schemaColorEngine — deriveDiagramSurface', () => {
     const invalid = deriveDiagramSurface('not-a-color', { variant: 'pastel', theme: 'light' });
     assert.match(hex6.shapeFill, /^hsl\(/);
     assert.match(hex3.border, /^hsl\(/);
-    assert.equal(invalid.shapeFill, deriveDiagramSurface('blue', { variant: 'pastel', theme: 'light' }).shapeFill);
+    assert.equal(invalid.shapeFill, deriveDiagramSurface('white', { variant: 'pastel', theme: 'light' }).shapeFill);
   });
 
   it('uses crisp white text on saturated bold fills and graphite/snow text on pastel fills', () => {

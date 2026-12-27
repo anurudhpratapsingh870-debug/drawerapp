@@ -22,6 +22,7 @@ interface SchemaGovernanceWorkspaceProps {
   elements: ExcalidrawElement[];
   actorName: string;
   onToast?: (msg: string) => void;
+  embedded?: boolean;
 }
 
 export const SchemaGovernanceWorkspace: React.FC<SchemaGovernanceWorkspaceProps> = ({
@@ -33,6 +34,7 @@ export const SchemaGovernanceWorkspace: React.FC<SchemaGovernanceWorkspaceProps>
   elements,
   actorName,
   onToast,
+  embedded = false,
 }) => {
   const gov = useSchemaGovernanceState({
     workspaceId,
@@ -82,40 +84,106 @@ export const SchemaGovernanceWorkspace: React.FC<SchemaGovernanceWorkspaceProps>
       data-testid="schema-governance-workspace"
       className="schema-eraser-studio relative flex-1 min-h-0 flex overflow-hidden bg-[var(--bg-page)]"
     >
-      {/* Left ClickUp-style Governance Rail */}
-      <SchemaGovernanceRail
-        activeView={activeView}
-        onSelectView={selectViewResponsive}
-        open={railOpen}
-        onClose={() => setRailOpen(false)}
-        storageMode={gov.storageMode}
-        counts={counts}
-        maps={gov.maps}
-        activeMapId={activeMapId}
-        onSelectMap={(id) => {
-          setActiveMapId(id);
-          selectViewResponsive('maps');
-        }}
-        proposals={gov.proposals}
-        selectedProposalId={gov.selectedProposalId}
-        onSelectProposal={(id) => {
-          gov.setSelectedProposalId(id);
-        }}
-        onOpenImportModal={() => {
-          if (typeof window !== 'undefined' && window.innerWidth < 1024) setRailOpen(false);
-          setImportOpen(true);
-        }}
-        onOpenIntegrations={() => {
-          if (typeof window !== 'undefined' && window.innerWidth < 1024) setRailOpen(false);
-          setIntegrationsOpen(true);
-        }}
-        onOpenCanvasMap={onOpenCanvasMap}
-      />
+      {/* Left ClickUp-style Governance Rail (hidden when embedded inside SchemaDedicatedApp so there is never a double sidebar) */}
+      {!embedded && (
+        <SchemaGovernanceRail
+          activeView={activeView}
+          onSelectView={selectViewResponsive}
+          open={railOpen}
+          onClose={() => setRailOpen(false)}
+          storageMode={gov.storageMode}
+          counts={counts}
+          maps={gov.maps}
+          activeMapId={activeMapId}
+          onSelectMap={(id) => {
+            setActiveMapId(id);
+            selectViewResponsive('maps');
+          }}
+          proposals={gov.proposals}
+          selectedProposalId={gov.selectedProposalId}
+          onSelectProposal={(id) => {
+            gov.setSelectedProposalId(id);
+          }}
+          onOpenImportModal={() => {
+            if (typeof window !== 'undefined' && window.innerWidth < 1024) setRailOpen(false);
+            setImportOpen(true);
+          }}
+          onOpenIntegrations={() => {
+            if (typeof window !== 'undefined' && window.innerWidth < 1024) setRailOpen(false);
+            setIntegrationsOpen(true);
+          }}
+          onOpenCanvasMap={onOpenCanvasMap}
+        />
+      )}
 
       {/* Center Pillar Workspace */}
       <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
+        {/* Embedded single-row Eraser-style horizontal pillar tabs (eliminates double sidebar) */}
+        {embedded && (
+          <div className="px-4 sm:px-6 h-11 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] flex items-center justify-between gap-3 shrink-0 overflow-x-auto no-scrollbar">
+            <nav aria-label="Schema governance views" className="flex items-center gap-1 shrink-0">
+              {(['maps', 'models', 'rules', 'proposals', 'reviews', 'approvals'] as ArchitectWorkspaceView[]).map((v) => {
+                const active = activeView === v;
+                const badgeCount =
+                  v === 'maps'
+                    ? counts.maps
+                    : v === 'models'
+                      ? counts.models
+                      : v === 'rules'
+                        ? counts.rules
+                        : v === 'proposals'
+                          ? counts.proposals
+                          : v === 'reviews'
+                            ? counts.openMustFix
+                            : counts.pendingApprovals;
+                return (
+                  <button
+                    key={v}
+                    type="button"
+                    onClick={() => onSelectView(v)}
+                    className={`h-7 px-2.5 rounded-[6px] text-[12.5px] capitalize inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
+                      active
+                        ? 'bg-[var(--bg-subtle)] text-[var(--text-primary)] font-semibold'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]/60'
+                    }`}
+                  >
+                    <span>{v}</span>
+                    {badgeCount > 0 && (
+                      <span
+                        className={`text-[10.5px] font-mono tabular-nums ${
+                          v === 'reviews' && counts.openMustFix > 0
+                            ? 'text-[var(--accent-red)] font-semibold'
+                            : 'text-[var(--text-subtle)]'
+                        }`}
+                      >
+                        {badgeCount}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setImportOpen(true)}
+                className="h-7 px-2.5 rounded-[6px] border border-[var(--border-default)] text-[11.5px] font-medium text-[var(--text-variant)] hover:bg-[var(--bg-subtle)] cursor-pointer whitespace-nowrap"
+              >
+                Import
+              </button>
+              <button
+                type="button"
+                onClick={() => setIntegrationsOpen(true)}
+                className="h-7 px-2.5 rounded-[6px] border border-[var(--border-default)] text-[11.5px] font-medium text-[var(--text-variant)] hover:bg-[var(--bg-subtle)] cursor-pointer whitespace-nowrap"
+              >
+                Integrations
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Compact rail toggle bar (always visible on mobile < sm or when rail collapsed) */}
-        {!railOpen && (
+        {!embedded && !railOpen && (
           <div className="px-3 py-1.5 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] flex items-center justify-between gap-2 overflow-x-auto">
             <button
               type="button"

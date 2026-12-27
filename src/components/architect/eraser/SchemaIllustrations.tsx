@@ -1,14 +1,13 @@
 import React from 'react';
 
 /**
- * 3-Slash Geometric Schema Studio Logo Mark (Monochrome + #00A9E5 Cyan + #EC2C40 Red accents).
+ * Skewed dual-tile Schema Studio Logo Mark (matched identically to /app/schema).
  */
 export function SchemaLogoMark({ size = 22, className = '' }: { size?: number; className?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" className={className}>
-      <path d="M4 19L10.5 5h3L7 19H4Z" fill="var(--text-primary, #242424)" />
-      <path d="M10.5 19L17 5h3l-6.5 14h-3Z" fill="#00A9E5" />
-      <circle cx="19" cy="17.5" r="2.1" fill="#EC2C40" />
+      <path d="M2.5 18L5.8 6h7.5L10 18H2.5Z" fill="var(--accent-red, #EC2C40)" />
+      <path d="M11.6 18L14.9 6h6.6L18.2 18h-6.6Z" fill="var(--accent-cyan, #00A9E5)" />
     </svg>
   );
 }

@@ -94,14 +94,14 @@ export const SchemaRulesView: React.FC<SchemaRulesViewProps> = ({
   };
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col bg-[var(--bg-page)]">
-      {/* Header */}
-      <div className="px-5 py-3 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] flex flex-wrap items-center justify-between gap-3">
+    <div className="flex-1 min-h-0 flex flex-col bg-[var(--bg-surface)]">
+      {/* Header matching Schema Dashboard #16 */}
+      <div className="px-6 py-3.5 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[15px] font-semibold tracking-tight text-[var(--text-primary)]">
             Rules
           </h1>
-          <p className="mt-0.5 text-[11.5px] text-[var(--text-muted)]">
+          <p className="mt-0.5 text-[12.5px] text-[var(--text-muted)]">
             Set architecture standards once across all 8 review categories. Programmatic and AI checks cite these codes directly.
           </p>
         </div>
@@ -110,7 +110,7 @@ export const SchemaRulesView: React.FC<SchemaRulesViewProps> = ({
             type="button"
             data-testid="rules-extract-ai-btn"
             onClick={() => setShowExtractModal(true)}
-            className="h-8 px-3 rounded-[var(--radius-md)] calque-btn-secondary text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
+            className="h-8 px-3 rounded-[6px] border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] text-[13px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
           >
             <FileText className="w-3.5 h-3.5" />
             Import from doc (AI)
