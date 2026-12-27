@@ -1,0 +1,20 @@
+services:
+  huddle:
+    build:
+      context: .
+      dockerfile: apps/workshop/Dockerfile
+    ports:
+      - "3103:3103"
+    environment:
+      NODE_ENV: production
+      PORT: "3103"
+      WORKSHOP_DATA_DIR: /data
+      CALQUE_ENCRYPTION_KEY: "${CALQUE_ENCRYPTION_KEY:-}"
+      CALQUE_SESSION_SECRET: "${CALQUE_SESSION_SECRET:-}"
+      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+      TURN_URLS: "${TURN_URLS:-}"
+    volumes:
+      - calque_huddle_data:/data
+    restart: unless-stopped
+volumes:
+  calque_huddle_data:

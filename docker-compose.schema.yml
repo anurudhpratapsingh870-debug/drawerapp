@@ -1,0 +1,30 @@
+# One-command self-hosted standalone Calque Schema (SQLite WAL + AES-256-GCM vault)
+# Usage: docker compose -f docker-compose.schema.yml up --build
+services:
+  schema:
+    build:
+      context: .
+      dockerfile: apps/schema/Dockerfile
+    ports:
+      - "3101:3101"
+    environment:
+      NODE_ENV: production
+      PORT: "3101"
+      SCHEMA_DATA_DIR: /data
+      APP_URL: "${APP_URL:-http://localhost:3101}"
+      CALQUE_ENCRYPTION_KEY: "${CALQUE_ENCRYPTION_KEY:-}"
+      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+      GITHUB_CLIENT_ID: "${GITHUB_CLIENT_ID:-}"
+      GITHUB_CLIENT_SECRET: "${GITHUB_CLIENT_SECRET:-}"
+      GITHUB_WEBHOOK_SECRET: "${GITHUB_WEBHOOK_SECRET:-}"
+      GITHUB_APP_TOKEN: "${GITHUB_APP_TOKEN:-}"
+      NOTION_CLIENT_ID: "${NOTION_CLIENT_ID:-}"
+      NOTION_CLIENT_SECRET: "${NOTION_CLIENT_SECRET:-}"
+      CONFLUENCE_CLIENT_ID: "${CONFLUENCE_CLIENT_ID:-}"
+      CONFLUENCE_CLIENT_SECRET: "${CONFLUENCE_CLIENT_SECRET:-}"
+    volumes:
+      - calque_schema_data:/data
+    restart: unless-stopped
+
+volumes:
+  calque_schema_data:

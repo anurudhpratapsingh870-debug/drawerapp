@@ -6,6 +6,17 @@ dev-dist/
 .antigravity/
 artifacts/
 .velum-data/rooms/scene_diag_*
+.velum-data/.calque-vault.key
+.velum-data/session-secret.key
+.velum-data/calque.db
+.velum-data/calque.db-shm
+.velum-data/calque.db-wal
+.velum-data/schema-platform.json
+.velum-data/schema-governance.json
+.velum-data/workspace.json
+.velum-data/workspace-ai-sessions.json
+.velum-data/rooms/*
+!.velum-data/rooms/.gitkeep
 .env
 .env.local
 .env.*

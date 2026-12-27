@@ -129,6 +129,8 @@ export default defineConfig(() => {
     resolve: {
       alias: {
         '@': path.resolve(import.meta.dirname, '.'),
+        '@calque/contracts': path.resolve(import.meta.dirname, 'packages/contracts/src/index.ts'),
+        '@calque/sdk': path.resolve(import.meta.dirname, 'packages/sdk/src/index.ts'),
       },
     },
     server: {

@@ -1,0 +1,20 @@
+services:
+  trace:
+    build:
+      context: .
+      dockerfile: apps/sketch/Dockerfile
+    ports:
+      - "3102:3102"
+    environment:
+      NODE_ENV: production
+      PORT: "3102"
+      SKETCH_DATA_DIR: /data
+      CALQUE_ENCRYPTION_KEY: "${CALQUE_ENCRYPTION_KEY:-}"
+      CALQUE_SESSION_SECRET: "${CALQUE_SESSION_SECRET:-}"
+      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+      TURN_URLS: "${TURN_URLS:-}"
+    volumes:
+      - calque_trace_data:/data
+    restart: unless-stopped
+volumes:
+  calque_trace_data:

@@ -19,10 +19,28 @@
     "paths": {
       "@/*": [
         "./*"
+      ],
+      "@calque/contracts": [
+        "./packages/contracts/src/index.ts"
+      ],
+      "@calque/auth-sync": [
+        "./packages/auth-sync/src/index.ts"
+      ],
+      "@calque/canvas-engine": [
+        "./packages/canvas-engine/src/index.ts"
+      ],
+      "@calque/service-kit": [
+        "./packages/service-kit/src/index.ts"
+      ],
+      "@calque/sdk": [
+        "./packages/sdk/src/index.ts"
+      ],
+      "@calque/storage": [
+        "./packages/storage/src/index.ts"
       ]
     },
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "exclude": ["dist"]
+  "exclude": ["dist", "extensions"]
 }
