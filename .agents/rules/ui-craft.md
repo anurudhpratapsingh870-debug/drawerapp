@@ -28,3 +28,10 @@ globs: "*.tsx, *.jsx, *.css"
    - Constrain flexible text/titles in flex/grid rows with `min-w-0 truncate` so long filenames/titles never cause horizontal overflow.
    - Ensure touch targets on `< 640px` viewports are at least `44×44px` (`min-h-[44px] min-w-[44px]`).
    - Keep interactive transitions `<= 250ms` (`100ms–200ms`) with `ease-out` (`cubic-bezier(0.23, 1, 0.32, 1)`), visible `2px` `focus-visible` ring, and full `prefers-reduced-motion: reduce` support.
+
+6. **Calque Swiss Draft Studio Chrome (`Schema`, `Trace`, `Huddle`)**:
+   - Display each studio's real per-app icon inside studio headers (`SchemaLogoMark` in Schema, `HdStudioBadge appType="sketch"` in Trace, `HdStudioBadge appType="workshop"` in Huddle) — never replace them with a plain monochrome `C`.
+   - Keep **`Share`** as the sole solid primary CTA in every studio header; move AI triggers to the floating bottom-right command button (`⌘J`), search to a `32×32` icon button (`⌘K` tooltip only), and secondary toggles inside `⋯`.
+   - Keep all studio header icon buttons strictly `32×32px` (`r: 6px`, zero idle border).
+   - **Mature SaaS Type & Ink**: Default menus, tabs, buttons, and popovers to `13px–13.5px` (`15px` titles); keep `12px` only for metadata/keycaps/line numbers. Keep muted ink tokens at `>= 7:1` contrast (`#4b5260` Light / `#a6adbc` Dark) and never thin Light-mode text with `-webkit-font-smoothing: antialiased`.
+   - Never use sparkle-box greeting clichés, nested box-in-box borders, proportional-font code blocks, or unstyled OS scrollbars inside `CanvasAiPopover` / code viewers — use `.at-code-pane`, `.at-thin-scroll`, underline tabs, and a fixed bottom action footer.

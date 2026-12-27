@@ -115,8 +115,8 @@ Customer > Ops: Invalid pool edge
   assert.ok(renderBpmnToSvg(parsed, { theme: 'dark' }).includes('<svg'));
 });
 
-test('Icon catalog covers all 5 packs and SVG sanitizer strips XSS vectors', () => {
-  assert.deepEqual([...ICON_PACKS], ['aws', 'azure', 'gcp', 'tech-logos', 'general']);
+test('Icon catalog covers all 8 unified packs and SVG sanitizer strips XSS vectors', () => {
+  assert.deepEqual([...ICON_PACKS], ['general', 'tech-logos', 'aws', 'azure', 'gcp', 'oci', 'k8s', 'network']);
   const aws = searchIcons('lambda', 'aws');
   assert.equal(aws.builtin.length, 1);
   assert.equal(aws.builtin[0].id, 'aws-lambda');

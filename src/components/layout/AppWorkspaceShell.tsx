@@ -150,6 +150,7 @@ export function AppWorkspaceShell({
     testId: string;
     label: string;
     meta?: string;
+    shortcutHint?: string;
     active: boolean;
     onClick: () => void;
   }> = [
@@ -157,6 +158,7 @@ export function AppWorkspaceShell({
       id: 'home',
       testId: 'app-home',
       label: 'Home',
+      shortcutHint: 'H',
       active: router.activeView === 'app-home' || router.activeView === 'workspace',
       onClick: () => {
         router.navigate('app-home');
@@ -167,6 +169,7 @@ export function AppWorkspaceShell({
       id: 'ai',
       testId: 'app-ai',
       label: 'AI Workspace',
+      shortcutHint: 'A',
       active: router.activeView === 'app-ai',
       onClick: () => {
         router.navigate('app-ai');
@@ -178,6 +181,7 @@ export function AppWorkspaceShell({
       testId: 'app-files',
       label: 'Files',
       meta: String(activeFileCount),
+      shortcutHint: 'F',
       active: router.activeView === 'app-files',
       onClick: () => {
         router.navigate('app-files');
@@ -189,6 +193,7 @@ export function AppWorkspaceShell({
       testId: 'app-projects',
       label: 'Projects',
       meta: String(data.projectSpaces.length),
+      shortcutHint: 'P',
       active:
         router.activeView === 'app-projects' || router.activeView === 'app-project-detail',
       onClick: () => {
@@ -283,6 +288,7 @@ export function AppWorkspaceShell({
       testId: string;
       label: string;
       meta?: string;
+      shortcutHint?: string;
       active: boolean;
       onClick: () => void;
     },
@@ -298,15 +304,24 @@ export function AppWorkspaceShell({
         onClick={item.onClick}
         onPointerEnter={() => prefetchRouteChunk(item.testId)}
         onFocus={() => prefetchRouteChunk(item.testId)}
-        className={navButtonClass(item.active, compact)}
+        className={cn('group', navButtonClass(item.active, compact))}
       >
         <span className={cn('inline-flex items-center min-w-0', compact ? '' : 'gap-2.5')}>
           <HdNavBadge id={item.id} size={18} />
           {!compact && <span className="truncate">{item.label}</span>}
         </span>
-        {!compact && item.meta && (
-          <span className="tabular-nums text-[11.5px] font-medium text-[var(--velum-ink-muted)] shrink-0">
-            {item.meta}
+        {!compact && (item.meta || item.shortcutHint) && (
+          <span className="inline-flex items-center gap-1.5 shrink-0">
+            {item.meta && (
+              <span className="tabular-nums text-[11.5px] font-medium text-[var(--velum-ink-muted)]">
+                {item.meta}
+              </span>
+            )}
+            {item.shortcutHint && (
+              <kbd className="hidden group-hover:inline-flex items-center justify-center min-w-[16px] h-[16px] px-1 rounded-[3px] border border-[var(--velum-border)] bg-[var(--velum-surface)] font-mono text-[9.5px] text-[var(--velum-ink-muted)]">
+                {item.shortcutHint}
+              </kbd>
+            )}
           </span>
         )}
       </button>
@@ -518,6 +533,31 @@ export function AppWorkspaceShell({
           )}
           <nav aria-label="Knowledge and Design System" className="space-y-0.5">
             {knowledgeItems.map((item) => renderSidebarNavItem(item, compact))}
+          </nav>
+        </div>
+
+        {/* Dedicated Apps Switcher (ClickUp HQ -> Native Standalone Workspaces) */}
+        <div className="space-y-1">
+          {!compact && (
+            <div className="px-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+              Dedicated Apps
+            </div>
+          )}
+          <nav aria-label="Dedicated studio apps" className="space-y-0.5">
+            {renderSidebarNavItem(
+              {
+                id: 'files',
+                testId: 'app-schema',
+                label: 'Schema App',
+                shortcutHint: 'S',
+                active: router.activeView === 'app-schema',
+                onClick: () => {
+                  router.navigate('app-schema', { resourceId: 'files' });
+                  setMobileMenuOpen(false);
+                },
+              },
+              compact
+            )}
           </nav>
         </div>
       </div>

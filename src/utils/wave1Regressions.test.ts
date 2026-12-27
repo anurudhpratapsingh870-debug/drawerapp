@@ -28,6 +28,7 @@ test('BUG-HUD-001: WhiteboardEditor tracks lazy-mounted canvas container via cal
 test('BUG-SCH-001: ArchitectWorkbenchShell and header avoid tablet 768px hard clipping', () => {
   const shellSrc = readRepoFile('src/components/shells/ArchitectWorkbenchShell.tsx');
   const editorSrc = readRepoFile('src/components/WhiteboardEditor.tsx');
+  const schemaHeaderSrc = readRepoFile('src/studios/components/SchemaStudioHeader.tsx');
   assert.ok(
     /data-testid="architect-left-sidebar"[\s\S]{0,200}absolute lg:static/.test(shellSrc),
     'Architect sidebar overlays below lg'
@@ -37,6 +38,6 @@ test('BUG-SCH-001: ArchitectWorkbenchShell and header avoid tablet 768px hard cl
     'Architect HUD wraps below xl'
   );
   assert.ok(/viewportSize\.width < 1024 && archLeftOpen/.test(editorSrc));
-  assert.ok(/<span className="hidden lg:inline">Share<\/span>/.test(editorSrc));
-  assert.ok(/<span className="hidden lg:inline">Present<\/span>/.test(editorSrc));
+  assert.ok(/<span className="hidden lg:inline">Share<\/span>/.test(schemaHeaderSrc));
+  assert.ok(/<span className="hidden lg:inline">Present<\/span>/.test(schemaHeaderSrc));
 });

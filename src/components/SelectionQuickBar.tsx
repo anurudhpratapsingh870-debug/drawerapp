@@ -416,7 +416,7 @@ export function SelectionQuickBar({
             playTactileSound('pop');
             setOpenMenu((m) => (m === 'ai' ? null : 'ai'));
           }}
-          className={`h-7.5 px-2.5 rounded-full text-[11.5px] font-semibold inline-flex items-center gap-1.5 oc-btn-push cursor-pointer whitespace-nowrap disabled:opacity-60 ${
+          className={`h-7.5 px-2.5 rounded-[6px] text-[12px] font-semibold inline-flex items-center gap-1.5 oc-btn-push cursor-pointer whitespace-nowrap disabled:opacity-60 ${
             openMenu === 'ai'
               ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)]'
               : 'bg-[var(--velum-accent-soft)]/70 text-[var(--velum-accent-ink)] hover:bg-[var(--velum-accent-soft)]'
@@ -431,7 +431,7 @@ export function SelectionQuickBar({
           <div
             data-testid="quickbar-ai-menu"
             data-side="bottom"
-            className="absolute top-10 right-0 z-50 w-56 !rounded-[18px] oc-floating-paper oc-popover-panel p-1.5 space-y-0.5 text-left"
+            className="absolute top-10 right-0 z-50 w-56 !rounded-[12px] oc-floating-paper oc-popover-panel p-1.5 space-y-0.5 text-left"
           >
             <div className="px-2.5 py-1 tabular-nums text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
               AI Selection Actions
@@ -451,7 +451,7 @@ export function SelectionQuickBar({
                   className="w-full px-2.5 py-1.5 rounded-[10px] text-left hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent-ink)] transition-colors cursor-pointer"
                 >
                   <div className="text-[12px] font-medium text-[var(--velum-ink)]">{it.label}</div>
-                  <div className="text-[11px] text-[var(--velum-ink-muted)]">{it.hint}</div>
+                  <div className="text-[12px] text-[var(--velum-ink-muted)]">{it.hint}</div>
                 </button>
               ))}
           </div>
@@ -502,12 +502,12 @@ export function SelectionQuickBar({
           }
         }}
       >
-        <div className="oc-floating-paper !rounded-full flex items-center gap-0.5 px-2 py-1 text-[var(--velum-ink)]">
+        <div className="oc-floating-paper !rounded-[6px] flex items-center gap-0.5 px-2 py-1 text-[var(--velum-ink)]">
           {selectedElements.length >= 2 && (
             <>
               <span
                 data-testid="quickbar-selection-count"
-                className="px-2 text-[11px] font-mono-tabular font-semibold text-[var(--velum-accent)] whitespace-nowrap"
+                className="px-2 text-[12px] font-mono-tabular font-semibold text-[var(--velum-accent)] whitespace-nowrap"
               >
                 {selectedElements.length} items selected
               </span>
@@ -530,7 +530,7 @@ export function SelectionQuickBar({
               }}
               title={isSingleSection ? 'Section Color' : 'Sticky & Fill Color'}
               aria-label="Color"
-              className={`h-8 px-2 rounded-full flex items-center gap-1 transition-colors cursor-pointer ${
+              className={`h-8 px-2 rounded-[6px] flex items-center gap-1 transition-colors cursor-pointer ${
                 openMenu === 'wsColor'
                   ? 'bg-[var(--velum-accent-soft)]'
                   : 'hover:bg-[var(--velum-surface-muted)]'
@@ -554,7 +554,7 @@ export function SelectionQuickBar({
             {openMenu === 'wsColor' && (
               <div
                 data-testid="quickbar-ws-color-popover"
-                className="oc-floating-paper oc-popover-panel !rounded-[18px] absolute top-11 left-0 z-50 w-[208px] p-3 space-y-2 text-left"
+                className="oc-floating-paper oc-popover-panel !rounded-[12px] absolute top-11 left-0 z-50 w-[208px] p-3 space-y-2 text-left"
               >
                 <div className="flex items-center justify-between px-0.5">
                   <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
@@ -566,7 +566,7 @@ export function SelectionQuickBar({
                       setOpenMenu(null);
                       onOpenColorStudio('fill');
                     }}
-                    className="text-[11px] font-medium text-[var(--velum-accent)] hover:underline cursor-pointer"
+                    className="text-[12px] font-medium text-[var(--velum-accent)] hover:underline cursor-pointer"
                   >
                     Custom
                   </button>
@@ -642,7 +642,7 @@ export function SelectionQuickBar({
               {openMenu === 'text' && (
                 <div
                   data-testid="quickbar-text-style-popover"
-                  className="oc-floating-paper oc-popover-panel !rounded-[18px] absolute top-11 left-1/2 -translate-x-1/2 z-50 w-52 p-2.5 space-y-2 text-left"
+                  className="oc-floating-paper oc-popover-panel !rounded-[12px] absolute top-11 left-1/2 -translate-x-1/2 z-50 w-52 p-2.5 space-y-2 text-left"
                 >
                   {onSetFontFamily && (
                     <div className="grid grid-cols-3 gap-1">
@@ -658,7 +658,7 @@ export function SelectionQuickBar({
                           type="button"
                           data-testid={`quickbar-font-${f.label.toLowerCase()}`}
                           onClick={() => onSetFontFamily(f.id)}
-                          className={`h-7 rounded-full text-[11px] font-medium cursor-pointer transition-colors ${
+                          className={`h-7 rounded-[6px] text-[12px] font-medium cursor-pointer transition-colors ${
                             (primary.fontFamily || 2) === f.id
                               ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
                               : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
@@ -671,7 +671,7 @@ export function SelectionQuickBar({
                   )}
                   <div className="flex items-center justify-between gap-1 pt-1.5 border-t border-[var(--velum-border)]">
                     {onStepFontSize && (
-                      <div className="inline-flex items-center rounded-full bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] px-0.5">
+                      <div className="inline-flex items-center rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] px-0.5">
                         <button
                           type="button"
                           onClick={() => onStepFontSize(-2)}
@@ -680,7 +680,7 @@ export function SelectionQuickBar({
                         >
                           −
                         </button>
-                        <span className="px-1.5 text-[11px] font-mono-tabular font-semibold">
+                        <span className="px-1.5 text-[12px] font-mono-tabular font-semibold">
                           {Math.round(primary.fontSize || 15)}
                         </span>
                         <button
@@ -698,7 +698,7 @@ export function SelectionQuickBar({
                         type="button"
                         onClick={onToggleBold}
                         aria-pressed={primary.fontWeight === 'bold'}
-                        className={`h-6.5 px-2.5 rounded-full text-[11px] font-bold cursor-pointer transition-colors ${
+                        className={`h-6.5 px-2.5 rounded-[6px] text-[12px] font-bold cursor-pointer transition-colors ${
                           primary.fontWeight === 'bold'
                             ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                             : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
@@ -715,7 +715,7 @@ export function SelectionQuickBar({
                           key={al}
                           type="button"
                           onClick={() => onSetTextAlign(al)}
-                          className={`h-6.5 rounded-full text-[11px] font-medium capitalize cursor-pointer transition-colors ${
+                          className={`h-6.5 rounded-[6px] text-[12px] font-medium capitalize cursor-pointer transition-colors ${
                             (primary.textAlign || 'center') === al
                               ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
                               : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
@@ -738,7 +738,7 @@ export function SelectionQuickBar({
               data-testid="quickbar-sticky-size-btn"
               onClick={onToggleStickySize}
               title={isWideSticky ? 'Switch to Square Sticky' : 'Switch to Wide Sticky'}
-              className="h-8 px-2.5 rounded-full text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] cursor-pointer whitespace-nowrap"
+              className="h-8 px-2.5 rounded-[6px] text-[12px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] cursor-pointer whitespace-nowrap"
             >
               {isWideSticky ? 'Wide' : 'Square'}
             </button>
@@ -750,7 +750,7 @@ export function SelectionQuickBar({
               onClick={onToggleStickyAuthor}
               aria-pressed={!isAuthorHidden}
               title={isAuthorHidden ? 'Show Author Signature' : 'Hide Author Signature'}
-              className={`h-8 px-2.5 rounded-full text-[11px] font-semibold cursor-pointer transition-colors ${
+              className={`h-8 px-2.5 rounded-[6px] text-[12px] font-semibold cursor-pointer transition-colors ${
                 !isAuthorHidden
                   ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                   : 'text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)]'
@@ -767,7 +767,7 @@ export function SelectionQuickBar({
               data-testid="quickbar-section-hide-btn"
               onClick={() => onToggleSectionCollapsed(primary.id)}
               title={primary.sectionCollapsed ? 'Reveal section contents' : 'Hide section contents'}
-              className={`h-8 px-2.5 rounded-full text-[11.5px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors ${
+              className={`h-8 px-2.5 rounded-[6px] text-[12px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors ${
                 primary.sectionCollapsed
                   ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                   : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
@@ -783,7 +783,7 @@ export function SelectionQuickBar({
               data-testid="quickbar-section-link-btn"
               onClick={() => onCopySectionLink(primary.id)}
               title="Copy direct link to this section"
-              className="h-8 px-2.5 rounded-full text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] inline-flex items-center gap-1 cursor-pointer"
+              className="h-8 px-2.5 rounded-[6px] text-[12px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] inline-flex items-center gap-1 cursor-pointer"
             >
               <IconLink size={13} />
               <span className="hidden sm:inline">Link</span>
@@ -795,13 +795,13 @@ export function SelectionQuickBar({
               data-testid="quickbar-kanban-add-card"
               onClick={() => onAddKanbanCard(primary.id)}
               title="Add a new card stacked inside this Kanban column"
-              className="h-7.5 px-2.5 rounded-full text-[11px] font-semibold bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:brightness-95 cursor-pointer whitespace-nowrap"
+              className="h-7.5 px-2.5 rounded-[6px] text-[12px] font-semibold bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:brightness-95 cursor-pointer whitespace-nowrap"
             >
               + Card
             </button>
           )}
           {isKanbanColumn && onSetKanbanWipLimit && (
-            <div className="inline-flex items-center gap-1 px-1.5 text-[11px] font-semibold text-[var(--velum-ink-muted)]">
+            <div className="inline-flex items-center gap-1 px-1.5 text-[12px] font-semibold text-[var(--velum-ink-muted)]">
               <span>WIP</span>
               <Select
                 testId="quickbar-kanban-wip-select"
@@ -831,7 +831,7 @@ export function SelectionQuickBar({
                 type="button"
                 data-testid="quickbar-timeline-add-milestone"
                 onClick={() => onTimelineAction(primary.id, 'add-milestone')}
-                className="h-7.5 px-2.5 rounded-full text-[11px] font-semibold bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:brightness-95 cursor-pointer whitespace-nowrap"
+                className="h-7.5 px-2.5 rounded-[6px] text-[12px] font-semibold bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:brightness-95 cursor-pointer whitespace-nowrap"
               >
                 + Milestone
               </button>
@@ -839,7 +839,7 @@ export function SelectionQuickBar({
                 type="button"
                 data-testid="quickbar-timeline-scale-btn"
                 onClick={() => onTimelineAction(primary.id, 'toggle-scale')}
-                className="h-7.5 px-2.5 rounded-full text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] cursor-pointer whitespace-nowrap"
+                className="h-7.5 px-2.5 rounded-[6px] text-[12px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] cursor-pointer whitespace-nowrap"
               >
                 {primary.timelineData?.scale === 'Weeks' ? 'Switch: Quarters' : 'Switch: Weeks'}
               </button>
@@ -853,7 +853,7 @@ export function SelectionQuickBar({
               data-testid="quickbar-export-code-btn"
               onClick={onExportWireframeCode}
               title="Export UI Wireframe to React + Tailwind Code"
-              className="h-8 px-2.5 rounded-full text-[11px] font-semibold text-[var(--velum-accent)] bg-[var(--velum-accent-soft)] hover:brightness-95 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+              className="h-8 px-2.5 rounded-[6px] text-[12px] font-semibold text-[var(--velum-accent)] bg-[var(--velum-accent-soft)] hover:brightness-95 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
             >
               <span>Export JSX</span>
             </button>
@@ -885,7 +885,7 @@ export function SelectionQuickBar({
                 data-testid="quickbar-mindmap-child-btn"
                 onClick={onSpawnMindmapChild}
                 title="Add Mind Map Child Node (Tab)"
-                className="h-8 px-2.5 rounded-full text-[11px] font-medium text-[var(--velum-accent)] bg-[var(--velum-accent-soft)] hover:brightness-95 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                className="h-8 px-2.5 rounded-[6px] text-[12px] font-medium text-[var(--velum-accent)] bg-[var(--velum-accent-soft)] hover:brightness-95 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
               >
                 <IconBranch size={13} />
                 <span>+ Branch</span>
@@ -896,7 +896,7 @@ export function SelectionQuickBar({
                   data-testid="quickbar-mindmap-rebalance-btn"
                   onClick={() => onRebalanceMindMap(primary.id)}
                   title="Auto-balance Mind Map layout"
-                  className="h-8 px-2.5 rounded-full text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] cursor-pointer whitespace-nowrap"
+                  className="h-8 px-2.5 rounded-[6px] text-[12px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] cursor-pointer whitespace-nowrap"
                 >
                   Rebalance
                 </button>
@@ -907,7 +907,7 @@ export function SelectionQuickBar({
                   data-testid="quickbar-mindmap-collapse-btn"
                   onClick={() => onToggleMindMapCollapse(primary.id)}
                   title={primary.mindmapCollapsed ? 'Expand sub-branches' : 'Collapse sub-branches'}
-                  className="h-8 px-2.5 rounded-full text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] cursor-pointer whitespace-nowrap"
+                  className="h-8 px-2.5 rounded-[6px] text-[12px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] cursor-pointer whitespace-nowrap"
                 >
                   {primary.mindmapCollapsed ? 'Expand' : 'Collapse'}
                 </button>
@@ -922,7 +922,7 @@ export function SelectionQuickBar({
                 type="button"
                 data-testid="quickbar-table-add-row"
                 onClick={() => onTableAction('addRow')}
-                className="h-7 px-2 rounded-full text-[11px] font-medium hover:bg-[var(--velum-surface-muted)] cursor-pointer whitespace-nowrap"
+                className="h-7 px-2 rounded-[6px] text-[12px] font-medium hover:bg-[var(--velum-surface-muted)] cursor-pointer whitespace-nowrap"
               >
                 +Row
               </button>
@@ -930,7 +930,7 @@ export function SelectionQuickBar({
                 type="button"
                 data-testid="quickbar-table-add-col"
                 onClick={() => onTableAction('addCol')}
-                className="h-7 px-2 rounded-full text-[11px] font-medium hover:bg-[var(--velum-surface-muted)] cursor-pointer whitespace-nowrap"
+                className="h-7 px-2 rounded-[6px] text-[12px] font-medium hover:bg-[var(--velum-surface-muted)] cursor-pointer whitespace-nowrap"
               >
                 +Col
               </button>
@@ -940,22 +940,22 @@ export function SelectionQuickBar({
                     type="button"
                     data-testid="quickbar-table-menu-btn"
                     onClick={() => setOpenMenu((m) => (m === 'wsTable' ? null : 'wsTable'))}
-                    className="h-7 px-2.5 rounded-full text-[11px] font-semibold text-[var(--velum-accent)] bg-[var(--velum-accent-soft)] cursor-pointer whitespace-nowrap"
+                    className="h-7 px-2.5 rounded-[6px] text-[12px] font-semibold text-[var(--velum-accent)] bg-[var(--velum-accent-soft)] cursor-pointer whitespace-nowrap"
                   >
                     Table Pro ▾
                   </button>
                   {openMenu === 'wsTable' && (
                     <div
                       data-testid="quickbar-table-menu"
-                      className="oc-floating-paper oc-popover-panel !rounded-[18px] absolute top-11 left-0 z-50 w-60 p-2 space-y-1 text-left"
+                      className="oc-floating-paper oc-popover-panel !rounded-[12px] absolute top-11 left-0 z-50 w-60 p-2 space-y-1 text-left"
                     >
                       <div className="space-y-0.5">
-                        <button type="button" data-testid="quickbar-table-sort-asc" onClick={() => { onRichTableAction('sortAsc'); setOpenMenu(null); }} className="w-full h-7.5 px-2.5 rounded-[10px] text-left text-[11.5px] hover:bg-[var(--velum-surface-muted)] cursor-pointer">Sort A → Z (Col 1)</button>
-                        <button type="button" data-testid="quickbar-table-sort-desc" onClick={() => { onRichTableAction('sortDesc'); setOpenMenu(null); }} className="w-full h-7.5 px-2.5 rounded-[10px] text-left text-[11.5px] hover:bg-[var(--velum-surface-muted)] cursor-pointer">Sort Z → A (Col 1)</button>
-                        <button type="button" data-testid="quickbar-table-highlight" onClick={() => { onRichTableAction('highlightCell'); setOpenMenu(null); }} className="w-full h-7.5 px-2.5 rounded-[10px] text-left text-[11.5px] hover:bg-[var(--velum-surface-muted)] cursor-pointer">Highlight Row 2</button>
-                        <button type="button" data-testid="quickbar-table-merge" onClick={() => { onRichTableAction('mergeHeader'); setOpenMenu(null); }} className="w-full h-7.5 px-2.5 rounded-[10px] text-left text-[11.5px] hover:bg-[var(--velum-surface-muted)] cursor-pointer">Merge Top Cells</button>
-                        <button type="button" data-testid="quickbar-table-import-csv" onClick={() => { onRichTableAction('importCsv'); setOpenMenu(null); }} className="w-full h-7.5 px-2.5 rounded-[10px] text-left text-[11.5px] hover:bg-[var(--velum-surface-muted)] cursor-pointer">Import CSV…</button>
-                        <button type="button" data-testid="quickbar-table-export-csv" onClick={() => { onRichTableAction('exportCsv'); setOpenMenu(null); }} className="w-full h-7.5 px-2.5 rounded-[10px] text-left text-[11.5px] font-semibold text-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)] cursor-pointer">Export CSV</button>
+                        <button type="button" data-testid="quickbar-table-sort-asc" onClick={() => { onRichTableAction('sortAsc'); setOpenMenu(null); }} className="w-full h-7.5 px-2.5 rounded-[10px] text-left text-[12px] hover:bg-[var(--velum-surface-muted)] cursor-pointer">Sort A → Z (Col 1)</button>
+                        <button type="button" data-testid="quickbar-table-sort-desc" onClick={() => { onRichTableAction('sortDesc'); setOpenMenu(null); }} className="w-full h-7.5 px-2.5 rounded-[10px] text-left text-[12px] hover:bg-[var(--velum-surface-muted)] cursor-pointer">Sort Z → A (Col 1)</button>
+                        <button type="button" data-testid="quickbar-table-highlight" onClick={() => { onRichTableAction('highlightCell'); setOpenMenu(null); }} className="w-full h-7.5 px-2.5 rounded-[10px] text-left text-[12px] hover:bg-[var(--velum-surface-muted)] cursor-pointer">Highlight Row 2</button>
+                        <button type="button" data-testid="quickbar-table-merge" onClick={() => { onRichTableAction('mergeHeader'); setOpenMenu(null); }} className="w-full h-7.5 px-2.5 rounded-[10px] text-left text-[12px] hover:bg-[var(--velum-surface-muted)] cursor-pointer">Merge Top Cells</button>
+                        <button type="button" data-testid="quickbar-table-import-csv" onClick={() => { onRichTableAction('importCsv'); setOpenMenu(null); }} className="w-full h-7.5 px-2.5 rounded-[10px] text-left text-[12px] hover:bg-[var(--velum-surface-muted)] cursor-pointer">Import CSV…</button>
+                        <button type="button" data-testid="quickbar-table-export-csv" onClick={() => { onRichTableAction('exportCsv'); setOpenMenu(null); }} className="w-full h-7.5 px-2.5 rounded-[10px] text-left text-[12px] font-semibold text-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)] cursor-pointer">Export CSV</button>
                       </div>
                       {onUpdateTableFilter && primary.tableData && (
                         <div className="pt-1.5 border-t border-[var(--velum-border)] space-y-1.5">
@@ -967,7 +967,7 @@ export function SelectionQuickBar({
                                 showSummary: !primary.tableData?.showSummary,
                               })
                             }
-                            className={`w-full h-7.5 px-2.5 rounded-[10px] text-left text-[11.5px] font-semibold flex items-center justify-between cursor-pointer ${
+                            className={`w-full h-7.5 px-2.5 rounded-[10px] text-left text-[12px] font-semibold flex items-center justify-between cursor-pointer ${
                               primary.tableData.showSummary
                                 ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                                 : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
@@ -988,7 +988,7 @@ export function SelectionQuickBar({
                                 onUpdateTableFilter(primary.id, { filterText: e.target.value })
                               }
                               placeholder="Search any column..."
-                              className="w-full h-7.5 px-2.5 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[11px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                              className="w-full h-7.5 px-2.5 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[12px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
                             />
                             <div className="flex items-center gap-1">
                               <Select
@@ -1022,7 +1022,7 @@ export function SelectionQuickBar({
                                   onUpdateTableFilter(primary.id, { filterValue: e.target.value })
                                 }
                                 placeholder="Match..."
-                                className="flex-1 min-w-0 h-7.5 px-2.5 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[11px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                                className="flex-1 min-w-0 h-7.5 px-2.5 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[12px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
                               />
                             </div>
                             {(primary.tableData.filterText || primary.tableData.filterValue) && (
@@ -1036,7 +1036,7 @@ export function SelectionQuickBar({
                                     filterValue: '',
                                   })
                                 }
-                                className="w-full h-6.5 rounded-full text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                                className="w-full h-6.5 rounded-[6px] text-[12px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
                               >
                                 Clear Active Filter
                               </button>
@@ -1054,7 +1054,7 @@ export function SelectionQuickBar({
                   data-testid="quickbar-table-to-stickies-btn"
                   onClick={onConvertTableToStickies}
                   title="Explode table rows into color-coded sticky notes"
-                  className="h-7 px-2.5 rounded-full text-[11px] font-semibold text-[var(--velum-ink)] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] cursor-pointer whitespace-nowrap"
+                  className="h-7 px-2.5 rounded-[6px] text-[12px] font-semibold text-[var(--velum-ink)] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] cursor-pointer whitespace-nowrap"
                 >
                   → Stickies
                 </button>
@@ -1070,7 +1070,7 @@ export function SelectionQuickBar({
               onClick={onWrapInSection}
               title="Wrap selection in Section"
               aria-label="Wrap in Section"
-              className="h-8 px-2.5 rounded-full text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+              className="h-8 px-2.5 rounded-[6px] text-[12px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
             >
               <IconSection size={14} />
               <span className="hidden md:inline">Section</span>
@@ -1084,7 +1084,7 @@ export function SelectionQuickBar({
               data-testid="quickbar-vote-btn"
               onClick={() => onVoteElement(primary.id, 1)}
               title={votingBlindMode ? 'Cast private dot vote' : 'Cast +1 dot vote'}
-              className="h-8 px-3 rounded-full bg-[var(--velum-accent)] text-[var(--velum-on-accent)] hover:brightness-95 text-[11.5px] font-mono-tabular font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shadow-xs"
+              className="h-8 px-3 rounded-[6px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] hover:brightness-95 text-[12px] font-mono-tabular font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shadow-xs"
             >
               <span>
                 {votingBlindMode
@@ -1115,7 +1115,7 @@ export function SelectionQuickBar({
                 }}
                 title="Magic Sort, Cluster & Summarize"
                 aria-label="Magic Sort and Organize"
-                className={`h-8 px-2.5 rounded-full text-[11.5px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
+                className={`h-8 px-2.5 rounded-[6px] text-[12px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
                   openMenu === 'wsOrganize'
                     ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                     : hasMultipleStickies
@@ -1130,7 +1130,7 @@ export function SelectionQuickBar({
               {openMenu === 'wsOrganize' && (
                 <div
                   data-testid="quickbar-ws-organize-popover"
-                  className="oc-floating-paper oc-popover-panel !rounded-[18px] absolute top-11 left-1/2 -translate-x-1/2 z-50 w-56 p-1.5 space-y-0.5 text-left"
+                  className="oc-floating-paper oc-popover-panel !rounded-[12px] absolute top-11 left-1/2 -translate-x-1/2 z-50 w-56 p-1.5 space-y-0.5 text-left"
                 >
                   <div className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                     Magic Sort &amp; Cluster
@@ -1212,7 +1212,7 @@ export function SelectionQuickBar({
               data-testid="quickbar-stickies-to-table-btn"
               onClick={onConvertStickiesToTable}
               title="Convert selected sticky notes into an editable table"
-              className="h-8 px-2.5 rounded-full text-[11px] font-semibold text-[var(--velum-ink)] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] flex items-center gap-1 cursor-pointer whitespace-nowrap"
+              className="h-8 px-2.5 rounded-[6px] text-[12px] font-semibold text-[var(--velum-ink)] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] flex items-center gap-1 cursor-pointer whitespace-nowrap"
             >
               <span>→ Table</span>
             </button>
@@ -1225,7 +1225,7 @@ export function SelectionQuickBar({
               data-testid="quickbar-sync-issue-btn"
               onClick={onSyncToIssueTracker}
               title="Sync to GitHub Issues / Linear"
-              className="h-8 px-2.5 rounded-full text-[11px] font-semibold text-[var(--velum-accent)] bg-[var(--velum-accent-soft)] hover:brightness-95 flex items-center gap-1 cursor-pointer whitespace-nowrap"
+              className="h-8 px-2.5 rounded-[6px] text-[12px] font-semibold text-[var(--velum-accent)] bg-[var(--velum-accent-soft)] hover:brightness-95 flex items-center gap-1 cursor-pointer whitespace-nowrap"
             >
               <span>Sync Task</span>
             </button>
@@ -1236,7 +1236,7 @@ export function SelectionQuickBar({
               data-testid="quickbar-estimate-btn"
               onClick={() => onOpenEstimationModal('poker')}
               title="Estimate with Planning Poker or RICE Scoring"
-              className="h-8 px-2.5 rounded-full text-[11px] font-semibold text-[var(--velum-ink)] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] flex items-center gap-1 cursor-pointer whitespace-nowrap"
+              className="h-8 px-2.5 rounded-[6px] text-[12px] font-semibold text-[var(--velum-ink)] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] flex items-center gap-1 cursor-pointer whitespace-nowrap"
             >
               <span>Estimate</span>
             </button>
@@ -1254,7 +1254,7 @@ export function SelectionQuickBar({
                   ? 'Remove Facilitator Lock (protected from participants)'
                   : 'Facilitator Lock (participants cannot unlock, move, or delete)'
               }
-              className={`h-8 px-2.5 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
+              className={`h-8 px-2.5 rounded-[6px] text-[12px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
                 primary.facilitatorLocked
                   ? 'bg-amber-500 text-slate-950 border border-amber-400 shadow-xs'
                   : 'hover:bg-amber-500/15 text-[var(--velum-ink-secondary)] hover:text-amber-600 dark:hover:text-amber-400'
@@ -1324,11 +1324,11 @@ export function SelectionQuickBar({
         }
       }}
     >
-      <div className="oc-floating-paper !rounded-full flex flex-wrap sm:flex-nowrap items-center justify-center gap-0.5 px-2.5 py-1.5 text-[var(--velum-ink)] max-w-full">
+      <div className="oc-floating-paper !rounded-[6px] flex flex-wrap sm:flex-nowrap items-center justify-center gap-0.5 px-2.5 py-1.5 text-[var(--velum-ink)] max-w-full">
       {/* Multi-selection counter */}
       {selectedElements.length > 1 && (
         <>
-          <span className="px-2 text-[11px] font-mono-tabular font-semibold text-[var(--velum-accent)] whitespace-nowrap">
+          <span className="px-2 text-[12px] font-mono-tabular font-semibold text-[var(--velum-accent)] whitespace-nowrap">
             {selectedElements.length} selected
           </span>
           <div className="w-px h-4 bg-[var(--velum-border)] mx-0.5" />
@@ -1343,10 +1343,10 @@ export function SelectionQuickBar({
           onClick={() => onOpenColorStudio('stroke')}
           title={allPlainText ? 'Text ink color studio' : 'Stroke color studio'}
           aria-label={allPlainText ? 'Text color studio' : 'Stroke color studio'}
-          className="w-7.5 h-7.5 rounded-full hover:bg-[var(--velum-surface-muted)] flex items-center justify-center transition-colors cursor-pointer"
+          className="w-7.5 h-7.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-center transition-colors cursor-pointer"
         >
           <span
-            className="relative w-[17px] h-[17px] rounded-full ring-1 ring-[var(--velum-border-strong)] flex items-center justify-center shadow-[inset_0_1px_2px_rgba(255,255,255,0.35),inset_0_-1px_2px_rgba(0,0,0,0.2)]"
+            className="relative w-[17px] h-[17px] rounded-[6px] ring-1 ring-[var(--velum-border-strong)] flex items-center justify-center shadow-[inset_0_1px_2px_rgba(255,255,255,0.35),inset_0_-1px_2px_rgba(0,0,0,0.2)]"
             style={{ backgroundColor: primary.strokeColor }}
           >
             <span className="w-[5px] h-[5px] rounded-full bg-[var(--velum-surface)] ring-1 ring-black/15" />
@@ -1361,10 +1361,10 @@ export function SelectionQuickBar({
           onClick={() => onOpenColorStudio('fill')}
           title="Fill & surface color studio"
           aria-label="Fill and surface color studio"
-          className="w-7.5 h-7.5 rounded-full hover:bg-[var(--velum-surface-muted)] flex items-center justify-center transition-colors cursor-pointer"
+          className="w-7.5 h-7.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-center transition-colors cursor-pointer"
         >
           <span
-            className="w-[17px] h-[17px] rounded-full border border-black/15 dark:border-white/20 ring-1 ring-[var(--velum-border-strong)]/80 shadow-xs"
+            className="w-[17px] h-[17px] rounded-[6px] border border-black/15 dark:border-white/20 ring-1 ring-[var(--velum-border-strong)]/80 shadow-xs"
             style={{
               background:
                 primary.backgroundColor === 'transparent'
@@ -1386,7 +1386,7 @@ export function SelectionQuickBar({
             title="Text Style (Size, Bold, Align)"
             aria-label="Text Style"
             onClick={() => setOpenMenu((m) => (m === 'text' ? null : 'text'))}
-            className={`h-7.5 px-2.5 rounded-full text-[11.5px] font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
+            className={`h-7.5 px-2.5 rounded-[6px] text-[12px] font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
               openMenu === 'text'
                 ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                 : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
@@ -1399,11 +1399,11 @@ export function SelectionQuickBar({
           {openMenu === 'text' && (
             <div
               data-testid="quickbar-text-style-popover"
-              className="oc-floating-paper oc-popover-panel !rounded-[18px] absolute top-10 left-0 z-50 w-52 p-2.5 space-y-2 text-left"
+              className="oc-floating-paper oc-popover-panel !rounded-[12px] absolute top-10 left-0 z-50 w-52 p-2.5 space-y-2 text-left"
             >
               <div className="flex items-center justify-between gap-1">
                 {onStepFontSize && (
-                  <div className="inline-flex items-center rounded-full bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] px-0.5">
+                  <div className="inline-flex items-center rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] px-0.5">
                     <button
                       type="button"
                       onClick={() => onStepFontSize(-2)}
@@ -1413,7 +1413,7 @@ export function SelectionQuickBar({
                     >
                       −
                     </button>
-                    <span className="px-1.5 text-[11px] font-mono-tabular font-semibold">
+                    <span className="px-1.5 text-[12px] font-mono-tabular font-semibold">
                       {Math.round(primary.fontSize || (primary.type === 'text' ? 20 : 15))}
                     </span>
                     <button
@@ -1434,7 +1434,7 @@ export function SelectionQuickBar({
                     aria-pressed={primary.fontWeight === 'bold'}
                     title="Bold text"
                     aria-label="Toggle bold"
-                    className={`h-6.5 px-2.5 rounded-full text-[11.5px] font-bold cursor-pointer ${
+                    className={`h-6.5 px-2.5 rounded-[6px] text-[12px] font-bold cursor-pointer ${
                       primary.fontWeight === 'bold'
                         ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                         : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
@@ -1458,7 +1458,7 @@ export function SelectionQuickBar({
                       key={al.id}
                       type="button"
                       onClick={() => onSetTextAlign(al.id)}
-                      className={`flex-1 py-1 rounded-full text-[11px] font-medium cursor-pointer ${
+                      className={`flex-1 py-1 rounded-[6px] text-[12px] font-medium cursor-pointer ${
                         (primary.textAlign || 'center') === al.id
                           ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
                           : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
@@ -1485,7 +1485,7 @@ export function SelectionQuickBar({
             title="Align & Distribute Selection"
             aria-label="Align and Distribute"
             onClick={() => setOpenMenu((m) => (m === 'align' ? null : 'align'))}
-            className={`h-7.5 px-2.5 rounded-full text-[11.5px] font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
+            className={`h-7.5 px-2.5 rounded-[6px] text-[12px] font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
               openMenu === 'align'
                 ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                 : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
@@ -1503,7 +1503,7 @@ export function SelectionQuickBar({
           {openMenu === 'align' && (
             <div
               data-testid="quickbar-align-menu"
-              className="oc-floating-paper oc-popover-panel !rounded-[18px] absolute top-10 left-0 z-50 w-48 p-2.5 space-y-1.5 text-left"
+              className="oc-floating-paper oc-popover-panel !rounded-[12px] absolute top-10 left-0 z-50 w-48 p-2.5 space-y-1.5 text-left"
             >
               <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] px-1">
                 Align
@@ -1527,7 +1527,7 @@ export function SelectionQuickBar({
                       onAlign(item.id);
                       setOpenMenu(null);
                     }}
-                    className="py-1 px-1.5 rounded-[10px] text-[11px] font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] cursor-pointer"
+                    className="py-1 px-1.5 rounded-[10px] text-[12px] font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] cursor-pointer"
                   >
                     {item.label}
                   </button>
@@ -1546,7 +1546,7 @@ export function SelectionQuickBar({
                         onDistribute('horizontal');
                         setOpenMenu(null);
                       }}
-                      className="py-1 px-2 rounded-[10px] text-[11px] font-medium hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] cursor-pointer"
+                      className="py-1 px-2 rounded-[10px] text-[12px] font-medium hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] cursor-pointer"
                     >
                       Horizontal
                     </button>
@@ -1557,7 +1557,7 @@ export function SelectionQuickBar({
                         onDistribute('vertical');
                         setOpenMenu(null);
                       }}
-                      className="py-1 px-2 rounded-[10px] text-[11px] font-medium hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] cursor-pointer"
+                      className="py-1 px-2 rounded-[10px] text-[12px] font-medium hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] cursor-pointer"
                     >
                       Vertical
                     </button>
@@ -1585,7 +1585,7 @@ export function SelectionQuickBar({
                           onMatchSize(item.id);
                           setOpenMenu(null);
                         }}
-                        className="py-1 px-1.5 rounded-[10px] text-[11px] font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] cursor-pointer"
+                        className="py-1 px-1.5 rounded-[10px] text-[12px] font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] cursor-pointer"
                       >
                         {item.label}
                       </button>
@@ -1606,7 +1606,7 @@ export function SelectionQuickBar({
                         onUniformSpacing('horizontal', 24);
                         setOpenMenu(null);
                       }}
-                      className="py-1 px-2 rounded-[10px] text-[11px] font-medium hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] cursor-pointer"
+                      className="py-1 px-2 rounded-[10px] text-[12px] font-medium hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] cursor-pointer"
                     >
                       Row Gap
                     </button>
@@ -1617,7 +1617,7 @@ export function SelectionQuickBar({
                         onUniformSpacing('vertical', 24);
                         setOpenMenu(null);
                       }}
-                      className="py-1 px-2 rounded-[10px] text-[11px] font-medium hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] cursor-pointer"
+                      className="py-1 px-2 rounded-[10px] text-[12px] font-medium hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] cursor-pointer"
                     >
                       Col Gap
                     </button>
@@ -1645,7 +1645,7 @@ export function SelectionQuickBar({
               title="Switch shape type"
               aria-haspopup="listbox"
               aria-expanded={openMenu === 'shape'}
-              className={`h-7.5 px-2.5 rounded-full text-[11.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
+              className={`h-7.5 px-2.5 rounded-[6px] text-[12px] font-medium inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
                 openMenu === 'shape'
                   ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                   : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
@@ -1658,7 +1658,7 @@ export function SelectionQuickBar({
               <div
                 role="listbox"
                 aria-label="Switch shape type"
-                className="oc-floating-paper oc-popover-panel !rounded-[18px] absolute top-10 left-0 z-50 w-40 p-1.5 space-y-0.5 text-left"
+                className="oc-floating-paper oc-popover-panel !rounded-[12px] absolute top-10 left-0 z-50 w-40 p-1.5 space-y-0.5 text-left"
               >
                 {(
                   [
@@ -1709,7 +1709,7 @@ export function SelectionQuickBar({
                   aria-pressed={active}
                   title={al.label}
                   onClick={() => onSetTextAlign(al.id)}
-                  className={`w-7.5 h-7.5 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                  className={`w-7.5 h-7.5 rounded-[6px] flex items-center justify-center transition-colors cursor-pointer ${
                     active
                       ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                       : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
@@ -1737,7 +1737,7 @@ export function SelectionQuickBar({
           <button
             type="button"
             onClick={onConvertRecognizedShape}
-            className="h-7.5 px-3 rounded-full bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:bg-[var(--velum-accent)] hover:text-[var(--velum-on-accent)] text-[11.5px] font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+            className="h-7.5 px-3 rounded-[6px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:bg-[var(--velum-accent)] hover:text-[var(--velum-on-accent)] text-[12px] font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
           >
             <IconSpark size={14} />
             <span>Clean to {recognizedShapeLabel}</span>
@@ -1758,7 +1758,7 @@ export function SelectionQuickBar({
               aria-label={`Connector routing: ${activeRoutingOption.label}`}
               title="Connector path style"
               onClick={() => setOpenMenu((m) => (m === 'routing' ? null : 'routing'))}
-              className={`h-7.5 px-2.5 rounded-full text-[11.5px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
+              className={`h-7.5 px-2.5 rounded-[6px] text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
                 openMenu === 'routing'
                   ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                   : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
@@ -1778,7 +1778,7 @@ export function SelectionQuickBar({
               <div
                 role="listbox"
                 aria-label="Connector path style"
-                className="oc-floating-paper oc-popover-panel !rounded-[18px] absolute top-10 left-0 z-50 w-40 p-1.5 space-y-0.5"
+                className="oc-floating-paper oc-popover-panel !rounded-[12px] absolute top-10 left-0 z-50 w-40 p-1.5 space-y-0.5"
               >
                 {ROUTING_OPTIONS.map((opt) => {
                   const active = currentRouting === opt.id;
@@ -1826,7 +1826,7 @@ export function SelectionQuickBar({
                 aria-label={`Start arrowhead: ${activeStartHeadOption.label}`}
                 title="Start arrowhead / cardinality"
                 onClick={() => setOpenMenu((m) => (m === 'startArrowhead' ? null : 'startArrowhead'))}
-                className={`h-7.5 px-2.5 rounded-full text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
+                className={`h-7.5 px-2.5 rounded-[6px] text-[12px] font-medium inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
                   openMenu === 'startArrowhead'
                     ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                     : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
@@ -1845,7 +1845,7 @@ export function SelectionQuickBar({
                 <div
                   role="listbox"
                   aria-label="Start arrowhead style"
-                  className="oc-floating-paper oc-popover-panel !rounded-[18px] absolute top-10 left-0 z-50 w-52 max-h-72 overflow-y-auto velum-thin-scroll p-1.5 space-y-0.5"
+                  className="oc-floating-paper oc-popover-panel !rounded-[12px] absolute top-10 left-0 z-50 w-52 max-h-72 overflow-y-auto velum-thin-scroll p-1.5 space-y-0.5"
                 >
                   {ARROWHEAD_OPTIONS.map((opt) => {
                     const active = currentStartHead === opt.id;
@@ -1893,7 +1893,7 @@ export function SelectionQuickBar({
               aria-label={`End arrowhead: ${activeHeadOption.label}`}
               title="End arrowhead / cardinality"
               onClick={() => setOpenMenu((m) => (m === 'arrowhead' ? null : 'arrowhead'))}
-              className={`h-7.5 px-2.5 rounded-full text-[11.5px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
+              className={`h-7.5 px-2.5 rounded-[6px] text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
                 openMenu === 'arrowhead'
                   ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                   : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
@@ -1910,7 +1910,7 @@ export function SelectionQuickBar({
               <div
                 role="listbox"
                 aria-label="End arrowhead style"
-                className="oc-floating-paper oc-popover-panel !rounded-[18px] absolute top-10 left-0 z-50 w-52 max-h-72 overflow-y-auto velum-thin-scroll p-1.5 space-y-0.5"
+                className="oc-floating-paper oc-popover-panel !rounded-[12px] absolute top-10 left-0 z-50 w-52 max-h-72 overflow-y-auto velum-thin-scroll p-1.5 space-y-0.5"
               >
                 {ARROWHEAD_OPTIONS.map((opt) => {
                   const active = currentHead === opt.id;
@@ -1963,7 +1963,7 @@ export function SelectionQuickBar({
                   data-testid="quickbar-erd-cardinality-btn"
                   title="ERD Relationship Cardinality"
                   onClick={() => setOpenMenu((m) => (m === ('erdCard' as any) ? null : ('erdCard' as any)))}
-                  className={`h-7.5 px-2.5 rounded-full tabular-nums text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
+                  className={`h-7.5 px-2.5 rounded-[6px] tabular-nums text-[12px] font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
                     openMenu === ('erdCard' as any)
                       ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                       : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
@@ -1984,7 +1984,7 @@ export function SelectionQuickBar({
                   <div
                     role="listbox"
                     aria-label="ERD Relationship Cardinality"
-                    className="oc-floating-paper oc-popover-panel !rounded-[18px] absolute top-10 left-0 z-50 w-52 p-1.5 space-y-0.5"
+                    className="oc-floating-paper oc-popover-panel !rounded-[12px] absolute top-10 left-0 z-50 w-52 p-1.5 space-y-0.5"
                   >
                     {(
                       [
@@ -2014,10 +2014,10 @@ export function SelectionQuickBar({
                           });
                           setOpenMenu(null);
                         }}
-                        className="w-full px-2.5 py-1.5 rounded-[10px] flex items-center justify-between text-[11.5px] font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                        className="w-full px-2.5 py-1.5 rounded-[10px] flex items-center justify-between text-[12px] font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
                       >
                         <span>{preset.label}</span>
-                        <span className="tabular-nums text-[11px] text-[var(--velum-accent)]">{preset.id}</span>
+                        <span className="tabular-nums text-[12px] text-[var(--velum-accent)]">{preset.id}</span>
                       </button>
                     ))}
                   </div>
@@ -2032,7 +2032,7 @@ export function SelectionQuickBar({
             title="Toggle animated data flow"
             aria-label="Toggle animated data flow"
             aria-pressed={Boolean(primary.animatedFlow)}
-            className={`h-7.5 px-2.5 rounded-full text-[11.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
+            className={`h-7.5 px-2.5 rounded-[6px] text-[12px] font-medium inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
               primary.animatedFlow
                 ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
                 : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
@@ -2053,7 +2053,7 @@ export function SelectionQuickBar({
               type="button"
               data-testid="quickbar-edit-erd-btn"
               onClick={() => onEditErdTable(primary.id)}
-              className="h-7.5 px-3 rounded-full bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:bg-[var(--velum-accent)] hover:text-[var(--velum-on-accent)] text-[11.5px] font-semibold whitespace-nowrap cursor-pointer transition-colors"
+              className="h-7.5 px-3 rounded-[6px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:bg-[var(--velum-accent)] hover:text-[var(--velum-on-accent)] text-[12px] font-semibold whitespace-nowrap cursor-pointer transition-colors"
             >
               Edit Schema
             </button>
@@ -2061,7 +2061,7 @@ export function SelectionQuickBar({
           <button
             type="button"
             onClick={() => onTableAction('addRow')}
-            className="h-7.5 px-2.5 rounded-full hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium whitespace-nowrap cursor-pointer"
+            className="h-7.5 px-2.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] text-[12px] font-medium whitespace-nowrap cursor-pointer"
           >
             + Row
           </button>
@@ -2069,7 +2069,7 @@ export function SelectionQuickBar({
             <button
               type="button"
               onClick={() => onTableAction('addCol')}
-              className="h-7.5 px-2.5 rounded-full hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium whitespace-nowrap cursor-pointer"
+              className="h-7.5 px-2.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] text-[12px] font-medium whitespace-nowrap cursor-pointer"
             >
               + Column
             </button>
@@ -2091,7 +2091,7 @@ export function SelectionQuickBar({
             data-testid="quickbar-blast-radius-btn"
             onClick={() => onBlastRadius(primary.id)}
             title="Highlight upstream callers & downstream dependencies"
-            className="h-7.5 px-2.5 rounded-full hover:bg-amber-500/15 text-[11.5px] font-semibold text-amber-600 dark:text-amber-400 inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer"
+            className="h-7.5 px-2.5 rounded-[6px] hover:bg-amber-500/15 text-[12px] font-semibold text-amber-600 dark:text-amber-400 inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer"
           >
             <span>Blast Radius</span>
           </button>
@@ -2109,7 +2109,7 @@ export function SelectionQuickBar({
           onClick={onSpawnMindmapChild}
           title="Spawn connected mindmap branch (Alt+Tab)"
           aria-label="Add connected branch"
-          className="h-7.5 px-2.5 rounded-full hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
+          className="h-7.5 px-2.5 rounded-[6px] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[12px] font-medium text-[var(--velum-ink-secondary)] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
         >
           <IconBranch size={14} />
           <span>Branch</span>
@@ -2125,7 +2125,7 @@ export function SelectionQuickBar({
           aria-pressed={Boolean(formatPainterArmed)}
           title="Format painter: click another shape to apply this style"
           aria-label="Format painter"
-          className={`w-7.5 h-7.5 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+          className={`w-7.5 h-7.5 rounded-[6px] flex items-center justify-center transition-colors cursor-pointer ${
             formatPainterArmed
               ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)]'
               : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
@@ -2147,7 +2147,7 @@ export function SelectionQuickBar({
             onClick={() => onVoteElement(primary.id, 1)}
             title="Add +1 dot vote"
             aria-label={`Vote +1 (${primary.votes || 0})`}
-            className={`h-7.5 px-2.5 rounded-full text-[11.5px] font-mono-tabular font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
+            className={`h-7.5 px-2.5 rounded-[6px] text-[12px] font-mono-tabular font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
               (primary.votes || 0) > 0
                 ? 'bg-[var(--velum-brass-soft)] text-[var(--velum-brass)]'
                 : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
@@ -2175,7 +2175,7 @@ export function SelectionQuickBar({
                   : 'Link card to a board page or saved view'
               }
               onClick={() => setOpenMenu((m) => (m === 'link' ? null : 'link'))}
-              className={`h-7.5 px-2.5 rounded-full text-[11.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
+              className={`h-7.5 px-2.5 rounded-[6px] text-[12px] font-medium inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
                 primary.linkTarget || openMenu === 'link'
                   ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
                   : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
@@ -2189,7 +2189,7 @@ export function SelectionQuickBar({
               <div
                 role="listbox"
                 aria-label="Link card destination"
-                className="oc-floating-paper oc-popover-panel !rounded-[18px] absolute top-10 right-0 z-50 w-52 p-1.5 space-y-1 text-left"
+                className="oc-floating-paper oc-popover-panel !rounded-[12px] absolute top-10 right-0 z-50 w-52 p-1.5 space-y-1 text-left"
               >
                 {pages.length > 1 && (
                   <div>
@@ -2246,7 +2246,7 @@ export function SelectionQuickBar({
                       onSetElementLinkTarget(primary.id, undefined);
                       setOpenMenu(null);
                     }}
-                    className="w-full px-2.5 py-1.5 rounded-[10px] text-[11.5px] font-semibold text-[var(--velum-danger)] hover:bg-[var(--velum-danger)]/10 text-left cursor-pointer"
+                    className="w-full px-2.5 py-1.5 rounded-[10px] text-[12px] font-semibold text-[var(--velum-danger)] hover:bg-[var(--velum-danger)]/10 text-left cursor-pointer"
                   >
                     Remove link
                   </button>
@@ -2266,7 +2266,7 @@ export function SelectionQuickBar({
             onClick={onSwapSelectedPair}
             title="Swap positions (keeps arrows bound)"
             aria-label="Swap positions"
-            className="h-7.5 px-2.5 rounded-full hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer"
+            className="h-7.5 px-2.5 rounded-[6px] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[12px] font-medium text-[var(--velum-ink-secondary)] inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer"
           >
             <IconSwap size={14} />
             <span>Swap</span>
@@ -2281,7 +2281,7 @@ export function SelectionQuickBar({
           onClick={onUntangleSelection}
           title="Untangle & tidy selected shapes"
           aria-label="Untangle selection"
-          className="h-7.5 px-2.5 rounded-full hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer"
+          className="h-7.5 px-2.5 rounded-[6px] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[12px] font-medium text-[var(--velum-ink-secondary)] inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer"
         >
           <IconUntangle size={14} />
           <span>Untangle</span>
@@ -2297,7 +2297,7 @@ export function SelectionQuickBar({
               data-testid="quickbar-boolean-union"
               onClick={() => onBooleanOp('union')}
               title="Pathfinder Union"
-              className="h-7 px-2 rounded-full hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11px] font-semibold cursor-pointer"
+              className="h-7 px-2 rounded-[6px] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[12px] font-semibold cursor-pointer"
             >
               Union
             </button>
@@ -2306,7 +2306,7 @@ export function SelectionQuickBar({
               data-testid="quickbar-boolean-subtract"
               onClick={() => onBooleanOp('subtract')}
               title="Pathfinder Subtract"
-              className="h-7 px-2 rounded-full hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11px] font-semibold cursor-pointer"
+              className="h-7 px-2 rounded-[6px] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[12px] font-semibold cursor-pointer"
             >
               Subtract
             </button>
@@ -2325,7 +2325,7 @@ export function SelectionQuickBar({
             data-testid="quickbar-edit-nodes-btn"
             onClick={onEditBezierNodes}
             title="Edit Bezier anchor nodes"
-            className={`h-7.5 px-2.5 rounded-full text-[11.5px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer ${
+            className={`h-7.5 px-2.5 rounded-[6px] text-[12px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer ${
               isEditingBezier
                 ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)]'
                 : 'hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[var(--velum-ink-secondary)]'
@@ -2341,7 +2341,7 @@ export function SelectionQuickBar({
           data-testid="quickbar-portal-jump-btn"
           onClick={() => onJumpToPortalSource(primary.portalRef!.sourceSceneId)}
           title={`Jump to ${primary.portalRef.title}`}
-          className="h-7.5 px-2.5 rounded-full bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] text-[11.5px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+          className="h-7.5 px-2.5 rounded-[6px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] text-[12px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
         >
           <span>Open Source</span>
         </button>
@@ -2353,7 +2353,7 @@ export function SelectionQuickBar({
           data-testid="quickbar-animate-btn"
           onClick={onOpenMotionTimeline}
           title="Animate in Motion Timeline"
-          className="h-7.5 px-2.5 rounded-full hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+          className="h-7.5 px-2.5 rounded-[6px] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[12px] font-medium text-[var(--velum-ink-secondary)] inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
         >
           <span>Animate</span>
         </button>
@@ -2365,7 +2365,7 @@ export function SelectionQuickBar({
           data-testid="quickbar-codirector-btn"
           onClick={onOpenCoDirector}
           title="Open AI Co-Director for selection"
-          className="h-7.5 px-2.5 rounded-full hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11.5px] font-semibold text-[var(--velum-ink-secondary)] inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+          className="h-7.5 px-2.5 rounded-[6px] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[12px] font-semibold text-[var(--velum-ink-secondary)] inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
         >
           <IconSpark size={13} />
           <span>Co-Director</span>
@@ -2380,7 +2380,7 @@ export function SelectionQuickBar({
         onClick={() => onFlip('horizontal')}
         title="Flip horizontal (⇧H)"
         aria-label="Flip horizontal"
-        className="w-7.5 h-7.5 rounded-full hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] flex items-center justify-center transition-colors cursor-pointer"
+        className="w-7.5 h-7.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] flex items-center justify-center transition-colors cursor-pointer"
       >
         <IconFlipHorizontal size={14} />
       </button>
@@ -2389,7 +2389,7 @@ export function SelectionQuickBar({
         onClick={() => onFlip('vertical')}
         title="Flip vertical (⇧V)"
         aria-label="Flip vertical"
-        className="w-7.5 h-7.5 rounded-full hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] flex items-center justify-center transition-colors cursor-pointer"
+        className="w-7.5 h-7.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] flex items-center justify-center transition-colors cursor-pointer"
       >
         <IconFlipVertical size={14} />
       </button>
@@ -2407,7 +2407,7 @@ export function SelectionQuickBar({
             onClick={() => setOpenMenu((m) => (m === 'order' ? null : 'order'))}
             title="Layer Order (Front / Back)"
             aria-label="Layer Order"
-            className={`h-7.5 px-2 rounded-full text-[11px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer ${
+            className={`h-7.5 px-2 rounded-[6px] text-[12px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer ${
               openMenu === 'order'
                 ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                 : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
@@ -2422,7 +2422,7 @@ export function SelectionQuickBar({
           {openMenu === 'order' && (
             <div
               data-testid="quickbar-layer-order-menu"
-              className="oc-floating-paper oc-popover-panel !rounded-[18px] absolute top-10 right-0 z-50 w-40 p-1.5 space-y-0.5 text-left"
+              className="oc-floating-paper oc-popover-panel !rounded-[12px] absolute top-10 right-0 z-50 w-40 p-1.5 space-y-0.5 text-left"
             >
               {onBringToFront && (
                 <button
@@ -2435,7 +2435,7 @@ export function SelectionQuickBar({
                   className="w-full px-2.5 py-1.5 rounded-[10px] text-[12px] font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] flex items-center justify-between cursor-pointer"
                 >
                   <span>Bring to Front</span>
-                  <span className="text-[11px] tabular-nums opacity-60">]</span>
+                  <span className="text-[12px] tabular-nums opacity-60">]</span>
                 </button>
               )}
               {onSendToBack && (
@@ -2449,7 +2449,7 @@ export function SelectionQuickBar({
                   className="w-full px-2.5 py-1.5 rounded-[10px] text-[12px] font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] flex items-center justify-between cursor-pointer"
                 >
                   <span>Send to Back</span>
-                  <span className="text-[11px] tabular-nums opacity-60">[</span>
+                  <span className="text-[12px] tabular-nums opacity-60">[</span>
                 </button>
               )}
               {onSelectSimilar && (
@@ -2492,7 +2492,7 @@ export function SelectionQuickBar({
           title={isGrouped ? 'Ungroup (⇧⌘G)' : 'Group selection (⌘G)'}
           aria-label={isGrouped ? 'Ungroup' : 'Group'}
           aria-pressed={isGrouped}
-          className={`h-7.5 px-2.5 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
+          className={`h-7.5 px-2.5 rounded-[6px] text-[12px] font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
             isGrouped
               ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
               : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
@@ -2507,7 +2507,7 @@ export function SelectionQuickBar({
         onClick={onDuplicate}
         title="Duplicate (⌘D)"
         aria-label="Duplicate selection"
-        className="w-7.5 h-7.5 rounded-full hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] flex items-center justify-center transition-colors cursor-pointer"
+        className="w-7.5 h-7.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] flex items-center justify-center transition-colors cursor-pointer"
       >
         <IconCopy size={14} />
       </button>
@@ -2517,7 +2517,7 @@ export function SelectionQuickBar({
         onClick={onCopyPNG}
         title="Copy selection as PNG"
         aria-label="Copy selection as PNG"
-        className="w-7.5 h-7.5 rounded-full hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] flex items-center justify-center transition-colors cursor-pointer"
+        className="w-7.5 h-7.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] flex items-center justify-center transition-colors cursor-pointer"
       >
         <IconImage size={14} />
       </button>
@@ -2528,7 +2528,7 @@ export function SelectionQuickBar({
         title={isLocked ? 'Unlock element' : 'Lock element'}
         aria-label={isLocked ? 'Unlock element' : 'Lock element'}
         aria-pressed={isLocked}
-        className={`w-7.5 h-7.5 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+        className={`w-7.5 h-7.5 rounded-[6px] flex items-center justify-center transition-colors cursor-pointer ${
           isLocked
             ? 'bg-[var(--velum-brass-soft)] text-[var(--velum-brass)]'
             : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
@@ -2542,7 +2542,7 @@ export function SelectionQuickBar({
         onClick={onDelete}
         title="Delete (⌫)"
         aria-label="Delete selection"
-        className="w-7.5 h-7.5 rounded-full hover:bg-[var(--velum-danger)]/12 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-danger)] flex items-center justify-center transition-colors cursor-pointer"
+        className="w-7.5 h-7.5 rounded-[6px] hover:bg-[var(--velum-danger)]/12 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-danger)] flex items-center justify-center transition-colors cursor-pointer"
       >
         <IconTrash size={14} />
       </button>
@@ -2552,7 +2552,7 @@ export function SelectionQuickBar({
       {categorySummary && categorySummary.hasMixedTypes && onFilterSelection && (
         <div
           data-testid="selection-filter-strip"
-          className="oc-floating-paper !rounded-full flex flex-wrap items-center justify-center gap-1 px-2.5 py-1 text-[11px] text-[var(--velum-ink-secondary)]"
+          className="oc-floating-paper !rounded-[6px] flex flex-wrap items-center justify-center gap-1 px-2.5 py-1 text-[12px] text-[var(--velum-ink-secondary)]"
         >
           <span className="text-[11px] uppercase tracking-[0.06em] font-semibold text-[var(--velum-ink-muted)] mr-0.5">
             Keep
@@ -2562,7 +2562,7 @@ export function SelectionQuickBar({
               type="button"
               data-testid="filter-sel-shapes"
               onClick={() => onFilterSelection('shapes')}
-              className="px-2.5 py-0.5 rounded-full hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] font-medium transition-colors cursor-pointer"
+              className="px-2.5 py-0.5 rounded-[6px] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] font-medium transition-colors cursor-pointer"
             >
               Shapes · {categorySummary.shapesCount}
             </button>
@@ -2572,7 +2572,7 @@ export function SelectionQuickBar({
               type="button"
               data-testid="filter-sel-arrows"
               onClick={() => onFilterSelection('arrows')}
-              className="px-2.5 py-0.5 rounded-full hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] font-medium transition-colors cursor-pointer"
+              className="px-2.5 py-0.5 rounded-[6px] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] font-medium transition-colors cursor-pointer"
             >
               Arrows · {categorySummary.arrowsCount}
             </button>
@@ -2582,7 +2582,7 @@ export function SelectionQuickBar({
               type="button"
               data-testid="filter-sel-text"
               onClick={() => onFilterSelection('text')}
-              className="px-2.5 py-0.5 rounded-full hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] font-medium transition-colors cursor-pointer"
+              className="px-2.5 py-0.5 rounded-[6px] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] font-medium transition-colors cursor-pointer"
             >
               Text · {categorySummary.textCount}
             </button>
@@ -2592,7 +2592,7 @@ export function SelectionQuickBar({
               type="button"
               data-testid="filter-sel-color"
               onClick={() => onFilterSelection('same-stroke')}
-              className="px-2.5 py-0.5 rounded-full hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] font-medium transition-colors cursor-pointer"
+              className="px-2.5 py-0.5 rounded-[6px] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] font-medium transition-colors cursor-pointer"
             >
               Same ink · {categorySummary.sameStrokeCount}
             </button>

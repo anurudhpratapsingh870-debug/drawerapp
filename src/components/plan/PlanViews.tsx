@@ -696,7 +696,7 @@ export function PlanRoadmapView({
                 <div
                   data-testid="roadmap-today-badge"
                   style={{ left: todayOffsetWeeks * weekColPx }}
-                  className="absolute top-0.5 -translate-x-1/2 px-1.5 h-[16px] leading-[16px] rounded-[6px] bg-[var(--velum-danger)] text-white tabular-nums text-[10px] uppercase tracking-[0.05em] font-semibold pointer-events-none z-10 whitespace-nowrap"
+                  className="absolute top-0.5 -translate-x-1/2 px-2 h-[18px] leading-[18px] rounded-[5px] bg-[var(--velum-ink)] text-[var(--velum-surface)] tabular-nums text-[10.5px] font-medium pointer-events-none z-10 whitespace-nowrap"
                 >
                   Today
                 </div>
@@ -833,7 +833,7 @@ export function PlanRoadmapView({
               <div
                 data-testid="roadmap-today-line"
                 style={{ left: todayOffsetWeeks * weekColPx }}
-                className="absolute top-0 bottom-0 w-[1.5px] bg-[var(--velum-danger)]/75 pointer-events-none z-10"
+                className="absolute top-0 bottom-0 w-[1.5px] bg-[var(--velum-accent-brand)]/65 pointer-events-none z-10"
               />
             )}
 
@@ -1750,12 +1750,18 @@ export function PlanKanbanView({
                             setDropHoverKey(null);
                             setDragOverCardId(null);
                           }}
+                          role="button"
+                          tabIndex={0}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              onSelectItem(item.id);
+                            }
+                          }}
                           onClick={() => onSelectItem(item.id)}
-                          className={`rounded-[8px] border p-3 space-y-2 bg-[var(--velum-surface)] cursor-pointer transition-all ${
+                          className={`rounded-[8px] border p-3 space-y-2 bg-[var(--velum-surface)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)] ${
                             isSelected
                               ? 'border-[var(--velum-selection-halo)] ring-1 ring-[var(--velum-selection-halo)] shadow-[var(--shadow-l1)]'
-                              : isConflict
-                              ? 'border-[var(--velum-danger)]'
                               : 'border-[var(--velum-border)] hover:border-[var(--velum-border-strong)]'
                           } ${isDimmed ? 'opacity-25' : ''} ${
                             dragOverCardId === item.id ? 'border-t-2 border-t-[var(--velum-selection-halo)]' : ''
@@ -1839,8 +1845,9 @@ export function PlanKanbanView({
                           </div>
 
                           {isConflict && (
-                            <div className="tabular-nums text-[11px] uppercase text-[var(--velum-danger)]">
-                              Schedule conflict on blocker
+                            <div className="inline-flex items-center gap-1.5 rounded-[5px] bg-[var(--velum-danger-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--velum-danger)]">
+                              <span className="w-1.5 h-1.5 rounded-full bg-[var(--velum-danger)] shrink-0" />
+                              <span>Blocker overlap</span>
                             </div>
                           )}
 
@@ -2029,20 +2036,17 @@ export function PlanDependencyGridView({
                               key={item.id}
                               type="button"
                               onClick={() => onSelectItem(item.id)}
-                              style={{
-                                backgroundColor: cardSurface.backgroundColor,
-                                borderColor: isConflict
-                                  ? 'var(--velum-danger)'
-                                  : cardSurface.borderColor,
-                              }}
-                              className={`w-full text-left rounded-[8px] px-2.5 py-2 text-[var(--velum-ink)] text-[12px] cursor-pointer border transition-shadow ${
+                              className={`w-full text-left rounded-[8px] px-2.5 py-2 bg-[var(--velum-surface)] text-[var(--velum-ink)] text-[12px] cursor-pointer border transition-colors hover:border-[var(--velum-border-strong)] ${
                                 selectedItemId === item.id
-                                  ? 'ring-2 ring-[var(--velum-selection-halo)]'
-                                  : ''
+                                  ? 'border-[var(--velum-selection-halo)] ring-1 ring-[var(--velum-selection-halo)]'
+                                  : 'border-[var(--velum-border)]'
                               }`}
                             >
-                              <div className="tabular-nums text-[11px] opacity-75">
-                                {item.key} · {item.points}p
+                              <div className="flex items-center justify-between gap-1.5 tabular-nums text-[11px] text-[var(--velum-ink-muted)]">
+                                <span>{item.key} · {item.points}p</span>
+                                {isConflict && (
+                                  <span className="w-2 h-2 rounded-full bg-[var(--velum-danger)] shrink-0" title="Blocker overlap" />
+                                )}
                               </div>
                               <div className="font-semibold leading-snug line-clamp-2 mt-0.5">
                                 {item.title}
@@ -2092,11 +2096,7 @@ export function PlanDependencyGridView({
             return (
               <div
                 key={`${edge.fromId}-${edge.toId}`}
-                className={`rounded-[8px] border p-3.5 flex items-center justify-between gap-3 text-[12.5px] ${
-                  edge.isConflict
-                    ? 'border-[var(--velum-danger)] bg-[var(--velum-danger-soft)]'
-                    : 'border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60'
-                }`}
+                className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-3.5 flex items-center justify-between gap-3 text-[12.5px]"
               >
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex items-center gap-1.5 flex-wrap">
@@ -2122,8 +2122,10 @@ export function PlanDependencyGridView({
                   </div>
                 </div>
                 <span
-                  className={`tabular-nums text-[11px] shrink-0 ${
-                    edge.isConflict ? 'text-[var(--velum-danger)] font-semibold' : 'text-[var(--velum-ink-muted)]'
+                  className={`tabular-nums text-[11.5px] font-medium px-2 py-0.5 rounded-[5px] shrink-0 ${
+                    edge.isConflict
+                      ? 'bg-[var(--velum-danger-soft)] text-[var(--velum-danger)]'
+                      : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)]'
                   }`}
                 >
                   {edge.isConflict ? `Overlap ${edge.overlapWeeks}w` : 'Healthy'}

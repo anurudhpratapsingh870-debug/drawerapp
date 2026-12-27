@@ -21,6 +21,12 @@ import { TrustCredentialIcon } from './icons/TrustEcosystemIcons';
 import { CalqueSoundToggle, VelumButton, VelumThemeToggle } from './ui/VelumPrimitives';
 import { VelumSelect } from './VelumSelect';
 import { playTactileSound } from '../utils/tactileSound';
+import {
+  SCHEMA_AGENT_ENTRIES,
+  SCHEMA_PRODUCT_ENTRIES,
+  SCHEMA_SOLUTION_ENTRIES,
+  type SchemaMenuEntry,
+} from '../data/schemaCatalog';
 
 export type ActiveAppView = SuiteAppView;
 
@@ -28,7 +34,7 @@ interface NavbarProps {
   activeView: ActiveAppView;
   onNavigate: (
     view: ActiveAppView,
-    options?: { workspaceLens?: WorkspaceProductLens; subApp?: SubAppId; hash?: string }
+    options?: { workspaceLens?: WorkspaceProductLens; subApp?: SubAppId; resourceId?: string; hash?: string }
   ) => void;
   onLaunchSubApp?: (app: SubAppId) => void;
   activeSubApp?: SubAppId | null;
@@ -92,8 +98,11 @@ const PRODUCT_NAV_SPECS: Record<SubAppId, ProductNavSpec> = {
     ctaLabel: 'Launch Schema',
     workspaceLabel: 'Schema Files',
     links: [
-      { id: 'playground', label: 'Diagram-as-Code', anchor: '#architect-playground' },
-      { id: 'features', label: 'Capabilities', anchor: '#architect-features' },
+      { id: 'product', label: 'Product', anchor: '#schema-showcase' },
+      { id: 'models', label: 'Models & Maps', anchor: '#schema-models' },
+      { id: 'proposals', label: 'Proposals', anchor: '#schema-proposals' },
+      { id: 'agents', label: 'Agents', anchor: '#schema-reviews' },
+      { id: 'security', label: 'Enterprise', anchor: '#schema-enterprise' },
       { id: 'templates', label: 'Blueprints', anchor: '#architect-templates' },
       { id: 'workspace', label: 'Schema Files', action: 'workspace' },
     ],
@@ -208,10 +217,12 @@ export function MarketingNavbar({
   const t = UI_TRANSLATIONS[lang];
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [productsMenuOpen, setProductsMenuOpen] = useState(false);
+  const [schemaMegaMenu, setSchemaMegaMenu] = useState<'product' | 'solutions' | 'agents' | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const megaMenuRef = useRef<HTMLElement>(null);
   const productsBtnRef = useRef<HTMLButtonElement>(null);
 
-  const productSubApp = productViewToSubApp(activeView);
+  const productSubApp = activeView === 'schema-page' ? 'architect' : productViewToSubApp(activeView);
   const productSpec = productSubApp ? PRODUCT_NAV_SPECS[productSubApp] : null;
 
   useEffect(() => {
@@ -219,12 +230,18 @@ export function MarketingNavbar({
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
         setProductsMenuOpen(false);
       }
+      if (megaMenuRef.current && !megaMenuRef.current.contains(e.target as Node)) {
+        setSchemaMegaMenu(null);
+      }
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (productsMenuOpen) {
           setProductsMenuOpen(false);
           productsBtnRef.current?.focus();
+        }
+        if (schemaMegaMenu) {
+          setSchemaMegaMenu(null);
         }
         setMobileMenuOpen(false);
       }
@@ -235,7 +252,7 @@ export function MarketingNavbar({
       document.removeEventListener('mousedown', onPointerDown);
       window.removeEventListener('keydown', onKeyDown, true);
     };
-  }, [productsMenuOpen]);
+  }, [productsMenuOpen, schemaMegaMenu]);
 
   // ---------------------------------------------------------------------------
   // DEDICATED PRODUCT LANDING NAVBAR (/sketch, /workshop, /architect)
@@ -370,30 +387,116 @@ export function MarketingNavbar({
 
           {/* Zone 2: Dedicated Product Navigation Links (centered) */}
           <nav
+            ref={megaMenuRef}
             aria-label={`${productSpec.name} Navigation`}
             className="hidden min-[960px]:flex items-center justify-self-center gap-5 lg:gap-7 min-w-0"
           >
-            {productSpec.links.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                data-testid={`product-nav-${productSpec.app}-${item.id}`}
-                onClick={() => {
-                  if (item.action === 'workspace') {
-                    onNavigate('workspace', { workspaceLens: productSpec.app });
-                  } else if (item.anchor) {
-                    scrollToSection(item.anchor);
-                  }
-                }}
-                className="relative py-2 px-1 text-[15px] font-normal tracking-[-0.01em] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] whitespace-nowrap shrink-0 cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)] rounded-[6px]"
-              >
-                {item.label}
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-x-1 -bottom-[1px] h-[1.5px] bg-[var(--velum-accent-brand)] scale-x-0 group-hover:scale-x-100 transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] origin-left"
-                />
-              </button>
-            ))}
+            {productSpec.app === 'architect' ? (
+              <>
+                {(
+                  [
+                    { id: 'product' as const, label: 'Product', entries: SCHEMA_PRODUCT_ENTRIES },
+                    { id: 'solutions' as const, label: 'Solutions', entries: SCHEMA_SOLUTION_ENTRIES },
+                    { id: 'agents' as const, label: 'Agents & MCP', entries: SCHEMA_AGENT_ENTRIES },
+                  ]
+                ).map((group) => {
+                  const isOpen = schemaMegaMenu === group.id;
+                  return (
+                    <div key={group.id} className="relative">
+                      <button
+                        type="button"
+                        data-testid={`schema-mega-${group.id}`}
+                        aria-expanded={isOpen}
+                        aria-haspopup="menu"
+                        onClick={() => setSchemaMegaMenu((cur) => (cur === group.id ? null : group.id))}
+                        className="inline-flex items-center gap-1 py-2 px-1 text-[14.5px] font-medium tracking-[-0.01em] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] whitespace-nowrap cursor-pointer rounded-[6px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)]"
+                      >
+                        <span>{group.label}</span>
+                        <IconChevronDown
+                          size={13}
+                          className={`transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`}
+                        />
+                      </button>
+                      {isOpen && (
+                        <div
+                          role="menu"
+                          className="oc-popover-panel absolute left-1/2 -translate-x-1/2 top-full mt-2 w-[340px] rounded-[12px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] p-2 shadow-[var(--shadow-l2)] z-50"
+                        >
+                          {group.entries.map((entry: SchemaMenuEntry) => (
+                            <button
+                              key={entry.slug}
+                              type="button"
+                              role="menuitem"
+                              data-testid={`schema-mega-item-${entry.slug.replace(/\//g, '-')}`}
+                              onClick={() => {
+                                setSchemaMegaMenu(null);
+                                onNavigate('schema-page', {
+                                  workspaceLens: 'architect',
+                                  subApp: 'architect',
+                                  resourceId: entry.slug,
+                                });
+                              }}
+                              className="w-full text-left px-3 py-2.5 rounded-[8px] hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)]"
+                            >
+                              <div className="text-[13.5px] font-semibold text-[var(--velum-ink)] leading-snug">
+                                {entry.label}
+                              </div>
+                              <div className="text-[12.5px] text-[var(--velum-ink-muted)] leading-snug mt-0.5">
+                                {entry.tagline}
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+                <button
+                  type="button"
+                  data-testid="product-nav-architect-templates"
+                  onClick={() => {
+                    if (activeView === 'schema-page') {
+                      onNavigate('product-architect', { hash: '#architect-templates' });
+                    } else {
+                      scrollToSection('#architect-templates');
+                    }
+                  }}
+                  className="py-2 px-1 text-[14.5px] font-medium tracking-[-0.01em] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] whitespace-nowrap cursor-pointer rounded-[6px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)]"
+                >
+                  Blueprints
+                </button>
+                <button
+                  type="button"
+                  data-testid="product-nav-architect-workspace"
+                  onClick={() => onNavigate('app-schema', { workspaceLens: 'architect', subApp: 'architect' })}
+                  className="py-2 px-1 text-[14.5px] font-medium tracking-[-0.01em] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] whitespace-nowrap cursor-pointer rounded-[6px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)]"
+                >
+                  Schema Files
+                </button>
+              </>
+            ) : (
+              productSpec.links.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  data-testid={`product-nav-${productSpec.app}-${item.id}`}
+                  onClick={() => {
+                    if (item.action === 'workspace') {
+                      onNavigate('workspace', { workspaceLens: productSpec.app });
+                    } else if (item.anchor) {
+                      scrollToSection(item.anchor);
+                    }
+                  }}
+                  className="relative py-2 px-1 text-[15px] font-normal tracking-[-0.01em] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] whitespace-nowrap shrink-0 cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)] rounded-[6px]"
+                >
+                  {item.label}
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-1 -bottom-[1px] h-[1.5px] bg-[var(--velum-accent-brand)] scale-x-0 group-hover:scale-x-100 transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] origin-left"
+                  />
+                </button>
+              ))
+            )}
           </nav>
 
           {/* Zone 3: Sound Toggle + Theme Toggle + Primary Launch CTA */}
@@ -441,23 +544,56 @@ export function MarketingNavbar({
             data-side="bottom"
             className="oc-popover-panel min-[960px]:hidden border-t border-[var(--velum-border)] bg-[var(--velum-surface)] px-5 py-5 space-y-2 shadow-[var(--shadow-l2)]"
           >
-            {productSpec.links.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  if (item.action === 'workspace') {
-                    onNavigate('workspace', { workspaceLens: productSpec.app });
-                  } else if (item.anchor) {
-                    scrollToSection(item.anchor);
-                  }
-                }}
-                className="w-full min-h-[44px] text-left px-3 py-2.5 rounded-[8px] text-[15px] font-normal text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)]"
-              >
-                {item.label}
-              </button>
-            ))}
+            {productSpec.app === 'architect' ? (
+              <div className="space-y-3 pb-2">
+                {[
+                  { title: 'Product', entries: SCHEMA_PRODUCT_ENTRIES },
+                  { title: 'Solutions', entries: SCHEMA_SOLUTION_ENTRIES },
+                  { title: 'Agents & MCP', entries: SCHEMA_AGENT_ENTRIES },
+                ].map((group) => (
+                  <div key={group.title} className="space-y-1">
+                    <div className="px-3 pt-1 text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                      {group.title}
+                    </div>
+                    {group.entries.map((entry) => (
+                      <button
+                        key={entry.slug}
+                        type="button"
+                        onClick={() => {
+                          setMobileMenuOpen(false);
+                          onNavigate('schema-page', {
+                            workspaceLens: 'architect',
+                            subApp: 'architect',
+                            resourceId: entry.slug,
+                          });
+                        }}
+                        className="w-full min-h-[44px] text-left px-3 py-2 rounded-[8px] text-[14.5px] font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                      >
+                        {entry.label}
+                      </button>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              productSpec.links.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    if (item.action === 'workspace') {
+                      onNavigate('workspace', { workspaceLens: productSpec.app });
+                    } else if (item.anchor) {
+                      scrollToSection(item.anchor);
+                    }
+                  }}
+                  className="w-full min-h-[44px] text-left px-3 py-2.5 rounded-[8px] text-[15px] font-normal text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)]"
+                >
+                  {item.label}
+                </button>
+              ))
+            )}
             <div className="pt-3 mt-3 border-t border-[var(--velum-border)] space-y-1.5">
               <div className="px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 Switch Calque Studio
@@ -812,7 +948,7 @@ export function MarketingNavbar({
 interface FooterProps {
   onNavigate: (
     view: ActiveAppView,
-    options?: { workspaceLens?: WorkspaceProductLens; subApp?: SubAppId; hash?: string }
+    options?: { workspaceLens?: WorkspaceProductLens; subApp?: SubAppId; resourceId?: string; hash?: string }
   ) => void;
   lang: UILanguageCode;
   onChangeLang: (lang: UILanguageCode) => void;

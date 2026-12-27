@@ -176,3 +176,19 @@ Packs: `general`, `tech-logos`, `aws`, `azure`, `gcp`, `oci`, `k8s`, `network` +
 
 ## 7. `ActionRegistry` Contract
 Single source of truth for Schema Studio actions (`id`, `label`, `icon`, `group`, `shortcut[]`, `isVisible`, `isDisabled`, `planGate`, `execute`). Powers bottom toolbar, floating contextual property bar, `/` insert menu, `⌘K` command palette, context menus, and keyboard shortcuts. Empty groups hide cleanly; gated items show a crisp `PRO` indicator.
+
+---
+
+## Part III — Unified Studio Header & Assistant ("Calque Swiss Draft")
+
+Applies identically across **Schema**, **Trace**, and **Huddle** studio chrome:
+- **Real Per-App Studio Icon**: Display each studio's own authentic app mark in its header — `SchemaLogoMark` (`//` red/blue) in Schema, `HdStudioBadge appType="sketch"` (amber) in Trace, and `HdStudioBadge appType="workshop"` (rose) in Huddle — never substitute a plain generic monochrome `C`.
+- **Single `44px` Header Skeleton**:
+  - Left: `CalqueStudioMark` (`32×32`) · borderless editable title (`14px` semibold, hover-tint only) · quiet `StudioSyncIndicator` dot.
+  - Center (one app-specific slot): Schema segmented track (`Document | Both | Canvas`), Trace quiet 6-tool monochrome strip, or Huddle compact session/timer chip (`tabular-nums`).
+  - Right: `Search` icon button (`32×32`, `⌘K` tooltip only — never a bordered `Ctrl K` text box) · `Present` icon (`32×32`) · optional live collaborator stack · **one solid primary CTA: `Share`** (`h-8 px-3.5 r:6px`, `var(--at-ink)` / `var(--bg-inverse)`) · `⋯` overflow menu (holds Theme, Comments, Inspector/Layers, Governance views, Creative Tools, Undo/Redo).
+- **Single Control Grammar**: All studio header icon buttons are `32×32px`, `6px` radius, `1.5–1.7px` stroke, zero idle border. AI triggers live in the floating bottom-right command button (`⌘J`), never competing with `Share` inside the top header.
+- **Mature SaaS Type & Crisp Ink Floor (User Taste Rule)**:
+  - Default interactive UI text (tabs, menus, buttons, popovers, panels) is **`13px–13.5px`** (`15px` for editable board/file titles; `14px–15px` for reading prose). Reserve `12px` strictly for timestamps, line numbers, keycaps, and micro-metadata.
+  - Maintain **`7.2:1+`** contrast on muted ink tokens (Light `--at-ink-muted` / `--text-muted`: `#4b5260`, warm `#544e46`; Dark: `#a6adbc`; code gutter `>= 5:1`). Avoid light-mode `-webkit-font-smoothing: antialiased` thinning on non-Retina displays so text reads crisp and authoritative.
+- **Single `CalqueAssistantPopover` (`CanvasAiPopover.tsx`)**: Zero sparkle icon badges, zero greeting clichés, zero nested card-in-card borders, and zero default OS scrollbars. Structure: `40px` context strip (dot + title + count + `×`) → full-bleed borderless input with `1px` bottom hairline and `↵` submit → underline tabs (`Schema DSL | React JSX | Summary` etc.) → recessed `JetBrains Mono` code pane with line numbers & `.at-thin-scroll` → fixed bottom footer (`● Deterministic · Local` / provider status · `Copy` · primary action button).

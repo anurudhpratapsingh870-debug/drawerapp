@@ -368,7 +368,7 @@ export function WorkspaceStylesPage({
                           y="24"
                           fontSize="9.5"
                           fontWeight="600"
-                          fill="var(--velum-ink-secondary)"
+                          fill="#434853"
                         >
                           {p0.name} Cluster
                         </text>
@@ -388,7 +388,7 @@ export function WorkspaceStylesPage({
                           textAnchor="middle"
                           fontSize="10.5"
                           fontWeight="600"
-                          fill="var(--velum-ink)"
+                          fill="#181a1f"
                         >
                           API Gateway
                         </text>
@@ -397,7 +397,7 @@ export function WorkspaceStylesPage({
                           y="74"
                           textAnchor="middle"
                           fontSize="8.5"
-                          fill="var(--velum-ink-muted)"
+                          fill="#525866"
                         >
                           {p0.name}
                         </text>
@@ -418,7 +418,7 @@ export function WorkspaceStylesPage({
                           textAnchor="middle"
                           fontSize="10.5"
                           fontWeight="600"
-                          fill="var(--velum-ink)"
+                          fill="#181a1f"
                         >
                           Worker Pool
                         </text>
@@ -427,7 +427,7 @@ export function WorkspaceStylesPage({
                           y="74"
                           textAnchor="middle"
                           fontSize="8.5"
-                          fill="var(--velum-ink-muted)"
+                          fill="#525866"
                         >
                           {p1.name}
                         </text>
@@ -448,7 +448,7 @@ export function WorkspaceStylesPage({
                           textAnchor="middle"
                           fontSize="10.5"
                           fontWeight="600"
-                          fill="var(--velum-ink)"
+                          fill="#181a1f"
                         >
                           Event Store
                         </text>
@@ -457,7 +457,7 @@ export function WorkspaceStylesPage({
                           y="74"
                           textAnchor="middle"
                           fontSize="8.5"
-                          fill="var(--velum-ink-muted)"
+                          fill="#525866"
                         >
                           {p2.name}
                         </text>
@@ -487,41 +487,222 @@ export function WorkspaceStylesPage({
                       </svg>
                     </div>
 
-                    <div className="space-y-2 border-t border-[var(--velum-border)] pt-4">
-                      <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-                        Semantic Palette Roles
+                    {/* Eraser-style 6-Primitive Live Defaults Grid */}
+                    <div className="space-y-2.5 border-t border-[var(--velum-border)] pt-4">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <div className="text-[12.5px] font-semibold text-[var(--velum-ink)]">
+                            Defaults
+                          </div>
+                          <div className="text-[11px] text-[var(--velum-ink-muted)]">
+                            Everything that is not overridden by a style pack
+                          </div>
+                        </div>
+                        <span className="font-mono-tabular text-[11px] text-[var(--velum-ink-muted)]">
+                          {selectedStyle.defaults.shape.corners} · {selectedStyle.defaults.relationship.connectorStyle}
+                        </span>
                       </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                        {selectedStyle.palette.map((role, idx) => (
-                          <div
-                            key={`${role.name}_${idx}`}
-                            className="p-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-subtle)] space-y-2"
-                          >
-                            <div className="text-[12px] font-semibold text-[var(--velum-ink)] truncate">
-                              {role.name}
+
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                        {[
+                          {
+                            id: 'box',
+                            label: 'Box',
+                            svg: (
+                              <svg viewBox="0 0 120 64" className="w-full h-14" aria-hidden="true">
+                                <rect
+                                  x="22"
+                                  y="14"
+                                  width="76"
+                                  height="36"
+                                  rx={shapeRx}
+                                  fill={p0.shapeFill}
+                                  stroke={p0.borderOrIcon}
+                                  strokeWidth={strokeW}
+                                />
+                                <rect x="33" y="25" width="10" height="5" rx="1.5" fill="none" stroke="#434853" strokeWidth="1.2" />
+                                <rect x="33" y="33" width="10" height="5" rx="1.5" fill="none" stroke="#434853" strokeWidth="1.2" />
+                                <text x="64" y="36" textAnchor="middle" fontSize="11" fontWeight="500" fill="#181a1f">
+                                  Box
+                                </text>
+                              </svg>
+                            ),
+                          },
+                          {
+                            id: 'group',
+                            label: 'Group',
+                            svg: (
+                              <svg viewBox="0 0 120 64" className="w-full h-14" aria-hidden="true">
+                                <rect
+                                  x="14"
+                                  y="10"
+                                  width="92"
+                                  height="44"
+                                  rx={shapeRx}
+                                  fill={p0.groupFill}
+                                  stroke={p0.borderOrIcon}
+                                  strokeWidth="1.25"
+                                  strokeDasharray={groupDash}
+                                />
+                                <text x="23" y="24" fontSize="10" fontWeight="500" fill="#434853">
+                                  Group
+                                </text>
+                              </svg>
+                            ),
+                          },
+                          {
+                            id: 'icon',
+                            label: 'Icon',
+                            svg: (
+                              <svg viewBox="0 0 120 64" className="w-full h-14" aria-hidden="true">
+                                <rect x="44" y="12" width="32" height="12" rx="2.5" fill="var(--velum-surface)" stroke="var(--velum-ink)" strokeWidth="1.25" />
+                                <rect x="44" y="28" width="32" height="12" rx="2.5" fill="var(--velum-surface)" stroke="var(--velum-ink)" strokeWidth="1.25" />
+                                <circle cx="51" cy="18" r="1.4" fill="var(--velum-ink)" />
+                                <circle cx="51" cy="34" r="1.4" fill="var(--velum-ink)" />
+                                <text x="60" y="54" textAnchor="middle" fontSize="10" fontWeight="500" fill="var(--velum-ink-secondary)">
+                                  Icon
+                                </text>
+                              </svg>
+                            ),
+                          },
+                          {
+                            id: 'text',
+                            label: 'Text',
+                            svg: (
+                              <svg viewBox="0 0 120 64" className="w-full h-14" aria-hidden="true">
+                                <text x="60" y="36" textAnchor="middle" fontSize="13" fontWeight="500" fill="var(--velum-ink)">
+                                  Text
+                                </text>
+                              </svg>
+                            ),
+                          },
+                          {
+                            id: 'divider',
+                            label: 'Divider',
+                            svg: (
+                              <svg viewBox="0 0 120 64" className="w-full h-14" aria-hidden="true">
+                                <line x1="16" y1="32" x2="40" y2="32" stroke="var(--velum-ink-muted)" strokeWidth="1.2" />
+                                <text x="60" y="35.5" textAnchor="middle" fontSize="10" fill="var(--velum-ink-secondary)">
+                                  Divider
+                                </text>
+                                <line x1="80" y1="32" x2="104" y2="32" stroke="var(--velum-ink-muted)" strokeWidth="1.2" />
+                              </svg>
+                            ),
+                          },
+                          {
+                            id: 'connection',
+                            label: 'Connection',
+                            svg: (
+                              <svg viewBox="0 0 120 64" className="w-full h-14" aria-hidden="true">
+                                <path
+                                  d={
+                                    selectedStyle.defaults.relationship.connectorStyle === 'arc'
+                                      ? 'M 18 18 Q 60 18 100 44'
+                                      : selectedStyle.defaults.relationship.connectorStyle === 'straight'
+                                        ? 'M 18 20 L 100 44'
+                                        : 'M 18 18 L 60 18 L 60 44 L 100 44'
+                                  }
+                                  fill="none"
+                                  stroke="var(--velum-ink)"
+                                  strokeWidth="1.25"
+                                  strokeDasharray={connDash}
+                                />
+                                <polygon points="96,40 103,44 96,48" fill="var(--velum-ink)" />
+                                <rect x="33" y="24" width="54" height="14" rx="3" fill="var(--velum-surface)" />
+                                <text x="60" y="34" textAnchor="middle" fontSize="9.5" fill="var(--velum-ink)">
+                                  Connection
+                                </text>
+                              </svg>
+                            ),
+                          },
+                        ].map((item) => (
+                          <div key={item.id} className="space-y-1">
+                            <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-canvas-bg)] px-2 py-2 flex items-center justify-center">
+                              {item.svg}
                             </div>
-                            <div className="flex items-center gap-2">
-                              <span
-                                className="w-5 h-5 rounded-[4px] border border-[var(--velum-border-strong)] shrink-0"
-                                style={{ backgroundColor: role.borderOrIcon }}
-                                title={`Border/Icon: ${role.borderOrIcon}`}
-                              />
-                              <span
-                                className="w-5 h-5 rounded-[4px] border border-[var(--velum-border-strong)] shrink-0"
-                                style={{ backgroundColor: role.shapeFill }}
-                                title={`Shape Fill: ${role.shapeFill}`}
-                              />
-                              <span
-                                className="w-5 h-5 rounded-[4px] border border-[var(--velum-border-strong)] shrink-0"
-                                style={{ backgroundColor: role.groupFill }}
-                                title={`Group Fill: ${role.groupFill}`}
-                              />
-                              <span className="font-mono text-[10px] text-[var(--velum-ink-muted)] truncate">
-                                {role.borderOrIcon}
-                              </span>
+                            <div className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
+                              {item.label}
                             </div>
                           </div>
                         ))}
+                      </div>
+                    </div>
+
+                    {/* Eraser-style 3-Role Colors Table */}
+                    <div className="space-y-2 border-t border-[var(--velum-border)] pt-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="text-[12.5px] font-semibold text-[var(--velum-ink)]">
+                          Colors
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="xs"
+                          onClick={() => {
+                            const nextRole = {
+                              name: `Role ${selectedStyle.palette.length + 1}`,
+                              borderOrIcon: '#2563eb',
+                              shapeFill: '#eff6ff',
+                              groupFill: '#f8fafc',
+                            };
+                            actions.onSaveStyle({
+                              ...selectedStyle,
+                              palette: [...selectedStyle.palette, nextRole],
+                              updatedAt: new Date().toISOString(),
+                            });
+                            emitCalqueToast({ title: 'Added color role', tone: 'success' });
+                          }}
+                        >
+                          <Plus className="w-3 h-3" aria-hidden="true" />
+                          <span>Add color</span>
+                        </Button>
+                      </div>
+                      <div className="rounded-[8px] border border-[var(--velum-border)] overflow-x-auto">
+                        <table className="w-full text-left border-collapse text-[12px]">
+                          <thead>
+                            <tr className="border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/50 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                              <th className="py-2 px-3">Name</th>
+                              <th className="py-2 px-2.5 sm:px-3">Border</th>
+                              <th className="py-2 px-2.5 sm:px-3">Shape</th>
+                              <th className="py-2 px-2.5 sm:px-3">Group</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[var(--velum-border)]">
+                            {selectedStyle.palette.map((role, idx) => (
+                              <tr key={`${role.name}_${idx}`} className="bg-[var(--velum-surface)]">
+                                <td className="py-2 px-3 font-medium text-[var(--velum-ink)] whitespace-nowrap">
+                                  {role.name}
+                                </td>
+                                <td className="py-2 px-2.5 sm:px-3 font-mono text-[11px] text-[var(--velum-ink-muted)] whitespace-nowrap">
+                                  <span className="inline-flex items-center gap-1.5">
+                                    <span
+                                      className="w-4 h-4 rounded-[4px] border border-[var(--velum-border-strong)] shrink-0"
+                                      style={{ backgroundColor: role.borderOrIcon }}
+                                    />
+                                    <span className="hidden sm:inline">{role.borderOrIcon}</span>
+                                  </span>
+                                </td>
+                                <td className="py-2 px-2.5 sm:px-3 font-mono text-[11px] text-[var(--velum-ink-muted)] whitespace-nowrap">
+                                  <span className="inline-flex items-center gap-1.5">
+                                    <span
+                                      className="w-4 h-4 rounded-[4px] border border-[var(--velum-border-strong)] shrink-0"
+                                      style={{ backgroundColor: role.shapeFill }}
+                                    />
+                                    <span className="hidden sm:inline">{role.shapeFill}</span>
+                                  </span>
+                                </td>
+                                <td className="py-2 px-2.5 sm:px-3 font-mono text-[11px] text-[var(--velum-ink-muted)] whitespace-nowrap">
+                                  <span className="inline-flex items-center gap-1.5">
+                                    <span
+                                      className="w-4 h-4 rounded-[4px] border border-[var(--velum-border-strong)] shrink-0"
+                                      style={{ backgroundColor: role.groupFill }}
+                                    />
+                                    <span className="hidden sm:inline">{role.groupFill}</span>
+                                  </span>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
                       </div>
                     </div>
 
@@ -550,9 +731,14 @@ export function WorkspaceStylesPage({
 
                     <div className="space-y-2 border-t border-[var(--velum-border)] pt-4">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-                          AI Style Brief
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="text-[12.5px] font-semibold text-[var(--velum-ink)]">
+                            How to use these styles
+                          </span>
+                          <span className="font-mono tabular-nums text-[11px] text-[var(--velum-ink-muted)]">
+                            {(draftBrief ?? selectedStyle.brief).trim().split(/\s+/).filter(Boolean).length}/300 words
+                          </span>
+                        </div>
                         {draftBrief !== null && (
                           <Button variant="secondary" size="xs" onClick={handleSaveBrief}>
                             Save Brief

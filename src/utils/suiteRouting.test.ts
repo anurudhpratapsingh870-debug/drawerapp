@@ -81,10 +81,37 @@ test('preserves editor deep-links, share links, autostart, and offline hashes', 
     subApp: 'workshop',
   });
   assert.deepEqual(resolveRouteFromLocation('/app/schema', '', ''), {
+    view: 'app-schema',
+    workspaceLens: 'architect',
+    subApp: 'architect',
+    resourceId: 'files',
+  });
+  assert.deepEqual(resolveRouteFromLocation('/app/schema/models', '', ''), {
+    view: 'app-schema',
+    workspaceLens: 'architect',
+    subApp: 'architect',
+    resourceId: 'models',
+  });
+  assert.deepEqual(resolveRouteFromLocation('/app/schema/ai-preset', '', ''), {
+    view: 'app-schema',
+    workspaceLens: 'architect',
+    subApp: 'architect',
+    resourceId: 'presets',
+  });
+  assert.equal(buildUrlForRoute('app-schema', { resourceId: 'files' }), '/app/schema');
+  assert.equal(buildUrlForRoute('app-schema', { resourceId: 'styles' }), '/app/schema/styles');
+  assert.deepEqual(resolveRouteFromLocation('/app/schema/files/scene_123/canvas', '', ''), {
     view: 'editor',
     workspaceLens: 'architect',
     subApp: 'architect',
+    sceneId: 'scene_123',
+    resourceId: 'scene_123',
+    editorMode: 'canvas',
   });
+  assert.equal(
+    buildUrlForRoute('editor', { subApp: 'architect', sceneId: 'scene_123', editorMode: 'document' }),
+    '/app/schema/files/scene_123/document'
+  );
   assert.equal(resolveRouteFromLocation('/', '?autostart=1', '').view, 'editor');
   assert.deepEqual(resolveRouteFromLocation('/plan', '?autostart=1', ''), {
     view: 'editor',

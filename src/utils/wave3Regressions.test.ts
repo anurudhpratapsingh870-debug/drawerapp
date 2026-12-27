@@ -55,8 +55,8 @@ test('BUG-TRC-001 & BUG-SCH-008: Dark-mode canvas and surfaces use low-glare dar
   assert.ok(/new MutationObserver/.test(appSrc));
   assert.ok(/attributeFilter:\s*\['class'\]/.test(appSrc));
 
-  const editorSrc = readRepoFile('src/components/WhiteboardEditor.tsx');
-  assert.ok(/'#111216'/.test(editorSrc));
+  const colorsSrc = readRepoFile('packages/canvas-engine/src/colors.ts');
+  assert.ok(/'#111216'/.test(colorsSrc));
 });
 
 test('BUG-SYS-002 / BUG-SYS-003 / BUG-FRM-001: Shared A11y primitives and Frame inputs have proper semantics', () => {
@@ -80,8 +80,8 @@ test('BUG-TRC-003 / BUG-HUD-004 / BUG-FRM-002 / BUG-DCK-001: Narrow viewports wr
   const sketchShell = readRepoFile('src/components/shells/SketchDesignShell.tsx');
   assert.ok(/sm:flex sm:flex-wrap xl:grid/.test(sketchShell));
 
-  const editorSrc = readRepoFile('src/components/WhiteboardEditor.tsx');
-  assert.ok(/data-testid="workshop-header-room-compact-popover"/.test(editorSrc));
+  const workshopHeaderSrc = readRepoFile('src/studios/workshop/WorkshopStudioHeader.tsx');
+  assert.ok(/data-testid="workshop-header-room-compact-popover"/.test(workshopHeaderSrc));
 
   const frameApp = readRepoFile('src/components/frame/FrameStudioApp.tsx');
   assert.ok(/data-testid="frame-mobile-tools-btn"/.test(frameApp));

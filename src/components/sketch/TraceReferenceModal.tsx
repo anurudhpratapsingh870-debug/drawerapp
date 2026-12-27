@@ -265,7 +265,7 @@ export function TraceReferenceModal({
       <div
         onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl max-h-[90dvh] flex flex-col rounded-[16px] oc-command-dialog oc-floating-paper shadow-[0_12px_32px_rgba(0,0,0,0.18)] overflow-hidden text-[var(--velum-ink)]"
+        className="w-full max-w-2xl max-h-[90dvh] flex flex-col rounded-[12px] oc-command-dialog oc-floating-paper shadow-[0_12px_32px_rgba(0,0,0,0.18)] overflow-hidden text-[var(--velum-ink)]"
       >
         <div className="h-12 px-4 border-b border-[var(--velum-border)] flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2">
@@ -335,7 +335,7 @@ export function TraceReferenceModal({
                 type="button"
                 data-testid="trace-load-sample-btn"
                 onClick={handleLoadSample}
-                className="h-8 px-2.5 rounded-[8px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] text-[11.5px] font-medium cursor-pointer"
+                className="h-8 px-2.5 rounded-[8px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] text-[12px] font-medium cursor-pointer"
               >
                 Load Sample
               </button>
@@ -343,7 +343,7 @@ export function TraceReferenceModal({
                 type="button"
                 data-testid="trace-upload-file-btn"
                 onClick={() => fileInputRef.current?.click()}
-                className="h-8 px-3 rounded-[8px] bg-[var(--velum-ink)] text-[var(--velum-surface)] text-[11.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-8 px-3 rounded-[8px] bg-[var(--velum-ink)] text-[var(--velum-surface)] text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <IconUpload className="w-3.5 h-3.5" />
                 <span>Choose Image</span>
@@ -352,7 +352,7 @@ export function TraceReferenceModal({
           </div>
 
           {loadError && (
-            <div className="p-2.5 rounded-[8px] border border-[var(--velum-danger,#dc2626)]/35 bg-[var(--velum-danger,#dc2626)]/10 text-[11.5px] text-[var(--velum-danger,#dc2626)]">
+            <div className="p-2.5 rounded-[8px] border border-[var(--velum-danger,#dc2626)]/35 bg-[var(--velum-danger,#dc2626)]/10 text-[12px] text-[var(--velum-danger,#dc2626)]">
               {loadError}
             </div>
           )}
@@ -576,14 +576,14 @@ export function TraceReferenceModal({
                         />
                       </div>
                     ) : (
-                      <div className="text-[11.5px] text-[var(--velum-ink-muted)]">
+                      <div className="text-[12px] text-[var(--velum-ink-muted)]">
                         No strokes above threshold — raise Threshold, increase Contrast, or switch to Edges.
                       </div>
                     )
                   ) : (
                     <div className="text-center space-y-1.5 text-[var(--velum-ink-muted)]">
                       <IconImage className="w-6 h-6 mx-auto opacity-50" />
-                      <div className="text-[11.5px]">
+                      <div className="text-[12px]">
                         Drop an image or click <strong>Load Sample</strong> to preview vectorized ink paths.
                       </div>
                     </div>
@@ -623,7 +623,7 @@ export function TraceReferenceModal({
                 ) : (
                   <div className="text-center space-y-1.5 text-[var(--velum-ink-muted)]">
                     <IconImage className="w-6 h-6 mx-auto opacity-50" />
-                    <div className="text-[11.5px]">
+                    <div className="text-[12px]">
                       Places a locked dimmed sheet beneath your strokes so you can trace cleanly by hand.
                     </div>
                   </div>
@@ -642,7 +642,7 @@ export function TraceReferenceModal({
                   onClose();
                   onOpenAiPhotoToCanvas();
                 }}
-                className="h-8 px-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] text-[11.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-8 px-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <IconSpark className="w-3.5 h-3.5 text-[var(--velum-accent)]" />
                 <span>AI Photo → Shapes</span>

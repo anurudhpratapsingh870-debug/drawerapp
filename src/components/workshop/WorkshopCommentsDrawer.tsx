@@ -98,7 +98,7 @@ export function WorkshopCommentsDrawer({
         <div className="flex items-center gap-2 text-[12.5px] font-semibold">
           <IconComment className="w-4 h-4 text-[var(--velum-accent)]" />
           <span>Comments &amp; Inbox</span>
-          <span className="font-mono-tabular text-[11px] px-2 py-0.5 rounded-full bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)]">
+          <span className="font-mono-tabular text-[11px] px-2 py-0.5 rounded-[6px] bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)]">
             {comments.length}
           </span>
         </div>
@@ -106,7 +106,7 @@ export function WorkshopCommentsDrawer({
           <button
             type="button"
             onClick={onActivatePinTool}
-            className={`px-2.5 py-1 rounded-full text-[11px] font-medium cursor-pointer ${
+            className={`px-2.5 py-1 rounded-[6px] text-[11px] font-medium cursor-pointer ${
               isCommentToolActive
                 ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)]'
                 : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
@@ -127,7 +127,7 @@ export function WorkshopCommentsDrawer({
       </div>
 
       <div className="px-3 py-2 border-b border-[var(--velum-border)] space-y-2 bg-[var(--velum-surface-muted)]/35 shrink-0">
-        <div className="grid grid-cols-4 gap-1 p-0.5 rounded-full bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
+        <div className="grid grid-cols-4 gap-1 p-0.5 rounded-[6px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
           {(
             [
               { id: 'all', label: 'All' },
@@ -147,7 +147,7 @@ export function WorkshopCommentsDrawer({
               type="button"
               data-testid={`comments-tab-${tab.id}`}
               onClick={() => onChangeFilter(tab.id)}
-              className={`h-7 rounded-full text-[11px] font-semibold cursor-pointer transition-colors whitespace-nowrap ${
+              className={`h-7 rounded-[6px] text-[11px] font-semibold cursor-pointer transition-colors whitespace-nowrap ${
                 commentsFilter === tab.id
                   ? 'bg-[var(--velum-surface)] text-[var(--velum-accent)] shadow-xs'
                   : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
@@ -167,7 +167,7 @@ export function WorkshopCommentsDrawer({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search threads or @author..."
-              className="w-full h-7 pl-8 pr-2.5 rounded-full border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11px] text-[var(--velum-ink)] outline-none focus:border-[var(--velum-accent)]"
+              className="w-full h-7 pl-8 pr-2.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11px] text-[var(--velum-ink)] outline-none focus:border-[var(--velum-accent)]"
             />
           </div>
           {commentsFilter !== 'inbox' && (
@@ -175,7 +175,7 @@ export function WorkshopCommentsDrawer({
               type="button"
               data-testid="comments-mine-toggle"
               onClick={() => setOnlyMine((v) => !v)}
-              className={`h-7 px-2.5 rounded-full border text-[11px] font-semibold cursor-pointer whitespace-nowrap transition-colors ${
+              className={`h-7 px-2.5 rounded-[6px] border text-[11px] font-semibold cursor-pointer whitespace-nowrap transition-colors ${
                 onlyMine
                   ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                   : 'border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
@@ -242,7 +242,7 @@ export function WorkshopCommentsDrawer({
                       {notif.timestamp}
                     </span>
                   </div>
-                  <div className="text-[11.5px] text-[var(--velum-ink-secondary)] line-clamp-2">
+                  <div className="text-[12px] text-[var(--velum-ink-secondary)] line-clamp-2">
                     <span className="font-medium text-[var(--velum-ink)]">{notif.author}: </span>
                     {notif.preview}
                   </div>
@@ -263,7 +263,7 @@ export function WorkshopCommentsDrawer({
             <div
               key={cmt.id}
               data-testid={`drawer-comment-card-${cmt.id}`}
-              className={`p-3 rounded-[14px] border text-[12px] space-y-2 ${
+              className={`p-3 rounded-[12px] border text-[12px] space-y-2 ${
                 cmt.resolved
                   ? 'border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40 opacity-80'
                   : 'border-[var(--velum-border)] bg-[var(--velum-surface)]'
@@ -280,7 +280,7 @@ export function WorkshopCommentsDrawer({
                 <button
                   type="button"
                   onClick={() => onToggleResolveComment(cmt.id)}
-                  className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] text-[var(--velum-ink-secondary)] cursor-pointer shrink-0"
+                  className="text-[11px] font-medium px-2 py-0.5 rounded-[6px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] text-[var(--velum-ink-secondary)] cursor-pointer shrink-0"
                 >
                   {cmt.resolved ? 'Reopen' : 'Resolve'}
                 </button>
@@ -297,7 +297,7 @@ export function WorkshopCommentsDrawer({
 
               <div className="space-y-1">
                 {cmt.messages.slice(-3).map((m) => (
-                  <div key={m.id} className="text-[11.5px] text-[var(--velum-ink-secondary)]">
+                  <div key={m.id} className="text-[12px] text-[var(--velum-ink-secondary)]">
                     <span className="font-medium text-[var(--velum-ink)]">{m.author}: </span>
                     {m.text}
                   </div>
@@ -314,7 +314,7 @@ export function WorkshopCommentsDrawer({
                       type="button"
                       data-testid={`drawer-comment-react-${cmt.id}-${emoji}`}
                       onClick={() => onToggleCommentReaction(cmt.id, emoji)}
-                      className={`h-6 px-2 rounded-full text-[11px] inline-flex items-center gap-1 border cursor-pointer ${
+                      className={`h-6 px-2 rounded-[6px] text-[11px] inline-flex items-center gap-1 border cursor-pointer ${
                         reacted
                           ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
                           : 'border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)]'
@@ -350,7 +350,7 @@ export function WorkshopCommentsDrawer({
                 <button
                   type="submit"
                   data-testid={`drawer-reply-submit-${cmt.id}`}
-                  className="h-7 px-2.5 rounded-full bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-[11px] font-semibold cursor-pointer"
+                  className="h-7 px-2.5 rounded-[6px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-[11px] font-semibold cursor-pointer"
                 >
                   Reply
                 </button>

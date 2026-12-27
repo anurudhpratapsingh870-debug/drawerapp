@@ -23,7 +23,7 @@ export function LinkedSuiteSwitcher({
       aria-label="Linked Suite Studios"
       data-testid="linked-suite-switcher"
       onPointerDown={(e) => e.stopPropagation()}
-      className={`hidden 2xl:inline-flex items-center gap-0.5 h-[28px] p-0.5 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/75 shrink-0 ${className}`}
+      className={`hidden 2xl:inline-flex items-center gap-0.5 h-[30px] p-0.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/80 shrink-0 ${className}`}
     >
       {peers.map((peer) => (
         <button
@@ -35,7 +35,7 @@ export function LinkedSuiteSwitcher({
           onClick={() => {
             if (!peer.isCurrent) onSwitchScene(peer.id);
           }}
-          className={`h-[22px] px-2 rounded-[5px] text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)] ${
+          className={`h-[24px] px-2 rounded-[5px] text-[12px] font-medium transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)] ${
             peer.isCurrent
               ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.08)]'
               : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface)]/65'

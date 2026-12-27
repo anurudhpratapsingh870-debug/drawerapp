@@ -167,19 +167,19 @@ export function WorkshopEstimationModal({
       onPointerDown={(e) => e.stopPropagation()}
       className="fixed inset-0 z-50 oc-command-overlay flex items-center justify-center p-4"
     >
-      <div className="w-full max-w-2xl oc-command-dialog oc-floating-paper !rounded-[20px] shadow-[0_12px_32px_rgba(0,0,0,0.18)] overflow-hidden flex flex-col max-h-[88dvh]">
+      <div className="w-full max-w-2xl oc-command-dialog oc-floating-paper !rounded-[12px] shadow-[0_12px_32px_rgba(0,0,0,0.18)] overflow-hidden flex flex-col max-h-[88dvh]">
         {/* Header */}
         <div className="px-4 py-3 border-b border-[var(--velum-border)] flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <h2 className="text-[14px] font-semibold text-[var(--velum-ink)]">
               Estimation &amp; Prioritization
             </h2>
-            <div className="inline-flex p-0.5 rounded-full bg-[var(--velum-surface-muted)]">
+            <div className="inline-flex p-0.5 rounded-[6px] bg-[var(--velum-surface-muted)]">
               <button
                 type="button"
                 data-testid="estimation-tab-poker"
                 onClick={() => setActiveTab('poker')}
-                className={`h-6.5 px-3 rounded-full text-[11.5px] font-semibold cursor-pointer transition-colors ${
+                className={`h-6.5 px-3 rounded-[6px] text-[12px] font-semibold cursor-pointer transition-colors ${
                   activeTab === 'poker'
                     ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-xs'
                     : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
@@ -191,7 +191,7 @@ export function WorkshopEstimationModal({
                 type="button"
                 data-testid="estimation-tab-rice"
                 onClick={() => setActiveTab('rice')}
-                className={`h-6.5 px-3 rounded-full text-[11.5px] font-semibold cursor-pointer transition-colors ${
+                className={`h-6.5 px-3 rounded-[6px] text-[12px] font-semibold cursor-pointer transition-colors ${
                   activeTab === 'rice'
                     ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-xs'
                     : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
@@ -229,7 +229,7 @@ export function WorkshopEstimationModal({
                     type="button"
                     data-testid="poker-revote-btn"
                     onClick={handleRevote}
-                    className="h-7 px-3 rounded-full border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:border-[var(--velum-border-strong)] cursor-pointer"
+                    className="h-7 px-3 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[12px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:border-[var(--velum-border-strong)] cursor-pointer"
                   >
                     Re-vote
                   </button>
@@ -237,7 +237,7 @@ export function WorkshopEstimationModal({
                     type="button"
                     data-testid="poker-reveal-toggle"
                     onClick={() => setRevealed((r) => !r)}
-                    className="h-7 px-3 rounded-full border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11.5px] font-semibold text-[var(--velum-ink)] hover:border-[var(--velum-accent)] cursor-pointer"
+                    className="h-7 px-3 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[12px] font-semibold text-[var(--velum-ink)] hover:border-[var(--velum-accent)] cursor-pointer"
                   >
                     {revealed ? 'Hide Votes' : 'Reveal Votes'}
                   </button>
@@ -250,14 +250,14 @@ export function WorkshopEstimationModal({
                   <div className="text-[11px] font-semibold text-[var(--velum-ink-secondary)]">
                     Your Estimate ({peers[0]})
                   </div>
-                  <div className="inline-flex p-0.5 rounded-full bg-[var(--velum-surface-muted)]">
+                  <div className="inline-flex p-0.5 rounded-[6px] bg-[var(--velum-surface-muted)]">
                     {(['fibonacci', 'tshirt', 'powers2'] as PokerDeckId[]).map((id) => (
                       <button
                         key={id}
                         type="button"
                         data-testid={`poker-deck-${id}`}
                         onClick={() => handleDeckChange(id)}
-                        className={`h-5.5 px-2.5 rounded-full text-[11px] font-semibold cursor-pointer transition-colors ${
+                        className={`h-5.5 px-2.5 rounded-[6px] text-[11px] font-semibold cursor-pointer transition-colors ${
                           deckId === id
                             ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-xs'
                             : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
@@ -322,12 +322,12 @@ export function WorkshopEstimationModal({
                             {peer}{idx === 0 ? ' (You)' : ''}
                           </span>
                           {isHighOutlier && (
-                            <span className="text-[11px] font-semibold uppercase tracking-[0.04em] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 shrink-0">
+                            <span className="text-[11px] font-semibold uppercase tracking-[0.04em] px-2 py-0.5 rounded-[6px] bg-amber-500/15 text-amber-700 dark:text-amber-300 shrink-0">
                               High
                             </span>
                           )}
                           {isLowOutlier && (
-                            <span className="text-[11px] font-semibold uppercase tracking-[0.04em] px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300 shrink-0">
+                            <span className="text-[11px] font-semibold uppercase tracking-[0.04em] px-2 py-0.5 rounded-[6px] bg-sky-500/15 text-sky-700 dark:text-sky-300 shrink-0">
                               Low
                             </span>
                           )}
@@ -363,7 +363,7 @@ export function WorkshopEstimationModal({
                     type="button"
                     data-testid="poker-add-peer-btn"
                     onClick={handleAddPeer}
-                    className="h-7 px-2.5 rounded-full border border-dashed border-[var(--velum-border)] text-[11px] font-medium text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:border-[var(--velum-border-strong)] inline-flex items-center gap-1 cursor-pointer"
+                    className="h-7 px-2.5 rounded-[6px] border border-dashed border-[var(--velum-border)] text-[11px] font-medium text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:border-[var(--velum-border-strong)] inline-flex items-center gap-1 cursor-pointer"
                   >
                     <IconPlus className="w-3 h-3" />
                     <span>Add Voter</span>
@@ -415,16 +415,16 @@ export function WorkshopEstimationModal({
             </>
           ) : (
             <>
-              <div className="text-[11.5px] text-[var(--velum-ink-secondary)]">
+              <div className="text-[12px] text-[var(--velum-ink-secondary)]">
                 Score initiatives using <span className="font-mono-tabular font-semibold text-[var(--velum-ink)]">(Reach × Impact × Confidence%) / Effort</span>. Rows rank highest to lowest automatically.
               </div>
 
               {riceRows.length === 0 ? (
-                <div className="rounded-[14px] border border-dashed border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/30 p-6 text-center space-y-2.5">
+                <div className="rounded-[12px] border border-dashed border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/30 p-6 text-center space-y-2.5">
                   <div className="text-[12.5px] font-medium text-[var(--velum-ink)]">
                     No initiatives added yet
                   </div>
-                  <p className="text-[11.5px] text-[var(--velum-ink-muted)]">
+                  <p className="text-[12px] text-[var(--velum-ink-muted)]">
                     Select sticky notes on the canvas before opening RICE Scoring, or add initiatives below.
                   </p>
                   <div className="flex items-center justify-center gap-2 pt-1">
@@ -443,7 +443,7 @@ export function WorkshopEstimationModal({
                           },
                         ])
                       }
-                      className="h-7 px-3 rounded-full border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11.5px] font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] inline-flex items-center gap-1 cursor-pointer"
+                      className="h-7 px-3 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[12px] font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] inline-flex items-center gap-1 cursor-pointer"
                     >
                       <IconPlus className="w-3.5 h-3.5" />
                       <span>Add Initiative</span>
@@ -452,7 +452,7 @@ export function WorkshopEstimationModal({
                       type="button"
                       data-testid="rice-load-sample-btn"
                       onClick={() => setRiceRows(SAMPLE_RICE_ROWS)}
-                      className="h-7 px-3 rounded-full border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11.5px] font-medium text-[var(--velum-accent)] hover:border-[var(--velum-accent)] cursor-pointer"
+                      className="h-7 px-3 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[12px] font-medium text-[var(--velum-accent)] hover:border-[var(--velum-accent)] cursor-pointer"
                     >
                       Load Sample Initiatives
                     </button>
@@ -461,7 +461,7 @@ export function WorkshopEstimationModal({
               ) : (
                 <>
                   <div className="rounded-[12px] border border-[var(--velum-border)] overflow-x-auto">
-                    <table className="w-full text-left border-collapse text-[11.5px]">
+                    <table className="w-full text-left border-collapse text-[12px]">
                       <thead>
                         <tr className="border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[11px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
                           <th className="px-2.5 py-2">Initiative</th>
@@ -487,7 +487,7 @@ export function WorkshopEstimationModal({
                                       prev.map((r, i) => (i === idx ? { ...r, initiative: e.target.value } : r))
                                     )
                                   }
-                                  className="w-full h-7 px-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11.5px] text-[var(--velum-ink)]"
+                                  className="w-full h-7 px-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[12px] text-[var(--velum-ink)]"
                                 />
                               </td>
                               <td className="px-1.5 py-1.5">
@@ -500,7 +500,7 @@ export function WorkshopEstimationModal({
                                       prev.map((r, i) => (i === idx ? { ...r, reach: Number(e.target.value) || 0 } : r))
                                     )
                                   }
-                                  className="w-full h-7 px-1.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-right font-mono-tabular text-[11.5px] text-[var(--velum-ink)]"
+                                  className="w-full h-7 px-1.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-right font-mono-tabular text-[12px] text-[var(--velum-ink)]"
                                 />
                               </td>
                               <td className="px-1.5 py-1.5">
@@ -536,7 +536,7 @@ export function WorkshopEstimationModal({
                                       )
                                     )
                                   }
-                                  className="w-full h-7 px-1.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-right font-mono-tabular text-[11.5px] text-[var(--velum-ink)]"
+                                  className="w-full h-7 px-1.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-right font-mono-tabular text-[12px] text-[var(--velum-ink)]"
                                 />
                               </td>
                               <td className="px-1.5 py-1.5">
@@ -552,7 +552,7 @@ export function WorkshopEstimationModal({
                                       )
                                     )
                                   }
-                                  className="w-full h-7 px-1.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-right font-mono-tabular text-[11.5px] text-[var(--velum-ink)]"
+                                  className="w-full h-7 px-1.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-right font-mono-tabular text-[12px] text-[var(--velum-ink)]"
                                 />
                               </td>
                               <td className="px-2.5 py-1.5 text-right font-mono-tabular font-bold text-[var(--velum-ink)]">
@@ -591,7 +591,7 @@ export function WorkshopEstimationModal({
                         },
                       ])
                     }
-                    className="h-7 px-3 rounded-full border border-[var(--velum-border)] text-[11.5px] font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] inline-flex items-center gap-1 cursor-pointer"
+                    className="h-7 px-3 rounded-[6px] border border-[var(--velum-border)] text-[12px] font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] inline-flex items-center gap-1 cursor-pointer"
                   >
                     <IconPlus className="w-3.5 h-3.5" />
                     <span>Add Initiative</span>
@@ -607,7 +607,7 @@ export function WorkshopEstimationModal({
           <button
             type="button"
             onClick={onClose}
-            className="h-8 px-3.5 rounded-full border border-[var(--velum-border)] text-[12px] font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+            className="h-8 px-3.5 rounded-[6px] border border-[var(--velum-border)] text-[12px] font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
           >
             Cancel
           </button>
@@ -626,7 +626,7 @@ export function WorkshopEstimationModal({
                 onApplyPokerEstimate(chosen);
                 onClose();
               }}
-              className="h-8 px-4 rounded-full bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              className="h-8 px-4 rounded-[6px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <IconCheck className="w-3.5 h-3.5" />
               <span>
@@ -647,7 +647,7 @@ export function WorkshopEstimationModal({
                     onApplyRiceToSelection(sortedRiceRows[0].score);
                     onClose();
                   }}
-                  className="h-8 px-3.5 rounded-full border border-[var(--velum-border)] text-[12px] font-semibold text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                  className="h-8 px-3.5 rounded-[6px] border border-[var(--velum-border)] text-[12px] font-semibold text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
                 >
                   Save Top RICE ({sortedRiceRows[0].score})
                 </button>
@@ -660,7 +660,7 @@ export function WorkshopEstimationModal({
                   onInsertRiceTable(riceRows);
                   onClose();
                 }}
-                className="h-8 px-4 rounded-full bg-[var(--velum-accent)] disabled:opacity-45 disabled:cursor-not-allowed text-[var(--velum-on-accent)] text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-8 px-4 rounded-[6px] bg-[var(--velum-accent)] disabled:opacity-45 disabled:cursor-not-allowed text-[var(--velum-on-accent)] text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <IconCheck className="w-3.5 h-3.5" />
                 <span>Insert Ranked RICE Table</span>

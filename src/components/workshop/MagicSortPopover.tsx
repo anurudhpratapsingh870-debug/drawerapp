@@ -114,7 +114,7 @@ export function MagicSortPopover({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[356px] rounded-[20px] oc-command-dialog oc-floating-paper shadow-[0_12px_32px_rgba(0,0,0,0.18)] p-4 space-y-3"
+        className="w-full max-w-[356px] rounded-[12px] oc-command-dialog oc-floating-paper shadow-[0_12px_32px_rgba(0,0,0,0.18)] p-4 space-y-3"
       >
         <div className="flex items-center justify-between border-b border-[var(--velum-border)] pb-2.5">
           <div className="flex items-center gap-2">

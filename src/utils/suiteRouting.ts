@@ -28,7 +28,9 @@ export type SuiteAppView =
   | 'app-library'
   | 'app-styles'
   | 'app-integrations'
-  | 'app-settings';
+  | 'app-settings'
+  | 'app-schema'
+  | 'schema-page';
 
 export type WorkspaceProductLens = 'all' | SubAppId;
 export type FileEditorRouteMode = 'split' | 'document' | 'canvas';
@@ -136,7 +138,8 @@ export function isAppWorkspaceView(view: SuiteAppView): boolean {
     view === 'app-library' ||
     view === 'app-styles' ||
     view === 'app-integrations' ||
-    view === 'app-settings'
+    view === 'app-settings' ||
+    view === 'app-schema'
   );
 }
 
@@ -248,6 +251,49 @@ export function resolveRouteFromLocation(
   if (cleanPath === '/app/integrations') {
     return withHashMeta({ view: 'app-integrations', workspaceLens: 'all' });
   }
+  if (cleanPath === '/app/schema' || cleanPath.startsWith('/app/schema/')) {
+    const rest = rawTrimmed.slice('/app/schema'.length).replace(/^\/+/, '');
+    const parts = rest.split('/').filter(Boolean);
+    const sub = (parts[0] || 'files').toLowerCase();
+
+    // Native Schema file editor routes: /app/schema/files/:id(/document|/canvas)
+    if (sub === 'files' && parts[1]) {
+      const fileId = decodeURIComponent(parts[1]);
+      const modeSeg = parts[2]?.toLowerCase();
+      const editorMode: FileEditorRouteMode =
+        modeSeg === 'document' ? 'document' : modeSeg === 'canvas' ? 'canvas' : 'split';
+      return withHashMeta({
+        view: 'editor',
+        workspaceLens: 'architect',
+        subApp: 'architect',
+        sceneId: fileId,
+        resourceId: fileId,
+        editorMode,
+      });
+    }
+
+    const validTab = [
+      'files',
+      'models',
+      'presets',
+      'ai-preset',
+      'styles',
+      'eraserbot',
+      'mcp',
+      'datasources',
+      'governance',
+    ].includes(sub)
+      ? sub === 'ai-preset'
+        ? 'presets'
+        : sub
+      : 'files';
+    return withHashMeta({
+      view: 'app-schema',
+      workspaceLens: 'architect',
+      subApp: 'architect',
+      resourceId: validTab,
+    });
+  }
   if (cleanPath === '/app/settings' || cleanPath.startsWith('/app/settings/')) {
     const sub = cleanPath.slice('/app/settings'.length).replace(/^\/+/, '').split('/')[0];
     const settingsTab: SettingsRouteTab =
@@ -256,6 +302,23 @@ export function resolveRouteFromLocation(
       view: 'app-settings',
       workspaceLens: 'all',
       settingsTab,
+    });
+  }
+
+  // Schema Product, Solutions, Agents & MCP dedicated routes (/schema/product/*, /schema/solutions/*, /schema/agent-integrations, /schema/mcp-catalog, /schema/docs/mcp)
+  if (
+    cleanPath.startsWith('/schema/product/') ||
+    cleanPath.startsWith('/schema/solutions/') ||
+    cleanPath === '/schema/agent-integrations' ||
+    cleanPath === '/schema/mcp-catalog' ||
+    cleanPath === '/schema/docs/mcp'
+  ) {
+    const slug = cleanPath.slice('/schema/'.length).replace(/\/+$/, '');
+    return withHashMeta({
+      view: 'schema-page',
+      workspaceLens: 'architect',
+      subApp: 'architect',
+      resourceId: slug,
     });
   }
 
@@ -425,6 +488,15 @@ export function buildUrlForRoute(
     }
     case 'editor': {
       const app = options?.subApp || 'sketch';
+      if (app === 'architect' && options?.sceneId) {
+        const suffix =
+          options.editorMode === 'document'
+            ? '/document'
+            : options.editorMode === 'canvas'
+              ? '/canvas'
+              : '';
+        return `/app/schema/files/${encodeURIComponent(options.sceneId)}${suffix}${hashSuffix}`;
+      }
       const sceneQuery = options?.sceneId
         ? `?scene=${encodeURIComponent(options.sceneId)}`
         : '';
@@ -476,6 +548,15 @@ export function buildUrlForRoute(
       return `/app/styles${hashSuffix}`;
     case 'app-integrations':
       return `/app/integrations${hashSuffix}`;
+    case 'app-schema': {
+      const tab = options?.resourceId;
+      const suffix = tab && tab !== 'files' ? `/${encodeURIComponent(tab)}` : '';
+      return `/app/schema${suffix}${hashSuffix}`;
+    }
+    case 'schema-page': {
+      const slug = (options?.resourceId || 'product/ai-diagrams').replace(/^\/+/, '');
+      return `/schema/${slug}${hashSuffix}`;
+    }
     case 'app-settings': {
       const tab = options?.settingsTab;
       if (tab === 'ai') return `/app/settings/ai${hashSuffix}`;

@@ -214,8 +214,14 @@ import { createDefaultFlowState, syncFlowToPreviewElements } from './utils/flowE
 const WorkspaceDashboard = lazyWithRetry(() =>
   import('./components/WorkspaceDashboard').then((m) => ({ default: m.WorkspaceDashboard }))
 );
-const WhiteboardEditor = lazyWithRetry(() =>
-  import('./components/WhiteboardEditor').then((m) => ({ default: m.WhiteboardEditor }))
+const SchemaEditor = lazyWithRetry(() =>
+  import('./studios/schema/SchemaEditor').then((m) => ({ default: m.SchemaEditor }))
+);
+const SketchEditor = lazyWithRetry(() =>
+  import('./studios/sketch/SketchEditor').then((m) => ({ default: m.SketchEditor }))
+);
+const WorkshopEditor = lazyWithRetry(() =>
+  import('./studios/workshop/WorkshopEditor').then((m) => ({ default: m.WorkshopEditor }))
 );
 const PlanStudioApp = lazyWithRetry(() =>
   import('./components/plan/PlanStudioApp').then((m) => ({ default: m.PlanStudioApp }))
@@ -249,6 +255,9 @@ const WorkshopProductLanding = lazyWithRetry(() =>
 );
 const ArchitectProductLanding = lazyWithRetry(() =>
   import('./components/landing/ArchitectProductLanding').then((m) => ({ default: m.ArchitectProductLanding }))
+);
+const SchemaSubPagesView = lazyWithRetry(() =>
+  import('./components/landing/SchemaSubPagesView').then((m) => ({ default: m.SchemaSubPagesView }))
 );
 const CatalogAppLandingView = lazyWithRetry(() =>
   import('./components/landing/CatalogAppLandingView').then((m) => ({ default: m.CatalogAppLandingView }))
@@ -303,6 +312,9 @@ const WorkspaceIntegrationsPage = lazyWithRetry(() =>
 );
 const WorkspaceSettingsPage = lazyWithRetry(() =>
   import('./components/pages/WorkspaceSettingsPage').then((m) => ({ default: m.WorkspaceSettingsPage }))
+);
+const SchemaDedicatedApp = lazyWithRetry(() =>
+  import('./components/pages/SchemaDedicatedApp').then((m) => ({ default: m.SchemaDedicatedApp }))
 );
 
 const DEFAULT_WORKSPACE_STYLES: CustomStyleRecord[] = [
@@ -439,7 +451,6 @@ function ensureMultiStudioStarters(loadedScenes: SceneDocument[]): SceneDocument
   const result = [...loadedScenes];
   const hasSketch = result.some((s) => resolveSceneSubApp(s) === 'sketch');
   const hasWorkshop = result.some((s) => resolveSceneSubApp(s) === 'workshop');
-  const hasArchitect = result.some((s) => resolveSceneSubApp(s) === 'architect');
 
   if (!hasSketch) {
     const starter = INITIAL_SCENES.find((s) => resolveSceneSubApp(s) === 'sketch');
@@ -453,12 +464,8 @@ function ensureMultiStudioStarters(loadedScenes: SceneDocument[]): SceneDocument
       result.push(starter);
     }
   }
-  if (!hasArchitect) {
-    const starter = INITIAL_SCENES.find((s) => resolveSceneSubApp(s) === 'architect');
-    if (starter && !result.some((s) => s.id === starter.id)) {
-      result.push(starter);
-    }
-  }
+  // Note: Do NOT auto-seed pre-built Schema (`architect`) diagrams into empty workspaces.
+  // New Schema files always start 100% blank on pure #FFFFFF; Blueprints are strictly opt-in.
   return result;
 }
 
@@ -1260,7 +1267,7 @@ function AppShell() {
 
   const [activeSceneId, setActiveSceneId] = useState<string>(() => {
     const params = new URLSearchParams(window.location.search);
-    const sceneParam = params.get('scene');
+    const sceneParam = initialResolvedRoute.sceneId || params.get('scene');
     if (sceneParam && scenes.some((s) => s.id === sceneParam)) {
       return sceneParam;
     }
@@ -1774,6 +1781,55 @@ function AppShell() {
   const scenesRef = useRef(scenes);
   scenesRef.current = scenes;
   activeSceneIdRef.current = activeSceneId;
+
+  // Canonicalize legacy /app/files/:id bookmarks straight to each file's native app route
+  // Wait until the requested scene ID is actually hydrated so we never rewrite to a fallback scene.
+  useEffect(() => {
+    if (activeView !== 'app-file-editor') return;
+    const currentRoute =
+      typeof window !== 'undefined'
+        ? resolveRouteFromLocation(
+            window.location.pathname,
+            window.location.search,
+            window.location.hash,
+            OFFLINE_URL_HASH_PREFIX
+          )
+        : null;
+    const requestedId = currentRoute?.sceneId || activeSceneId;
+    const match = scenes.find((s) => s.id === requestedId);
+    if (!match) {
+      // Wait for hydration before falling back, unless it's clearly a Schema doc route
+      // whose workspace list entry has finished loading without a match.
+      if (!workspaceHydratedRef.current) return;
+      const fallbackSub =
+        requestedId && requestedId.startsWith('scene_doc_')
+          ? 'architect'
+          : resolveSceneSubApp(activeScene);
+      const fallbackUrl = buildUrlForRoute('editor', {
+        subApp: fallbackSub,
+        sceneId: requestedId || activeScene.id,
+        editorMode: currentRoute?.editorMode || editorRouteMode,
+      });
+      if (typeof window !== 'undefined' && window.location.pathname + window.location.search !== fallbackUrl) {
+        window.history.replaceState(null, '', fallbackUrl);
+      }
+      setActiveView('editor');
+      return;
+    }
+    const targetSub = resolveSceneSubApp(match);
+    const nativeUrl = buildUrlForRoute('editor', {
+      subApp: targetSub,
+      sceneId: match.id,
+      editorMode: currentRoute?.editorMode || editorRouteMode,
+    });
+    if (activeSceneId !== match.id) {
+      setActiveSceneId(match.id);
+    }
+    if (typeof window !== 'undefined' && window.location.pathname + window.location.search !== nativeUrl) {
+      window.history.replaceState(null, '', nativeUrl);
+    }
+    setActiveView('editor');
+  }, [activeSceneId, activeView, editorRouteMode, scenes]);
   const createSubAppSceneRef = useRef<((app: SubAppId) => void) | null>(null);
   const STORAGE_KEY_DIRTY_FLUSH = 'velum_dirty_flush_v1';
 
@@ -1863,7 +1919,7 @@ function AppShell() {
           OFFLINE_URL_HASH_PREFIX
         );
         const params = new URLSearchParams(window.location.search);
-        const sceneParam = params.get('scene');
+        const sceneParam = currentRoute.sceneId || params.get('scene');
         const modeParam = params.get('mode');
         if (modeParam === 'open-session') {
           return;
@@ -2189,6 +2245,7 @@ function AppShell() {
       'product-sketch': 'Calque Trace — Hand-Drawn Visual Whiteboard',
       'product-workshop': 'Calque Huddle — Collaborative Team Whiteboard',
       'product-architect': 'Calque Schema — Technical Diagrams & Diagram-as-Code',
+      'schema-page': 'Calque Schema — Platform, Solutions & MCP',
       'product-plan': 'Calque Plan — Roadmaps, Kanban & Dependencies',
       'product-frame': 'Calque Frame — UI Artboards & Clickable Prototypes',
       'product-flow': 'Calque Flow — BPMN 2.0 Swimlanes & Simulation',
@@ -2215,10 +2272,18 @@ function AppShell() {
       'app-library': 'Reference Library — Calque Workspace',
       'app-styles': 'Visual Styles — Calque Workspace',
       'app-integrations': 'Integrations — Calque Workspace',
+      'app-schema': 'Schema — Architecture Workspace',
       'app-settings': 'Settings — Calque Workspace',
     };
+    if (activeView === 'editor' || activeView === 'app-file-editor') {
+      const currentScene = scenesRef.current.find((s) => s.id === activeSceneId);
+      if (currentScene && resolveSceneSubApp(currentScene) === 'architect') {
+        document.title = `${currentScene.title || 'Untitled File'} — Schema`;
+        return;
+      }
+    }
     document.title = titleByView[activeView] || 'Calque — Spatial Canvas & AI Diagramming Studio';
-  }, [activeView, workspaceLens]);
+  }, [activeSceneId, activeView, workspaceLens]);
 
   // Flush pending dirty scenes synchronously before page unload/hide so fast reloads keep all edits
   useEffect(() => {
@@ -2372,9 +2437,9 @@ function AppShell() {
   const handleCreateScene = (
     title: string,
     folderId: string,
-    template: VelumTemplateId = 'architecture'
+    template: VelumTemplateId = 'blank'
   ) => {
-    const starterElements = createTemplateSceneElements(template);
+    const starterElements = template === 'blank' ? [] : createTemplateSceneElements(template);
     const tagMap: Record<VelumTemplateId, string> = {
       blank: 'Canvas',
       architecture: 'Architecture',
@@ -2411,12 +2476,12 @@ function AppShell() {
       elements: starterElements,
       comments: [],
       appState: {
-        viewBackgroundColor: modeSpec.canvasBg,
+        viewBackgroundColor: appType === 'architect' ? (appTheme === 'dark' ? '#0f1013' : '#ffffff') : modeSpec.canvasBg,
         zoom: 1,
         scrollX: 0,
         scrollY: 0,
         gridSize: 20,
-        gridStyle: modeSpec.gridStyle,
+        gridStyle: appType === 'architect' ? 'dots' : modeSpec.gridStyle,
         theme: appTheme,
         zenModeEnabled: false,
         viewModeEnabled: false,
@@ -4046,15 +4111,18 @@ function AppShell() {
       }
     },
     onOpenFile: (fileId, mode = 'split') => {
+      const targetScene = scenes.find((s) => s.id === fileId);
+      const targetSubApp = targetScene ? resolveSceneSubApp(targetScene) : 'architect';
       setSharedScene(null);
       setUrlViewMode(false);
       setFocusElementId(null);
       setActiveSceneId(fileId);
       setEditorInitialMode('default');
       setEditorRouteMode(mode);
-      navigateToView('app-file-editor', {
+      navigateToView('editor', {
+        subApp: targetSubApp,
+        workspaceLens: targetSubApp,
         sceneId: fileId,
-        resourceId: fileId,
         editorMode: mode,
       });
     },
@@ -4075,15 +4143,15 @@ function AppShell() {
         author: firebaseUser?.displayName || 'Guest Creator',
         collaboratorsCount: 1,
         elements: [],
-        proposalMarkdown: `# ${createdTitle}\n\n## Overview\nDescribe the system goals, constraints, and key architectural decisions here.\n\n## Architecture\nType \`/\` to insert diagrams, tables, callouts, or Figure embeds.\n`,
+        proposalMarkdown: `# ${createdTitle}\n\n`,
         comments: [],
         appState: {
-          viewBackgroundColor: modeSpec.canvasBg,
+          viewBackgroundColor: appTheme === 'dark' ? '#0f1013' : '#ffffff',
           zoom: 1,
           scrollX: 0,
           scrollY: 0,
           gridSize: 20,
-          gridStyle: modeSpec.gridStyle,
+          gridStyle: 'dots',
           theme: appTheme,
           zenModeEnabled: false,
           viewModeEnabled: false,
@@ -4109,9 +4177,10 @@ function AppShell() {
       setActiveSceneId(newScene.id);
       setEditorInitialMode('default');
       setEditorRouteMode('split');
-      navigateToView('app-file-editor', {
+      navigateToView('editor', {
+        subApp: 'architect',
+        workspaceLens: 'architect',
         sceneId: newScene.id,
-        resourceId: newScene.id,
         editorMode: 'split',
       });
     },
@@ -4132,15 +4201,15 @@ function AppShell() {
         isFavorite: false,
         author: firebaseUser?.displayName || 'Guest Creator',
         collaboratorsCount: 1,
-        elements: createTemplateSceneElements(options?.template || 'architecture'),
+        elements: options?.template ? createTemplateSceneElements(options.template) : [],
         comments: [],
         appState: {
-          viewBackgroundColor: modeSpec.canvasBg,
+          viewBackgroundColor: appType === 'architect' ? (appTheme === 'dark' ? '#0f1013' : '#ffffff') : modeSpec.canvasBg,
           zoom: 1,
           scrollX: 0,
           scrollY: 0,
           gridSize: 20,
-          gridStyle: modeSpec.gridStyle,
+          gridStyle: appType === 'architect' ? 'dots' : modeSpec.gridStyle,
           theme: appTheme,
           zenModeEnabled: false,
           viewModeEnabled: false,
@@ -4166,9 +4235,10 @@ function AppShell() {
       setActiveSceneId(newScene.id);
       setEditorInitialMode('default');
       setEditorRouteMode('canvas');
-      navigateToView('app-file-editor', {
+      navigateToView('editor', {
+        subApp: appType,
+        workspaceLens: appType,
         sceneId: newScene.id,
-        resourceId: newScene.id,
         editorMode: 'canvas',
       });
     },
@@ -4316,6 +4386,9 @@ function AppShell() {
           {activeView === 'app-settings' && (
             <WorkspaceSettingsPage router={workspaceRouter} data={workspaceData} actions={workspaceActions} />
           )}
+          {activeView === 'app-schema' && (
+            <SchemaDedicatedApp router={workspaceRouter} data={workspaceData} actions={workspaceActions} />
+          )}
           </Suspense>
         </ModuleErrorBoundary>
         {quickStartModal.open && (
@@ -4350,9 +4423,25 @@ function AppShell() {
   }
 
   if (activeView === 'editor' || activeView === 'app-file-editor') {
+    const requestedEditorSceneId =
+      typeof window !== 'undefined'
+        ? resolveRouteFromLocation(
+            window.location.pathname,
+            window.location.search,
+            window.location.hash,
+            OFFLINE_URL_HASH_PREFIX
+          ).sceneId
+        : initialResolvedRoute.sceneId;
+    if (
+      requestedEditorSceneId &&
+      !scenes.some((s) => s.id === requestedEditorSceneId) &&
+      (isWorkspaceHydrating || !workspaceHydratedRef.current)
+    ) {
+      return <StudioCanvasSkeleton label="Calque Schema" />;
+    }
     const activeSubApp = resolveSceneSubApp(activeScene);
     const mappedArchLayoutMode =
-      activeView === 'app-file-editor'
+      activeSubApp === 'architect'
         ? editorRouteMode === 'document'
           ? 'doc'
           : editorRouteMode === 'canvas'
@@ -4613,6 +4702,13 @@ function AppShell() {
     const activeFolderName =
       folders.find((f) => f.id === activeScene.folderId)?.name || 'Workspace';
 
+    const ActiveCanvasEditor =
+      activeSubApp === 'architect'
+        ? SchemaEditor
+        : activeSubApp === 'workshop'
+        ? WorkshopEditor
+        : SketchEditor;
+
     return (
       <ModuleErrorBoundary
         moduleName={SUB_APP_DEFINITIONS[activeSubApp].name}
@@ -4620,7 +4716,7 @@ function AppShell() {
         onReturnHome={() => navigateToView('app-home')}
       >
         <Suspense fallback={<StudioCanvasSkeleton label={SUB_APP_DEFINITIONS[activeSubApp].name} />}>
-        <WhiteboardEditor
+        <ActiveCanvasEditor
           key={activeScene.id}
           workspaceId={workspaceId}
           scene={activeScene}
@@ -4641,10 +4737,10 @@ function AppShell() {
             setSharedScene(null);
             setUrlViewMode(false);
             setFocusElementId(null);
-            if (activeView === 'app-file-editor') {
-              navigateToView('app-home');
+            if (activeSub === 'architect') {
+              navigateToView('app-schema', { resourceId: 'files' });
             } else {
-              navigateToView('workspace', { workspaceLens: activeSub });
+              navigateToView('app-home');
             }
           }}
           onBackToMarketing={() => {
@@ -4876,6 +4972,65 @@ function AppShell() {
                 } else {
                   handleCreateScene(title, folders[0]?.id || 'folder_arch', template);
                 }
+              }}
+            />
+          </Suspense>
+        )}
+
+        {activeView === 'schema-page' && (
+          <Suspense fallback={<LandingPageSkeleton label="Calque Schema" />}>
+            <SchemaSubPagesView
+              pageSlug={activeResourceId || 'product/ai-diagrams'}
+              onNavigate={(view, opts) => {
+                navigateToView(view, opts);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onLaunchBlankSchema={(opts) => {
+                const now = Date.now();
+                const title = opts?.title || 'Untitled Architecture Diagram';
+                const newScene: SceneDocument = {
+                  id: `scene_diag_${now}`,
+                  appType: 'architect',
+                  title,
+                  folderId: folders[0]?.id || 'folder_arch',
+                  tags: ['Diagram', 'Calque Schema'],
+                  updatedAt: new Date().toISOString(),
+                  isFavorite: false,
+                  author: firebaseUser?.displayName || 'Guest Creator',
+                  collaboratorsCount: 1,
+                  elements: [],
+                  comments: [],
+                  ...(opts?.starterDsl ? { architectureDsl: opts.starterDsl } : {}),
+                  appState: {
+                    viewBackgroundColor: appTheme === 'dark' ? '#0f1013' : '#ffffff',
+                    zoom: 1,
+                    scrollX: 0,
+                    scrollY: 0,
+                    gridSize: 20,
+                    gridStyle: 'dots',
+                    theme: appTheme,
+                    zenModeEnabled: false,
+                    viewModeEnabled: false,
+                    complexityMode: 'pro',
+                    snapToPort: true,
+                    roughBowing: 0,
+                    hachureGap: 5,
+                  },
+                };
+                setSharedScene(null);
+                setUrlViewMode(false);
+                setFocusElementId(null);
+                setScenes((prev) => [newScene, ...prev]);
+                setActiveSceneId(newScene.id);
+                setEditorInitialMode('default');
+                const mode = opts?.mode || 'canvas';
+                setEditorRouteMode(mode);
+                navigateToView('editor', {
+                  subApp: 'architect',
+                  workspaceLens: 'architect',
+                  sceneId: newScene.id,
+                  editorMode: mode,
+                });
               }}
             />
           </Suspense>

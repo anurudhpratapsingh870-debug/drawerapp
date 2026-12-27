@@ -1289,12 +1289,12 @@ export function PlanStudioApp({
               <span className="hidden xl:inline">Export</span>
             </button>
 
-            <div className="flex items-center shrink-0">
+            <div className="inline-flex items-stretch rounded-[8px] overflow-hidden shrink-0">
               <button
                 type="button"
                 onClick={() => handleCreateItem()}
                 data-testid="plan-new-item-btn"
-                className="calque-btn-primary !rounded-r-none !pl-2.5 !pr-2.5"
+                className="calque-btn-primary !rounded-none !h-[36px] sm:!h-[28px] !min-h-0 !pl-3 !pr-2.5 inline-flex items-center gap-1"
               >
                 <IconPlus size={13} />
                 <span className="hidden sm:inline">New</span>
@@ -1311,7 +1311,7 @@ export function PlanStudioApp({
                     aria-label="New item from template"
                     aria-expanded={templateMenuOpen}
                     onClick={() => setTemplateMenuOpen((v) => !v)}
-                    className="min-h-[44px] sm:min-h-[28px] h-[28px] w-[24px] rounded-r-[8px] border-l border-white/20 bg-[var(--velum-accent-brand)] hover:bg-[var(--velum-accent-brand-hover)] text-[var(--velum-on-accent-brand)] flex items-center justify-center cursor-pointer transition-colors"
+                    className="h-[36px] sm:h-[28px] w-[28px] sm:w-[24px] rounded-none border-l border-white/25 bg-[var(--velum-accent-brand)] hover:bg-[var(--velum-accent-brand-hover)] text-[var(--velum-on-accent-brand)] flex items-center justify-center cursor-pointer transition-colors"
                   >
                     <IconChevronDown size={12} />
                   </button>

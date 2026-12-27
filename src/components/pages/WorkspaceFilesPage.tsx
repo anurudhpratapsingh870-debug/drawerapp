@@ -68,6 +68,7 @@ import {
   FolderPlus,
   Grid,
   Info,
+  Link2,
   List,
   MoreHorizontal,
   PenTool,
@@ -873,6 +874,25 @@ export function WorkspaceFilesPage({
                                 <span>Inspect Metadata</span>
                               </DropdownMenuItem>
                               <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                onSelect={() => {
+                                  const app = scene.appType || 'architect';
+                                  const url =
+                                    app === 'architect'
+                                      ? `${window.location.origin}/app/schema/files/${scene.id}`
+                                      : `${window.location.origin}/app/${app}?scene=${encodeURIComponent(scene.id)}`;
+                                  void navigator.clipboard?.writeText(url);
+                                  emitCalqueToast({
+                                    title: 'Link copied',
+                                    description: scene.title,
+                                    tone: 'success',
+                                    durationMs: 2000,
+                                  });
+                                }}
+                              >
+                                <Link2 className="w-3.5 h-3.5" />
+                                <span>Copy Link</span>
+                              </DropdownMenuItem>
                               <DropdownMenuItem
                                 onSelect={() => {
                                   setRenameTarget(scene);
