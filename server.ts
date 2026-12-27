@@ -572,14 +572,20 @@ async function startServer() {
     }
   }
 
-  let workspaceWriteQueue: Promise<void> = Promise.resolve();
+  let workspaceMutationQueue: Promise<void> = Promise.resolve();
+
+  function withWorkspaceMutationLock<T>(fn: () => Promise<T>): Promise<T> {
+    const run = workspaceMutationQueue.then(fn, fn);
+    workspaceMutationQueue = run.then(
+      () => undefined,
+      () => undefined
+    );
+    return run;
+  }
 
   async function writePersistedWorkspace(payload: PersistedWorkspacePayload): Promise<void> {
     const serialized = JSON.stringify(payload);
-    const run = () => safeAtomicWriteFile(workspaceStateFile, serialized, 0o600);
-    const next = workspaceWriteQueue.then(run, run);
-    workspaceWriteQueue = next.catch(() => {});
-    return next;
+    await safeAtomicWriteFile(workspaceStateFile, serialized, 0o600);
   }
 
   app.post('/api/auth/guest', guestAuthLimiter, async (req, res) => {
@@ -712,22 +718,25 @@ async function startServer() {
         res.status(400).json({ ok: false, error: checked.error });
         return;
       }
-      const existing = await readPersistedWorkspace();
-      const nextPayload: PersistedWorkspacePayload = {
-        ...checked.payload,
-        ...(checked.payload.projectSpaces
-          ? { projectSpaces: checked.payload.projectSpaces }
-          : existing?.projectSpaces
-          ? { projectSpaces: existing.projectSpaces }
-          : {}),
-        ...(checked.payload.notifications
-          ? { notifications: checked.payload.notifications }
-          : existing?.notifications
-          ? { notifications: existing.notifications }
-          : {}),
-        updatedAt: new Date().toISOString(),
-      };
-      await writePersistedWorkspace(nextPayload);
+      const nextPayload = await withWorkspaceMutationLock(async () => {
+        const existing = await readPersistedWorkspace();
+        const merged: PersistedWorkspacePayload = {
+          ...checked.payload,
+          ...(checked.payload.projectSpaces
+            ? { projectSpaces: checked.payload.projectSpaces }
+            : existing?.projectSpaces
+            ? { projectSpaces: existing.projectSpaces }
+            : {}),
+          ...(checked.payload.notifications
+            ? { notifications: checked.payload.notifications }
+            : existing?.notifications
+            ? { notifications: existing.notifications }
+            : {}),
+          updatedAt: new Date().toISOString(),
+        };
+        await writePersistedWorkspace(merged);
+        return merged;
+      });
       res.json({
         ok: true,
         updatedAt: nextPayload.updatedAt,
@@ -763,37 +772,44 @@ async function startServer() {
         return;
       }
 
-      const existing = await readPersistedWorkspace();
-      const base: PersistedWorkspacePayload = existing ?? {
-        version: 1,
-        updatedAt: new Date().toISOString(),
-        scenes: [],
-        folders: [],
-        libraries: [],
-        folderContexts: {},
-      };
+      const saveResult = await withWorkspaceMutationLock(async () => {
+        const existing = await readPersistedWorkspace();
+        const base: PersistedWorkspacePayload = existing ?? {
+          version: 1,
+          updatedAt: new Date().toISOString(),
+          scenes: [],
+          folders: [],
+          libraries: [],
+          folderContexts: {},
+        };
 
-      const nextScenes = [...base.scenes];
-      const existingIdx = nextScenes.findIndex(
-        (s) => s && typeof s === 'object' && (s as { id?: string }).id === routeSceneId
-      );
-      if (existingIdx >= 0) {
-        nextScenes[existingIdx] = normalizedScene;
-      } else {
-        nextScenes.unshift(normalizedScene);
-      }
+        const nextScenes = [...base.scenes];
+        const existingIdx = nextScenes.findIndex(
+          (s) => s && typeof s === 'object' && (s as { id?: string }).id === routeSceneId
+        );
+        if (existingIdx >= 0) {
+          nextScenes[existingIdx] = normalizedScene;
+        } else {
+          nextScenes.unshift(normalizedScene);
+        }
 
-      const checked = sanitizeWorkspacePayload({
-        ...base,
-        scenes: nextScenes,
-        updatedAt: new Date().toISOString(),
+        const checked = sanitizeWorkspacePayload({
+          ...base,
+          scenes: nextScenes,
+          updatedAt: new Date().toISOString(),
+        });
+        if (!checked.ok) {
+          return { ok: false as const, error: checked.error };
+        }
+
+        await writePersistedWorkspace(checked.payload);
+        return { ok: true as const, payload: checked.payload };
       });
-      if (!checked.ok) {
-        res.status(400).json({ ok: false, error: checked.error });
+      if (!saveResult.ok) {
+        res.status(400).json({ ok: false, error: saveResult.error });
         return;
       }
-
-      await writePersistedWorkspace(checked.payload);
+      const checked = { payload: saveResult.payload };
       void governanceStore.dispatchEvent(
         'board.updated',
         {
@@ -822,24 +838,26 @@ async function startServer() {
         res.status(400).json({ ok: false, error: 'Scene ID is required.' });
         return;
       }
-      const existing = await readPersistedWorkspace();
-      if (!existing) {
-        res.json({ ok: true, sceneId: routeSceneId, deleted: false, updatedAt: new Date().toISOString() });
-        return;
-      }
-      const filteredScenes = existing.scenes.filter(
-        (s) => !(s && typeof s === 'object' && (s as { id?: string }).id === routeSceneId)
-      );
-      const deleted = filteredScenes.length !== existing.scenes.length;
-      const updatedAt = new Date().toISOString();
-      if (deleted) {
-        await writePersistedWorkspace({
-          ...existing,
-          scenes: filteredScenes,
-          updatedAt,
-        });
-      }
-      res.json({ ok: true, sceneId: routeSceneId, deleted, updatedAt });
+      const delResult = await withWorkspaceMutationLock(async () => {
+        const existing = await readPersistedWorkspace();
+        if (!existing) {
+          return { deleted: false, updatedAt: new Date().toISOString() };
+        }
+        const filteredScenes = existing.scenes.filter(
+          (s) => !(s && typeof s === 'object' && (s as { id?: string }).id === routeSceneId)
+        );
+        const deleted = filteredScenes.length !== existing.scenes.length;
+        const updatedAt = new Date().toISOString();
+        if (deleted) {
+          await writePersistedWorkspace({
+            ...existing,
+            scenes: filteredScenes,
+            updatedAt,
+          });
+        }
+        return { deleted, updatedAt };
+      });
+      res.json({ ok: true, sceneId: routeSceneId, deleted: delResult.deleted, updatedAt: delResult.updatedAt });
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Failed to delete scene.';
       res.status(500).json({ ok: false, error: message });
@@ -1117,7 +1135,14 @@ Also return a self-contained HTML5 + Tailwind CSS string in "htmlPreview" so the
         selectedIds?: string[];
       };
 
-      const prompt = typeof body.prompt === 'string' ? body.prompt.trim().slice(0, 4000) : '';
+      const rawPrompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
+      if (rawPrompt.length > 24000) {
+        res.status(400).json({
+          error: `Prompt is too long (${rawPrompt.length} characters; max 24,000). Split it into smaller steps so nothing is silently cut off.`,
+        });
+        return;
+      }
+      const prompt = rawPrompt;
       if (!prompt) {
         res.status(400).json({ error: 'Prompt is required for AI Co-Architect generation.' });
         return;
@@ -1133,9 +1158,9 @@ Also return a self-contained HTML5 + Tailwind CSS string in "htmlPreview" so the
       const mode = body.mode === 'edit' && (body.existingNodes?.length || 0) > 0 ? 'edit' : 'create';
       const workspaceMode = body.workspaceMode || 'pro';
       const direction = body.direction || 'LR';
-      const existingNodes = Array.isArray(body.existingNodes) ? body.existingNodes.slice(0, 80) : [];
-      const existingEdges = Array.isArray(body.existingEdges) ? body.existingEdges.slice(0, 120) : [];
-      const selectedIds = Array.isArray(body.selectedIds) ? body.selectedIds.slice(0, 40) : [];
+      const existingNodes = Array.isArray(body.existingNodes) ? body.existingNodes.slice(0, 250) : [];
+      const existingEdges = Array.isArray(body.existingEdges) ? body.existingEdges.slice(0, 400) : [];
+      const selectedIds = Array.isArray(body.selectedIds) ? body.selectedIds.slice(0, 100) : [];
 
       const modeGuidance =
         workspaceMode === 'sketch'

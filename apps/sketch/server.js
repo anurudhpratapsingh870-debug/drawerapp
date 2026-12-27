@@ -1776,18 +1776,40 @@ function registerTraceRoutes(app, deps) {
   app.post("/api/trace/ai/beautify", requireAuth("read-write"), (req, res) => {
     const body = req.body && typeof req.body === "object" ? req.body : {};
     const raw = Array.isArray(body.elements) ? body.elements : [];
+    if (raw.length > 2e3) {
+      res.status(400).json({ ok: false, error: `Too many elements to beautify at once (${raw.length}; max 2,000).` });
+      return;
+    }
     const snap = (v) => Math.round((Number.isFinite(Number(v)) ? Number(v) : 0) / 8) * 8;
-    const beautified = raw.slice(0, 500).map((el) => ({
-      ...el,
-      x: el.x !== void 0 ? snap(el.x) : el.x,
-      y: el.y !== void 0 ? snap(el.y) : el.y,
-      width: el.width !== void 0 ? Math.max(24, snap(el.width)) : el.width,
-      height: el.height !== void 0 ? Math.max(24, snap(el.height)) : el.height,
-      roughness: 0,
-      bowing: 0,
-      strokeWidth: 1.5,
-      fillStyle: "solid"
-    }));
+    const beautified = raw.map((el) => {
+      const t = typeof el.type === "string" ? el.type : "";
+      if (t === "arrow" || t === "line" || t === "freedraw") {
+        return {
+          ...el,
+          roughness: 0,
+          bowing: 0,
+          strokeWidth: t === "freedraw" ? el.strokeWidth : 1.5
+        };
+      }
+      if (t === "text") {
+        return {
+          ...el,
+          x: el.x !== void 0 ? snap(el.x) : el.x,
+          y: el.y !== void 0 ? snap(el.y) : el.y
+        };
+      }
+      return {
+        ...el,
+        x: el.x !== void 0 ? snap(el.x) : el.x,
+        y: el.y !== void 0 ? snap(el.y) : el.y,
+        width: el.width !== void 0 ? Math.sign(Number(el.width) || 1) * Math.max(24, Math.abs(snap(el.width))) : el.width,
+        height: el.height !== void 0 ? Math.sign(Number(el.height) || 1) * Math.max(24, Math.abs(snap(el.height))) : el.height,
+        roughness: 0,
+        bowing: 0,
+        strokeWidth: 1.5,
+        fillStyle: "solid"
+      };
+    });
     res.json({ ok: true, provider: "deterministic", elements: beautified, count: beautified.length });
   });
   app.post("/api/trace/export", requireAuth("read"), async (req, res) => {

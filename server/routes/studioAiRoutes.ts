@@ -110,7 +110,15 @@ export function registerStudioAiRoutes(app: Express, deps: StudioAiRoutesDeps): 
     const ai = aiAuth.ai;
 
     const action = typeof req.body?.action === 'string' ? req.body.action.trim() : '';
-    const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim().slice(0, 3000) : '';
+    const rawPrompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
+    if (rawPrompt.length > 16000) {
+      res.status(400).json({
+        ok: false,
+        error: `Prompt exceeds 16,000 characters (${rawPrompt.length}). Split it into smaller requests.`,
+      });
+      return;
+    }
+    const prompt = rawPrompt;
 
     if (action === 'plan-coplanner') {
       if (!prompt) {
@@ -2122,7 +2130,15 @@ Populate regulationTag, controlId, slaMinutes, itSystem, and 1 starter DMN decis
 
   // POST /api/ai/suite-pipeline — Cross-Studio AI Suite Compiler (Schema + Flow + Plan + Deck)
   app.post('/api/ai/suite-pipeline', requireAuth('read-write'), aiPipelineLimiter, async (req, res) => {
-    const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim().slice(0, 3000) : '';
+    const rawPrompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
+    if (rawPrompt.length > 16000) {
+      res.status(400).json({
+        ok: false,
+        error: `Prompt exceeds 16,000 characters (${rawPrompt.length}). Split it into smaller requests.`,
+      });
+      return;
+    }
+    const prompt = rawPrompt;
     const infraFilename =
       typeof req.body?.infraFilename === 'string' ? req.body.infraFilename.trim().slice(0, 120) : '';
     const infraCode =
@@ -2493,7 +2509,15 @@ Populate regulationTag, controlId, slaMinutes, itSystem, and 1 starter DMN decis
 
   // POST /api/ai/operator — Provider-Independent Outcome-First Workspace Operator (Intent & Editable Plan)
   app.post('/api/ai/operator', requireAuth('read-write'), aiAssistLimiter, async (req, res) => {
-    const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim().slice(0, 3000) : '';
+    const rawPrompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
+    if (rawPrompt.length > 16000) {
+      res.status(400).json({
+        ok: false,
+        error: `Prompt exceeds 16,000 characters (${rawPrompt.length}). Split it into smaller requests.`,
+      });
+      return;
+    }
+    const prompt = rawPrompt;
     const attachmentName =
       typeof req.body?.attachmentName === 'string' ? req.body.attachmentName.trim().slice(0, 120) : '';
     const attachmentExcerpt =

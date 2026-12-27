@@ -1002,6 +1002,8 @@ export function WhiteboardEditor({
     midlineFrameBounds: null,
   });
   const [interaction, setInteraction] = useState<InteractionMode>({ type: 'idle' });
+  const interactionRef = useRef<InteractionMode>(interaction);
+  interactionRef.current = interaction;
   const [draftElement, setDraftElement] = useState<ExcalidrawElement | null>(null);
   const draftElementRef = useRef<ExcalidrawElement | null>(null);
   draftElementRef.current = draftElement;
@@ -1035,15 +1037,33 @@ export function WhiteboardEditor({
   const [clipboardElements, setClipboardElements] = useState<ExcalidrawElement[]>([]);
   const [copiedStyle, setCopiedStyle] = useState<Partial<ExcalidrawElement> | null>(null);
 
-  // History stack (coalesced, depth 80) + Persistent Visual Undo/Redo Timeline checkpoints & Milestones
+  // History stack (scoped per sceneId:pageId, coalesced, depth 80) + Persistent Visual Undo/Redo Timeline checkpoints
   const [historyState, setHistoryState] = useState<HistoryState<ExcalidrawElement[]>>(() =>
     createHistoryState<ExcalidrawElement[]>(80)
   );
+  const historyStateRef = useRef<HistoryState<ExcalidrawElement[]>>(historyState);
+  historyStateRef.current = historyState;
+  const historyByScopeRef = useRef<Map<string, HistoryState<ExcalidrawElement[]>>>(new Map());
+  const activeHistoryScopeRef = useRef<string>(`${scene.id}:${scene.activePageId || scene.pages?.[0]?.id || 'page_1'}`);
+  const pendingRemoteElementsRef = useRef<ExcalidrawElement[] | null>(null);
+  const lastStaticSpatialIndexRef = useRef<CanvasSpatialIndex | null>(null);
+  const syncActivePageElements = (
+    doc: SceneDocument,
+    pageId: string,
+    elements: ExcalidrawElement[]
+  ): ScenePage[] | undefined =>
+    doc.pages
+      ? doc.pages.map((p) => (p.id === pageId ? { ...p, elements } : p))
+      : undefined;
   const recordUndoSnapshot = useCallback(
     (snapshot: ExcalidrawElement[], label = 'Canvas Edit', coalesceKey?: string) => {
-      setHistoryState((prev) =>
-        pushHistorySnapshot(prev, snapshot, label, { coalesceKey, coalesceWindowMs: 450 })
-      );
+      const next = pushHistorySnapshot(historyStateRef.current, snapshot, label, {
+        coalesceKey,
+        coalesceWindowMs: 450,
+      });
+      historyStateRef.current = next;
+      historyByScopeRef.current.set(activeHistoryScopeRef.current, next);
+      setHistoryState(next);
     },
     []
   );
@@ -1051,7 +1071,28 @@ export function WhiteboardEditor({
     createHistoryCheckpoint('Initial Board', scene.elements),
   ]);
   const [activeHistoryIndex, setActiveHistoryIndex] = useState(0);
+  const activeHistoryIndexRef = useRef(0);
+  activeHistoryIndexRef.current = activeHistoryIndex;
   const historyHydratedSceneRef = useRef<string | null>(null);
+  const appendHistoryCheckpoint = useCallback(
+    (label: string, elements: ExcalidrawElement[], preservePinnedTail = false) => {
+      setHistoryCheckpoints((prev) => {
+        const curIdx = activeHistoryIndexRef.current;
+        const base = prev.slice(0, curIdx + 1);
+        const pinnedTail = preservePinnedTail ? prev.slice(curIdx + 1).filter((c) => c.pinned) : [];
+        const next = pruneCheckpoints(
+          [...base, ...pinnedTail, { ...createHistoryCheckpoint(label, elements), createdAtMs: Date.now() }],
+          30
+        );
+        activeHistoryIndexRef.current = next.length - 1;
+        return next;
+      });
+      window.queueMicrotask(() => {
+        setActiveHistoryIndex(activeHistoryIndexRef.current);
+      });
+    },
+    []
+  );
 
   // Local file handle link (File System Access API) + Ghost Preview + Visual Diff
   const [linkedFile, setLinkedFile] = useState<{
@@ -1130,6 +1171,8 @@ export function WhiteboardEditor({
 
   // Inline text editing
   const [editingElementId, setEditingElementId] = useState<string | null>(null);
+  const editingElementIdRef = useRef<string | null>(null);
+  editingElementIdRef.current = editingElementId;
   const [editingText, setEditingText] = useState('');
   const [editingTextSlot, setEditingTextSlot] = useState<EditableTextSlot>('main');
   const [linkPromptSignal, setLinkPromptSignal] = useState(0);
@@ -1989,15 +2032,28 @@ export function WhiteboardEditor({
       onPeersChange: (peers) => setRemotePeers(peers),
       onConnectionChange: (connected) => setWsConnected(connected),
       onRemoteElements: (remoteEls) => {
+        if (
+          interactionRef.current.type !== 'idle' ||
+          editingElementIdRef.current !== null ||
+          wheelFlushTimerRef.current !== null ||
+          springViewportRef.current.active
+        ) {
+          // Never interrupt active drag/pan/zoom/typing — apply safely when idle
+          pendingRemoteElementsRef.current = remoteEls;
+          return;
+        }
         isRemoteSyncRef.current = true;
+        const latest = sceneRef.current;
+        const curPageId = latest.activePageId || latest.pages?.[0]?.id || 'page_1';
         onUpdateSceneRef.current({
-          ...sceneRef.current,
+          ...latest,
           elements: remoteEls,
+          pages: syncActivePageElements(latest, curPageId, remoteEls),
           updatedAt: 'Just now',
         });
         window.setTimeout(() => {
           isRemoteSyncRef.current = false;
-        }, 100);
+        }, 120);
       },
       onRemoteComments: (remoteComments) => {
         onUpdateSceneRef.current({
@@ -2152,6 +2208,40 @@ export function WhiteboardEditor({
   }, [scene.pages, scene.activePageId, scene.elements, scene.guides]);
 
   const activePageId = scene.activePageId || boardPages[0].id;
+  // Isolate undo/redo history stack per sceneId:pageId so Ctrl+Z never leaks across files/pages
+  const currentHistoryScope = `${scene.id}:${activePageId}`;
+  useEffect(() => {
+    const prevScope = activeHistoryScopeRef.current;
+    if (prevScope === currentHistoryScope) return;
+    historyByScopeRef.current.set(prevScope, historyStateRef.current);
+    activeHistoryScopeRef.current = currentHistoryScope;
+    const restored =
+      historyByScopeRef.current.get(currentHistoryScope) ||
+      createHistoryState<ExcalidrawElement[]>(80);
+    historyStateRef.current = restored;
+    setHistoryState(restored);
+    pendingRemoteElementsRef.current = null;
+  }, [currentHistoryScope]);
+
+  // Apply deferred remote collab sync only once user returns to idle (preserving viewport appState)
+  useEffect(() => {
+    if (interaction.type !== 'idle' || editingElementId !== null) return;
+    const pending = pendingRemoteElementsRef.current;
+    if (!pending) return;
+    pendingRemoteElementsRef.current = null;
+    isRemoteSyncRef.current = true;
+    const latest = sceneRef.current;
+    const curPageId = latest.activePageId || latest.pages?.[0]?.id || 'page_1';
+    onUpdateSceneRef.current({
+      ...latest,
+      elements: pending,
+      pages: syncActivePageElements(latest, curPageId, pending),
+      updatedAt: 'Just now',
+    });
+    window.setTimeout(() => {
+      isRemoteSyncRef.current = false;
+    }, 120);
+  }, [interaction.type, editingElementId]);
   const activeGuides: CanvasGuide[] = useMemo(() => {
     const activePage = boardPages.find((p) => p.id === activePageId);
     return activePage?.guides || scene.guides || [];
@@ -2202,34 +2292,24 @@ export function WhiteboardEditor({
 
   const commitElements = useCallback(
     (nextElements: ExcalidrawElement[], pushHistory = true, historyLabel = 'Canvas Edit') => {
+      const latest = sceneRef.current;
+      const curPageId = latest.activePageId || latest.pages?.[0]?.id || activePageId;
       const safeElements = sanitizeSceneElements(nextElements);
       if (pushHistory) {
-        recordUndoSnapshot(scene.elements, historyLabel);
-        setHistoryCheckpoints((prev) => {
-          const pinnedTail = prev.slice(activeHistoryIndex + 1).filter((c) => c.pinned);
-          const base = prev.slice(0, activeHistoryIndex + 1);
-          const next = pruneCheckpoints(
-            [...base, ...pinnedTail, { ...createHistoryCheckpoint(historyLabel, safeElements), createdAtMs: Date.now() }],
-            30
-          );
-          setActiveHistoryIndex(next.length - 1);
-          return next;
-        });
+        recordUndoSnapshot(latest.elements, historyLabel);
+        appendHistoryCheckpoint(historyLabel, safeElements, true);
       }
-      const nextPages = scene.pages
-        ? scene.pages.map((p) => (p.id === activePageId ? { ...p, elements: safeElements } : p))
-        : undefined;
       onUpdateScene({
-        ...scene,
+        ...latest,
         elements: safeElements,
-        pages: nextPages,
+        pages: syncActivePageElements(latest, curPageId, safeElements),
         updatedAt: 'Just now',
       });
       if (!isRemoteSyncRef.current) {
         collabRef.current?.sendElements(safeElements);
       }
     },
-    [onUpdateScene, scene, activeHistoryIndex, activePageId, recordUndoSnapshot]
+    [onUpdateScene, activePageId, recordUndoSnapshot, appendHistoryCheckpoint]
   );
 
   const commitElementsAndAppState = useCallback(
@@ -2238,52 +2318,46 @@ export function WhiteboardEditor({
       appStatePatch: Partial<SceneDocument['appState']>,
       historyLabel = 'Canvas Edit'
     ) => {
+      const latest = sceneRef.current;
+      const curPageId = latest.activePageId || latest.pages?.[0]?.id || activePageId;
       const safeElements = sanitizeSceneElements(nextElements);
-      recordUndoSnapshot(scene.elements, historyLabel);
-      setHistoryCheckpoints((prev) => {
-        const pinnedTail = prev.slice(activeHistoryIndex + 1).filter((c) => c.pinned);
-        const base = prev.slice(0, activeHistoryIndex + 1);
-        const next = pruneCheckpoints(
-          [...base, ...pinnedTail, { ...createHistoryCheckpoint(historyLabel, safeElements), createdAtMs: Date.now() }],
-          30
-        );
-        setActiveHistoryIndex(next.length - 1);
-        return next;
-      });
-      const nextPages = scene.pages
-        ? scene.pages.map((p) => (p.id === activePageId ? { ...p, elements: safeElements } : p))
-        : undefined;
+      recordUndoSnapshot(latest.elements, historyLabel);
+      appendHistoryCheckpoint(historyLabel, safeElements, true);
       onUpdateScene({
-        ...scene,
+        ...latest,
         elements: safeElements,
-        pages: nextPages,
-        appState: { ...scene.appState, ...appStatePatch },
+        pages: syncActivePageElements(latest, curPageId, safeElements),
+        appState: { ...latest.appState, ...appStatePatch },
         updatedAt: 'Just now',
       });
       if (!isRemoteSyncRef.current) {
         collabRef.current?.sendElements(safeElements);
       }
     },
-    [onUpdateScene, scene, activeHistoryIndex, activePageId, recordUndoSnapshot]
+    [onUpdateScene, activePageId, recordUndoSnapshot, appendHistoryCheckpoint]
   );
 
   const handleRestoreHistoryCheckpoint = useCallback(
     (idx: number) => {
       const chk = historyCheckpoints[idx];
       if (!chk) return;
+      const latest = sceneRef.current;
+      const curPageId = latest.activePageId || latest.pages?.[0]?.id || activePageId;
+      // Record current board before restoring so a mis-click is 100% revertable via Ctrl+Z
+      recordUndoSnapshot(latest.elements, `Before restoring "${chk.label}"`);
+      activeHistoryIndexRef.current = idx;
       setActiveHistoryIndex(idx);
       const restored = chk.elements.map((e) => ({ ...e }));
       onUpdateScene({
-        ...scene,
+        ...latest,
         elements: restored,
-        pages: scene.pages
-          ? scene.pages.map((p) => (p.id === activePageId ? { ...p, elements: restored } : p))
-          : undefined,
+        pages: syncActivePageElements(latest, curPageId, restored),
         updatedAt: 'Just now',
       });
+      collabRef.current?.sendElements(restored);
       triggerToast(`Restored checkpoint: ${chk.label}`);
     },
-    [historyCheckpoints, onUpdateScene, scene, activePageId, triggerToast]
+    [historyCheckpoints, onUpdateScene, activePageId, recordUndoSnapshot, triggerToast]
   );
 
   const handleSaveNamedMilestone = useCallback(
@@ -2296,8 +2370,11 @@ export function WhiteboardEditor({
       };
       setHistoryCheckpoints((prev) => {
         const next = pruneCheckpoints([...prev, milestone], 30);
-        setActiveHistoryIndex(next.length - 1);
+        activeHistoryIndexRef.current = next.length - 1;
         return next;
+      });
+      window.queueMicrotask(() => {
+        setActiveHistoryIndex(activeHistoryIndexRef.current);
       });
       triggerToast(`Pinned milestone "${cleanLabel}" to Local Vault`);
     },
@@ -2899,12 +2976,13 @@ export function WhiteboardEditor({
 
   const updateAppState = useCallback(
     (patch: Partial<SceneDocument['appState']>) => {
+      const latest = sceneRef.current;
       onUpdateScene({
-        ...scene,
-        appState: { ...scene.appState, ...patch },
+        ...latest,
+        appState: { ...latest.appState, ...patch },
       });
     },
-    [onUpdateScene, scene]
+    [onUpdateScene]
   );
 
   const handleToggleWorkshopVoting = useCallback(() => {
@@ -3548,21 +3626,49 @@ export function WhiteboardEditor({
   }, [recognizedShape, scene.elements, commitElements, triggerToast]);
 
   const handleUndo = useCallback(() => {
-    const result = undoHistory(historyState, scene.elements);
+    const latest = sceneRef.current;
+    const curPageId = latest.activePageId || latest.pages?.[0]?.id || activePageId;
+    const result = undoHistory(historyStateRef.current, latest.elements);
     if (!result.snapshot) return;
+    historyStateRef.current = result.state;
+    historyByScopeRef.current.set(activeHistoryScopeRef.current, result.state);
     setHistoryState(result.state);
-    onUpdateScene({ ...scene, elements: result.snapshot, updatedAt: 'Just now' });
+    setEditingElementId(null);
+    preEditSnapshotRef.current = null;
+    const validIds = new Set(result.snapshot.filter((e) => !e.isDeleted).map((e) => e.id));
+    setSelectedIds((prev) => prev.filter((id) => validIds.has(id)));
+    onUpdateScene({
+      ...latest,
+      elements: result.snapshot,
+      pages: syncActivePageElements(latest, curPageId, result.snapshot),
+      updatedAt: 'Just now',
+    });
     collabRef.current?.sendElements(result.snapshot);
-  }, [historyState, onUpdateScene, scene]);
+    if (result.label) triggerToast(`Undid: ${result.label}`);
+  }, [activePageId, onUpdateScene, triggerToast]);
   handleUndoRef.current = handleUndo;
 
   const handleRedo = useCallback(() => {
-    const result = redoHistory(historyState, scene.elements);
+    const latest = sceneRef.current;
+    const curPageId = latest.activePageId || latest.pages?.[0]?.id || activePageId;
+    const result = redoHistory(historyStateRef.current, latest.elements);
     if (!result.snapshot) return;
+    historyStateRef.current = result.state;
+    historyByScopeRef.current.set(activeHistoryScopeRef.current, result.state);
     setHistoryState(result.state);
-    onUpdateScene({ ...scene, elements: result.snapshot, updatedAt: 'Just now' });
+    setEditingElementId(null);
+    preEditSnapshotRef.current = null;
+    const validIds = new Set(result.snapshot.filter((e) => !e.isDeleted).map((e) => e.id));
+    setSelectedIds((prev) => prev.filter((id) => validIds.has(id)));
+    onUpdateScene({
+      ...latest,
+      elements: result.snapshot,
+      pages: syncActivePageElements(latest, curPageId, result.snapshot),
+      updatedAt: 'Just now',
+    });
     collabRef.current?.sendElements(result.snapshot);
-  }, [historyState, onUpdateScene, scene]);
+    if (result.label) triggerToast(`Redid: ${result.label}`);
+  }, [activePageId, onUpdateScene, triggerToast]);
 
   const screenToWorld = useCallback(
     (clientX: number, clientY: number): Point => {
@@ -3610,10 +3716,19 @@ export function WhiteboardEditor({
   );
 
   const spatialIndex = useMemo(() => {
+    if (
+      lastStaticSpatialIndexRef.current &&
+      (interaction.type === 'dragging' ||
+        interaction.type === 'resizing' ||
+        interaction.type === 'rotating')
+    ) {
+      return lastStaticSpatialIndexRef.current;
+    }
     const idx = new CanvasSpatialIndex();
     idx.rebuild(visibleElements);
+    lastStaticSpatialIndexRef.current = idx;
     return idx;
-  }, [visibleElements]);
+  }, [visibleElements, interaction.type]);
 
   const { inViewportElements } = useCanvasViewportCuller({
     elements: visibleElements,
@@ -5277,15 +5392,14 @@ export function WhiteboardEditor({
           patch.arrowRouting !== undefined ||
           patch.text !== undefined);
       if (patchedConnectorInPro) {
-        const nextDsl = serializeElementsToArchitectDsl(finalEls, scene.title);
-        const nextPages = scene.pages
-          ? scene.pages.map((p) => (p.id === activePageId ? { ...p, elements: finalEls } : p))
-          : undefined;
-        recordUndoSnapshot(scene.elements, 'Update Connector');
+        const latest = sceneRef.current;
+        const curPageId = latest.activePageId || latest.pages?.[0]?.id || activePageId;
+        const nextDsl = serializeElementsToArchitectDsl(finalEls, latest.title);
+        recordUndoSnapshot(latest.elements, 'Update Connector');
         onUpdateScene({
-          ...scene,
+          ...latest,
           elements: finalEls,
-          pages: nextPages,
+          pages: syncActivePageElements(latest, curPageId, finalEls),
           architectDslCode: nextDsl,
           updatedAt: 'Just now',
         });
@@ -13293,12 +13407,10 @@ export function WhiteboardEditor({
         }
 
         recordUndoSnapshot(preSnapshot, actionLabel);
-        setHistoryCheckpoints((prev) => {
-          const sliced = prev.slice(0, activeHistoryIndex + 1);
-          const next = [...sliced.slice(-29), createHistoryCheckpoint(actionLabel, finalElements)];
-          setActiveHistoryIndex(next.length - 1);
-          return next;
-        });
+        appendHistoryCheckpoint(actionLabel, finalElements, false);
+        const latestAfterTransform = sceneRef.current;
+        const curPageAfterTransform =
+          latestAfterTransform.activePageId || latestAfterTransform.pages?.[0]?.id || activePageId;
         const nextDslOverrides =
           workspaceMode === 'pro' &&
           (interaction.type === 'dragging' || interaction.type === 'resizing') &&
@@ -13306,12 +13418,13 @@ export function WhiteboardEditor({
             ? extractManualOverridesFromElements(
                 archDslCode,
                 finalElements,
-                sceneRef.current.architectDslOverrides || {}
+                latestAfterTransform.architectDslOverrides || {}
               )
-            : sceneRef.current.architectDslOverrides;
+            : latestAfterTransform.architectDslOverrides;
         onUpdateScene({
-          ...sceneRef.current,
+          ...latestAfterTransform,
           elements: finalElements,
+          pages: syncActivePageElements(latestAfterTransform, curPageAfterTransform, finalElements),
           architectDslOverrides: nextDslOverrides,
           updatedAt: 'Just now',
         });
@@ -13611,13 +13724,16 @@ export function WhiteboardEditor({
 
         if (didChange && preSnap && preSnap.elementId === currentId) {
           recordUndoSnapshot(preSnap.elements, 'Edit Text', `text:${currentId}`);
-          setHistoryCheckpoints((prev) => {
-            const sliced = prev.slice(0, activeHistoryIndex + 1);
-            const nextCk = [...sliced.slice(-29), createHistoryCheckpoint('Edit Text', next)];
-            setActiveHistoryIndex(nextCk.length - 1);
-            return nextCk;
+          appendHistoryCheckpoint('Edit Text', next, false);
+          const latestAfterText = sceneRef.current;
+          const curPageAfterText =
+            latestAfterText.activePageId || latestAfterText.pages?.[0]?.id || activePageId;
+          onUpdateScene({
+            ...latestAfterText,
+            elements: next,
+            pages: syncActivePageElements(latestAfterText, curPageAfterText, next),
+            updatedAt: 'Just now',
           });
-          onUpdateScene({ ...sceneRef.current, elements: next, updatedAt: 'Just now' });
           if (!isRemoteSyncRef.current) {
             collabRef.current?.sendElements(next);
           }
@@ -13625,6 +13741,31 @@ export function WhiteboardEditor({
           applyLiveScenePatch({ elements: next });
         }
         setSelectedIds([currentId]);
+      }
+    }
+    preEditSnapshotRef.current = null;
+    setEditingElementId(null);
+    setEditingText('');
+    setEditingTextSlot('main');
+    window.setTimeout(() => {
+      committingTextRef.current = false;
+    }, 0);
+  };
+
+  const cancelInlineText = () => {
+    if (!editingElementId || committingTextRef.current) return;
+    committingTextRef.current = true;
+    const preSnap = preEditSnapshotRef.current;
+    if (preSnap && preSnap.elementId === editingElementId) {
+      const restored = preSnap.elements;
+      if (preSnap.isNewEmptyText) {
+        applyLiveScenePatch({ elements: restored });
+        flushLiveSceneToParent();
+        setSelectedIds((prev) => prev.filter((id) => id !== editingElementId));
+      } else {
+        applyLiveScenePatch({ elements: restored });
+        flushLiveSceneToParent();
+        setSelectedIds([editingElementId]);
       }
     }
     preEditSnapshotRef.current = null;
@@ -15364,7 +15505,7 @@ export function WhiteboardEditor({
           onApplyInlineFormatShortcut={(kind) => handleApplyInlineFormat(kind)}
           onOpenLinkPrompt={() => setLinkPromptSignal((n) => n + 1)}
           onCommit={commitInlineText}
-          onCancel={commitInlineText}
+          onCancel={cancelInlineText}
           onTriggerFlowOrSlash={(raw) => {
             const trimmedText = raw.trim();
             if (looksLikeFlowSyntax(trimmedText)) {

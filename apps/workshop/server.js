@@ -1577,28 +1577,6 @@ function registerHuddleRoutes(app, deps) {
     const polls = storage2.list("huddle_polls").map((r) => r.value).filter((p) => p.sessionId === id);
     res.json({ ok: true, session, breakouts, votes, polls });
   });
-  app.patch("/api/huddle/sessions/:id", requireAuth("read-write"), (req, res) => {
-    const id = cleanSafeKey(String(req.params.id || ""), 64);
-    const existing = storage2.get("huddle_sessions", id);
-    if (!existing) {
-      res.status(404).json({ ok: false, error: "Session not found." });
-      return;
-    }
-    const body = req.body && typeof req.body === "object" ? req.body : {};
-    const status = body.status === "active" || body.status === "paused" || body.status === "ended" ? body.status : existing.status;
-    const updated = {
-      ...existing,
-      title: body.title !== void 0 ? safeStr3(body.title, 160, existing.title) : existing.title,
-      status,
-      privateMode: typeof body.privateMode === "boolean" ? body.privateMode : existing.privateMode,
-      timerSeconds: Number.isFinite(Number(body.timerSeconds)) ? Math.max(0, Math.min(7200, Math.floor(Number(body.timerSeconds)))) : existing.timerSeconds,
-      agenda: Array.isArray(body.agenda) ? body.agenda.slice(0, 40) : existing.agenda,
-      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-    };
-    storage2.set("huddle_sessions", id, updated);
-    bus.publish(updated.fileId, { type: "session_updated", session: updated });
-    res.json({ ok: true, session: updated });
-  });
   app.get("/api/huddle/sessions", requireAuth("read"), (_req, res) => {
     const sessions = storage2.list("huddle_sessions").map((r) => r.value);
     res.json({ ok: true, sessions });
@@ -1632,14 +1610,15 @@ function registerHuddleRoutes(app, deps) {
       return;
     }
     const body = req.body && typeof req.body === "object" ? req.body : {};
+    const nextStatus = body.status === "active" || body.status === "paused" || body.status === "ended" ? body.status : prev.status;
     const updated = {
       ...prev,
       title: body.title !== void 0 ? safeStr3(body.title, 160, prev.title) : prev.title,
-      status: body.status === "paused" || body.status === "ended" ? body.status : prev.status,
+      status: nextStatus,
       privateMode: typeof body.privateMode === "boolean" ? body.privateMode : prev.privateMode,
-      timerSeconds: Number.isFinite(Number(body.timerSeconds)) ? Math.max(0, Number(body.timerSeconds)) : prev.timerSeconds,
+      timerSeconds: Number.isFinite(Number(body.timerSeconds)) ? Math.max(0, Math.min(7200, Math.floor(Number(body.timerSeconds)))) : prev.timerSeconds,
       timerEndsAt: body.timerEndsAt === null ? null : typeof body.timerEndsAt === "string" ? body.timerEndsAt : prev.timerEndsAt,
-      agenda: Array.isArray(body.agenda) ? body.agenda.slice(0, 30) : prev.agenda,
+      agenda: Array.isArray(body.agenda) ? body.agenda.slice(0, 40) : prev.agenda,
       updatedAt: (/* @__PURE__ */ new Date()).toISOString()
     };
     storage2.set("huddle_sessions", id, updated);
@@ -1937,8 +1916,8 @@ function registerHuddleRoutes(app, deps) {
       res.json({ ok: true, item: updated });
       return;
     }
-    if (provider === "github" && !process.env.GITHUB_APP_TOKEN) {
-      res.status(401).json({ ok: false, code: "GITHUB_NOT_CONNECTED", error: "Set GITHUB_APP_TOKEN to push issues to GitHub." });
+    if (provider === "github" && !process.env.GITHUB_APP_TOKEN && !process.env.GITHUB_TOKEN) {
+      res.status(401).json({ ok: false, code: "GITHUB_NOT_CONNECTED", error: "Set GITHUB_APP_TOKEN or GITHUB_TOKEN to push issues to GitHub." });
       return;
     }
     if (provider === "linear" && !process.env.LINEAR_CLIENT_ID) {

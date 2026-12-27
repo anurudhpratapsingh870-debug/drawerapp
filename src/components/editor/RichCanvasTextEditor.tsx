@@ -477,7 +477,7 @@ export function RichCanvasTextEditor({
           }
         }
 
-        // Escape commits non-empty text (or auto-prunes empty T) cleanly and returns to selected state
+        // Escape cancels & reverts in-session text edit cleanly (or removes empty new text node)
         if (e.key === 'Escape') {
           e.preventDefault();
           onCancel();

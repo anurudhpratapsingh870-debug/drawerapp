@@ -1,8 +1,8 @@
 import {
   MIN_CANVAS_ZOOM,
   MAX_CANVAS_ZOOM,
-  clampCanvasZoom,
-  computeZoomAroundPoint,
+  clampCanvasZoomSmooth,
+  computeZoomAroundPointSmooth,
 } from './viewportZoom';
 
 export interface ViewportSnapshot {
@@ -58,7 +58,7 @@ export function setSpringViewportTarget(
   target: ViewportSnapshot
 ): SpringViewportState {
   const clampedTarget: ViewportSnapshot = {
-    zoom: clampCanvasZoom(target.zoom),
+    zoom: clampCanvasZoomSmooth(target.zoom),
     scrollX: Number.isFinite(target.scrollX) ? target.scrollX : state.current.scrollX,
     scrollY: Number.isFinite(target.scrollY) ? target.scrollY : state.current.scrollY,
   };
@@ -80,7 +80,7 @@ export function setSpringZoomAroundPoint(
   screenY: number
 ): SpringViewportState {
   const base = state.active ? state.target : state.current;
-  const computed = computeZoomAroundPoint(
+  const computed = computeZoomAroundPointSmooth(
     base.zoom,
     base.scrollX,
     base.scrollY,
@@ -97,7 +97,7 @@ export function setSpringZoomAroundPoint(
  */
 export function snapSpringViewportImmediate(viewport: ViewportSnapshot): SpringViewportState {
   const safe: ViewportSnapshot = {
-    zoom: clampCanvasZoom(viewport.zoom),
+    zoom: clampCanvasZoomSmooth(viewport.zoom),
     scrollX: viewport.scrollX,
     scrollY: viewport.scrollY,
   };

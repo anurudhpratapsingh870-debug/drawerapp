@@ -9,6 +9,32 @@ export function clampCanvasZoom(zoom: number): number {
   return Number(clamped.toFixed(2));
 }
 
+/** High-precision zoom clamping for smooth spring/pinch animation without 1% stepping jitter. */
+export function clampCanvasZoomSmooth(zoom: number): number {
+  if (!Number.isFinite(zoom)) return 1;
+  const clamped = Math.min(MAX_CANVAS_ZOOM, Math.max(MIN_CANVAS_ZOOM, zoom));
+  return Number(clamped.toFixed(4));
+}
+
+export function computeZoomAroundPointSmooth(
+  currZoom: number,
+  currScrollX: number,
+  currScrollY: number,
+  targetZoom: number,
+  anchorX: number,
+  anchorY: number
+): { zoom: number; scrollX: number; scrollY: number } {
+  const safeCurrZoom = Math.max(MIN_CANVAS_ZOOM, currZoom || 1);
+  const nextZoom = clampCanvasZoomSmooth(targetZoom);
+  const worldX = (anchorX - currScrollX) / safeCurrZoom;
+  const worldY = (anchorY - currScrollY) / safeCurrZoom;
+  return {
+    zoom: nextZoom,
+    scrollX: anchorX - worldX * nextZoom,
+    scrollY: anchorY - worldY * nextZoom,
+  };
+}
+
 export function computeZoomAroundPoint(
   currZoom: number,
   currScrollX: number,

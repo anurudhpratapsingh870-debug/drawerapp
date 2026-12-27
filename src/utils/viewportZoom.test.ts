@@ -4,7 +4,9 @@ import {
   MIN_CANVAS_ZOOM,
   MAX_CANVAS_ZOOM,
   clampCanvasZoom,
+  clampCanvasZoomSmooth,
   computeZoomAroundPoint,
+  computeZoomAroundPointSmooth,
   computeAdaptiveGridStep,
   clampPopoverPosition,
 } from './viewportZoom';
@@ -78,4 +80,13 @@ test('computeFitBoundsViewport handles massive boards on narrow mobile screens c
   );
   assert.equal(fitMobile.zoom, 0.1);
   assert.equal(Math.round(fitMobile.scrollX + 1400 * fitMobile.zoom), 180);
+});
+
+test('clampCanvasZoomSmooth and computeZoomAroundPointSmooth keep sub-pixel precision for fluid zoom', () => {
+  assert.equal(clampCanvasZoomSmooth(1.4567), 1.4567);
+  const res = computeZoomAroundPointSmooth(1, 120, 60, 1.1325, 480, 300);
+  assert.equal(res.zoom, 1.1325);
+  const worldXBefore = (480 - 120) / 1;
+  const worldXAfter = (480 - res.scrollX) / res.zoom;
+  assert.ok(Math.abs(worldXAfter - worldXBefore) < 0.01);
 });

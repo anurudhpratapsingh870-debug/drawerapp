@@ -140,7 +140,15 @@ export function registerWorkspaceAiRoutes(app: Express, deps: WorkspaceAiRoutesD
     requireAuth('read-write'),
     aiAssistLimiter,
     async (req, res) => {
-      const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim().slice(0, 5000) : '';
+      const rawPrompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
+      if (rawPrompt.length > 24000) {
+        res.status(400).json({
+          ok: false,
+          error: `Prompt exceeds 24,000 characters (${rawPrompt.length}). Shorten or split it so nothing is silently truncated.`,
+        });
+        return;
+      }
+      const prompt = rawPrompt;
       if (!prompt) {
         res.status(400).json({ ok: false, error: 'Prompt is required.' });
         return;
@@ -149,7 +157,7 @@ export function registerWorkspaceAiRoutes(app: Express, deps: WorkspaceAiRoutesD
       const workflow =
         typeof req.body?.workflow === 'string' ? req.body.workflow.trim() : 'architect-system';
       const contextText =
-        typeof req.body?.contextText === 'string' ? req.body.contextText.trim().slice(0, 8000) : '';
+        typeof req.body?.contextText === 'string' ? req.body.contextText.trim().slice(0, 32000) : '';
       const preferredProvider =
         typeof req.body?.preferredProvider === 'string' ? req.body.preferredProvider : 'auto';
       const speedProfile = normalizeAiSpeedProfile(req.body?.speedProfile);

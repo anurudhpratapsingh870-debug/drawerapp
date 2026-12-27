@@ -55,12 +55,22 @@ export function sanitizeWorkspacePayload(input: unknown): {
     return { ok: false, error: 'Workspace payload requires a folders array.' };
   }
 
+  const parseSceneUpdatedAtMs = (rawUpdated: unknown): number => {
+    if (typeof rawUpdated === 'number' && Number.isFinite(rawUpdated)) return rawUpdated;
+    if (typeof rawUpdated === 'string') {
+      const trimmed = rawUpdated.trim().toLowerCase();
+      if (trimmed === 'just now') return Date.now();
+      const parsed = Date.parse(rawUpdated);
+      if (Number.isFinite(parsed)) return parsed;
+    }
+    return 0;
+  };
   const rawValidScenes = raw.scenes.filter(isValidSceneRecord);
   const dedupedById = new Map<string, Record<string, unknown>>();
   for (const sc of rawValidScenes) {
     const id = String(sc.id);
     const existing = dedupedById.get(id);
-    if (!existing || Number(sc.updatedAt || 0) >= Number(existing.updatedAt || 0)) {
+    if (!existing || parseSceneUpdatedAtMs(sc.updatedAt) >= parseSceneUpdatedAtMs(existing.updatedAt)) {
       dedupedById.set(id, sc);
     }
   }

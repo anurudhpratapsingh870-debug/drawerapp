@@ -67,3 +67,23 @@ test('sanitizeWorkspacePayload heals missing or non-finite element geometry', ()
     assert.equal(els[1].y, 0);
   }
 });
+
+test('sanitizeWorkspacePayload keeps the newer duplicate scene for ISO dates and Just now', () => {
+  const result = sanitizeWorkspacePayload({
+    scenes: [
+      { id: 'dup_1', title: 'Old Copy', updatedAt: '2026-12-01T10:00:00.000Z', elements: [] },
+      { id: 'dup_1', title: 'New Copy', updatedAt: 'Just now', elements: [] },
+      { id: 'dup_2', title: 'ISO Older', updatedAt: '2026-12-10T10:00:00.000Z', elements: [] },
+      { id: 'dup_2', title: 'ISO Newer', updatedAt: '2026-12-20T10:00:00.000Z', elements: [] },
+    ],
+    folders: [],
+  });
+  assert.equal(result.ok, true);
+  if (result.ok) {
+    const byId = new Map(
+      (result.payload.scenes as Array<{ id: string; title: string }>).map((s) => [s.id, s.title])
+    );
+    assert.equal(byId.get('dup_1'), 'New Copy');
+    assert.equal(byId.get('dup_2'), 'ISO Newer');
+  }
+});

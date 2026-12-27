@@ -178,29 +178,6 @@ export function registerHuddleRoutes(app: Express, deps: HuddleRoutesDeps): void
     res.json({ ok: true, session, breakouts, votes, polls });
   });
 
-  app.patch('/api/huddle/sessions/:id', requireAuth('read-write'), (req, res) => {
-    const id = cleanSafeKey(String(req.params.id || ''), 64);
-    const existing = storage.get<HuddleSessionRecord>('huddle_sessions', id);
-    if (!existing) {
-      res.status(404).json({ ok: false, error: 'Session not found.' });
-      return;
-    }
-    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
-    const status = body.status === 'active' || body.status === 'paused' || body.status === 'ended' ? body.status : existing.status;
-    const updated: HuddleSessionRecord = {
-      ...existing,
-      title: body.title !== undefined ? safeStr(body.title, 160, existing.title) : existing.title,
-      status,
-      privateMode: typeof body.privateMode === 'boolean' ? body.privateMode : existing.privateMode,
-      timerSeconds: Number.isFinite(Number(body.timerSeconds)) ? Math.max(0, Math.min(7200, Math.floor(Number(body.timerSeconds)))) : existing.timerSeconds,
-      agenda: Array.isArray(body.agenda) ? (body.agenda.slice(0, 40) as HuddleSessionRecord['agenda']) : existing.agenda,
-      updatedAt: new Date().toISOString(),
-    };
-    storage.set('huddle_sessions', id, updated);
-    bus.publish(updated.fileId, { type: 'session_updated', session: updated });
-    res.json({ ok: true, session: updated });
-  });
-
   app.get('/api/huddle/sessions', requireAuth('read'), (_req, res) => {
     const sessions = storage.list<HuddleSessionRecord>('huddle_sessions').map((r) => r.value);
     res.json({ ok: true, sessions });
@@ -236,14 +213,27 @@ export function registerHuddleRoutes(app: Express, deps: HuddleRoutesDeps): void
       return;
     }
     const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const nextStatus =
+      body.status === 'active' || body.status === 'paused' || body.status === 'ended'
+        ? body.status
+        : prev.status;
     const updated: HuddleSessionRecord = {
       ...prev,
       title: body.title !== undefined ? safeStr(body.title, 160, prev.title) : prev.title,
-      status: body.status === 'paused' || body.status === 'ended' ? body.status : prev.status,
+      status: nextStatus,
       privateMode: typeof body.privateMode === 'boolean' ? body.privateMode : prev.privateMode,
-      timerSeconds: Number.isFinite(Number(body.timerSeconds)) ? Math.max(0, Number(body.timerSeconds)) : prev.timerSeconds,
-      timerEndsAt: body.timerEndsAt === null ? null : typeof body.timerEndsAt === 'string' ? body.timerEndsAt : prev.timerEndsAt,
-      agenda: Array.isArray(body.agenda) ? (body.agenda as HuddleSessionRecord['agenda']).slice(0, 30) : prev.agenda,
+      timerSeconds: Number.isFinite(Number(body.timerSeconds))
+        ? Math.max(0, Math.min(7200, Math.floor(Number(body.timerSeconds))))
+        : prev.timerSeconds,
+      timerEndsAt:
+        body.timerEndsAt === null
+          ? null
+          : typeof body.timerEndsAt === 'string'
+          ? body.timerEndsAt
+          : prev.timerEndsAt,
+      agenda: Array.isArray(body.agenda)
+        ? (body.agenda as HuddleSessionRecord['agenda']).slice(0, 40)
+        : prev.agenda,
       updatedAt: new Date().toISOString(),
     };
     storage.set('huddle_sessions', id, updated);
@@ -577,8 +567,8 @@ export function registerHuddleRoutes(app: Express, deps: HuddleRoutesDeps): void
       res.json({ ok: true, item: updated });
       return;
     }
-    if (provider === 'github' && !process.env.GITHUB_APP_TOKEN) {
-      res.status(401).json({ ok: false, code: 'GITHUB_NOT_CONNECTED', error: 'Set GITHUB_APP_TOKEN to push issues to GitHub.' });
+    if (provider === 'github' && !process.env.GITHUB_APP_TOKEN && !process.env.GITHUB_TOKEN) {
+      res.status(401).json({ ok: false, code: 'GITHUB_NOT_CONNECTED', error: 'Set GITHUB_APP_TOKEN or GITHUB_TOKEN to push issues to GitHub.' });
       return;
     }
     if (provider === 'linear' && !process.env.LINEAR_CLIENT_ID) {
