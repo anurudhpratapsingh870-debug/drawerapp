@@ -37,12 +37,22 @@ function sanitizeWorkspacePayload(input) {
   if (!Array.isArray(raw.folders)) {
     return { ok: false, error: "Workspace payload requires a folders array." };
   }
+  const parseSceneUpdatedAtMs = (rawUpdated) => {
+    if (typeof rawUpdated === "number" && Number.isFinite(rawUpdated)) return rawUpdated;
+    if (typeof rawUpdated === "string") {
+      const trimmed = rawUpdated.trim().toLowerCase();
+      if (trimmed === "just now") return Date.now();
+      const parsed = Date.parse(rawUpdated);
+      if (Number.isFinite(parsed)) return parsed;
+    }
+    return 0;
+  };
   const rawValidScenes = raw.scenes.filter(isValidSceneRecord);
   const dedupedById = /* @__PURE__ */ new Map();
   for (const sc of rawValidScenes) {
     const id = String(sc.id);
     const existing = dedupedById.get(id);
-    if (!existing || Number(sc.updatedAt || 0) >= Number(existing.updatedAt || 0)) {
+    if (!existing || parseSceneUpdatedAtMs(sc.updatedAt) >= parseSceneUpdatedAtMs(existing.updatedAt)) {
       dedupedById.set(id, sc);
     }
   }
@@ -2350,7 +2360,15 @@ function registerStudioAiRoutes(app, deps) {
     }
     const ai = aiAuth.ai;
     const action = typeof req.body?.action === "string" ? req.body.action.trim() : "";
-    const prompt = typeof req.body?.prompt === "string" ? req.body.prompt.trim().slice(0, 3e3) : "";
+    const rawPrompt = typeof req.body?.prompt === "string" ? req.body.prompt.trim() : "";
+    if (rawPrompt.length > 16e3) {
+      res.status(400).json({
+        ok: false,
+        error: `Prompt exceeds 16,000 characters (${rawPrompt.length}). Split it into smaller requests.`
+      });
+      return;
+    }
+    const prompt = rawPrompt;
     if (action === "plan-coplanner") {
       if (!prompt) {
         res.status(400).json({ ok: false, error: "An initiative goal prompt is required." });
@@ -4305,7 +4323,15 @@ ${JSON.stringify(denseSlides)}`,
     res.status(400).json({ ok: false, error: `Unsupported studio-assist action: ${action || "(none)"}` });
   });
   app.post("/api/ai/suite-pipeline", requireAuth("read-write"), aiPipelineLimiter, async (req, res) => {
-    const prompt = typeof req.body?.prompt === "string" ? req.body.prompt.trim().slice(0, 3e3) : "";
+    const rawPrompt = typeof req.body?.prompt === "string" ? req.body.prompt.trim() : "";
+    if (rawPrompt.length > 16e3) {
+      res.status(400).json({
+        ok: false,
+        error: `Prompt exceeds 16,000 characters (${rawPrompt.length}). Split it into smaller requests.`
+      });
+      return;
+    }
+    const prompt = rawPrompt;
     const infraFilename = typeof req.body?.infraFilename === "string" ? req.body.infraFilename.trim().slice(0, 120) : "";
     const infraCode = typeof req.body?.infraCode === "string" ? req.body.infraCode.trim().slice(0, 1e4) : "";
     if (!prompt && !infraCode) {
@@ -4660,7 +4686,15 @@ ${context}`,
     }
   });
   app.post("/api/ai/operator", requireAuth("read-write"), aiAssistLimiter, async (req, res) => {
-    const prompt = typeof req.body?.prompt === "string" ? req.body.prompt.trim().slice(0, 3e3) : "";
+    const rawPrompt = typeof req.body?.prompt === "string" ? req.body.prompt.trim() : "";
+    if (rawPrompt.length > 16e3) {
+      res.status(400).json({
+        ok: false,
+        error: `Prompt exceeds 16,000 characters (${rawPrompt.length}). Split it into smaller requests.`
+      });
+      return;
+    }
+    const prompt = rawPrompt;
     const attachmentName = typeof req.body?.attachmentName === "string" ? req.body.attachmentName.trim().slice(0, 120) : "";
     const attachmentExcerpt = typeof req.body?.attachmentExcerpt === "string" ? req.body.attachmentExcerpt.trim().slice(0, 6e3) : "";
     const memoryContext = typeof req.body?.memoryContext === "string" ? req.body.memoryContext.trim().slice(0, 2e3) : "";
@@ -5273,13 +5307,21 @@ function registerWorkspaceAiRoutes(app, deps) {
     requireAuth("read-write"),
     aiAssistLimiter,
     async (req, res) => {
-      const prompt = typeof req.body?.prompt === "string" ? req.body.prompt.trim().slice(0, 5e3) : "";
+      const rawPrompt = typeof req.body?.prompt === "string" ? req.body.prompt.trim() : "";
+      if (rawPrompt.length > 24e3) {
+        res.status(400).json({
+          ok: false,
+          error: `Prompt exceeds 24,000 characters (${rawPrompt.length}). Shorten or split it so nothing is silently truncated.`
+        });
+        return;
+      }
+      const prompt = rawPrompt;
       if (!prompt) {
         res.status(400).json({ ok: false, error: "Prompt is required." });
         return;
       }
       const workflow = typeof req.body?.workflow === "string" ? req.body.workflow.trim() : "architect-system";
-      const contextText = typeof req.body?.contextText === "string" ? req.body.contextText.trim().slice(0, 8e3) : "";
+      const contextText = typeof req.body?.contextText === "string" ? req.body.contextText.trim().slice(0, 32e3) : "";
       const preferredProvider = typeof req.body?.preferredProvider === "string" ? req.body.preferredProvider : "auto";
       const speedProfile = normalizeAiSpeedProfile(req.body?.speedProfile);
       const caps = getAiCapabilitiesSummary();
@@ -15254,9 +15296,13 @@ function registerSchemaPlatformRoutes(app, opts) {
           rules: gov.rules.length,
           proposals: gov.proposals.length
         },
+        githubOAuthConfigured: Boolean(process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET),
+        githubWebhookSecretConfigured: Boolean(process.env.GITHUB_WEBHOOK_SECRET),
+        githubAppTokenConfigured: Boolean(process.env.GITHUB_APP_TOKEN || process.env.GITHUB_TOKEN),
         env: {
           githubOAuthConfigured: Boolean(process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET),
           githubWebhookSecretConfigured: Boolean(process.env.GITHUB_WEBHOOK_SECRET),
+          githubAppTokenConfigured: Boolean(process.env.GITHUB_APP_TOKEN || process.env.GITHUB_TOKEN),
           notionOAuthConfigured: Boolean(process.env.NOTION_CLIENT_ID && process.env.NOTION_CLIENT_SECRET),
           confluenceOAuthConfigured: Boolean(process.env.CONFLUENCE_CLIENT_ID && process.env.CONFLUENCE_CLIENT_SECRET)
         },
@@ -16707,18 +16753,40 @@ function registerTraceRoutes(app, deps) {
   app.post("/api/trace/ai/beautify", requireAuth("read-write"), (req, res) => {
     const body = req.body && typeof req.body === "object" ? req.body : {};
     const raw = Array.isArray(body.elements) ? body.elements : [];
+    if (raw.length > 2e3) {
+      res.status(400).json({ ok: false, error: `Too many elements to beautify at once (${raw.length}; max 2,000).` });
+      return;
+    }
     const snap = (v) => Math.round((Number.isFinite(Number(v)) ? Number(v) : 0) / 8) * 8;
-    const beautified = raw.slice(0, 500).map((el) => ({
-      ...el,
-      x: el.x !== void 0 ? snap(el.x) : el.x,
-      y: el.y !== void 0 ? snap(el.y) : el.y,
-      width: el.width !== void 0 ? Math.max(24, snap(el.width)) : el.width,
-      height: el.height !== void 0 ? Math.max(24, snap(el.height)) : el.height,
-      roughness: 0,
-      bowing: 0,
-      strokeWidth: 1.5,
-      fillStyle: "solid"
-    }));
+    const beautified = raw.map((el) => {
+      const t = typeof el.type === "string" ? el.type : "";
+      if (t === "arrow" || t === "line" || t === "freedraw") {
+        return {
+          ...el,
+          roughness: 0,
+          bowing: 0,
+          strokeWidth: t === "freedraw" ? el.strokeWidth : 1.5
+        };
+      }
+      if (t === "text") {
+        return {
+          ...el,
+          x: el.x !== void 0 ? snap(el.x) : el.x,
+          y: el.y !== void 0 ? snap(el.y) : el.y
+        };
+      }
+      return {
+        ...el,
+        x: el.x !== void 0 ? snap(el.x) : el.x,
+        y: el.y !== void 0 ? snap(el.y) : el.y,
+        width: el.width !== void 0 ? Math.sign(Number(el.width) || 1) * Math.max(24, Math.abs(snap(el.width))) : el.width,
+        height: el.height !== void 0 ? Math.sign(Number(el.height) || 1) * Math.max(24, Math.abs(snap(el.height))) : el.height,
+        roughness: 0,
+        bowing: 0,
+        strokeWidth: 1.5,
+        fillStyle: "solid"
+      };
+    });
     res.json({ ok: true, provider: "deterministic", elements: beautified, count: beautified.length });
   });
   app.post("/api/trace/export", requireAuth("read"), async (req, res) => {
@@ -16823,28 +16891,6 @@ function registerHuddleRoutes(app, deps) {
     const polls = storage.list("huddle_polls").map((r) => r.value).filter((p) => p.sessionId === id);
     res.json({ ok: true, session, breakouts, votes, polls });
   });
-  app.patch("/api/huddle/sessions/:id", requireAuth("read-write"), (req, res) => {
-    const id = cleanSafeKey(String(req.params.id || ""), 64);
-    const existing = storage.get("huddle_sessions", id);
-    if (!existing) {
-      res.status(404).json({ ok: false, error: "Session not found." });
-      return;
-    }
-    const body = req.body && typeof req.body === "object" ? req.body : {};
-    const status = body.status === "active" || body.status === "paused" || body.status === "ended" ? body.status : existing.status;
-    const updated = {
-      ...existing,
-      title: body.title !== void 0 ? safeStr3(body.title, 160, existing.title) : existing.title,
-      status,
-      privateMode: typeof body.privateMode === "boolean" ? body.privateMode : existing.privateMode,
-      timerSeconds: Number.isFinite(Number(body.timerSeconds)) ? Math.max(0, Math.min(7200, Math.floor(Number(body.timerSeconds)))) : existing.timerSeconds,
-      agenda: Array.isArray(body.agenda) ? body.agenda.slice(0, 40) : existing.agenda,
-      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-    };
-    storage.set("huddle_sessions", id, updated);
-    bus.publish(updated.fileId, { type: "session_updated", session: updated });
-    res.json({ ok: true, session: updated });
-  });
   app.get("/api/huddle/sessions", requireAuth("read"), (_req, res) => {
     const sessions2 = storage.list("huddle_sessions").map((r) => r.value);
     res.json({ ok: true, sessions: sessions2 });
@@ -16878,14 +16924,15 @@ function registerHuddleRoutes(app, deps) {
       return;
     }
     const body = req.body && typeof req.body === "object" ? req.body : {};
+    const nextStatus = body.status === "active" || body.status === "paused" || body.status === "ended" ? body.status : prev.status;
     const updated = {
       ...prev,
       title: body.title !== void 0 ? safeStr3(body.title, 160, prev.title) : prev.title,
-      status: body.status === "paused" || body.status === "ended" ? body.status : prev.status,
+      status: nextStatus,
       privateMode: typeof body.privateMode === "boolean" ? body.privateMode : prev.privateMode,
-      timerSeconds: Number.isFinite(Number(body.timerSeconds)) ? Math.max(0, Number(body.timerSeconds)) : prev.timerSeconds,
+      timerSeconds: Number.isFinite(Number(body.timerSeconds)) ? Math.max(0, Math.min(7200, Math.floor(Number(body.timerSeconds)))) : prev.timerSeconds,
       timerEndsAt: body.timerEndsAt === null ? null : typeof body.timerEndsAt === "string" ? body.timerEndsAt : prev.timerEndsAt,
-      agenda: Array.isArray(body.agenda) ? body.agenda.slice(0, 30) : prev.agenda,
+      agenda: Array.isArray(body.agenda) ? body.agenda.slice(0, 40) : prev.agenda,
       updatedAt: (/* @__PURE__ */ new Date()).toISOString()
     };
     storage.set("huddle_sessions", id, updated);
@@ -17183,8 +17230,8 @@ function registerHuddleRoutes(app, deps) {
       res.json({ ok: true, item: updated });
       return;
     }
-    if (provider === "github" && !process.env.GITHUB_APP_TOKEN) {
-      res.status(401).json({ ok: false, code: "GITHUB_NOT_CONNECTED", error: "Set GITHUB_APP_TOKEN to push issues to GitHub." });
+    if (provider === "github" && !process.env.GITHUB_APP_TOKEN && !process.env.GITHUB_TOKEN) {
+      res.status(401).json({ ok: false, code: "GITHUB_NOT_CONNECTED", error: "Set GITHUB_APP_TOKEN or GITHUB_TOKEN to push issues to GitHub." });
       return;
     }
     if (provider === "linear" && !process.env.LINEAR_CLIENT_ID) {
@@ -19867,14 +19914,18 @@ async function startServer() {
       return null;
     }
   }
-  let workspaceWriteQueue = Promise.resolve();
+  let workspaceMutationQueue = Promise.resolve();
+  function withWorkspaceMutationLock(fn) {
+    const run = workspaceMutationQueue.then(fn, fn);
+    workspaceMutationQueue = run.then(
+      () => void 0,
+      () => void 0
+    );
+    return run;
+  }
   async function writePersistedWorkspace(payload) {
     const serialized = JSON.stringify(payload);
-    const run = () => safeAtomicWriteFile(workspaceStateFile, serialized, 384);
-    const next = workspaceWriteQueue.then(run, run);
-    workspaceWriteQueue = next.catch(() => {
-    });
-    return next;
+    await safeAtomicWriteFile(workspaceStateFile, serialized, 384);
   }
   app.post("/api/auth/guest", guestAuthLimiter, async (req, res) => {
     try {
@@ -19992,14 +20043,17 @@ async function startServer() {
         res.status(400).json({ ok: false, error: checked.error });
         return;
       }
-      const existing = await readPersistedWorkspace();
-      const nextPayload = {
-        ...checked.payload,
-        ...checked.payload.projectSpaces ? { projectSpaces: checked.payload.projectSpaces } : existing?.projectSpaces ? { projectSpaces: existing.projectSpaces } : {},
-        ...checked.payload.notifications ? { notifications: checked.payload.notifications } : existing?.notifications ? { notifications: existing.notifications } : {},
-        updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-      };
-      await writePersistedWorkspace(nextPayload);
+      const nextPayload = await withWorkspaceMutationLock(async () => {
+        const existing = await readPersistedWorkspace();
+        const merged = {
+          ...checked.payload,
+          ...checked.payload.projectSpaces ? { projectSpaces: checked.payload.projectSpaces } : existing?.projectSpaces ? { projectSpaces: existing.projectSpaces } : {},
+          ...checked.payload.notifications ? { notifications: checked.payload.notifications } : existing?.notifications ? { notifications: existing.notifications } : {},
+          updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+        };
+        await writePersistedWorkspace(merged);
+        return merged;
+      });
       res.json({
         ok: true,
         updatedAt: nextPayload.updatedAt,
@@ -20026,34 +20080,41 @@ async function startServer() {
         res.status(400).json({ ok: false, error: "Invalid scene payload." });
         return;
       }
-      const existing = await readPersistedWorkspace();
-      const base = existing ?? {
-        version: 1,
-        updatedAt: (/* @__PURE__ */ new Date()).toISOString(),
-        scenes: [],
-        folders: [],
-        libraries: [],
-        folderContexts: {}
-      };
-      const nextScenes = [...base.scenes];
-      const existingIdx = nextScenes.findIndex(
-        (s) => s && typeof s === "object" && s.id === routeSceneId
-      );
-      if (existingIdx >= 0) {
-        nextScenes[existingIdx] = normalizedScene;
-      } else {
-        nextScenes.unshift(normalizedScene);
-      }
-      const checked = sanitizeWorkspacePayload({
-        ...base,
-        scenes: nextScenes,
-        updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+      const saveResult = await withWorkspaceMutationLock(async () => {
+        const existing = await readPersistedWorkspace();
+        const base = existing ?? {
+          version: 1,
+          updatedAt: (/* @__PURE__ */ new Date()).toISOString(),
+          scenes: [],
+          folders: [],
+          libraries: [],
+          folderContexts: {}
+        };
+        const nextScenes = [...base.scenes];
+        const existingIdx = nextScenes.findIndex(
+          (s) => s && typeof s === "object" && s.id === routeSceneId
+        );
+        if (existingIdx >= 0) {
+          nextScenes[existingIdx] = normalizedScene;
+        } else {
+          nextScenes.unshift(normalizedScene);
+        }
+        const checked2 = sanitizeWorkspacePayload({
+          ...base,
+          scenes: nextScenes,
+          updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+        });
+        if (!checked2.ok) {
+          return { ok: false, error: checked2.error };
+        }
+        await writePersistedWorkspace(checked2.payload);
+        return { ok: true, payload: checked2.payload };
       });
-      if (!checked.ok) {
-        res.status(400).json({ ok: false, error: checked.error });
+      if (!saveResult.ok) {
+        res.status(400).json({ ok: false, error: saveResult.error });
         return;
       }
-      await writePersistedWorkspace(checked.payload);
+      const checked = { payload: saveResult.payload };
       void governanceStore.dispatchEvent(
         "board.updated",
         {
@@ -20081,24 +20142,26 @@ async function startServer() {
         res.status(400).json({ ok: false, error: "Scene ID is required." });
         return;
       }
-      const existing = await readPersistedWorkspace();
-      if (!existing) {
-        res.json({ ok: true, sceneId: routeSceneId, deleted: false, updatedAt: (/* @__PURE__ */ new Date()).toISOString() });
-        return;
-      }
-      const filteredScenes = existing.scenes.filter(
-        (s) => !(s && typeof s === "object" && s.id === routeSceneId)
-      );
-      const deleted = filteredScenes.length !== existing.scenes.length;
-      const updatedAt = (/* @__PURE__ */ new Date()).toISOString();
-      if (deleted) {
-        await writePersistedWorkspace({
-          ...existing,
-          scenes: filteredScenes,
-          updatedAt
-        });
-      }
-      res.json({ ok: true, sceneId: routeSceneId, deleted, updatedAt });
+      const delResult = await withWorkspaceMutationLock(async () => {
+        const existing = await readPersistedWorkspace();
+        if (!existing) {
+          return { deleted: false, updatedAt: (/* @__PURE__ */ new Date()).toISOString() };
+        }
+        const filteredScenes = existing.scenes.filter(
+          (s) => !(s && typeof s === "object" && s.id === routeSceneId)
+        );
+        const deleted = filteredScenes.length !== existing.scenes.length;
+        const updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+        if (deleted) {
+          await writePersistedWorkspace({
+            ...existing,
+            scenes: filteredScenes,
+            updatedAt
+          });
+        }
+        return { deleted, updatedAt };
+      });
+      res.json({ ok: true, sceneId: routeSceneId, deleted: delResult.deleted, updatedAt: delResult.updatedAt });
     } catch (err) {
       const message = err instanceof Error ? err.message : "Failed to delete scene.";
       res.status(500).json({ ok: false, error: message });
@@ -20318,7 +20381,14 @@ Also return a self-contained HTML5 + Tailwind CSS string in "htmlPreview" so the
   app.post("/api/ai/generate", requireAuth("read-write"), async (req, res) => {
     try {
       const body = req.body;
-      const prompt = typeof body.prompt === "string" ? body.prompt.trim().slice(0, 4e3) : "";
+      const rawPrompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
+      if (rawPrompt.length > 24e3) {
+        res.status(400).json({
+          error: `Prompt is too long (${rawPrompt.length} characters; max 24,000). Split it into smaller steps so nothing is silently cut off.`
+        });
+        return;
+      }
+      const prompt = rawPrompt;
       if (!prompt) {
         res.status(400).json({ error: "Prompt is required for AI Co-Architect generation." });
         return;
@@ -20332,9 +20402,9 @@ Also return a self-contained HTML5 + Tailwind CSS string in "htmlPreview" so the
       const mode = body.mode === "edit" && (body.existingNodes?.length || 0) > 0 ? "edit" : "create";
       const workspaceMode = body.workspaceMode || "pro";
       const direction = body.direction || "LR";
-      const existingNodes = Array.isArray(body.existingNodes) ? body.existingNodes.slice(0, 80) : [];
-      const existingEdges = Array.isArray(body.existingEdges) ? body.existingEdges.slice(0, 120) : [];
-      const selectedIds = Array.isArray(body.selectedIds) ? body.selectedIds.slice(0, 40) : [];
+      const existingNodes = Array.isArray(body.existingNodes) ? body.existingNodes.slice(0, 250) : [];
+      const existingEdges = Array.isArray(body.existingEdges) ? body.existingEdges.slice(0, 400) : [];
+      const selectedIds = Array.isArray(body.selectedIds) ? body.selectedIds.slice(0, 100) : [];
       const modeGuidance = workspaceMode === "sketch" ? "Minimal Sketch Mode: favor lo-fi wireframe blocks, callouts, and expressive vector shapes (diamond, ellipse, rectangle, callout)." : workspaceMode === "workshop" ? "Collab Workshop Mode: favor colorful sticky notes (sticky), 2x2 matrices (matrix), and checklist action cards (checklist)." : "Architecture Pro Studio Mode: favor C4 multi-slot cards (c4), cloud/infra nodes (gateway, service, database, cache, queue), VPC boundaries (vpc), and elbow connectors.";
       const reqSpeedProfile = normalizeAiSpeedProfile(
         req.body?.speedProfile ?? req.headers["x-calque-ai-speed"]
