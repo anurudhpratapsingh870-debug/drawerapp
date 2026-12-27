@@ -15935,7 +15935,7 @@ export function WhiteboardEditor({
             {remoteCursorChats[peer.clientId]?.text && Date.now() < remoteCursorChats[peer.clientId].expiresAt && (
               <div
                 data-testid={`remote-cursor-chat-${peer.clientId}`}
-                className="absolute bottom-6 left-2 px-2.5 py-1 rounded-2xl bg-slate-900 border border-slate-700/80 text-white text-[11px] font-medium shadow-lg max-w-[220px] break-words whitespace-normal pointer-events-none animate-in fade-in zoom-in-95 duration-150"
+                className="absolute bottom-6 left-2 w-max max-w-[260px] px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700/80 text-white text-[12px] leading-[1.35] font-medium shadow-lg break-words whitespace-normal pointer-events-none animate-in fade-in zoom-in-95 duration-150"
               >
                 {remoteCursorChats[peer.clientId].text}
               </div>

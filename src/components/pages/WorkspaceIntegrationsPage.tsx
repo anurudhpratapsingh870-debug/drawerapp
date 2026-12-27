@@ -35,26 +35,45 @@ interface ProviderCap {
   model?: string;
 }
 
+interface OAuthProviderStatus {
+  configured: boolean;
+  connected: boolean;
+  callbackPath?: string;
+}
+
 export function WorkspaceIntegrationsPage({
   router,
   data,
   actions,
 }: WorkspaceIntegrationsPageProps) {
   const [providers, setProviders] = useState<ProviderCap[]>([]);
+  const [oauthProviders, setOauthProviders] = useState<Record<string, OAuthProviderStatus>>({});
   const [loadingCaps, setLoadingCaps] = useState(true);
   const [capsError, setCapsError] = useState<string | null>(null);
   const [exportingBackup, setExportingBackup] = useState(false);
+  const [connectingGithub, setConnectingGithub] = useState(false);
 
   const loadCapabilities = useCallback(async () => {
     setLoadingCaps(true);
     setCapsError(null);
     try {
-      const r = await authorizedFetch('/api/ai/capabilities');
-      if (!r.ok) {
-        throw new Error(`Capabilities endpoint returned HTTP ${r.status}.`);
+      const [capsRes, oauthRes] = await Promise.all([
+        authorizedFetch('/api/ai/capabilities'),
+        authorizedFetch('/api/oauth/status').catch(() => null),
+      ]);
+      if (!capsRes.ok) {
+        throw new Error(`Capabilities endpoint returned HTTP ${capsRes.status}.`);
       }
-      const res = (await r.json()) as { providers?: ProviderCap[] };
+      const res = (await capsRes.json()) as { providers?: ProviderCap[] };
       setProviders(Array.isArray(res?.providers) ? res.providers : []);
+      if (oauthRes && oauthRes.ok) {
+        const oauthJson = (await oauthRes.json()) as {
+          providers?: Record<string, OAuthProviderStatus>;
+        };
+        if (oauthJson?.providers && typeof oauthJson.providers === 'object') {
+          setOauthProviders(oauthJson.providers);
+        }
+      }
     } catch (err) {
       setCapsError(
         err instanceof Error ? err.message : 'Unable to query server AI capabilities.'
@@ -63,6 +82,25 @@ export function WorkspaceIntegrationsPage({
       setLoadingCaps(false);
     }
   }, []);
+
+  const handleConnectGithub = async () => {
+    setConnectingGithub(true);
+    try {
+      const r = await authorizedFetch('/api/oauth/github/url');
+      const json = (await r.json().catch(() => ({}))) as { url?: string; error?: string };
+      if (!r.ok || !json.url) {
+        throw new Error(json.error || `GitHub OAuth URL failed (HTTP ${r.status}).`);
+      }
+      window.location.href = json.url;
+    } catch (err) {
+      emitCalqueToast({
+        title: 'GitHub connection failed',
+        description: err instanceof Error ? err.message : 'Could not start GitHub OAuth.',
+        tone: 'danger',
+      });
+      setConnectingGithub(false);
+    }
+  };
 
   useEffect(() => {
     void loadCapabilities();
@@ -246,13 +284,33 @@ export function WorkspaceIntegrationsPage({
                           GitHub Repository Sync
                         </div>
                         <p className="text-[12px] text-[var(--velum-ink-muted)] leading-relaxed">
-                          Requires GitHub OAuth app credentials configured on the server.
+                          {oauthProviders.github?.connected
+                            ? 'Connected via OAuth — ready to sync repositories and diagrams.'
+                            : oauthProviders.github?.configured
+                            ? 'GitHub OAuth app credentials loaded. Sign in once to authorize repo sync.'
+                            : 'Requires GitHub OAuth app credentials configured on the server.'}
                         </p>
                       </div>
                     </div>
-                    <Badge variant="warning" className="shrink-0">
-                      Setup required
-                    </Badge>
+                    {oauthProviders.github?.connected ? (
+                      <Badge variant="success" className="shrink-0">
+                        Connected
+                      </Badge>
+                    ) : oauthProviders.github?.configured ? (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        loading={connectingGithub}
+                        onClick={() => void handleConnectGithub()}
+                        className="shrink-0"
+                      >
+                        Connect GitHub
+                      </Button>
+                    ) : (
+                      <Badge variant="warning" className="shrink-0">
+                        Setup required
+                      </Badge>
+                    )}
                   </div>
 
                   <div className="py-3 px-4 flex items-center justify-between gap-4 hover:bg-[var(--velum-surface-subtle)]/60 transition-colors">
@@ -272,22 +330,46 @@ export function WorkspaceIntegrationsPage({
                     </Badge>
                   </div>
 
-                  <div className="py-3 px-4 flex items-center justify-between gap-4 hover:bg-[var(--velum-surface-subtle)]/60 transition-colors">
-                    <div className="flex items-start gap-3 min-w-0">
-                      <HdIntegrationBadge kind="webhook" size={22} className="mt-0.5" />
-                      <div className="space-y-0.5 min-w-0">
-                        <div className="text-[13px] font-medium text-[var(--velum-ink)] truncate">
-                          Issue Trackers &amp; Webhooks
+                  {(() => {
+                    const trackerKeys = ['jira', 'linear', 'slack', 'notion', 'confluence'];
+                    const connectedTrackers = trackerKeys.filter((k) => oauthProviders[k]?.connected);
+                    const configuredTrackers = trackerKeys.filter((k) => oauthProviders[k]?.configured);
+                    return (
+                      <div className="py-3 px-4 flex items-center justify-between gap-4 hover:bg-[var(--velum-surface-subtle)]/60 transition-colors">
+                        <div className="flex items-start gap-3 min-w-0">
+                          <HdIntegrationBadge kind="webhook" size={22} className="mt-0.5" />
+                          <div className="space-y-0.5 min-w-0">
+                            <div className="text-[13px] font-medium text-[var(--velum-ink)] truncate">
+                              Issue Trackers &amp; Webhooks
+                            </div>
+                            <p className="text-[12px] text-[var(--velum-ink-muted)] leading-relaxed">
+                              {connectedTrackers.length > 0
+                                ? `Connected: ${connectedTrackers.join(', ')}.`
+                                : configuredTrackers.length > 0
+                                ? `Configured (ready to connect): ${configuredTrackers.join(', ')}.`
+                                : 'Export structured tasks to Jira, Linear, or GitHub Issues from inside any editor file.'}
+                            </p>
+                          </div>
                         </div>
-                        <p className="text-[12px] text-[var(--velum-ink-muted)] leading-relaxed">
-                          Export structured tasks to Jira, Linear, or GitHub Issues from inside any editor file.
-                        </p>
+                        <Badge
+                          variant={
+                            connectedTrackers.length > 0
+                              ? 'success'
+                              : configuredTrackers.length > 0
+                              ? 'accent'
+                              : 'neutral'
+                          }
+                          className="shrink-0"
+                        >
+                          {connectedTrackers.length > 0
+                            ? `${connectedTrackers.length} connected`
+                            : configuredTrackers.length > 0
+                            ? 'Ready to connect'
+                            : 'Not connected'}
+                        </Badge>
                       </div>
-                    </div>
-                    <Badge variant="neutral" className="shrink-0">
-                      Not connected
-                    </Badge>
-                  </div>
+                    );
+                  })()}
                 </div>
               </FramePanel>
             </Frame>

@@ -798,9 +798,13 @@ export function registerSchemaPlatformRoutes(
           rules: gov.rules.length,
           proposals: gov.proposals.length,
         },
+        githubOAuthConfigured: Boolean(process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET),
+        githubWebhookSecretConfigured: Boolean(process.env.GITHUB_WEBHOOK_SECRET),
+        githubAppTokenConfigured: Boolean(process.env.GITHUB_APP_TOKEN || process.env.GITHUB_TOKEN),
         env: {
           githubOAuthConfigured: Boolean(process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET),
           githubWebhookSecretConfigured: Boolean(process.env.GITHUB_WEBHOOK_SECRET),
+          githubAppTokenConfigured: Boolean(process.env.GITHUB_APP_TOKEN || process.env.GITHUB_TOKEN),
           notionOAuthConfigured: Boolean(process.env.NOTION_CLIENT_ID && process.env.NOTION_CLIENT_SECRET),
           confluenceOAuthConfigured: Boolean(process.env.CONFLUENCE_CLIENT_ID && process.env.CONFLUENCE_CLIENT_SECRET),
         },
