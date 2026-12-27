@@ -358,8 +358,9 @@ async function startServer() {
     next();
   });
 
-  const dataDir = process.env.CALQUE_DATA_DIR
-    ? path.resolve(process.env.CALQUE_DATA_DIR)
+  const resolvedDataDirEnv = process.env.CALQUE_DATA_DIR || process.env.DATA_DIR;
+  const dataDir = resolvedDataDirEnv
+    ? path.resolve(resolvedDataDirEnv)
     : path.resolve(__dirname, '.velum-data');
   const workspaceStateFile = path.join(dataDir, 'workspace.json');
   const governanceStore = new ServerGovernanceStore(dataDir);

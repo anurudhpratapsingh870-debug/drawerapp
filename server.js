@@ -19751,7 +19751,8 @@ async function startServer() {
     });
     next();
   });
-  const dataDir = process.env.CALQUE_DATA_DIR ? path15.resolve(process.env.CALQUE_DATA_DIR) : path15.resolve(__dirname, ".velum-data");
+  const resolvedDataDirEnv = process.env.CALQUE_DATA_DIR || process.env.DATA_DIR;
+  const dataDir = resolvedDataDirEnv ? path15.resolve(resolvedDataDirEnv) : path15.resolve(__dirname, ".velum-data");
   const workspaceStateFile = path15.join(dataDir, "workspace.json");
   const governanceStore = new ServerGovernanceStore(dataDir);
   const yjsRoomStore = new ServerYjsRoomStore(dataDir);
