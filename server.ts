@@ -4430,9 +4430,31 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
   }, 30_000);
   wsHeartbeatTimer.unref?.();
 
-  server.on('upgrade', (request, socket, head) => {
+  server.on('upgrade', async (request, socket, head) => {
     const reqUrl = new URL(request.url || '/', 'http://localhost');
     if (reqUrl.pathname === '/ws/collab') {
+      const queryToken = reqUrl.searchParams.get('token') || undefined;
+      const headerToken = request.headers.authorization;
+      const rawCred = headerToken || (queryToken ? `Bearer ${queryToken}` : undefined);
+      try {
+        const authCheck = await authenticateBearerCredential(rawCred, {
+          governanceStore,
+          sessionSigner,
+        });
+        if (!authCheck.ok) {
+          socket.write(
+            'HTTP/1.1 401 Unauthorized\r\nContent-Type: text/plain; charset=utf-8\r\nConnection: close\r\n\r\nUnauthorized\r\n'
+          );
+          socket.destroy();
+          return;
+        }
+      } catch {
+        socket.write(
+          'HTTP/1.1 401 Unauthorized\r\nContent-Type: text/plain; charset=utf-8\r\nConnection: close\r\n\r\nUnauthorized\r\n'
+        );
+        socket.destroy();
+        return;
+      }
       wss.handleUpgrade(request, socket, head, (ws) => {
         wss.emit('connection', ws, request);
       });

@@ -89,12 +89,12 @@ function makeScene(overrides: Partial<SceneDocument> = {}): SceneDocument {
 
 test('aiProviderLayer routes task complexity and blocks deprecated legacy Gemini models', () => {
   assert.ok(AI_PROVIDER_REGISTRY.gemini.supportsStructuredJson);
-  assert.equal(selectOptimalModelForTask('simple', 'gemini'), 'gemini-helium');
-  assert.equal(selectOptimalModelForTask('standard', 'gemini'), 'gemini-helium');
+  assert.equal(selectOptimalModelForTask('simple', 'gemini'), 'gemini-3.5-flash-lite');
+  assert.equal(selectOptimalModelForTask('standard', 'gemini'), 'gemini-3.5-flash-lite');
   assert.equal(selectOptimalModelForTask('complex', 'gemini'), 'gemini-4-hydrogen');
-  assert.equal(selectOptimalModelForTask('simple', 'gemini', 'gemini-1.5-flash'), 'gemini-helium');
-  assert.equal(selectOptimalModelForTask('standard', 'gemini', 'gemini-2.0-flash'), 'gemini-helium');
-  assert.equal(selectOptimalModelForTask('simple', 'gemini', 'gemini-4-hydrogen'), 'gemini-helium');
+  assert.equal(selectOptimalModelForTask('simple', 'gemini', 'gemini-1.5-flash'), 'gemini-3.5-flash-lite');
+  assert.equal(selectOptimalModelForTask('standard', 'gemini', 'gemini-2.0-flash'), 'gemini-3.5-flash-lite');
+  assert.equal(selectOptimalModelForTask('simple', 'gemini', 'gemini-4-hydrogen'), 'gemini-3.5-flash-lite');
   assert.deepEqual(
     getGeminiFallbackModels('gemini-2.0-flash'),
     [...FREE_TIER_GEMINI_FALLBACK_CHAIN]
@@ -458,19 +458,19 @@ test('executeStructuredAiTask automatically fails over to next free-tier Gemini 
 test('orderGeminiModelsForExecution respects speed profiles, cooldowns, and safe thinking levels', () => {
   assert.deepEqual(
     orderGeminiModelsForExecution({ complexity: 'complex', speedProfile: 'fast' }),
-    ['gemini-helium', 'gemini-3.5-flash-lite', 'gemini-4-hydrogen']
+    ['gemini-3.5-flash-lite', 'gemini-helium', 'gemini-4-hydrogen']
   );
   assert.deepEqual(
     orderGeminiModelsForExecution({ complexity: 'simple', speedProfile: 'balanced' }),
-    ['gemini-4-hydrogen', 'gemini-helium', 'gemini-3.5-flash-lite']
+    ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-helium']
   );
   assert.deepEqual(
     orderGeminiModelsForExecution({
       complexity: 'simple',
       speedProfile: 'fast',
-      cooledDownModels: ['gemini-helium'],
+      cooledDownModels: ['gemini-3.5-flash-lite'],
     }),
-    ['gemini-3.5-flash-lite', 'gemini-4-hydrogen', 'gemini-helium']
+    ['gemini-helium', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite']
   );
   assert.equal(getSafeThinkingLevelForModel('gemini-4-hydrogen', 'minimal'), 'low');
   assert.equal(getSafeThinkingLevelForModel('gemini-helium', 'minimal'), 'minimal');
@@ -685,19 +685,19 @@ test('workspaceSyncMerge cleanly merges memory, custom workflows, preferences, a
 test('orderGeminiModelsForExecution respects speed profiles, cooldowns, and safe thinking levels', () => {
   assert.deepEqual(
     orderGeminiModelsForExecution({ complexity: 'complex', speedProfile: 'fast' }),
-    ['gemini-helium', 'gemini-3.5-flash-lite', 'gemini-4-hydrogen']
+    ['gemini-3.5-flash-lite', 'gemini-helium', 'gemini-4-hydrogen']
   );
   assert.deepEqual(
     orderGeminiModelsForExecution({ complexity: 'simple', speedProfile: 'balanced' }),
-    ['gemini-4-hydrogen', 'gemini-helium', 'gemini-3.5-flash-lite']
+    ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-helium']
   );
   assert.deepEqual(
     orderGeminiModelsForExecution({
       complexity: 'simple',
       speedProfile: 'fast',
-      cooledDownModels: ['gemini-helium'],
+      cooledDownModels: ['gemini-3.5-flash-lite'],
     }),
-    ['gemini-3.5-flash-lite', 'gemini-4-hydrogen', 'gemini-helium']
+    ['gemini-helium', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite']
   );
   assert.equal(getSafeThinkingLevelForModel('gemini-4-hydrogen', 'minimal'), 'low');
   assert.equal(getSafeThinkingLevelForModel('gemini-helium', 'minimal'), 'minimal');

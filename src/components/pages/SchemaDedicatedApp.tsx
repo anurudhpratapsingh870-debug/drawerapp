@@ -724,7 +724,13 @@ export function SchemaDedicatedApp({
     };
   }, [actions, activeTab, presetSubTab, router]);
 
-  const activeMcp = MCP_CLIENTS.find((c) => c.id === mcpClientId) || MCP_CLIENTS[0];
+  const activeMcpRaw = MCP_CLIENTS.find((c) => c.id === mcpClientId) || MCP_CLIENTS[0];
+  const liveMcpEndpoint =
+    typeof window !== 'undefined' ? `${window.location.origin}/api/mcp` : 'https://your-host/api/mcp';
+  const activeMcp = {
+    ...activeMcpRaw,
+    snippet: activeMcpRaw.snippet.split('https://your-host/api/mcp').join(liveMcpEndpoint),
+  };
 
   const renderSidebar = () => (
     <div className="h-full flex flex-col bg-[var(--bg-surface)] text-[var(--text-primary)] select-none">
@@ -1975,8 +1981,21 @@ export function SchemaDedicatedApp({
                   <span className="text-[var(--text-muted)] tabular-nums">
                     Runs: <strong className="text-[var(--text-primary)]">{webhookRuns.length}</strong>
                   </span>
-                  <span className={backendStatus?.githubWebhookSecretConfigured ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}>
-                    Webhook HMAC: {backendStatus?.githubWebhookSecretConfigured ? 'Configured' : 'Missing GITHUB_WEBHOOK_SECRET'}
+                  <span
+                    className={
+                      !backendStatus
+                        ? 'text-[var(--text-muted)]'
+                        : backendStatus.githubWebhookSecretConfigured
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : 'text-amber-600 dark:text-amber-400'
+                    }
+                  >
+                    Webhook HMAC:{' '}
+                    {!backendStatus
+                      ? 'Checking…'
+                      : backendStatus.githubWebhookSecretConfigured
+                        ? 'Configured'
+                        : 'Missing GITHUB_WEBHOOK_SECRET'}
                   </span>
                   <span className={backendStatus?.githubAppTokenConfigured ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}>
                     PR Comments: {backendStatus?.githubAppTokenConfigured ? 'Configured' : 'Dry-run only'}

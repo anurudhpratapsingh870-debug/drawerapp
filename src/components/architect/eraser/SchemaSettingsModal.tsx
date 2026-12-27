@@ -181,7 +181,13 @@ export function SchemaSettingsModal({
     if (open && tab === 'tokens') void loadTokens();
   }, [open, tab, loadTokens]);
 
-  const activeMcp = MCP_GUIDES.find((g) => g.id === mcpGuide) || MCP_GUIDES[0];
+  const activeMcpRaw = MCP_GUIDES.find((g) => g.id === mcpGuide) || MCP_GUIDES[0];
+  const liveMcpEndpoint =
+    typeof window !== 'undefined' ? `${window.location.origin}/api/mcp` : 'https://your-host/api/mcp';
+  const activeMcp = {
+    ...activeMcpRaw,
+    cmd: activeMcpRaw.cmd.split('https://your-host/api/mcp').join(liveMcpEndpoint),
+  };
 
   const handleInvite = async (e: React.FormEvent) => {
     e.preventDefault();

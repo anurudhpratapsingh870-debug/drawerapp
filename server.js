@@ -1840,8 +1840,8 @@ var AI_PROVIDER_REGISTRY = {
     supportsLiveExecution: true,
     privacyMode: "server-proxy",
     defaultModels: {
-      simple: "gemini-helium",
-      standard: "gemini-helium",
+      simple: "gemini-3.5-flash-lite",
+      standard: "gemini-3.5-flash-lite",
       complex: "gemini-4-hydrogen"
     },
     costTier: "free",
@@ -1911,8 +1911,8 @@ function selectOptimalModelForTask(complexity, provider = "gemini", configuredOv
   return descriptor.defaultModels[complexity];
 }
 var FREE_TIER_GEMINI_FALLBACK_CHAIN = [
-  "gemini-helium",
   "gemini-3.5-flash-lite",
+  "gemini-helium",
   "gemini-4-hydrogen"
 ];
 function getGeminiFallbackModels(primaryModel) {
@@ -2117,7 +2117,7 @@ function getAiCapabilitiesSummary(env = process.env) {
         label: "Google Gemini",
         configured: geminiConfigured,
         mode: "live-ai",
-        defaultModel: "gemini-helium",
+        defaultModel: "gemini-3.5-flash-lite",
         note: geminiConfigured ? "Server-side Interactions API ready (store: false)." : "Set GEMINI_API_KEY on the server to enable."
       },
       {
@@ -16512,10 +16512,13 @@ import crypto16 from "node:crypto";
 function safeStr2(v, maxLen, fallback = "") {
   return typeof v === "string" ? v.trim().slice(0, maxLen) : fallback;
 }
+function escapeJsxText(raw) {
+  return raw.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\{/g, "&#123;").replace(/\}/g, "&#125;");
+}
 function convertElementsToReactWireframe(title, elements) {
   const shapes = elements.filter((e) => !e.isDeleted && e.type !== "arrow" && e.type !== "line" && e.type !== "freedraw");
   const lines = shapes.slice(0, 40).map((el, idx) => {
-    const label = safeStr2(el.text || el.name, 80, `Block ${idx + 1}`).replace(/[<>{}]/g, "");
+    const label = escapeJsxText(safeStr2(el.text || el.name, 80, `Block ${idx + 1}`));
     if (el.type === "text") {
       return `      <p className="text-sm text-zinc-700">${label}</p>`;
     }
@@ -16526,7 +16529,7 @@ function convertElementsToReactWireframe(title, elements) {
     `export function ${safeName}() {`,
     `  return (`,
     `    <section className="mx-auto max-w-4xl space-y-3 p-6 bg-white">`,
-    `      <h1 className="text-xl font-semibold text-zinc-900">${title.replace(/[<>{}]/g, "")}</h1>`,
+    `      <h1 className="text-xl font-semibold text-zinc-900">${escapeJsxText(title)}</h1>`,
     ...lines,
     `    </section>`,
     `  );`,
@@ -23239,9 +23242,31 @@ Drafted via MCP agent.`).slice(0, 2e4),
     }
   }, 3e4);
   wsHeartbeatTimer.unref?.();
-  server.on("upgrade", (request, socket, head) => {
+  server.on("upgrade", async (request, socket, head) => {
     const reqUrl = new URL(request.url || "/", "http://localhost");
     if (reqUrl.pathname === "/ws/collab") {
+      const queryToken = reqUrl.searchParams.get("token") || void 0;
+      const headerToken = request.headers.authorization;
+      const rawCred = headerToken || (queryToken ? `Bearer ${queryToken}` : void 0);
+      try {
+        const authCheck = await authenticateBearerCredential(rawCred, {
+          governanceStore,
+          sessionSigner
+        });
+        if (!authCheck.ok) {
+          socket.write(
+            "HTTP/1.1 401 Unauthorized\r\nContent-Type: text/plain; charset=utf-8\r\nConnection: close\r\n\r\nUnauthorized\r\n"
+          );
+          socket.destroy();
+          return;
+        }
+      } catch {
+        socket.write(
+          "HTTP/1.1 401 Unauthorized\r\nContent-Type: text/plain; charset=utf-8\r\nConnection: close\r\n\r\nUnauthorized\r\n"
+        );
+        socket.destroy();
+        return;
+      }
       wss.handleUpgrade(request, socket, head, (ws) => {
         wss.emit("connection", ws, request);
       });

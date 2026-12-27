@@ -248,6 +248,7 @@ export function CanvasAiPopover({
   const [lastCall, setLastCall] = React.useState<{ prompt: string; actionId?: string } | null>(null);
   const [copied, setCopied] = React.useState(false);
   const inputRef = React.useRef<HTMLInputElement>(null);
+  const reqIdRef = React.useRef(0);
 
   React.useEffect(() => {
     if (!open) return;
@@ -274,7 +275,8 @@ export function CanvasAiPopover({
 
   const execute = async (text: string, actionId?: string) => {
     const trimmed = text.trim();
-    if (!trimmed || loading) return;
+    if (!trimmed) return;
+    const reqId = ++reqIdRef.current;
     setLoading(true);
     setError(null);
     setResult(null);
@@ -282,15 +284,17 @@ export function CanvasAiPopover({
     setLastCall({ prompt: trimmed, actionId });
     try {
       const out = await onRunPrompt(trimmed, actionId);
+      if (reqId !== reqIdRef.current) return;
       setResult(out);
     } catch (err) {
+      if (reqId !== reqIdRef.current) return;
       setError(
         err instanceof Error
           ? err.message
           : 'Unable to reach assistant right now. Retry or check provider status.'
       );
     } finally {
-      setLoading(false);
+      if (reqId === reqIdRef.current) setLoading(false);
     }
   };
 

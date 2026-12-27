@@ -61,8 +61,8 @@ export const AI_PROVIDER_REGISTRY: Record<AiProviderKind, AiProviderDescriptor> 
     supportsLiveExecution: true,
     privacyMode: 'server-proxy',
     defaultModels: {
-      simple: 'gemini-helium',
-      standard: 'gemini-helium',
+      simple: 'gemini-3.5-flash-lite',
+      standard: 'gemini-3.5-flash-lite',
       complex: 'gemini-4-hydrogen',
     },
     costTier: 'free',
@@ -210,8 +210,8 @@ export function selectOptimalModelForTask(
  * Excludes deprecated models and paid-only media/research models.
  */
 export const FREE_TIER_GEMINI_FALLBACK_CHAIN = [
-  'gemini-helium',
   'gemini-3.5-flash-lite',
+  'gemini-helium',
   'gemini-4-hydrogen',
 ] as const;
 

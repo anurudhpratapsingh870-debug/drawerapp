@@ -24,6 +24,15 @@ function safeStr(v: unknown, maxLen: number, fallback = ''): string {
   return typeof v === 'string' ? v.trim().slice(0, maxLen) : fallback;
 }
 
+function escapeJsxText(raw: string): string {
+  return raw
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/\{/g, '&#123;')
+    .replace(/\}/g, '&#125;');
+}
+
 /** Deterministic wireframe elements -> clean React + Tailwind JSX scaffold. */
 export function convertElementsToReactWireframe(
   title: string,
@@ -31,7 +40,7 @@ export function convertElementsToReactWireframe(
 ): string {
   const shapes = elements.filter((e) => !e.isDeleted && e.type !== 'arrow' && e.type !== 'line' && e.type !== 'freedraw');
   const lines = shapes.slice(0, 40).map((el, idx) => {
-    const label = safeStr(el.text || el.name, 80, `Block ${idx + 1}`).replace(/[<>{}]/g, '');
+    const label = escapeJsxText(safeStr(el.text || el.name, 80, `Block ${idx + 1}`));
     if (el.type === 'text') {
       return `      <p className="text-sm text-zinc-700">${label}</p>`;
     }
@@ -42,7 +51,7 @@ export function convertElementsToReactWireframe(
     `export function ${safeName}() {`,
     `  return (`,
     `    <section className="mx-auto max-w-4xl space-y-3 p-6 bg-white">`,
-    `      <h1 className="text-xl font-semibold text-zinc-900">${title.replace(/[<>{}]/g, '')}</h1>`,
+    `      <h1 className="text-xl font-semibold text-zinc-900">${escapeJsxText(title)}</h1>`,
     ...lines,
     `    </section>`,
     `  );`,

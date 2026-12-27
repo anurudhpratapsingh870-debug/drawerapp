@@ -320,7 +320,7 @@ export function getAiCapabilitiesSummary(
         label: 'Google Gemini',
         configured: geminiConfigured,
         mode: 'live-ai',
-        defaultModel: 'gemini-helium',
+        defaultModel: 'gemini-3.5-flash-lite',
         note: geminiConfigured
           ? 'Server-side Interactions API ready (store: false).'
           : 'Set GEMINI_API_KEY on the server to enable.',
