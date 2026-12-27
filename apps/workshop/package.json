@@ -1,0 +1,19 @@
+{
+    "name":  "@calque/workshop-app",
+    "version":  "1.0.0",
+    "private":  true,
+    "type":  "module",
+    "description":  "Standalone Calque Workshop collaborative facilitation \u0026 retro service.",
+    "scripts":  {
+                    "dev":  "tsx server.ts",
+                    "start":  "node server.js",
+                    "build":  "esbuild server.ts --bundle --platform=node --format=esm --packages=external --outfile=server.js"
+                },
+    "dependencies":  {
+                         "@calque/contracts":  "*",
+                         "@calque/auth-sync":  "*",
+                         "@calque/canvas-engine":  "*",
+                         "@calque/service-kit":  "*",
+                         "@calque/sdk":  "*"
+                     }
+}

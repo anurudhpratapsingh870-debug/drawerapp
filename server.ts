@@ -44,6 +44,14 @@ import {
   saveServerSchemaGovernance,
 } from './server/routes/schemaGovernanceRoutes.ts';
 import {
+  registerSchemaPlatformRoutes,
+  verifySchemaApiToken,
+} from './server/routes/schemaPlatformRoutes.ts';
+import { registerCollabCoreRoutes } from './server/routes/collabCoreRoutes.ts';
+import { registerTraceRoutes } from './server/routes/traceRoutes.ts';
+import { registerHuddleRoutes } from './server/routes/huddleRoutes.ts';
+import { CALQUE_APP_MANIFESTS, CALQUE_CONTRACT_VERSION } from './packages/contracts/src/index.ts';
+import {
   buildStarterGovernanceRules,
   computeProposalBomDelta,
   computeReviewCategorySummary,
@@ -77,9 +85,11 @@ import {
   type OAuthProviderId,
   consumeOAuthState,
   createOAuthState,
+  getAppUrl,
   getOAuthSessionSummary,
   getProviderSessionRecord,
   getRedirectUri,
+  initOAuthVault,
   isAllowedRequestOrigin,
   isValidOAuthProvider,
   removeProviderFromSession,
@@ -102,7 +112,8 @@ import {
   createDiagramViaMcp,
   updateDiagramViaMcp,
 } from './src/utils/mcpSuiteEngine.ts';
-import { scanCloudResources, detectDriftBetweenInventoryAndDiagram } from './src/utils/cloudScannerEngine.ts';
+import { detectDriftBetweenInventoryAndDiagram } from './src/utils/cloudScannerEngine.ts';
+import { getStorageAdapter } from './packages/storage/src/index.ts';
 import { injectDiagramIntoMarkdown } from './src/utils/eraserbotEngine.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -263,7 +274,14 @@ async function startServer() {
   app.set('trust proxy', 1);
   app.use(createSecurityHeadersMiddleware());
   app.use(cookieParser());
-  app.use(express.json({ limit: '16mb' }));
+  app.use(
+    express.json({
+      limit: '16mb',
+      verify: (req, _res, buf) => {
+        (req as express.Request & { rawBody?: string }).rawBody = buf.toString('utf8');
+      },
+    })
+  );
 
   // Stripe billing webhook stub (honest 503 until STRIPE_WEBHOOK_SECRET is configured)
   app.post('/api/webhooks/stripe', (req, res) => {
@@ -340,10 +358,13 @@ async function startServer() {
     next();
   });
 
-  const dataDir = path.resolve(__dirname, '.velum-data');
+  const dataDir = process.env.CALQUE_DATA_DIR
+    ? path.resolve(process.env.CALQUE_DATA_DIR)
+    : path.resolve(__dirname, '.velum-data');
   const workspaceStateFile = path.join(dataDir, 'workspace.json');
   const governanceStore = new ServerGovernanceStore(dataDir);
   const yjsRoomStore = new ServerYjsRoomStore(dataDir);
+  initOAuthVault(getStorageAdapter({ dataDir }));
   const blobStore = new ServerBlobStore(dataDir);
   const sessionSigner = new ServerSessionSigner(dataDir);
 
@@ -359,6 +380,7 @@ async function startServer() {
       const checked = await authenticateBearerCredential(req.headers.authorization, {
         governanceStore,
         sessionSigner,
+        verifySchemaApiToken: (rawToken) => verifySchemaApiToken(dataDir, rawToken),
       });
       if (!checked.ok) {
         res.status(401).json({
@@ -449,6 +471,7 @@ async function startServer() {
       const checked = await authenticateBearerCredential(req.headers.authorization, {
         governanceStore,
         sessionSigner,
+        verifySchemaApiToken: (rawToken) => verifySchemaApiToken(dataDir, rawToken),
       });
       if (!checked.ok) {
         res.status(401).json({
@@ -2786,6 +2809,36 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
     extractCleanErrorMessage,
   });
 
+  // Public suite registry listing all 9 standalone Calque apps, ports, and MCP endpoints
+  app.get('/api/suite/apps', (_req, res) => {
+    res.json({
+      ok: true,
+      contractVersion: CALQUE_CONTRACT_VERSION,
+      apps: Object.values(CALQUE_APP_MANIFESTS),
+    });
+  });
+
+  registerSchemaPlatformRoutes(app, {
+    dataDir,
+    requireAuth,
+  });
+
+  // Unified server mounts Trace+, Huddle+, and Collab Core endpoints so single-process
+  // deployments (:3099) match standalone :3102 and :3103 services 1:1.
+  registerCollabCoreRoutes(app, {
+    appId: 'hq',
+    dataDir,
+    requireAuth,
+  });
+  registerTraceRoutes(app, {
+    dataDir,
+    requireAuth,
+  });
+  registerHuddleRoutes(app, {
+    dataDir,
+    requireAuth,
+  });
+
   // POST /api/v1/plan/:sceneId/triage — Webhook / Slack-Asks intake into a Calque Plan board
   app.post('/api/v1/plan/:sceneId/triage', requireAuth('read-write'), async (req: AuthedRequest, res) => {
     const sceneId = String(req.params.sceneId || '').trim();
@@ -2989,8 +3042,28 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
       return;
     }
     if (tool === 'scan_cloud_infra') {
-      const provider = (args?.provider || 'aws') as any;
-      const inventory = scanCloudResources(provider);
+      const provider = String(args?.provider || 'aws').toLowerCase();
+      const suppliedResources = Array.isArray(args?.resources) ? args.resources : null;
+      if (!suppliedResources) {
+        res.status(401).json({
+          ok: false,
+          code: 'CLOUD_NOT_CONNECTED',
+          error: `Live ${provider.toUpperCase()} discovery is not connected (procedural mock scanner removed). Supply real "resources" inventory JSON or import Terraform/SQL/OpenAPI via POST /api/schema/models/import.`,
+        });
+        return;
+      }
+      const inventory = {
+        provider: provider as 'aws' | 'gcp' | 'azure' | 'servicenow' | 'cisco',
+        providerLabel: provider.toUpperCase(),
+        scannedAt: new Date().toISOString(),
+        accountOrProjectId: String(args?.accountId || 'uploaded-inventory'),
+        resources: suppliedResources,
+        totalMonthlyCost: suppliedResources.reduce(
+          (sum: number, r: { estimatedMonthlyCost?: number }) => sum + (Number(r?.estimatedMonthlyCost) || 0),
+          0
+        ),
+        regionCount: new Set(suppliedResources.map((r: { region?: string }) => r?.region || 'default')).size,
+      };
       const boardId = String(args?.boardId || '');
       const target = scenes.find((s) => s.id === boardId);
       const drift = target
@@ -3210,13 +3283,13 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
       return;
     }
 
-    const usePkce = rawProvider === 'jira';
+    const usePkce = rawProvider === 'jira' || rawProvider === 'confluence';
     const { state, nonce, codeChallenge } = createOAuthState(rawProvider, { withPkce: usePkce });
 
     res.cookie(OAUTH_STATE_COOKIE_NAME, nonce, {
       httpOnly: true,
-      secure: true,
-      sameSite: 'none',
+      secure: process.env.NODE_ENV === 'production' && getAppUrl().startsWith('https://'),
+      sameSite: process.env.NODE_ENV === 'production' && getAppUrl().startsWith('https://') ? 'none' : 'lax',
       path: '/auth/callback',
       maxAge: 10 * 60 * 1000,
     });
@@ -3225,7 +3298,9 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
     authUrl.searchParams.set('client_id', clientId);
     authUrl.searchParams.set('redirect_uri', getRedirectUri(cfg.callbackPath));
     authUrl.searchParams.set('response_type', 'code');
-    authUrl.searchParams.set('scope', cfg.scope);
+    if (cfg.scope) {
+      authUrl.searchParams.set('scope', cfg.scope);
+    }
     authUrl.searchParams.set('state', state);
     if (usePkce && codeChallenge) {
       authUrl.searchParams.set('code_challenge', codeChallenge);
@@ -3304,7 +3379,7 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
           }),
         });
         tokenJson = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
-      } else if (provider === 'jira') {
+      } else if (provider === 'jira' || provider === 'confluence') {
         const resp = await fetch(cfg.tokenUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -3315,6 +3390,22 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
             code,
             redirect_uri: redirectUri,
             ...(stateCheck.codeVerifier ? { code_verifier: stateCheck.codeVerifier } : {}),
+          }),
+        });
+        tokenJson = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
+      } else if (provider === 'notion') {
+        const basicAuth = Buffer.from(`${clientId}:${clientSecret}`, 'utf8').toString('base64');
+        const resp = await fetch(cfg.tokenUrl, {
+          method: 'POST',
+          headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+            Authorization: `Basic ${basicAuth}`,
+          },
+          body: JSON.stringify({
+            grant_type: 'authorization_code',
+            code,
+            redirect_uri: redirectUri,
           }),
         });
         tokenJson = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
@@ -3353,7 +3444,7 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
       let cloudId: string | undefined;
       let accountLabel: string | undefined;
 
-      if (provider === 'jira') {
+      if (provider === 'jira' || provider === 'confluence') {
         try {
           const sitesResp = await fetch('https://api.atlassian.com/oauth/token/accessible-resources', {
             headers: {
@@ -3364,11 +3455,16 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
           if (sitesResp.ok) {
             const sites = (await sitesResp.json()) as Array<{ id?: string; name?: string }>;
             cloudId = sites[0]?.id;
-            accountLabel = sites[0]?.name || 'Atlassian Cloud';
+            accountLabel = sites[0]?.name || (provider === 'confluence' ? 'Confluence Cloud' : 'Atlassian Cloud');
           }
         } catch {
           // optional enrichment
         }
+      } else if (provider === 'notion') {
+        accountLabel =
+          typeof tokenJson.workspace_name === 'string' && tokenJson.workspace_name
+            ? tokenJson.workspace_name
+            : 'Notion Workspace';
       } else if (provider === 'github') {
         try {
           const userResp = await fetch('https://api.github.com/user', {
@@ -3442,6 +3538,250 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
         : undefined;
     removeProviderFromSession(sessionId, rawProvider);
     res.json({ ok: true, providers: getOAuthSessionSummary(sessionId) });
+  });
+
+  // Integrations catalog: honest live OAuth env/connection status (zero fake states)
+  app.get('/api/integrations/catalog', (req, res) => {
+    const sessionId =
+      typeof req.cookies?.[OAUTH_SESSION_COOKIE_NAME] === 'string'
+        ? req.cookies[OAUTH_SESSION_COOKIE_NAME]
+        : undefined;
+    const summary = getOAuthSessionSummary(sessionId);
+    res.json({
+      ok: true,
+      integrations: [
+        {
+          id: 'github',
+          name: 'GitHub',
+          category: 'Source Control & Eraserbot',
+          description: 'OAuth repository sync, PR architecture monitors, and HMAC webhook updates.',
+          configured: summary.github.configured,
+          connected: summary.github.connected,
+          accountLabel: summary.github.accountLabel || null,
+          requiredEnv: ['GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET', 'GITHUB_WEBHOOK_SECRET'],
+          callbackUri: getRedirectUri(OAUTH_PROVIDER_CONFIGS.github.callbackPath),
+          syncEndpoint: '/api/integrations/github/sync',
+        },
+        {
+          id: 'notion',
+          name: 'Notion',
+          category: 'Documentation',
+          description: 'Push technical RFC docs and live diagram links directly into Notion pages.',
+          configured: summary.notion.configured,
+          connected: summary.notion.connected,
+          accountLabel: summary.notion.accountLabel || null,
+          requiredEnv: ['NOTION_CLIENT_ID', 'NOTION_CLIENT_SECRET'],
+          callbackUri: getRedirectUri(OAUTH_PROVIDER_CONFIGS.notion.callbackPath),
+          syncEndpoint: '/api/integrations/notion/sync',
+        },
+        {
+          id: 'confluence',
+          name: 'Confluence',
+          category: 'Documentation',
+          description: 'Publish architecture specs and diagram snapshots to Atlassian Confluence Cloud.',
+          configured: summary.confluence.configured,
+          connected: summary.confluence.connected,
+          accountLabel: summary.confluence.accountLabel || null,
+          requiredEnv: ['CONFLUENCE_CLIENT_ID', 'CONFLUENCE_CLIENT_SECRET'],
+          callbackUri: getRedirectUri(OAUTH_PROVIDER_CONFIGS.confluence.callbackPath),
+          syncEndpoint: '/api/integrations/confluence/sync',
+        },
+        {
+          id: 'vscode',
+          name: 'VS Code Extension',
+          category: 'Editor & Local Dev',
+          description: 'Local extension scaffold in extensions/calque-vscode for .mmd/.calque preview, push/pull, and MCP.',
+          configured: true,
+          connected: false,
+          scaffoldPath: 'extensions/calque-vscode',
+          requiredEnv: [],
+          callbackUri: null,
+          syncEndpoint: '/api/diagramming/render',
+        },
+      ],
+    });
+  });
+
+  // Real GitHub repo file push/sync (requires connected OAuth token or personal token)
+  app.post('/api/integrations/github/sync', requireAuth('read-write'), async (req, res) => {
+    const sessionId =
+      typeof req.cookies?.[OAUTH_SESSION_COOKIE_NAME] === 'string'
+        ? req.cookies[OAUTH_SESSION_COOKIE_NAME]
+        : undefined;
+    const oauthRec = getProviderSessionRecord(sessionId, 'github');
+    const token = String(req.body?.token || oauthRec?.accessToken || process.env.GITHUB_APP_TOKEN || '').trim();
+    const repo = String(req.body?.repo || '').trim();
+    const filePath = String(req.body?.path || 'docs/architecture.md').trim().replace(/^\/+/, '');
+    const content = typeof req.body?.content === 'string' ? req.body.content : '';
+    const message = String(req.body?.message || 'chore(schema): sync architecture doc').trim();
+
+    if (!token) {
+      res.status(401).json({
+        ok: false,
+        code: 'NOT_CONNECTED',
+        error: 'GitHub is not connected. Configure GITHUB_CLIENT_ID/GITHUB_CLIENT_SECRET and connect via OAuth, or pass a GitHub token.',
+      });
+      return;
+    }
+    if (!/^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/.test(repo) || !content) {
+      res.status(400).json({ ok: false, error: 'Valid "repo" (owner/name) and non-empty "content" are required.' });
+      return;
+    }
+    try {
+      const apiUrl = `https://api.github.com/repos/${repo}/contents/${filePath.split('/').map(encodeURIComponent).join('/')}`;
+      let existingSha: string | undefined;
+      const headRes = await fetch(apiUrl, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/vnd.github+json',
+          'User-Agent': 'calque-schema',
+        },
+      });
+      if (headRes.ok) {
+        const meta = (await headRes.json()) as { sha?: string };
+        existingSha = meta.sha;
+      }
+      const putRes = await fetch(apiUrl, {
+        method: 'PUT',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/vnd.github+json',
+          'Content-Type': 'application/json',
+          'User-Agent': 'calque-schema',
+        },
+        body: JSON.stringify({
+          message,
+          content: Buffer.from(content, 'utf8').toString('base64'),
+          ...(existingSha ? { sha: existingSha } : {}),
+        }),
+      });
+      const json = (await putRes.json().catch(() => ({}))) as { content?: { html_url?: string }; message?: string };
+      if (!putRes.ok) {
+        res.status(putRes.status).json({ ok: false, error: json.message || `GitHub HTTP ${putRes.status}` });
+        return;
+      }
+      res.json({ ok: true, provider: 'github', url: json.content?.html_url || null, path: filePath, repo });
+    } catch (err) {
+      res.status(502).json({ ok: false, error: err instanceof Error ? err.message : 'GitHub sync failed.' });
+    }
+  });
+
+  // Real Notion API page creation/sync
+  app.post('/api/integrations/notion/sync', requireAuth('read-write'), async (req, res) => {
+    const sessionId =
+      typeof req.cookies?.[OAUTH_SESSION_COOKIE_NAME] === 'string'
+        ? req.cookies[OAUTH_SESSION_COOKIE_NAME]
+        : undefined;
+    const oauthRec = getProviderSessionRecord(sessionId, 'notion');
+    const token = String(req.body?.token || oauthRec?.accessToken || '').trim();
+    const parentPageId = String(req.body?.parentPageId || '').trim();
+    const title = String(req.body?.title || 'Architecture RFC').trim().slice(0, 200);
+    const markdown = typeof req.body?.content === 'string' ? req.body.content.slice(0, 2000) : '';
+
+    if (!token) {
+      res.status(401).json({
+        ok: false,
+        code: 'NOT_CONNECTED',
+        error: 'Notion is not connected. Configure NOTION_CLIENT_ID and NOTION_CLIENT_SECRET and authorize via OAuth.',
+      });
+      return;
+    }
+    if (!parentPageId) {
+      res.status(400).json({ ok: false, error: '"parentPageId" is required to create a Notion page.' });
+      return;
+    }
+    try {
+      const resp = await fetch('https://api.notion.com/v1/pages', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Notion-Version': '2022-06-28',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          parent: { page_id: parentPageId },
+          properties: {
+            title: { title: [{ text: { content: title } }] },
+          },
+          children: markdown
+            ? [
+                {
+                  object: 'block',
+                  type: 'paragraph',
+                  paragraph: { rich_text: [{ type: 'text', text: { content: markdown } }] },
+                },
+              ]
+            : [],
+        }),
+      });
+      const json = (await resp.json().catch(() => ({}))) as { id?: string; url?: string; message?: string };
+      if (!resp.ok) {
+        res.status(resp.status).json({ ok: false, error: json.message || `Notion HTTP ${resp.status}` });
+        return;
+      }
+      res.json({ ok: true, provider: 'notion', pageId: json.id || null, url: json.url || null });
+    } catch (err) {
+      res.status(502).json({ ok: false, error: err instanceof Error ? err.message : 'Notion sync failed.' });
+    }
+  });
+
+  // Real Confluence Cloud v2 page publish/sync
+  app.post('/api/integrations/confluence/sync', requireAuth('read-write'), async (req, res) => {
+    const sessionId =
+      typeof req.cookies?.[OAUTH_SESSION_COOKIE_NAME] === 'string'
+        ? req.cookies[OAUTH_SESSION_COOKIE_NAME]
+        : undefined;
+    const oauthRec = getProviderSessionRecord(sessionId, 'confluence');
+    const token = String(req.body?.token || oauthRec?.accessToken || '').trim();
+    const cloudId = String(req.body?.cloudId || oauthRec?.cloudId || '').trim();
+    const spaceId = String(req.body?.spaceId || '').trim();
+    const title = String(req.body?.title || 'Architecture RFC').trim().slice(0, 200);
+    const bodyText = typeof req.body?.content === 'string' ? req.body.content : '';
+
+    if (!token || !cloudId) {
+      res.status(401).json({
+        ok: false,
+        code: 'NOT_CONNECTED',
+        error: 'Confluence is not connected. Configure CONFLUENCE_CLIENT_ID and CONFLUENCE_CLIENT_SECRET and authorize via OAuth.',
+      });
+      return;
+    }
+    if (!spaceId) {
+      res.status(400).json({ ok: false, error: '"spaceId" is required to publish a Confluence page.' });
+      return;
+    }
+    try {
+      const escapedHtml = bodyText
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+      const resp = await fetch(`https://api.atlassian.com/ex/confluence/${encodeURIComponent(cloudId)}/wiki/api/v2/pages`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          spaceId,
+          status: 'current',
+          title,
+          body: {
+            representation: 'storage',
+            value: `<pre>${escapedHtml}</pre>`,
+          },
+        }),
+      });
+      const json = (await resp.json().catch(() => ({}))) as { id?: string; _links?: { base?: string; webui?: string }; message?: string };
+      if (!resp.ok) {
+        res.status(resp.status).json({ ok: false, error: json.message || `Confluence HTTP ${resp.status}` });
+        return;
+      }
+      const pageUrl = json._links?.base && json._links?.webui ? `${json._links.base}${json._links.webui}` : null;
+      res.json({ ok: true, provider: 'confluence', pageId: json.id || null, url: pageUrl });
+    } catch (err) {
+      res.status(502).json({ ok: false, error: err instanceof Error ? err.message : 'Confluence sync failed.' });
+    }
   });
 
   // Two-Way Issue Sync Push (GitHub, Linear, Atlassian Jira)

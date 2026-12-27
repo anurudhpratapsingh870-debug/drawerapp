@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
+import type { CalqueStorageAdapter } from '../../packages/storage/src/index.ts';
 
-export type OAuthProviderId = 'github' | 'linear' | 'jira' | 'slack';
+export type OAuthProviderId = 'github' | 'linear' | 'jira' | 'slack' | 'notion' | 'confluence';
 
 const STATE_TTL_MS = 10 * 60 * 1000;
 const MAX_PENDING_STATES = 1000;
@@ -30,10 +31,58 @@ export interface OAuthSessionEntry {
 const globalStore = globalThis as typeof globalThis & {
   __velumOAuthPendingStates?: Map<string, PendingOAuthStateEntry>;
   __velumOAuthSessions?: Map<string, OAuthSessionEntry>;
+  __velumOAuthStorage?: CalqueStorageAdapter | null;
 };
 
 const pendingStates = (globalStore.__velumOAuthPendingStates ??= new Map());
 const sessions = (globalStore.__velumOAuthSessions ??= new Map());
+
+const OAUTH_NS = 'oauth_sessions';
+
+/**
+ * Attaches an ACID `@calque/storage` adapter to persist AES-256-GCM encrypted
+ * OAuth session tokens across server restarts.
+ */
+export function initOAuthVault(storage: CalqueStorageAdapter): void {
+  globalStore.__velumOAuthStorage = storage;
+  // Hydrate valid encrypted sessions back into hot cache on boot
+  const now = Date.now();
+  for (const row of storage.list<{ enc: string; expiresAt: number }>(OAUTH_NS)) {
+    if (!row.value || typeof row.value.expiresAt !== 'number' || row.value.expiresAt <= now) {
+      storage.delete(OAUTH_NS, row.key);
+      continue;
+    }
+    const plain = storage.decryptSecret(row.value.enc);
+    if (!plain) continue;
+    try {
+      const parsed = JSON.parse(plain) as OAuthSessionEntry;
+      sessions.set(row.key, { providers: parsed.providers || {}, expiresAt: row.value.expiresAt });
+    } catch {
+      storage.delete(OAUTH_NS, row.key);
+    }
+  }
+}
+
+export function isOAuthVaultPersistent(): boolean {
+  return Boolean(globalStore.__velumOAuthStorage);
+}
+
+function persistOAuthSession(sessionId: string, entry: OAuthSessionEntry | null): void {
+  const storage = globalStore.__velumOAuthStorage;
+  if (!storage) return;
+  if (!entry) {
+    storage.delete(OAUTH_NS, sessionId);
+    return;
+  }
+  const enc = storage.encryptSecret(JSON.stringify(entry));
+  storage.set(OAUTH_NS, sessionId, { enc, expiresAt: entry.expiresAt });
+}
+
+/** Clears hot cache only — used in tests to prove reload survives restarts. */
+export function clearOAuthMemoryCacheForTest(): void {
+  sessions.clear();
+  pendingStates.clear();
+}
 
 export const OAUTH_STATE_COOKIE_NAME = 'oauth_state_nonce';
 export const OAUTH_SESSION_COOKIE_NAME = 'oauth_session';
@@ -93,10 +142,39 @@ export const OAUTH_PROVIDER_CONFIGS: Record<OAuthProviderId, OAuthProviderMetada
     scope: 'chat:write,incoming-webhook',
     callbackPath: '/auth/callback/slack',
   },
+  notion: {
+    id: 'notion',
+    label: 'Notion',
+    clientIdEnv: 'NOTION_CLIENT_ID',
+    clientSecretEnv: 'NOTION_CLIENT_SECRET',
+    authorizeUrl: 'https://api.notion.com/v1/oauth/authorize',
+    tokenUrl: 'https://api.notion.com/v1/oauth/token',
+    scope: '',
+    callbackPath: '/auth/callback/notion',
+    extraAuthParams: { owner: 'user' },
+  },
+  confluence: {
+    id: 'confluence',
+    label: 'Confluence',
+    clientIdEnv: 'CONFLUENCE_CLIENT_ID',
+    clientSecretEnv: 'CONFLUENCE_CLIENT_SECRET',
+    authorizeUrl: 'https://auth.atlassian.com/authorize',
+    tokenUrl: 'https://auth.atlassian.com/oauth/token',
+    scope: 'read:confluence-content.all write:confluence-content offline_access',
+    callbackPath: '/auth/callback/confluence',
+    extraAuthParams: { audience: 'api.atlassian.com', prompt: 'consent' },
+  },
 };
 
 export function isValidOAuthProvider(raw: string): raw is OAuthProviderId {
-  return raw === 'github' || raw === 'linear' || raw === 'jira' || raw === 'slack';
+  return (
+    raw === 'github' ||
+    raw === 'linear' ||
+    raw === 'jira' ||
+    raw === 'slack' ||
+    raw === 'notion' ||
+    raw === 'confluence'
+  );
 }
 
 export function getAppUrl(): string {
@@ -213,13 +291,15 @@ export function saveProviderSessionToken(
       : crypto.randomBytes(32).toString('hex');
 
   const current = sessions.get(sessionId);
-  sessions.set(sessionId, {
+  const nextEntry: OAuthSessionEntry = {
     providers: {
       ...(current?.providers || {}),
       [provider]: record,
     },
     expiresAt: now + SESSION_TTL_MS,
-  });
+  };
+  sessions.set(sessionId, nextEntry);
+  persistOAuthSession(sessionId, nextEntry);
   return sessionId;
 }
 
@@ -228,10 +308,25 @@ export function getProviderSessionRecord(
   provider: OAuthProviderId
 ): ProviderOAuthTokenRecord | null {
   if (!sessionId) return null;
-  const entry = sessions.get(sessionId);
+  let entry = sessions.get(sessionId);
+  if (!entry && globalStore.__velumOAuthStorage) {
+    const row = globalStore.__velumOAuthStorage.get<{ enc: string; expiresAt: number }>(OAUTH_NS, sessionId);
+    if (row && row.expiresAt > Date.now()) {
+      const plain = globalStore.__velumOAuthStorage.decryptSecret(row.enc);
+      if (plain) {
+        try {
+          entry = JSON.parse(plain) as OAuthSessionEntry;
+          sessions.set(sessionId, entry);
+        } catch {
+          // corrupted row
+        }
+      }
+    }
+  }
   if (!entry) return null;
   if (entry.expiresAt <= Date.now()) {
     sessions.delete(sessionId);
+    persistOAuthSession(sessionId, null);
     return null;
   }
   return entry.providers[provider] || null;
@@ -268,6 +363,7 @@ export function removeProviderFromSession(
   if (!sessionId) return;
   if (!provider) {
     sessions.delete(sessionId);
+    persistOAuthSession(sessionId, null);
     return;
   }
   const entry = sessions.get(sessionId);
@@ -275,6 +371,9 @@ export function removeProviderFromSession(
   delete entry.providers[provider];
   if (Object.keys(entry.providers).length === 0) {
     sessions.delete(sessionId);
+    persistOAuthSession(sessionId, null);
+  } else {
+    persistOAuthSession(sessionId, entry);
   }
 }
 

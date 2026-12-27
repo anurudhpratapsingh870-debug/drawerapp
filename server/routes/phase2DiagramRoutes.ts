@@ -258,4 +258,170 @@ export function registerPhase2DiagramRoutes(app: Express, deps: Phase2DiagramRou
     await writeCustomIcons(next);
     res.json({ ok: true, deletedIconId: iconId });
   }));
+
+  // ---------------------------------------------------------------------------
+  // Diagramming API (POST /api/diagramming/render & GET /api/diagramming/openapi.json)
+  // ---------------------------------------------------------------------------
+  app.post('/api/diagramming/render', requireAuth('read'), safeAsync(async (req, res) => {
+    const rawCode = typeof req.body?.code === 'string' ? req.body.code.slice(0, 120_000) : '';
+    const rawType = typeof req.body?.diagramType === 'string' ? req.body.diagramType.trim() : '';
+    const diagramType: CanonicalDiagramType = VALID_CANONICAL_TYPES.has(rawType as CanonicalDiagramType)
+      ? (rawType as CanonicalDiagramType)
+      : 'cloud-architecture-diagram';
+    const theme = req.body?.theme === 'dark' ? 'dark' : 'light';
+    const background = req.body?.background !== false;
+    const format = req.body?.format === 'svg' ? 'svg' : req.body?.format === 'png' ? 'png' : 'json';
+    const scale = Math.min(3, Math.max(1, Number(req.body?.scale) || 2));
+
+    if (!rawCode.trim()) {
+      res.status(400).json({ ok: false, error: 'Diagram source "code" is required.' });
+      return;
+    }
+
+    const parsed = parseAnyDiagram(rawCode, diagramType);
+    if (!parsed.ok) {
+      res.status(400).json({
+        ok: false,
+        diagramType: parsed.diagramType,
+        error: 'Diagram DSL contains syntax errors.',
+        diagnostics: parsed.diagnostics,
+      });
+      return;
+    }
+
+    const svg = renderDiagramToSvg(parsed.diagramType, {
+      code: rawCode,
+      theme,
+      background,
+    });
+
+    if (format === 'svg') {
+      res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
+      res.send(svg);
+      return;
+    }
+
+    if (format === 'png') {
+      try {
+        const resvgMod = (await import('@resvg/resvg-js')) as {
+          Resvg: new (svg: string, opts?: { fitTo?: { mode: 'zoom'; value: number } }) => {
+            render: () => { asPng: () => Uint8Array };
+          };
+        };
+        const resvg = new resvgMod.Resvg(svg, { fitTo: { mode: 'zoom', value: scale } });
+        const png = resvg.render().asPng();
+        res.setHeader('Content-Type', 'image/png');
+        res.send(Buffer.from(png));
+        return;
+      } catch (err) {
+        res.status(501).json({
+          ok: false,
+          error: 'Server PNG rasterizer (@resvg/resvg-js) is unavailable in this runtime.',
+          detail: err instanceof Error ? err.message : undefined,
+        });
+        return;
+      }
+    }
+
+    res.json({
+      ok: true,
+      diagramType: parsed.diagramType,
+      title: parsed.title || null,
+      stats: {
+        nodes: parsed.nodeCount,
+        edges: parsed.edgeCount,
+        groups: parsed.groupCount,
+      },
+      diagnostics: parsed.diagnostics,
+      svg,
+    });
+  }));
+
+  app.get('/api/diagramming/openapi.json', (_req, res) => {
+    res.json({
+      openapi: '3.1.0',
+      info: {
+        title: 'Calque Schema Diagramming & Governance API',
+        version: '1.0.0',
+        description:
+          'Deterministic DSL rendering, governance models, Eraserbot PR monitors, OAuth integrations (GitHub, Notion, Confluence), and MCP JSON-RPC endpoints.',
+      },
+      servers: [{ url: '/', description: 'Current Calque instance' }],
+      paths: {
+        '/api/diagramming/render': {
+          post: {
+            summary: 'Render architecture, flowchart, ERD, sequence, or BPMN DSL to SVG',
+            security: [{ bearerAuth: [] }],
+            requestBody: {
+              required: true,
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    required: ['code'],
+                    properties: {
+                      code: { type: 'string' },
+                      diagramType: {
+                        type: 'string',
+                        enum: Array.from(VALID_CANONICAL_TYPES),
+                      },
+                      theme: { type: 'string', enum: ['light', 'dark'], default: 'light' },
+                      background: { type: 'boolean', default: true },
+                      format: { type: 'string', enum: ['json', 'svg', 'png'], default: 'json' },
+                      scale: { type: 'number', minimum: 1, maximum: 3, default: 2 },
+                    },
+                  },
+                },
+              },
+            },
+            responses: {
+              '200': { description: 'Rendered SVG and parsed graph statistics.' },
+              '400': { description: 'Syntax diagnostics or missing input.' },
+              '401': { description: 'Bearer token required.' },
+            },
+          },
+        },
+        '/api/diagrams/parse': {
+          post: { summary: 'Validate & parse any supported Calque diagram grammar' },
+        },
+        '/api/diagrams/format': {
+          post: { summary: 'Deterministically format DSL or Freeform diagram JSON' },
+        },
+        '/api/diagrams/export-bpmn': {
+          post: { summary: 'Compile BPMN DSL to BPMN 2.0 XML + DI' },
+        },
+        '/api/schema/monitors': {
+          get: { summary: 'List active Eraserbot PR monitors' },
+          post: { summary: 'Create a PR architecture monitor' },
+        },
+        '/api/schema/monitors/test': {
+          post: { summary: 'Dry-run changed file paths against active PR monitors' },
+        },
+        '/api/webhooks/github/eraserbot': {
+          post: { summary: 'HMAC-SHA256 verified GitHub PR webhook endpoint' },
+        },
+        '/api/integrations/catalog': {
+          get: { summary: 'Inspect real OAuth configuration and connection status' },
+        },
+        '/api/integrations/github/sync': {
+          post: { summary: 'Push Markdown or SVG diagram artifact to GitHub repository' },
+        },
+        '/api/integrations/notion/sync': {
+          post: { summary: 'Create or update a Notion documentation page with diagram summary' },
+        },
+        '/api/integrations/confluence/sync': {
+          post: { summary: 'Publish a Confluence v2 documentation page via Atlassian OAuth' },
+        },
+        '/api/mcp': {
+          get: { summary: 'MCP server manifest & capabilities' },
+          post: { summary: 'MCP JSON-RPC 2.0 endpoint (initialize, tools/list, tools/call)' },
+        },
+      },
+      components: {
+        securitySchemes: {
+          bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT / Schema API Token' },
+        },
+      },
+    });
+  });
 }

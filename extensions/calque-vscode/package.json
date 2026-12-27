@@ -1,0 +1,70 @@
+{
+  "name": "calque-schema-vscode",
+  "displayName": "Calque Schema",
+  "description": "Preview Calque Architecture DSL & Mermaid diagrams, sync RFC specs, and configure MCP inside VS Code.",
+  "version": "0.1.0",
+  "publisher": "calque",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": ["Visualization", "Other"],
+  "activationEvents": [
+    "onLanguage:mermaid",
+    "onCommand:calque.previewDiagram",
+    "onCommand:calque.pushToSchema",
+    "onCommand:calque.configureToken",
+    "onCommand:calque.copyMcpConfig"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "calque.previewDiagram",
+        "title": "Calque Schema: Preview Diagram"
+      },
+      {
+        "command": "calque.pushToSchema",
+        "title": "Calque Schema: Push Current File to Server"
+      },
+      {
+        "command": "calque.configureToken",
+        "title": "Calque Schema: Set API Token"
+      },
+      {
+        "command": "calque.copyMcpConfig",
+        "title": "Calque Schema: Copy MCP Client JSON Config"
+      }
+    ],
+    "configuration": {
+      "title": "Calque Schema",
+      "properties": {
+        "calque.serverUrl": {
+          "type": "string",
+          "default": "http://localhost:3099",
+          "description": "Base URL of your Calque Schema server."
+        },
+        "calque.defaultDiagramType": {
+          "type": "string",
+          "enum": [
+            "cloud-architecture-diagram",
+            "flowchart-diagram",
+            "entity-relationship-diagram",
+            "sequence-diagram",
+            "bpmn-diagram"
+          ],
+          "default": "cloud-architecture-diagram",
+          "description": "Default diagram grammar sent to /api/diagramming/render."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./"
+  },
+  "devDependencies": {
+    "@types/node": "^22.14.0",
+    "@types/vscode": "^1.90.0",
+    "typescript": "^5.7.0"
+  }
+}

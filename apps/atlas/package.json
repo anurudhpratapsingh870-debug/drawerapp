@@ -1,0 +1,18 @@
+{
+    "name":  "@calque/atlas-app",
+    "version":  "1.0.0",
+    "private":  true,
+    "type":  "module",
+    "description":  "Standalone Calque Atlas knowledge base and engineering wiki service.",
+    "scripts":  {
+                    "dev":  "tsx server.ts",
+                    "start":  "node server.js",
+                    "build":  "esbuild server.ts --bundle --platform=node --format=esm --packages=external --outfile=server.js"
+                },
+    "dependencies":  {
+                         "@calque/contracts":  "*",
+                         "@calque/auth-sync":  "*",
+                         "@calque/service-kit":  "*",
+                         "@calque/sdk":  "*"
+                     }
+}

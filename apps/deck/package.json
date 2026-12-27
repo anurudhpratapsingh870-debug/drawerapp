@@ -1,0 +1,18 @@
+{
+    "name":  "@calque/deck-app",
+    "version":  "1.0.0",
+    "private":  true,
+    "type":  "module",
+    "description":  "Standalone Calque Deck presentation \u0026 live diagram embed service.",
+    "scripts":  {
+                    "dev":  "tsx server.ts",
+                    "start":  "node server.js",
+                    "build":  "esbuild server.ts --bundle --platform=node --format=esm --packages=external --outfile=server.js"
+                },
+    "dependencies":  {
+                         "@calque/contracts":  "*",
+                         "@calque/auth-sync":  "*",
+                         "@calque/service-kit":  "*",
+                         "@calque/sdk":  "*"
+                     }
+}

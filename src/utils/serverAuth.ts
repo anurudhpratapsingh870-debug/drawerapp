@@ -181,6 +181,10 @@ export async function authenticateBearerCredential(
     governanceStore: ServerGovernanceStore;
     sessionSigner: ServerSessionSigner;
     verifyFirebaseToken?: FirebaseTokenVerifier;
+    verifySchemaApiToken?: (rawToken: string) => Promise<{
+      ok: true;
+      token: { id: string; label: string; prefix: string; scope: 'read' | 'read-write' | 'admin' };
+    } | { ok: false }>;
   }
 ): Promise<{ ok: true; auth: VerifiedRequestAuth } | { ok: false; error: string }> {
   if (!rawCredential) {
@@ -208,6 +212,24 @@ export async function authenticateBearerCredential(
         actor: apiAuth.token.name,
         scope: apiAuth.token.scope,
         tokenPrefix: apiAuth.token.prefix,
+      },
+    };
+  }
+
+  // 1b. Scoped Schema Platform API Tokens (cs_*, excluding SSO cs_jwt.* tokens)
+  if (token.startsWith('cs_') && !token.startsWith('cs_jwt.') && deps.verifySchemaApiToken) {
+    const schemaAuth = await deps.verifySchemaApiToken(token);
+    if (!schemaAuth.ok) {
+      return { ok: false, error: 'Invalid, expired, or revoked Schema API token.' };
+    }
+    return {
+      ok: true,
+      auth: {
+        kind: 'api-token',
+        uid: schemaAuth.token.id,
+        actor: `Schema Token: ${schemaAuth.token.label}`,
+        scope: schemaAuth.token.scope,
+        tokenPrefix: schemaAuth.token.prefix,
       },
     };
   }

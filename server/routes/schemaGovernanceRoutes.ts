@@ -3,7 +3,7 @@ import crypto from 'crypto';
 import fs from 'fs/promises';
 import path from 'path';
 import type { AuthorizedAiResult } from './studioAiRoutes.ts';
-import { safeAtomicWriteFile } from '../../src/utils/serverAtomicWrite.ts';
+import { getStorageAdapter, migrateJsonFileToStorage } from '../../packages/storage/src/index.ts';
 import {
   buildStarterGovernanceRules,
   computeImportDiffPreview,
@@ -67,20 +67,27 @@ function resolveGovernanceFile(dataDir: string): string {
   return target;
 }
 
+const govStoreLocks = new Map<string, Promise<unknown>>();
+
+export function withGovernanceStoreLock<T>(dataDir: string, fn: () => Promise<T>): Promise<T> {
+  const key = path.resolve(dataDir);
+  const prev = govStoreLocks.get(key) || Promise.resolve();
+  const next = prev.catch(() => undefined).then(fn);
+  govStoreLocks.set(key, next.finally(() => {
+    if (govStoreLocks.get(key) === next) govStoreLocks.delete(key);
+  }));
+  return next;
+}
+
 export async function loadServerSchemaGovernance(
   dataDir: string
 ): Promise<ServerSchemaGovernanceState> {
-  try {
-    const filePath = resolveGovernanceFile(dataDir);
-    const raw = await fs.readFile(filePath, 'utf8');
-    const parsed = JSON.parse(raw) as Partial<ServerSchemaGovernanceState>;
-    return {
-      models: Array.isArray(parsed.models) ? parsed.models : [],
-      rules: Array.isArray(parsed.rules) ? parsed.rules : [],
-      proposals: Array.isArray(parsed.proposals) ? parsed.proposals : [],
-      updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(),
-    };
-  } catch {
+  const storage = getStorageAdapter({ dataDir });
+  const legacyPath = resolveGovernanceFile(dataDir);
+  const parsed =
+    migrateJsonFileToStorage<Partial<ServerSchemaGovernanceState>>(storage, 'schema', 'governance', legacyPath) ||
+    storage.get<Partial<ServerSchemaGovernanceState>>('schema', 'governance');
+  if (!parsed) {
     return {
       models: [],
       rules: [],
@@ -88,21 +95,26 @@ export async function loadServerSchemaGovernance(
       updatedAt: new Date().toISOString(),
     };
   }
+  return {
+    models: Array.isArray(parsed.models) ? parsed.models : [],
+    rules: Array.isArray(parsed.rules) ? parsed.rules : [],
+    proposals: Array.isArray(parsed.proposals) ? parsed.proposals : [],
+    updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(),
+  };
 }
 
 export async function saveServerSchemaGovernance(
   dataDir: string,
   state: ServerSchemaGovernanceState
 ): Promise<void> {
-  const filePath = resolveGovernanceFile(dataDir);
-  await fs.mkdir(path.dirname(filePath), { recursive: true });
+  const storage = getStorageAdapter({ dataDir });
   const payload: ServerSchemaGovernanceState = {
     models: state.models.slice(0, 500),
     rules: state.rules.slice(0, 200),
     proposals: state.proposals.slice(0, 120),
     updatedAt: new Date().toISOString(),
   };
-  await safeAtomicWriteFile(filePath, JSON.stringify(payload, null, 2), 0o600);
+  storage.set('schema', 'governance', payload);
 }
 
 function cleanJsonText(raw: string): string {

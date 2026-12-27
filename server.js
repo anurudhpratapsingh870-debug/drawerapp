@@ -3,9 +3,9 @@ import "dotenv/config";
 import express from "express";
 import cookieParser from "cookie-parser";
 import http from "http";
-import path12 from "path";
-import fs12 from "fs/promises";
-import crypto12 from "crypto";
+import path15 from "path";
+import fs13 from "fs/promises";
+import crypto20 from "crypto";
 import { fileURLToPath } from "url";
 import { WebSocketServer, WebSocket } from "ws";
 import { GoogleGenAI as GoogleGenAI2, Type, ThinkingLevel } from "@google/genai";
@@ -6653,17 +6653,17 @@ var FREEFORM_ARROWHEADS = [
 var FREEFORM_LINE_STYLES = ["solid", "dashed", "dotted"];
 var FREEFORM_CONNECTOR_STYLES = ["elbow", "straight", "arc"];
 var LIGHT_PALETTE = {
-  white: { stroke: "#64748b", fill: "#ffffff", groupFill: "rgba(248,250,252,0.85)", text: "#0f172a" },
-  yellow: { stroke: "#ca8a04", fill: "#fef9c3", groupFill: "rgba(254,249,195,0.45)", text: "#713f12" },
-  green: { stroke: "#16a34a", fill: "#dcfce7", groupFill: "rgba(220,252,231,0.45)", text: "#14532d" },
-  blue: { stroke: "#2563eb", fill: "#dbeafe", groupFill: "rgba(219,234,254,0.45)", text: "#1e3a8a" },
-  purple: { stroke: "#7c3aed", fill: "#ede9fe", groupFill: "rgba(237,233,254,0.45)", text: "#4c1d95" },
-  red: { stroke: "#dc2626", fill: "#fee2e2", groupFill: "rgba(254,226,226,0.45)", text: "#7f1d1d" },
-  orange: { stroke: "#ea580c", fill: "#ffedd5", groupFill: "rgba(255,237,213,0.45)", text: "#7c2d12" },
-  black: { stroke: "#0f172a", fill: "#e2e8f0", groupFill: "rgba(226,232,240,0.45)", text: "#0f172a" },
-  teal: { stroke: "#0d9488", fill: "#ccfbf1", groupFill: "rgba(204,251,241,0.45)", text: "#134e4a" },
-  gray: { stroke: "#475569", fill: "#f1f5f9", groupFill: "rgba(241,245,249,0.55)", text: "#1e293b" },
-  lightblue: { stroke: "#0284c7", fill: "#e0f2fe", groupFill: "rgba(224,242,254,0.45)", text: "#0c4a6e" }
+  white: { stroke: "#b4b9c2", fill: "#ffffff", groupFill: "rgba(255,255,255,0.92)", text: "#111827" },
+  yellow: { stroke: "#a68219", fill: "#faf8f1", groupFill: "rgba(250,248,241,0.55)", text: "#5c450a" },
+  green: { stroke: "#2f7a4a", fill: "#f2f8f4", groupFill: "rgba(242,248,244,0.55)", text: "#174428" },
+  blue: { stroke: "#3b66b0", fill: "#f3f6fb", groupFill: "rgba(243,246,251,0.55)", text: "#1e3a6d" },
+  purple: { stroke: "#7e49ab", fill: "#f7f4fa", groupFill: "rgba(247,244,250,0.55)", text: "#422261" },
+  red: { stroke: "#b53838", fill: "#faf3f3", groupFill: "rgba(250,243,243,0.55)", text: "#6e1c1c" },
+  orange: { stroke: "#bd5c28", fill: "#faf4f0", groupFill: "rgba(250,244,240,0.55)", text: "#6d3011" },
+  black: { stroke: "#18181b", fill: "#f4f4f5", groupFill: "rgba(244,244,245,0.65)", text: "#111827" },
+  teal: { stroke: "#227873", fill: "#f2f8f8", groupFill: "rgba(242,248,248,0.55)", text: "#134642" },
+  gray: { stroke: "#6b7280", fill: "#f9fafb", groupFill: "rgba(249,250,251,0.65)", text: "#1f2937" },
+  lightblue: { stroke: "#2c7ea8", fill: "#f2f8fb", groupFill: "rgba(242,248,251,0.55)", text: "#15445c" }
 };
 var DARK_PALETTE = {
   white: { stroke: "#94a3b8", fill: "#1e293b", groupFill: "rgba(30,41,59,0.45)", text: "#f8fafc" },
@@ -6693,7 +6693,7 @@ function rgbToHex(r, g, b) {
   return `#${c(r)}${c(g)}${c(b)}`;
 }
 function resolveDiagramColor(color, theme = "light") {
-  const key = (color || "blue").trim().toLowerCase();
+  const key = (color || "white").trim().toLowerCase();
   const palette = theme === "dark" ? DARK_PALETTE : LIGHT_PALETTE;
   if (key in palette) return palette[key];
   const rgb = hexToRgb(key);
@@ -8218,7 +8218,7 @@ function parseSequenceDsl(lines, result) {
     const p = {
       id,
       label: props.label || id,
-      color: props.color || "blue",
+      color: props.color || "white",
       iconKey: resolveIconKey(props.icon),
       subtitle: props.subtitle
     };
@@ -8502,7 +8502,7 @@ function parseArchitectDsl(source) {
       label: props.label || id,
       groupId: parentGroupId,
       iconKey: resolveIconKey(props.icon),
-      color: props.color || "blue",
+      color: props.color || "white",
       colorMode: validColorMode(props.colorMode),
       shape: validShape(props.shape),
       subtitle: props.subtitle,
@@ -8605,7 +8605,7 @@ function parseArchitectDsl(source) {
         id: name2,
         label: props2.label || name2,
         parentId,
-        color: props2.color || "blue",
+        color: props2.color || "white",
         iconKey: props2.icon ? resolveIconKey(props2.icon) : void 0,
         childrenIds: [],
         childGroupIds: []
@@ -8817,7 +8817,7 @@ function convertDslToFreeformDiagram(source) {
       y: cursorY,
       width: gw,
       height: gh,
-      color: g.color || "blue",
+      color: g.color || "white",
       title: { text: g.label || g.id, icon: g.iconKey }
     });
     children.forEach((node, idx) => {
@@ -8833,7 +8833,7 @@ function convertDslToFreeformDiagram(source) {
         y: cursorY + 46 + row * 100,
         width: 156,
         height: 62,
-        color: node.color || g.color || "blue",
+        color: node.color || g.color || "white",
         icon: node.iconKey,
         containerId: g.id,
         texts: [{ text: node.label || node.id }],
@@ -8854,7 +8854,7 @@ function convertDslToFreeformDiagram(source) {
       y: cursorY + Math.floor(idx / 3) * 100,
       width: 156,
       height: 62,
-      color: node.color || "purple",
+      color: node.color || "white",
       icon: node.iconKey,
       texts: [{ text: node.label || node.id }],
       link: node.link
@@ -8896,41 +8896,779 @@ function renderDiagramToSvg(diagramType, input) {
   return renderFreeformToSvg({ title: "Empty Diagram", elements: [] }, { theme: input.theme });
 }
 
-// src/utils/iconCatalogEngine.ts
-var ICON_PACKS = ["aws", "azure", "gcp", "tech-logos", "general"];
-var BUILTIN_ICON_CATALOG = [
-  // AWS
-  { id: "aws-ec2", name: "EC2", pack: "aws", category: "Compute", keywords: ["aws", "ec2", "vm", "server", "compute"], color: "#f97316", svgBody: '<rect x="5" y="5" width="14" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="9" y="9" width="6" height="6" fill="currentColor" opacity="0.3"/>' },
-  { id: "aws-lambda", name: "Lambda", pack: "aws", category: "Compute", keywords: ["aws", "lambda", "serverless", "function"], color: "#f97316", svgBody: '<path d="M6 19l5-10 4 10h3M8 5h3l7 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>' },
-  { id: "aws-s3", name: "S3 Bucket", pack: "aws", category: "Storage", keywords: ["aws", "s3", "bucket", "storage", "blob"], color: "#16a34a", svgBody: '<path d="M5 7c0-1.6 3.1-3 7-3s7 1.4 7 3l-1.5 11c0 1.4-2.5 2.5-5.5 2.5S6.5 19.4 6.5 18L5 7z" fill="none" stroke="currentColor" stroke-width="1.8"/>' },
-  { id: "aws-rds", name: "RDS", pack: "aws", category: "Database", keywords: ["aws", "rds", "sql", "database", "postgres"], color: "#2563eb", svgBody: '<ellipse cx="12" cy="6" rx="7" ry="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 6v12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6" fill="none" stroke="currentColor" stroke-width="1.8"/>' },
-  { id: "aws-api-gateway", name: "API Gateway", pack: "aws", category: "Network", keywords: ["aws", "api", "gateway", "edge", "rest"], color: "#7c3aed", svgBody: '<path d="M7 4v16M17 4v16M10 9l2-2 2 2M14 15l-2 2-2-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>' },
-  { id: "aws-sqs", name: "SQS Queue", pack: "aws", category: "Messaging", keywords: ["aws", "sqs", "queue", "async", "message"], color: "#ec4899", svgBody: '<rect x="3" y="8" width="5" height="8" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="10" y="8" width="5" height="8" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M17 12h4m-2-2l2 2-2 2" fill="none" stroke="currentColor" stroke-width="1.8"/>' },
-  // Azure
-  { id: "azure-vm", name: "Azure VM", pack: "azure", category: "Compute", keywords: ["azure", "vm", "virtual machine", "compute"], color: "#0284c7", svgBody: '<polygon points="12,3 20,7.5 20,16.5 12,21 4,16.5 4,7.5" fill="none" stroke="currentColor" stroke-width="1.8"/>' },
-  { id: "azure-functions", name: "Azure Functions", pack: "azure", category: "Compute", keywords: ["azure", "functions", "serverless"], color: "#eab308", svgBody: '<path d="M13 3L6 13h5l-1 8 8-10h-5l0-8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>' },
-  { id: "azure-cosmos", name: "Cosmos DB", pack: "azure", category: "Database", keywords: ["azure", "cosmos", "nosql", "database"], color: "#0ea5e9", svgBody: '<circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="1.8"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(-28 12 12)" fill="none" stroke="currentColor" stroke-width="1.5"/>' },
-  { id: "azure-aks", name: "AKS Cluster", pack: "azure", category: "Containers", keywords: ["azure", "aks", "kubernetes", "k8s"], color: "#2563eb", svgBody: '<circle cx="12" cy="5" r="2.2" fill="currentColor"/><circle cx="6" cy="17" r="2.2" fill="currentColor"/><circle cx="18" cy="17" r="2.2" fill="currentColor"/><path d="M12 7v5m0 0l-4.5 3.5m4.5-3.5l4.5 3.5" stroke="currentColor" stroke-width="1.6"/>' },
-  // GCP
-  { id: "gcp-cloud-run", name: "Cloud Run", pack: "gcp", category: "Compute", keywords: ["gcp", "cloud run", "container", "serverless"], color: "#4285f4", svgBody: '<path d="M6 4l12 8-12 8 3-8-3-8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>' },
-  { id: "gcp-bigquery", name: "BigQuery", pack: "gcp", category: "Analytics", keywords: ["gcp", "bigquery", "warehouse", "sql", "analytics"], color: "#3b82f6", svgBody: '<circle cx="11" cy="11" r="6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M15.5 15.5L20 20M9 13v-2m3 2V9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>' },
-  { id: "gcp-pubsub", name: "Pub/Sub", pack: "gcp", category: "Messaging", keywords: ["gcp", "pubsub", "event", "stream"], color: "#0ea5e9", svgBody: '<circle cx="12" cy="12" r="3" fill="currentColor"/><circle cx="5" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="19" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="20" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/>' },
-  { id: "gcp-gke", name: "GKE", pack: "gcp", category: "Containers", keywords: ["gcp", "gke", "kubernetes", "k8s"], color: "#2563eb", svgBody: '<polygon points="12,3 21,8 21,16 12,21 3,16 3,8" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/>' },
-  // Tech Logos
-  { id: "node", name: "Node.js", pack: "tech-logos", category: "Runtime", keywords: ["node", "nodejs", "javascript", "backend"], color: "#16a34a", svgBody: '<polygon points="12,2.5 20,7 20,17 12,21.5 4,17 4,7" fill="none" stroke="currentColor" stroke-width="1.8"/>' },
-  { id: "postgres", name: "PostgreSQL", pack: "tech-logos", category: "Database", keywords: ["postgres", "postgresql", "sql", "db"], color: "#336791", svgBody: '<ellipse cx="12" cy="6.5" rx="6.5" ry="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5.5 6.5v11c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5v-11" fill="none" stroke="currentColor" stroke-width="1.8"/>' },
-  { id: "redis", name: "Redis", pack: "tech-logos", category: "Cache", keywords: ["redis", "cache", "memory", "kv"], color: "#dc2626", svgBody: '<polygon points="12,4 20,8 12,12 4,8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 12l8 4 8-4M4 16l8 4 8-4" fill="none" stroke="currentColor" stroke-width="1.8"/>' },
-  { id: "kafka", name: "Kafka", pack: "tech-logos", category: "Streaming", keywords: ["kafka", "stream", "events", "broker"], color: "#0f172a", svgBody: '<circle cx="8" cy="12" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="17" cy="6" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="17" cy="18" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.2 10.7L15 7.2M10.2 13.3L15 16.8" stroke="currentColor" stroke-width="1.6"/>' },
-  { id: "react", name: "React", pack: "tech-logos", category: "Frontend", keywords: ["react", "ui", "web", "frontend"], color: "#06b6d4", svgBody: '<circle cx="12" cy="12" r="2" fill="currentColor"/><ellipse cx="12" cy="12" rx="9" ry="3.5" fill="none" stroke="currentColor" stroke-width="1.5"/><ellipse cx="12" cy="12" rx="9" ry="3.5" transform="rotate(60 12 12)" fill="none" stroke="currentColor" stroke-width="1.5"/><ellipse cx="12" cy="12" rx="9" ry="3.5" transform="rotate(120 12 12)" fill="none" stroke="currentColor" stroke-width="1.5"/>' },
-  { id: "github", name: "GitHub", pack: "tech-logos", category: "DevOps", keywords: ["github", "git", "repo", "ci"], color: "#18181b", svgBody: '<circle cx="6" cy="6" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="6" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="18" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M6 8v3a3 3 0 003 3h6a3 3 0 003-3V8M12 14v2" fill="none" stroke="currentColor" stroke-width="1.8"/>' },
-  // General
-  { id: "user", name: "User", pack: "general", category: "People", keywords: ["user", "person", "actor", "customer"], color: "#475569", svgBody: '<circle cx="12" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>' },
-  { id: "monitor", name: "Web App", pack: "general", category: "Clients", keywords: ["monitor", "web", "browser", "client", "app"], color: "#6366f1", svgBody: '<rect x="3" y="4" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 20h8M12 16v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>' },
-  { id: "database", name: "Database", pack: "general", category: "Data", keywords: ["database", "db", "storage", "sql"], color: "#2563eb", svgBody: '<ellipse cx="12" cy="6" rx="7" ry="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 6v12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5" fill="none" stroke="currentColor" stroke-width="1.8"/>' },
-  { id: "server", name: "Server", pack: "general", category: "Infra", keywords: ["server", "host", "backend", "api"], color: "#475569", svgBody: '<rect x="4" y="4" width="16" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="4" y="14" width="16" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/>' },
-  { id: "lock", name: "Security", pack: "general", category: "Security", keywords: ["lock", "auth", "security", "kms", "secret"], color: "#dc2626", svgBody: '<rect x="5" y="11" width="14" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 11V8a4 4 0 018 0v3" fill="none" stroke="currentColor" stroke-width="1.8"/>' },
-  { id: "globe", name: "Internet", pack: "general", category: "Network", keywords: ["globe", "internet", "cdn", "dns", "edge"], color: "#0d9488", svgBody: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><ellipse cx="12" cy="12" rx="4" ry="9" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3 12h18" stroke="currentColor" stroke-width="1.5"/>' }
+// packages/icons/src/manifestExtra.ts
+var ext = (id, name, category, tags, accentColor, bodySvg, isMonochrome = false) => ({
+  id,
+  name,
+  category,
+  tags,
+  isMonochrome,
+  hasDarkVariant: false,
+  viewBox: "0 0 24 24",
+  bodySvg,
+  accentColor
+});
+var box = (color, inner) => `<rect x="2.5" y="2.5" width="19" height="19" rx="3" fill="${color}18" stroke="${color}" stroke-width="1.5"/>${inner}`;
+var badge = (color, label, fs14 = 7.2) => `<rect x="2.5" y="2.5" width="19" height="19" rx="4" fill="${color}18" stroke="${color}" stroke-width="1.5"/><text x="12" y="14.6" text-anchor="middle" font-size="${fs14}" font-weight="700" fill="${color}" font-family="ui-sans-serif,sans-serif">${label}</text>`;
+var dbIcon = (color) => `<ellipse cx="12" cy="6.5" rx="6.5" ry="2.4" fill="${color}22" stroke="${color}" stroke-width="1.6"/><path d="M5.5 6.5v11c0 1.3 2.9 2.4 6.5 2.4s6.5-1.1 6.5-2.4v-11M5.5 12c0 1.3 2.9 2.4 6.5 2.4s6.5-1.1 6.5-2.4" fill="none" stroke="${color}" stroke-width="1.6"/>`;
+var EXTENDED_SCHEMA_ICONS = [
+  // ── AWS (+24 -> 34 total) ──────────────────────────────────────────────────
+  ext("aws-eks", "Amazon EKS", "aws", ["aws", "kubernetes", "k8s", "cluster"], "#ED7100", box("#ED7100", '<polygon points="12,6 17,9 17,15 12,18 7,15 7,9" fill="none" stroke="#ED7100" stroke-width="1.5"/><circle cx="12" cy="12" r="2" fill="#ED7100"/>')),
+  ext("aws-ecs", "Amazon ECS", "aws", ["aws", "container", "docker", "fargate"], "#ED7100", box("#ED7100", '<rect x="7" y="7" width="4.2" height="4.2" fill="#ED7100"/><rect x="12.8" y="7" width="4.2" height="4.2" fill="#ED7100"/><rect x="7" y="12.8" width="4.2" height="4.2" fill="#ED7100"/><rect x="12.8" y="12.8" width="4.2" height="4.2" fill="#ED710055" stroke="#ED7100" stroke-width="1.1"/>')),
+  ext("aws-fargate", "AWS Fargate", "aws", ["aws", "serverless", "container"], "#ED7100", badge("#ED7100", "FG", 7.5)),
+  ext("aws-ecr", "Amazon ECR", "aws", ["aws", "registry", "docker", "image"], "#ED7100", badge("#ED7100", "ECR", 6.4)),
+  ext("aws-sns", "Amazon SNS", "aws", ["aws", "pubsub", "topic", "notify"], "#E7157B", box("#E7157B", '<circle cx="8" cy="12" r="2" fill="#E7157B"/><circle cx="16.5" cy="7.5" r="1.7" fill="#E7157B"/><circle cx="16.5" cy="12" r="1.7" fill="#E7157B"/><circle cx="16.5" cy="16.5" r="1.7" fill="#E7157B"/><path d="M10 11l4.8-2.8M10 12h4.8M10 13l4.8 2.8" stroke="#E7157B" stroke-width="1.2"/>')),
+  ext("aws-eventbridge", "EventBridge", "aws", ["aws", "event", "bus", "async"], "#E7157B", box("#E7157B", '<circle cx="12" cy="12" r="5" fill="none" stroke="#E7157B" stroke-width="1.5" stroke-dasharray="2.5 1.8"/><circle cx="12" cy="12" r="2" fill="#E7157B"/>')),
+  ext("aws-kinesis", "Amazon Kinesis", "aws", ["aws", "stream", "analytics", "kafka"], "#8C4FFF", box("#8C4FFF", '<path d="M5 8c5 0 7 8 14 8M5 12h14M5 16c5 0 7-8 14-8" fill="none" stroke="#8C4FFF" stroke-width="1.4" stroke-linecap="round"/>')),
+  ext("aws-route53", "Route 53", "aws", ["aws", "dns", "domain", "routing"], "#8C4FFF", badge("#8C4FFF", "R53", 6.4)),
+  ext("aws-alb", "Elastic Load Balancer", "aws", ["aws", "elb", "alb", "nlb", "lb"], "#8C4FFF", box("#8C4FFF", '<circle cx="7" cy="12" r="1.8" fill="#8C4FFF"/><circle cx="17" cy="7.5" r="1.5" fill="#8C4FFF"/><circle cx="17" cy="12" r="1.5" fill="#8C4FFF"/><circle cx="17" cy="16.5" r="1.5" fill="#8C4FFF"/><path d="M8.8 11.4L15.5 8M8.8 12h6.7M8.8 12.6L15.5 16" stroke="#8C4FFF" stroke-width="1.3"/>')),
+  ext("aws-kms", "AWS KMS", "aws", ["aws", "encryption", "key", "security"], "#DD344C", box("#DD344C", '<circle cx="9.5" cy="12" r="3" fill="none" stroke="#DD344C" stroke-width="1.5"/><path d="M12.5 12h6M16.5 12v2.5" stroke="#DD344C" stroke-width="1.5" stroke-linecap="round"/>')),
+  ext("aws-iam", "AWS IAM", "aws", ["aws", "identity", "rbac", "role"], "#DD344C", badge("#DD344C", "IAM", 6.4)),
+  ext("aws-secrets", "Secrets Manager", "aws", ["aws", "vault", "secret", "password"], "#DD344C", badge("#DD344C", "SEC", 6.4)),
+  ext("aws-cognito", "Amazon Cognito", "aws", ["aws", "auth", "sso", "oauth"], "#DD344C", box("#DD344C", '<circle cx="12" cy="9" r="2.6" fill="none" stroke="#DD344C" stroke-width="1.5"/><path d="M7.5 17.5a4.5 4.5 0 0 1 9 0" fill="none" stroke="#DD344C" stroke-width="1.5" stroke-linecap="round"/>')),
+  ext("aws-cloudwatch", "CloudWatch", "aws", ["aws", "logs", "metrics", "alarm"], "#E7157B", box("#E7157B", '<path d="M5.5 15l3.2-4 3 2.5 3.3-5 3.5 5" fill="none" stroke="#E7157B" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>')),
+  ext("aws-aurora", "Amazon Aurora", "aws", ["aws", "postgres", "mysql", "rds"], "#3B48CC", box("#3B48CC", '<ellipse cx="12" cy="8" rx="4.8" ry="1.8" fill="none" stroke="#3B48CC" stroke-width="1.5"/><path d="M7.2 8v8c0 1 2.1 1.8 4.8 1.8s4.8-.8 4.8-1.8V8" fill="none" stroke="#3B48CC" stroke-width="1.5"/>')),
+  ext("aws-elasticache", "ElastiCache", "aws", ["aws", "redis", "memcached", "cache"], "#3B48CC", badge("#3B48CC", "EC", 7.2)),
+  ext("aws-redshift", "Redshift", "aws", ["aws", "warehouse", "analytics", "olap"], "#3B48CC", badge("#3B48CC", "RS", 7.2)),
+  ext("aws-opensearch", "OpenSearch", "aws", ["aws", "search", "elasticsearch", "logs"], "#3B48CC", box("#3B48CC", '<circle cx="11" cy="11" r="4" fill="none" stroke="#3B48CC" stroke-width="1.5"/><path d="M14 14l4 4" stroke="#3B48CC" stroke-width="1.6" stroke-linecap="round"/>')),
+  ext("aws-step-functions", "Step Functions", "aws", ["aws", "workflow", "orchestration"], "#E7157B", badge("#E7157B", "SFN", 6.2)),
+  ext("aws-efs", "Amazon EFS", "aws", ["aws", "nfs", "filesystem", "storage"], "#3F8624", badge("#3F8624", "EFS", 6.4)),
+  ext("aws-ebs", "Amazon EBS", "aws", ["aws", "disk", "volume", "block"], "#3F8624", badge("#3F8624", "EBS", 6.4)),
+  ext("aws-ses", "Amazon SES", "aws", ["aws", "email", "smtp", "notify"], "#DD344C", badge("#DD344C", "SES", 6.4)),
+  ext("aws-sagemaker", "SageMaker", "aws", ["aws", "ml", "ai", "training"], "#01A88D", badge("#01A88D", "ML", 7.2)),
+  ext("aws-bedrock", "AWS Bedrock", "aws", ["aws", "llm", "genai", "ai"], "#01A88D", badge("#01A88D", "AI", 7.6)),
+  // ── AZURE (+14 -> 20 total) ────────────────────────────────────────────────
+  ext("azure-vm", "Azure VM", "azure", ["azure", "vm", "compute"], "#0078D4", badge("#0078D4", "VM", 7.2)),
+  ext("azure-app-service", "App Service", "azure", ["azure", "web", "paas"], "#0078D4", badge("#0078D4", "APP", 6.2)),
+  ext("azure-cosmos", "Cosmos DB", "azure", ["azure", "nosql", "database"], "#0078D4", box("#0078D4", '<circle cx="12" cy="12" r="3" fill="#0078D4"/><ellipse cx="12" cy="12" rx="7" ry="2.7" transform="rotate(-25 12 12)" fill="none" stroke="#0078D4" stroke-width="1.3"/>')),
+  ext("azure-service-bus", "Service Bus", "azure", ["azure", "queue", "messaging"], "#0078D4", badge("#0078D4", "BUS", 6.2)),
+  ext("azure-event-hub", "Event Hubs", "azure", ["azure", "kafka", "stream"], "#0078D4", badge("#0078D4", "EVH", 6.2)),
+  ext("azure-key-vault", "Key Vault", "azure", ["azure", "secret", "kms", "security"], "#0078D4", badge("#0078D4", "KV", 7.2)),
+  ext("azure-apim", "API Management", "azure", ["azure", "gateway", "api"], "#0078D4", badge("#0078D4", "API", 6.2)),
+  ext("azure-front-door", "Front Door", "azure", ["azure", "cdn", "waf", "edge"], "#0078D4", badge("#0078D4", "AFD", 6.2)),
+  ext("azure-redis", "Cache for Redis", "azure", ["azure", "redis", "cache"], "#0078D4", badge("#0078D4", "RED", 6.2)),
+  ext("azure-openai", "Azure OpenAI", "azure", ["azure", "llm", "ai", "gpt"], "#0078D4", badge("#0078D4", "OAI", 6.2)),
+  ext("azure-monitor", "Azure Monitor", "azure", ["azure", "logs", "metrics", "apm"], "#0078D4", badge("#0078D4", "MON", 6.2)),
+  ext("azure-acr", "Container Registry", "azure", ["azure", "docker", "registry"], "#0078D4", badge("#0078D4", "ACR", 6.2)),
+  ext("azure-synapse", "Synapse Analytics", "azure", ["azure", "warehouse", "olap"], "#0078D4", badge("#0078D4", "SYN", 6.2)),
+  ext("azure-app-gw", "Application Gateway", "azure", ["azure", "lb", "waf"], "#0078D4", badge("#0078D4", "AGW", 6)),
+  // ── GCP (+14 -> 20 total) ──────────────────────────────────────────────────
+  ext("gcp-cloud-functions", "Cloud Functions", "gcp", ["gcp", "serverless", "faas"], "#1A73E8", badge("#1A73E8", "FN", 7.2)),
+  ext("gcp-compute", "Compute Engine", "gcp", ["gcp", "vm", "gce", "compute"], "#1A73E8", badge("#1A73E8", "GCE", 6.2)),
+  ext("gcp-cloud-sql", "Cloud SQL", "gcp", ["gcp", "postgres", "mysql", "sql"], "#1A73E8", dbIcon("#1A73E8")),
+  ext("gcp-firestore", "Firestore", "gcp", ["gcp", "nosql", "firebase", "db"], "#F59E0B", badge("#F59E0B", "FS", 7.2)),
+  ext("gcp-memorystore", "Memorystore", "gcp", ["gcp", "redis", "cache"], "#1A73E8", badge("#1A73E8", "MS", 7.2)),
+  ext("gcp-cloud-armor", "Cloud Armor", "gcp", ["gcp", "waf", "ddos", "security"], "#1A73E8", box("#1A73E8", '<path d="M12 6l5 2v4c0 3-2 5-5 6.3C9 17 7 15 7 12V8l5-2Z" fill="none" stroke="#1A73E8" stroke-width="1.5"/>')),
+  ext("gcp-cloud-cdn", "Cloud CDN", "gcp", ["gcp", "cdn", "edge", "cache"], "#1A73E8", badge("#1A73E8", "CDN", 6.2)),
+  ext("gcp-cloud-lb", "Cloud Load Balancer", "gcp", ["gcp", "lb", "ingress"], "#1A73E8", badge("#1A73E8", "LB", 7.2)),
+  ext("gcp-iam", "Cloud IAM", "gcp", ["gcp", "identity", "rbac", "auth"], "#1A73E8", badge("#1A73E8", "IAM", 6.4)),
+  ext("gcp-kms", "Cloud KMS", "gcp", ["gcp", "encryption", "key"], "#1A73E8", badge("#1A73E8", "KMS", 6.2)),
+  ext("gcp-vertex", "Vertex AI", "gcp", ["gcp", "ai", "ml", "gemini"], "#1A73E8", badge("#1A73E8", "VTX", 6.2)),
+  ext("gcp-dataflow", "Dataflow", "gcp", ["gcp", "etl", "stream", "beam"], "#1A73E8", badge("#1A73E8", "DF", 7.2)),
+  ext("gcp-artifact", "Artifact Registry", "gcp", ["gcp", "docker", "registry"], "#1A73E8", badge("#1A73E8", "AR", 7.2)),
+  ext("gcp-logging", "Cloud Logging", "gcp", ["gcp", "logs", "observability"], "#1A73E8", badge("#1A73E8", "LOG", 6.2)),
+  // ── OCI (+6 -> 10 total) ───────────────────────────────────────────────────
+  ext("oci-oke", "OCI OKE", "oci", ["oci", "kubernetes", "k8s"], "#C74634", badge("#C74634", "OKE", 6.2)),
+  ext("oci-lb", "OCI Load Balancer", "oci", ["oci", "lb", "network"], "#C74634", badge("#C74634", "LB", 7.2)),
+  ext("oci-waf", "OCI WAF", "oci", ["oci", "firewall", "security"], "#C74634", badge("#C74634", "WAF", 6.2)),
+  ext("oci-functions", "OCI Functions", "oci", ["oci", "serverless"], "#C74634", badge("#C74634", "FN", 7.2)),
+  ext("oci-streaming", "OCI Streaming", "oci", ["oci", "kafka", "events"], "#C74634", badge("#C74634", "STR", 6.2)),
+  ext("oci-vault", "OCI Vault", "oci", ["oci", "kms", "secret"], "#C74634", badge("#C74634", "VLT", 6.2)),
+  // ── KUBERNETES / CNCF (+12 -> 18 total) ────────────────────────────────────
+  ext("k8s-statefulset", "StatefulSet", "k8s", ["k8s", "stateful", "db"], "#326CE5", badge("#326CE5", "STS", 6.2)),
+  ext("k8s-daemonset", "DaemonSet", "k8s", ["k8s", "agent", "node"], "#326CE5", badge("#326CE5", "DS", 7.2)),
+  ext("k8s-job", "Job / CronJob", "k8s", ["k8s", "batch", "cron"], "#326CE5", badge("#326CE5", "JOB", 6.2)),
+  ext("k8s-secret", "K8s Secret", "k8s", ["k8s", "secret", "env"], "#326CE5", badge("#326CE5", "SEC", 6.2)),
+  ext("k8s-namespace", "Namespace", "k8s", ["k8s", "ns", "isolation"], "#326CE5", badge("#326CE5", "NS", 7.2)),
+  ext("k8s-hpa", "Autoscaler (HPA)", "k8s", ["k8s", "scale", "hpa"], "#326CE5", badge("#326CE5", "HPA", 6.2)),
+  ext("k8s-helm", "Helm", "k8s", ["cncf", "chart", "deploy"], "#0F1689", badge("#0F1689", "HLM", 6)),
+  ext("k8s-istio", "Istio Mesh", "k8s", ["cncf", "mesh", "mtls", "envoy"], "#466BB0", badge("#466BB0", "IST", 6.2)),
+  ext("k8s-envoy", "Envoy Proxy", "k8s", ["cncf", "proxy", "edge"], "#AC6199", badge("#AC6199", "ENV", 6.2)),
+  ext("k8s-argocd", "Argo CD", "k8s", ["cncf", "gitops", "cd"], "#EF7B4D", badge("#EF7B4D", "ARG", 6.2)),
+  ext("k8s-otel", "OpenTelemetry", "k8s", ["cncf", "trace", "metrics"], "#4F46E5", badge("#4F46E5", "OTL", 6.2)),
+  ext("k8s-etcd", "etcd", "k8s", ["cncf", "kv", "control-plane"], "#419EDA", badge("#419EDA", "ETC", 6.2)),
+  // ── TECH LOGOS: DBs, Messaging, Observability, AI, Frameworks (+44 -> 56) ─
+  ext("mysql", "MySQL", "tech-logos", ["sql", "db", "database"], "#00758F", dbIcon("#00758F")),
+  ext("mongodb", "MongoDB", "tech-logos", ["nosql", "document", "db"], "#10AA50", dbIcon("#10AA50")),
+  ext("sqlite", "SQLite", "tech-logos", ["sql", "embedded", "db"], "#003B57", dbIcon("#003B57")),
+  ext("clickhouse", "ClickHouse", "tech-logos", ["olap", "analytics", "db"], "#D97706", badge("#D97706", "CH", 7.2)),
+  ext("elasticsearch", "Elasticsearch", "tech-logos", ["search", "logs", "elastic"], "#00BFB3", badge("#00BFB3", "ES", 7.2)),
+  ext("cassandra", "Cassandra", "tech-logos", ["nosql", "distributed", "db"], "#1287B1", dbIcon("#1287B1")),
+  ext("neo4j", "Neo4j", "tech-logos", ["graph", "cypher", "db"], "#018BFF", badge("#018BFF", "N4J", 6.2)),
+  ext("supabase", "Supabase", "tech-logos", ["postgres", "auth", "baas"], "#3ECF8E", badge("#3ECF8E", "SB", 7.2)),
+  ext("planetscale", "PlanetScale", "tech-logos", ["mysql", "vitess", "db"], "#171717", badge("#171717", "PS", 7.2)),
+  ext("pinecone", "Pinecone", "tech-logos", ["vector", "rag", "ai"], "#1C1C1C", badge("#1C1C1C", "PIN", 6.2)),
+  ext("qdrant", "Qdrant", "tech-logos", ["vector", "embeddings", "ai"], "#DC244C", badge("#DC244C", "QD", 7.2)),
+  ext("snowflake", "Snowflake", "tech-logos", ["warehouse", "olap", "data"], "#29B5E8", badge("#29B5E8", "SF", 7.2)),
+  ext("databricks", "Databricks", "tech-logos", ["lakehouse", "spark", "ml"], "#FF3621", badge("#FF3621", "DBX", 6)),
+  ext("dbt", "dbt", "tech-logos", ["analytics", "sql", "transform"], "#FF694B", badge("#FF694B", "dbt", 7.2)),
+  ext("airflow", "Apache Airflow", "tech-logos", ["etl", "dag", "workflow"], "#017CEE", badge("#017CEE", "DAG", 6)),
+  ext("rabbitmq", "RabbitMQ", "tech-logos", ["amqp", "queue", "broker"], "#FF6600", badge("#FF6600", "RMQ", 6)),
+  ext("nats", "NATS", "tech-logos", ["messaging", "pubsub", "cncf"], "#27AAE1", badge("#27AAE1", "NAT", 6)),
+  ext("temporal", "Temporal", "tech-logos", ["workflow", "durable", "saga"], "#18181B", badge("#18181B", "TMP", 6)),
+  ext("prometheus", "Prometheus", "tech-logos", ["metrics", "alert", "cncf"], "#E6522C", badge("#E6522C", "PRM", 6)),
+  ext("grafana", "Grafana", "tech-logos", ["dashboard", "metrics", "logs"], "#F46800", badge("#F46800", "GRF", 6)),
+  ext("datadog", "Datadog", "tech-logos", ["apm", "logs", "metrics"], "#632CA6", badge("#632CA6", "DD", 7.2)),
+  ext("sentry", "Sentry", "tech-logos", ["errors", "trace", "apm"], "#362D59", badge("#362D59", "SNT", 6)),
+  ext("pagerduty", "PagerDuty", "tech-logos", ["oncall", "alert", "incident"], "#06AC38", badge("#06AC38", "PD", 7.2)),
+  ext("terraform", "Terraform", "tech-logos", ["iac", "hcl", "infra"], "#7B42BC", badge("#7B42BC", "TF", 7.2)),
+  ext("ansible", "Ansible", "tech-logos", ["iac", "config", "ops"], "#EE0000", badge("#EE0000", "ANS", 6)),
+  ext("pulumi", "Pulumi", "tech-logos", ["iac", "cloud", "ts"], "#8A3391", badge("#8A3391", "PLM", 6)),
+  ext("gitlab", "GitLab", "tech-logos", ["git", "ci", "devops"], "#FC6D26", badge("#FC6D26", "GL", 7.2)),
+  ext("jenkins", "Jenkins", "tech-logos", ["ci", "pipeline", "build"], "#D24939", badge("#D24939", "JNK", 6)),
+  ext("vault", "HashiCorp Vault", "tech-logos", ["secret", "kms", "security"], "#171717", badge("#171717", "VLT", 6)),
+  ext("nginx", "NGINX", "tech-logos", ["proxy", "ingress", "http"], "#009639", badge("#009639", "NGX", 6)),
+  ext("caddy", "Caddy", "tech-logos", ["proxy", "tls", "http"], "#1F88C0", badge("#1F88C0", "CDY", 6)),
+  ext("cloudflare", "Cloudflare", "tech-logos", ["cdn", "waf", "workers"], "#F38020", badge("#F38020", "CF", 7.2)),
+  ext("vercel", "Vercel", "tech-logos", ["hosting", "edge", "nextjs"], "#171717", box("#171717", '<polygon points="12,6.5 18,16.5 6,16.5" fill="#171717"/>')),
+  ext("nextjs", "Next.js", "tech-logos", ["react", "ssr", "web"], "#171717", badge("#171717", "N", 9)),
+  ext("vue", "Vue.js", "tech-logos", ["frontend", "spa", "js"], "#42B883", badge("#42B883", "VUE", 6)),
+  ext("svelte", "Svelte", "tech-logos", ["frontend", "compiler", "web"], "#FF3E00", badge("#FF3E00", "SVT", 6)),
+  ext("rust", "Rust", "tech-logos", ["systems", "wasm", "api"], "#CE422B", badge("#CE422B", "RS", 7.2)),
+  ext("java", "Java", "tech-logos", ["spring", "jvm", "backend"], "#007396", badge("#007396", "JVM", 6)),
+  ext("openai", "OpenAI", "tech-logos", ["llm", "gpt", "ai", "agent"], "#10A37F", badge("#10A37F", "GPT", 6)),
+  ext("anthropic", "Anthropic Claude", "tech-logos", ["llm", "claude", "ai"], "#C6613F", badge("#C6613F", "CLD", 6)),
+  ext("gemini", "Google Gemini", "tech-logos", ["llm", "ai", "multimodal"], "#1A73E8", badge("#1A73E8", "GMN", 6)),
+  ext("auth0", "Auth0", "tech-logos", ["sso", "oauth", "oidc"], "#EB5424", badge("#EB5424", "A0", 7.2)),
+  ext("okta", "Okta", "tech-logos", ["sso", "saml", "scim"], "#007DC1", badge("#007DC1", "OKT", 6)),
+  ext("slack", "Slack", "tech-logos", ["chat", "notify", "webhook"], "#4A154B", badge("#4A154B", "SLK", 6)),
+  ext("notion", "Notion", "tech-logos", ["docs", "wiki", "rfc"], "#171717", badge("#171717", "N", 8.5)),
+  ext("confluence", "Confluence", "tech-logos", ["docs", "wiki", "atlassian"], "#0052CC", badge("#0052CC", "CFN", 6)),
+  ext("linear", "Linear", "tech-logos", ["issues", "plan", "roadmap"], "#5E6AD2", badge("#5E6AD2", "LNR", 6)),
+  ext("jira", "Jira", "tech-logos", ["issues", "atlassian", "sprint"], "#0052CC", badge("#0052CC", "JRA", 6)),
+  // ── NETWORK (+8 -> 14 total) ───────────────────────────────────────────────
+  ext("net-vpn", "VPN Gateway", "network", ["vpn", "ipsec", "tunnel"], "#049FD9", badge("#049FD9", "VPN", 6)),
+  ext("net-nat", "NAT Gateway", "network", ["nat", "egress", "subnet"], "#049FD9", badge("#049FD9", "NAT", 6)),
+  ext("net-dns", "DNS Server", "network", ["dns", "bind", "resolver"], "#0D9488", badge("#0D9488", "DNS", 6)),
+  ext("net-cdn", "CDN Edge", "network", ["cdn", "pop", "edge"], "#0D9488", badge("#0D9488", "CDN", 6)),
+  ext("net-proxy", "Reverse Proxy", "network", ["proxy", "tls", "http"], "#049FD9", badge("#049FD9", "PRX", 6)),
+  ext("net-bastion", "Bastion Host", "network", ["ssh", "jump", "security"], "#DC2626", badge("#DC2626", "SSH", 6)),
+  ext("net-peering", "VPC Peering", "network", ["mesh", "transit", "link"], "#7C3AED", badge("#7C3AED", "PER", 6)),
+  ext("net-waf", "WAF Appliance", "network", ["waf", "firewall", "ddos"], "#DC2626", badge("#DC2626", "WAF", 6))
 ];
+
+// packages/icons/src/manifest.ts
+var SCHEMA_ICON_PACKS = [
+  "general",
+  "tech-logos",
+  "aws",
+  "azure",
+  "gcp",
+  "oci",
+  "k8s",
+  "network"
+];
+var icon = (id, name, category, tags, accentColor, bodySvg, opts) => ({
+  id,
+  name,
+  category,
+  tags,
+  isMonochrome: opts?.isMonochrome ?? category === "general",
+  hasDarkVariant: Boolean(opts?.darkAccentColor),
+  viewBox: "0 0 24 24",
+  bodySvg,
+  accentColor,
+  darkAccentColor: opts?.darkAccentColor
+});
+var BASE_SCHEMA_ICONS = [
+  // ── 1. GENERAL (20) ────────────────────────────────────────────────────────
+  icon(
+    "user",
+    "User",
+    "general",
+    ["person", "actor", "client", "c4"],
+    "currentColor",
+    '<circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 20a7 7 0 0 1 14 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'
+  ),
+  icon(
+    "users",
+    "Users",
+    "general",
+    ["team", "group", "org"],
+    "currentColor",
+    '<circle cx="9" cy="8" r="3.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3 19a6 6 0 0 1 12 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="17" cy="9" r="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M16 14.5a5 5 0 0 1 5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'
+  ),
+  icon(
+    "globe",
+    "Web / Globe",
+    "general",
+    ["internet", "browser", "public", "cdn"],
+    "currentColor",
+    '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.7"/><ellipse cx="12" cy="12" rx="4" ry="9" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3 12h18" stroke="currentColor" stroke-width="1.5"/>'
+  ),
+  icon(
+    "server",
+    "Server",
+    "general",
+    ["host", "compute", "node", "service"],
+    "currentColor",
+    '<rect x="3" y="4" width="18" height="6.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="3" y="13.5" width="18" height="6.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="7" cy="7.25" r="1" fill="currentColor"/><circle cx="7" cy="16.75" r="1" fill="currentColor"/>'
+  ),
+  icon(
+    "database",
+    "Database",
+    "general",
+    ["db", "sql", "storage", "table"],
+    "currentColor",
+    '<ellipse cx="12" cy="6" rx="7.5" ry="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M4.5 6v12c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3V6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M4.5 12c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3" fill="none" stroke="currentColor" stroke-width="1.6"/>'
+  ),
+  icon(
+    "cloud",
+    "Cloud",
+    "general",
+    ["saas", "region", "external"],
+    "currentColor",
+    '<path d="M7 18h10.5a4 4 0 0 0 .4-7.98A5.5 5.5 0 0 0 7.2 8.7 3.7 3.7 0 0 0 7 18Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>'
+  ),
+  icon(
+    "lock",
+    "Auth / Lock",
+    "general",
+    ["security", "iam", "tls", "secret"],
+    "currentColor",
+    '<rect x="5" y="10" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>'
+  ),
+  icon(
+    "shield",
+    "Security Shield",
+    "general",
+    ["waf", "compliance", "policy"],
+    "currentColor",
+    '<path d="M12 3l7.5 3v5.5c0 4.5-3 7.8-7.5 9.5-4.5-1.7-7.5-5-7.5-9.5V6L12 3Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 12l2 2 4-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>'
+  ),
+  icon(
+    "key",
+    "API Key",
+    "general",
+    ["token", "oauth", "jwt", "credential"],
+    "currentColor",
+    '<circle cx="8" cy="14" r="4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M11 11l9-9M17 5l3 3M14 8l2 2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>'
+  ),
+  icon(
+    "queue",
+    "Queue / Stream",
+    "general",
+    ["message", "event", "broker", "async"],
+    "currentColor",
+    '<rect x="3" y="6" width="5" height="12" rx="1" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="9.5" y="6" width="5" height="12" rx="1" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="16" y="6" width="5" height="12" rx="1" fill="none" stroke="currentColor" stroke-width="1.7"/>'
+  ),
+  icon(
+    "bolt",
+    "Function / Compute",
+    "general",
+    ["lambda", "trigger", "fast", "edge"],
+    "currentColor",
+    '<path d="M13 2L4.5 13H11l-1 9L19.5 10H13l0-8Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>'
+  ),
+  icon(
+    "mobile",
+    "Mobile App",
+    "general",
+    ["ios", "android", "phone", "client"],
+    "currentColor",
+    '<rect x="7" y="2.5" width="10" height="19" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="18.2" r="0.9" fill="currentColor"/>'
+  ),
+  icon(
+    "laptop",
+    "Web Client",
+    "general",
+    ["desktop", "frontend", "ui"],
+    "currentColor",
+    '<rect x="4" y="4.5" width="16" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M2 18.5h20" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'
+  ),
+  icon(
+    "terminal",
+    "CLI / Worker",
+    "general",
+    ["shell", "script", "job", "cron"],
+    "currentColor",
+    '<rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M7 9l3.5 3L7 15M12.5 15H17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>'
+  ),
+  icon(
+    "git",
+    "Git Repo",
+    "general",
+    ["branch", "ci", "source", "code"],
+    "currentColor",
+    '<circle cx="6" cy="6" r="2.2" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="18" cy="6" r="2.2" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="6" cy="18" r="2.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M6 8.2v7.6M18 8.2c0 4.5-6 3.5-12 7.6" fill="none" stroke="currentColor" stroke-width="1.7"/>'
+  ),
+  icon(
+    "monitor",
+    "Observability",
+    "general",
+    ["metrics", "logs", "apm", "trace"],
+    "currentColor",
+    '<rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M6 14l3-4 3.5 3 2.5-5 3 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>'
+  ),
+  icon(
+    "webhook",
+    "Webhook / API",
+    "general",
+    ["http", "rest", "callback"],
+    "currentColor",
+    '<circle cx="12" cy="6" r="3" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="6.5" cy="17.5" r="3" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="17.5" cy="17.5" r="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10.5 8.5L8 14.5M13.5 8.5L16 14.5M9.5 17.5h5" stroke="currentColor" stroke-width="1.6"/>'
+  ),
+  icon(
+    "folder",
+    "Storage Bucket",
+    "general",
+    ["files", "object", "blob", "docs"],
+    "currentColor",
+    '<path d="M3 7a2 2 0 0 1 2-2h4.2l2 2H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>'
+  ),
+  icon(
+    "cpu",
+    "AI / Inference",
+    "general",
+    ["llm", "gpu", "ml", "model"],
+    "currentColor",
+    '<rect x="7" y="7" width="10" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M9.5 3v4M14.5 3v4M9.5 17v4M14.5 17v4M3 9.5h4M3 14.5h4M17 9.5h4M17 14.5h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>'
+  ),
+  icon(
+    "mail",
+    "Email / Notify",
+    "general",
+    ["smtp", "alert", "notification"],
+    "currentColor",
+    '<rect x="3" y="5.5" width="18" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M4 7l8 6 8-6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>'
+  ),
+  // ── 2. TECH LOGOS (12) ─────────────────────────────────────────────────────
+  icon(
+    "react",
+    "React",
+    "tech-logos",
+    ["frontend", "ui", "spa", "js"],
+    "#0891B2",
+    '<ellipse cx="12" cy="12" rx="9" ry="3.8" fill="none" stroke="#0891B2" stroke-width="1.6"/><ellipse cx="12" cy="12" rx="9" ry="3.8" transform="rotate(60 12 12)" fill="none" stroke="#0891B2" stroke-width="1.6"/><ellipse cx="12" cy="12" rx="9" ry="3.8" transform="rotate(-60 12 12)" fill="none" stroke="#0891B2" stroke-width="1.6"/><circle cx="12" cy="12" r="1.8" fill="#0891B2"/>',
+    { darkAccentColor: "#22D3EE" }
+  ),
+  icon(
+    "nodejs",
+    "Node.js",
+    "tech-logos",
+    ["javascript", "runtime", "api", "backend"],
+    "#15803D",
+    '<path d="M12 2.5l8 4.6v9.8L12 21.5 4 16.9V7.1L12 2.5Z" fill="#15803D1A" stroke="#15803D" stroke-width="1.7" stroke-linejoin="round"/><text x="12" y="14.5" text-anchor="middle" font-size="7" font-weight="700" fill="#15803D" font-family="ui-monospace,monospace">JS</text>',
+    { darkAccentColor: "#4ADE80" }
+  ),
+  icon(
+    "python",
+    "Python",
+    "tech-logos",
+    ["ml", "ai", "django", "fastapi"],
+    "#2563EB",
+    '<path d="M12 3c-3.5 0-3.5 1.8-3.5 3.5V9h7v1H6.5C4.5 10 3 11.4 3 13.8s1.3 3.7 3.5 3.7H8v-2c0-2 1.6-3.5 3.6-3.5h4.2c1.6 0 2.7-1.2 2.7-2.8V6.2C18.5 4.2 16 3 12 3Z" fill="#2563EB22" stroke="#2563EB" stroke-width="1.4"/><circle cx="10.2" cy="6.2" r="0.9" fill="#2563EB"/><circle cx="13.8" cy="17.8" r="0.9" fill="#D97706"/>',
+    { darkAccentColor: "#60A5FA" }
+  ),
+  icon(
+    "golang",
+    "Go",
+    "tech-logos",
+    ["go", "grpc", "microservice"],
+    "#0284C7",
+    '<rect x="2.5" y="6.5" width="19" height="11" rx="5.5" fill="#0284C71A" stroke="#0284C7" stroke-width="1.6"/><text x="12" y="14.5" text-anchor="middle" font-size="8" font-weight="800" fill="#0284C7" font-family="ui-sans-serif,sans-serif">GO</text>',
+    { darkAccentColor: "#38BDF8" }
+  ),
+  icon(
+    "typescript",
+    "TypeScript",
+    "tech-logos",
+    ["ts", "javascript", "web"],
+    "#1D4ED8",
+    '<rect x="3" y="3" width="18" height="18" rx="3" fill="#1D4ED8" stroke="#1D4ED8" stroke-width="1.2"/><text x="15.2" y="17.8" text-anchor="end" font-size="9.5" font-weight="700" fill="#FFFFFF" font-family="ui-sans-serif,sans-serif">TS</text>'
+  ),
+  icon(
+    "postgres",
+    "PostgreSQL",
+    "tech-logos",
+    ["pg", "sql", "rds", "database"],
+    "#336791",
+    '<ellipse cx="12" cy="6" rx="7" ry="2.8" fill="#33679124" stroke="#336791" stroke-width="1.7"/><path d="M5 6v12c0 1.55 3.13 2.8 7 2.8s7-1.25 7-2.8V6" fill="#33679114" stroke="#336791" stroke-width="1.7"/><path d="M5 12c0 1.55 3.13 2.8 7 2.8s7-1.25 7-2.8" fill="none" stroke="#336791" stroke-width="1.5"/>',
+    { darkAccentColor: "#7CB3E2" }
+  ),
+  icon(
+    "redis",
+    "Redis",
+    "tech-logos",
+    ["cache", "kv", "memory", "pubsub"],
+    "#DC2626",
+    '<path d="M12 4l8 3.6-8 3.6-8-3.6L12 4Z" fill="#DC262626" stroke="#DC2626" stroke-width="1.6" stroke-linejoin="round"/><path d="M4 12l8 3.6 8-3.6M4 16.4l8 3.6 8-3.6" fill="none" stroke="#DC2626" stroke-width="1.6" stroke-linejoin="round"/>',
+    { darkAccentColor: "#F87171" }
+  ),
+  icon(
+    "kafka",
+    "Apache Kafka",
+    "tech-logos",
+    ["stream", "broker", "topic", "events"],
+    "#171717",
+    '<circle cx="12" cy="12" r="2.6" fill="none" stroke="#242424" stroke-width="1.7"/><circle cx="12" cy="5" r="2" fill="none" stroke="#242424" stroke-width="1.6"/><circle cx="18" cy="15.5" r="2" fill="none" stroke="#242424" stroke-width="1.6"/><circle cx="6" cy="15.5" r="2" fill="none" stroke="#242424" stroke-width="1.6"/><path d="M12 7v2.4M14.3 13.3l1.9 1.1M9.7 13.3l-1.9 1.1" stroke="#242424" stroke-width="1.6"/>',
+    { darkAccentColor: "#E5E7EB" }
+  ),
+  icon(
+    "docker",
+    "Docker",
+    "tech-logos",
+    ["container", "image", "compose"],
+    "#0EA5E9",
+    '<rect x="5" y="10" width="3" height="3" fill="#0EA5E9"/><rect x="8.8" y="10" width="3" height="3" fill="#0EA5E9"/><rect x="12.6" y="10" width="3" height="3" fill="#0EA5E9"/><rect x="8.8" y="6.3" width="3" height="3" fill="#0EA5E9"/><path d="M3 13.5h15.5c1.5 0 2.5-.8 3-2 .5 4.2-2.6 7-8.2 7-6 0-10-2.1-10.3-5Z" fill="#0EA5E922" stroke="#0EA5E9" stroke-width="1.5"/>'
+  ),
+  icon(
+    "graphql",
+    "GraphQL",
+    "tech-logos",
+    ["api", "query", "schema"],
+    "#DB2777",
+    '<path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9L12 3Z" fill="none" stroke="#DB2777" stroke-width="1.6"/><circle cx="12" cy="3" r="1.4" fill="#DB2777"/><circle cx="19.8" cy="7.5" r="1.4" fill="#DB2777"/><circle cx="19.8" cy="16.5" r="1.4" fill="#DB2777"/><circle cx="12" cy="21" r="1.4" fill="#DB2777"/><circle cx="4.2" cy="16.5" r="1.4" fill="#DB2777"/><circle cx="4.2" cy="7.5" r="1.4" fill="#DB2777"/>'
+  ),
+  icon(
+    "stripe",
+    "Stripe",
+    "tech-logos",
+    ["payments", "billing", "checkout"],
+    "#4F46E5",
+    '<rect x="3" y="4" width="18" height="16" rx="3" fill="#4F46E51A" stroke="#4F46E5" stroke-width="1.7"/><text x="12" y="16" text-anchor="middle" font-size="11" font-weight="800" fill="#4F46E5">S</text>',
+    { darkAccentColor: "#818CF8" }
+  ),
+  icon(
+    "github",
+    "GitHub",
+    "tech-logos",
+    ["git", "repo", "pr", "actions"],
+    "#242424",
+    '<path d="M12 2.5a9.5 9.5 0 0 0-3 18.5c.5.1.7-.2.7-.5v-1.8c-2.6.6-3.2-1.2-3.2-1.2-.4-1.1-1-1.4-1-1.4-.9-.6 0-.6 0-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.3 1 2.8.8.1-.6.3-1 .6-1.3-2.1-.2-4.3-1-4.3-4.6 0-1 .4-1.9 1-2.5-.1-.2-.4-1.2.1-2.5 0 0 .8-.3 2.6 1a9 9 0 0 1 4.8 0c1.8-1.3 2.6-1 2.6-1 .5 1.3.2 2.3.1 2.5.6.6 1 1.5 1 2.5 0 3.6-2.2 4.4-4.3 4.6.4.3.7.9.7 1.8v2.6c0 .3.2.6.7.5A9.5 9.5 0 0 0 12 2.5Z" fill="#242424"/>',
+    { darkAccentColor: "#F3F4F6" }
+  ),
+  // ── 3. AWS (10) ────────────────────────────────────────────────────────────
+  icon(
+    "aws-lambda",
+    "AWS Lambda",
+    "aws",
+    ["serverless", "compute", "faas", "lambda"],
+    "#D97706",
+    '<rect x="2.5" y="2.5" width="19" height="19" rx="3" fill="#ED71001A" stroke="#ED7100" stroke-width="1.6"/><path d="M7.5 17.5L11 9.5h-1.8L8.2 6.5H12l4.8 11h-2.3l-2.3-5.6-2.4 5.6H7.5Z" fill="#ED7100"/>'
+  ),
+  icon(
+    "aws-ec2",
+    "AWS EC2",
+    "aws",
+    ["vm", "compute", "instance"],
+    "#D97706",
+    '<rect x="2.5" y="2.5" width="19" height="19" rx="3" fill="#ED71001A" stroke="#ED7100" stroke-width="1.6"/><rect x="7" y="7" width="10" height="10" rx="1.2" fill="none" stroke="#ED7100" stroke-width="1.6"/><path d="M9.5 4.5V7M14.5 4.5V7M9.5 17v2.5M14.5 17v2.5M4.5 9.5H7M4.5 14.5H7M17 9.5h2.5M17 14.5h2.5" stroke="#ED7100" stroke-width="1.5"/>'
+  ),
+  icon(
+    "aws-s3",
+    "Amazon S3",
+    "aws",
+    ["bucket", "object", "storage"],
+    "#15803D",
+    '<rect x="2.5" y="2.5" width="19" height="19" rx="3" fill="#3F86241A" stroke="#3F8624" stroke-width="1.6"/><ellipse cx="12" cy="7.5" rx="5.5" ry="2" fill="none" stroke="#3F8624" stroke-width="1.5"/><path d="M6.5 7.5l1 9.2c0 1.1 2 1.8 4.5 1.8s4.5-.7 4.5-1.8l1-9.2" fill="none" stroke="#3F8624" stroke-width="1.5"/>'
+  ),
+  icon(
+    "aws-rds",
+    "Amazon RDS",
+    "aws",
+    ["database", "postgres", "mysql", "sql"],
+    "#2563EB",
+    '<rect x="2.5" y="2.5" width="19" height="19" rx="3" fill="#3B48CC1A" stroke="#3B48CC" stroke-width="1.6"/><ellipse cx="12" cy="7.5" rx="5" ry="1.9" fill="none" stroke="#3B48CC" stroke-width="1.5"/><path d="M7 7.5v8.8c0 1 2.2 1.9 5 1.9s5-.9 5-1.9V7.5M7 11.8c0 1 2.2 1.9 5 1.9s5-.9 5-1.9" fill="none" stroke="#3B48CC" stroke-width="1.5"/>'
+  ),
+  icon(
+    "aws-dynamodb",
+    "DynamoDB",
+    "aws",
+    ["nosql", "kv", "database"],
+    "#2563EB",
+    '<rect x="2.5" y="2.5" width="19" height="19" rx="3" fill="#3B48CC1A" stroke="#3B48CC" stroke-width="1.6"/><path d="M13 5.5l-4.5 7H12l-1 6 4.5-7H12l1-6Z" fill="#3B48CC"/>'
+  ),
+  icon(
+    "aws-api-gateway",
+    "API Gateway",
+    "aws",
+    ["rest", "http", "websocket", "edge"],
+    "#7C3AED",
+    '<rect x="2.5" y="2.5" width="19" height="19" rx="3" fill="#8C4FFF1A" stroke="#8C4FFF" stroke-width="1.6"/><path d="M6.5 9.5L4 12l2.5 2.5M17.5 9.5L20 12l-2.5 2.5M10 16l4-8" fill="none" stroke="#8C4FFF" stroke-width="1.6" stroke-linecap="round"/>'
+  ),
+  icon(
+    "aws-cloudfront",
+    "CloudFront",
+    "aws",
+    ["cdn", "edge", "dns"],
+    "#7C3AED",
+    '<rect x="2.5" y="2.5" width="19" height="19" rx="3" fill="#8C4FFF1A" stroke="#8C4FFF" stroke-width="1.6"/><circle cx="12" cy="12" r="5.5" fill="none" stroke="#8C4FFF" stroke-width="1.5"/><path d="M6.5 12h11M12 6.5a8 8 0 0 1 0 11M12 6.5a8 8 0 0 0 0 11" fill="none" stroke="#8C4FFF" stroke-width="1.2"/>'
+  ),
+  icon(
+    "aws-sqs",
+    "Amazon SQS",
+    "aws",
+    ["queue", "messaging", "async"],
+    "#DB2777",
+    '<rect x="2.5" y="2.5" width="19" height="19" rx="3" fill="#E7157B1A" stroke="#E7157B" stroke-width="1.6"/><rect x="6" y="8" width="3" height="8" rx="0.6" fill="#E7157B"/><rect x="10.5" y="8" width="3" height="8" rx="0.6" fill="#E7157B"/><rect x="15" y="8" width="3" height="8" rx="0.6" fill="#E7157B"/>'
+  ),
+  icon(
+    "aws-vpc",
+    "Amazon VPC",
+    "aws",
+    ["network", "subnet", "cidr"],
+    "#7C3AED",
+    '<rect x="2.5" y="2.5" width="19" height="19" rx="3" fill="#8C4FFF12" stroke="#8C4FFF" stroke-width="1.6" stroke-dasharray="3 2"/><path d="M8.5 15h7.2a2.6 2.6 0 0 0 .3-5.2 3.5 3.5 0 0 0-6.8-.9A2.4 2.4 0 0 0 8.5 15Z" fill="none" stroke="#8C4FFF" stroke-width="1.5"/>'
+  ),
+  icon(
+    "aws-waf",
+    "AWS WAF",
+    "aws",
+    ["firewall", "security", "shield"],
+    "#DC2626",
+    '<rect x="2.5" y="2.5" width="19" height="19" rx="3" fill="#DD344C1A" stroke="#DD344C" stroke-width="1.6"/><path d="M12 6l5.5 2.2v4c0 3.2-2.2 5.4-5.5 6.8-3.3-1.4-5.5-3.6-5.5-6.8v-4L12 6Z" fill="none" stroke="#DD344C" stroke-width="1.6"/>'
+  ),
+  // ── 4. AZURE (6) ───────────────────────────────────────────────────────────
+  icon(
+    "azure-aks",
+    "Azure AKS",
+    "azure",
+    ["kubernetes", "container", "azure"],
+    "#0078D4",
+    '<path d="M12 3l8 4.6v8.8L12 21l-8-4.6V7.6L12 3Z" fill="#0078D41F" stroke="#0078D4" stroke-width="1.7"/><circle cx="12" cy="12" r="3" fill="none" stroke="#0078D4" stroke-width="1.6"/><path d="M12 6v3M12 15v3M6.8 9l2.6 1.5M14.6 13.5l2.6 1.5M17.2 9l-2.6 1.5M9.4 13.5L6.8 15" stroke="#0078D4" stroke-width="1.4"/>'
+  ),
+  icon(
+    "azure-functions",
+    "Azure Functions",
+    "azure",
+    ["serverless", "compute"],
+    "#0078D4",
+    '<path d="M13 3L5.5 13H12l-1 8 7.5-10H12l1-8Z" fill="#F59E0B2A" stroke="#0078D4" stroke-width="1.6" stroke-linejoin="round"/>'
+  ),
+  icon(
+    "azure-sql",
+    "Azure SQL",
+    "azure",
+    ["database", "sql", "managed"],
+    "#0078D4",
+    '<ellipse cx="12" cy="6.5" rx="7" ry="2.6" fill="#0078D422" stroke="#0078D4" stroke-width="1.6"/><path d="M5 6.5v11c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6v-11M5 12c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6" fill="none" stroke="#0078D4" stroke-width="1.6"/>'
+  ),
+  icon(
+    "azure-blob",
+    "Blob Storage",
+    "azure",
+    ["storage", "object", "files"],
+    "#0078D4",
+    '<rect x="3.5" y="5" width="17" height="14" rx="2" fill="#0078D418" stroke="#0078D4" stroke-width="1.6"/><rect x="6.5" y="9" width="11" height="2.8" rx="0.8" fill="#0078D4"/><rect x="6.5" y="13.5" width="11" height="2.8" rx="0.8" fill="#0078D488"/>'
+  ),
+  icon(
+    "azure-vnet",
+    "Azure VNet",
+    "azure",
+    ["network", "subnet", "vpc"],
+    "#0078D4",
+    '<path d="M8 7l-4 5 4 5M16 7l4 5-4 5" fill="none" stroke="#0078D4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.2" fill="#0078D4"/>'
+  ),
+  icon(
+    "azure-entra",
+    "Entra ID",
+    "azure",
+    ["auth", "sso", "iam", "identity"],
+    "#0284C7",
+    '<path d="M12 3.5l8 9-8 8-8-8 8-9Z" fill="#0284C71F" stroke="#0284C7" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.4" fill="#0284C7"/>'
+  ),
+  // ── 5. GCP (6) ─────────────────────────────────────────────────────────────
+  icon(
+    "gcp-cloud-run",
+    "Cloud Run",
+    "gcp",
+    ["container", "serverless", "gcp"],
+    "#1A73E8",
+    '<path d="M5 4l14 8-14 8 3-8-3-8Z" fill="#1A73E822" stroke="#1A73E8" stroke-width="1.6" stroke-linejoin="round"/>'
+  ),
+  icon(
+    "gcp-gke",
+    "Google GKE",
+    "gcp",
+    ["kubernetes", "cluster", "gcp"],
+    "#1A73E8",
+    '<path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9L12 3Z" fill="#1A73E81A" stroke="#1A73E8" stroke-width="1.6"/><circle cx="12" cy="12" r="2.8" fill="#1A73E8"/>'
+  ),
+  icon(
+    "gcp-bigquery",
+    "BigQuery",
+    "gcp",
+    ["warehouse", "analytics", "sql"],
+    "#1A73E8",
+    '<circle cx="10.5" cy="10.5" r="6" fill="#1A73E81A" stroke="#1A73E8" stroke-width="1.7"/><path d="M15 15l5 5M8 12V9.5M10.5 12V8M13 12v-1.8" stroke="#1A73E8" stroke-width="1.8" stroke-linecap="round"/>'
+  ),
+  icon(
+    "gcp-pubsub",
+    "Pub/Sub",
+    "gcp",
+    ["messaging", "stream", "events"],
+    "#1A73E8",
+    '<circle cx="12" cy="12" r="2.8" fill="#1A73E8"/><circle cx="5.5" cy="7" r="1.8" fill="#1A73E899"/><circle cx="18.5" cy="7" r="1.8" fill="#1A73E899"/><circle cx="5.5" cy="17" r="1.8" fill="#1A73E899"/><circle cx="18.5" cy="17" r="1.8" fill="#1A73E899"/><path d="M7.1 8.1L9.7 10.2M16.9 8.1l-2.6 2.1M7.1 15.9l2.6-2.1M16.9 15.9l-2.6-2.1" stroke="#1A73E8" stroke-width="1.4"/>'
+  ),
+  icon(
+    "gcp-spanner",
+    "Cloud Spanner",
+    "gcp",
+    ["database", "distributed", "sql"],
+    "#1A73E8",
+    '<rect x="4" y="4" width="16" height="16" rx="3" fill="#1A73E818" stroke="#1A73E8" stroke-width="1.6"/><circle cx="12" cy="12" r="4" fill="none" stroke="#1A73E8" stroke-width="1.6"/><path d="M12 5v3M12 16v3M5 12h3M16 12h3" stroke="#1A73E8" stroke-width="1.6"/>'
+  ),
+  icon(
+    "gcp-gcs",
+    "Cloud Storage",
+    "gcp",
+    ["bucket", "object", "files"],
+    "#1A73E8",
+    '<rect x="4" y="5" width="16" height="6" rx="1.2" fill="#1A73E820" stroke="#1A73E8" stroke-width="1.6"/><rect x="4" y="13" width="16" height="6" rx="1.2" fill="#1A73E814" stroke="#1A73E8" stroke-width="1.6"/><circle cx="8" cy="8" r="1" fill="#1A73E8"/><circle cx="8" cy="16" r="1" fill="#1A73E8"/>'
+  ),
+  // ── 6. OCI (4) ─────────────────────────────────────────────────────────────
+  icon(
+    "oci-compute",
+    "OCI Compute",
+    "oci",
+    ["oracle", "vm", "cloud"],
+    "#C74634",
+    '<rect x="3" y="3" width="18" height="18" rx="3" fill="#C746341A" stroke="#C74634" stroke-width="1.6"/><rect x="7" y="7" width="10" height="10" rx="1.5" fill="none" stroke="#C74634" stroke-width="1.6"/>'
+  ),
+  icon(
+    "oci-adb",
+    "Autonomous DB",
+    "oci",
+    ["oracle", "database", "sql"],
+    "#C74634",
+    '<ellipse cx="12" cy="6.5" rx="6.5" ry="2.5" fill="#C7463420" stroke="#C74634" stroke-width="1.6"/><path d="M5.5 6.5v11c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5v-11" fill="none" stroke="#C74634" stroke-width="1.6"/>'
+  ),
+  icon(
+    "oci-vcn",
+    "OCI VCN",
+    "oci",
+    ["oracle", "network", "subnet"],
+    "#C74634",
+    '<rect x="3" y="4" width="18" height="16" rx="3" fill="#C7463412" stroke="#C74634" stroke-width="1.6" stroke-dasharray="3 2"/><circle cx="12" cy="12" r="3" fill="none" stroke="#C74634" stroke-width="1.6"/>'
+  ),
+  icon(
+    "oci-object",
+    "OCI Object Store",
+    "oci",
+    ["oracle", "bucket", "storage"],
+    "#C74634",
+    '<path d="M5 7h14l-1.5 11.5a2 2 0 0 1-2 1.5H8.5a2 2 0 0 1-2-1.5L5 7Z" fill="#C7463418" stroke="#C74634" stroke-width="1.6"/><path d="M8 7V5.5A1.5 1.5 0 0 1 9.5 4h5A1.5 1.5 0 0 1 16 5.5V7" fill="none" stroke="#C74634" stroke-width="1.6"/>'
+  ),
+  // ── 7. KUBERNETES (6) ──────────────────────────────────────────────────────
+  icon(
+    "k8s-pod",
+    "K8s Pod",
+    "k8s",
+    ["kubernetes", "container", "workload"],
+    "#326CE5",
+    '<path d="M12 3l8 4.6v8.8L12 21l-8-4.6V7.6L12 3Z" fill="#326CE51F" stroke="#326CE5" stroke-width="1.7"/><rect x="8.5" y="8.5" width="7" height="7" rx="1" fill="#326CE533" stroke="#326CE5" stroke-width="1.4"/>'
+  ),
+  icon(
+    "k8s-deployment",
+    "Deployment",
+    "k8s",
+    ["kubernetes", "replicaset", "rollout"],
+    "#326CE5",
+    '<path d="M12 3l8 4.6v8.8L12 21l-8-4.6V7.6L12 3Z" fill="#326CE514" stroke="#326CE5" stroke-width="1.6"/><rect x="7.5" y="8" width="4" height="4" fill="#326CE5"/><rect x="12.5" y="8" width="4" height="4" fill="#326CE599"/><rect x="10" y="12.8" width="4" height="4" fill="#326CE5CC"/>'
+  ),
+  icon(
+    "k8s-service",
+    "K8s Service",
+    "k8s",
+    ["kubernetes", "svc", "clusterip"],
+    "#326CE5",
+    '<path d="M12 3l8 4.6v8.8L12 21l-8-4.6V7.6L12 3Z" fill="#326CE518" stroke="#326CE5" stroke-width="1.6"/><circle cx="12" cy="8.5" r="1.5" fill="#326CE5"/><circle cx="8.5" cy="14.5" r="1.5" fill="#326CE5"/><circle cx="15.5" cy="14.5" r="1.5" fill="#326CE5"/><path d="M12 10l-2.8 3.2M12 10l2.8 3.2" stroke="#326CE5" stroke-width="1.4"/>'
+  ),
+  icon(
+    "k8s-ingress",
+    "Ingress",
+    "k8s",
+    ["kubernetes", "nginx", "proxy", "tls"],
+    "#326CE5",
+    '<path d="M12 3l8 4.6v8.8L12 21l-8-4.6V7.6L12 3Z" fill="#326CE518" stroke="#326CE5" stroke-width="1.6"/><path d="M7 12h10M13.5 8.5L17 12l-3.5 3.5" fill="none" stroke="#326CE5" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>'
+  ),
+  icon(
+    "k8s-configmap",
+    "ConfigMap",
+    "k8s",
+    ["kubernetes", "env", "config"],
+    "#326CE5",
+    '<path d="M12 3l8 4.6v8.8L12 21l-8-4.6V7.6L12 3Z" fill="#326CE514" stroke="#326CE5" stroke-width="1.6"/><path d="M8.5 9.5h7M8.5 12h7M8.5 14.5h4.5" stroke="#326CE5" stroke-width="1.6" stroke-linecap="round"/>'
+  ),
+  icon(
+    "k8s-pvc",
+    "Volume / PVC",
+    "k8s",
+    ["kubernetes", "storage", "disk"],
+    "#326CE5",
+    '<path d="M12 3l8 4.6v8.8L12 21l-8-4.6V7.6L12 3Z" fill="#326CE514" stroke="#326CE5" stroke-width="1.6"/><ellipse cx="12" cy="9.5" rx="4.2" ry="1.6" fill="none" stroke="#326CE5" stroke-width="1.4"/><path d="M7.8 9.5v5c0 .9 1.9 1.6 4.2 1.6s4.2-.7 4.2-1.6v-5" fill="none" stroke="#326CE5" stroke-width="1.4"/>'
+  ),
+  // ── 8. NETWORK / CISCO (6) ─────────────────────────────────────────────────
+  icon(
+    "net-router",
+    "Router",
+    "network",
+    ["cisco", "gateway", "bgp", "l3"],
+    "#049FD9",
+    '<circle cx="12" cy="12" r="8.5" fill="#049FD91A" stroke="#049FD9" stroke-width="1.7"/><path d="M12 6.5v11M6.5 12h11M12 6.5l-2 2M12 6.5l2 2M12 17.5l-2-2M12 17.5l2-2M6.5 12l2-2M6.5 12l2 2M17.5 12l-2-2M17.5 12l-2 2" stroke="#049FD9" stroke-width="1.35" stroke-linecap="round"/>'
+  ),
+  icon(
+    "net-switch",
+    "Switch",
+    "network",
+    ["cisco", "vlan", "l2", "ethernet"],
+    "#049FD9",
+    '<rect x="3" y="7" width="18" height="10" rx="2" fill="#049FD91A" stroke="#049FD9" stroke-width="1.7"/><path d="M7 10.5h6M11.5 9l1.8 1.5-1.8 1.5M17 13.5h-6M12.5 12l-1.8 1.5 1.8 1.5" stroke="#049FD9" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>'
+  ),
+  icon(
+    "net-firewall",
+    "Firewall",
+    "network",
+    ["cisco", "asa", "security", "dmz"],
+    "#DC2626",
+    '<rect x="3" y="5" width="18" height="14" rx="1.5" fill="#DC262618" stroke="#DC2626" stroke-width="1.6"/><path d="M3 9.7h18M3 14.3h18M9 5v4.7M15 5v4.7M6 9.7v4.6M12 9.7v4.6M18 9.7v4.6M9 14.3V19M15 14.3V19" stroke="#DC2626" stroke-width="1.3"/>'
+  ),
+  icon(
+    "net-lb",
+    "Load Balancer",
+    "network",
+    ["lb", "alb", "envoy", "proxy"],
+    "#0D9488",
+    '<circle cx="6" cy="12" r="2.2" fill="#0D9488"/><circle cx="18" cy="6.5" r="2" fill="#0D9488"/><circle cx="18" cy="12" r="2" fill="#0D9488"/><circle cx="18" cy="17.5" r="2" fill="#0D9488"/><path d="M8.2 12h7.8M8 11l8-4M8 13l8 4" stroke="#0D9488" stroke-width="1.6" stroke-linecap="round"/>'
+  ),
+  icon(
+    "net-nas",
+    "NAS / SAN",
+    "network",
+    ["storage", "raid", "nfs", "smb"],
+    "#475569",
+    '<rect x="5" y="4" width="14" height="16" rx="2" fill="#47556918" stroke="#475569" stroke-width="1.7"/><path d="M5 9.5h14M5 14.5h14M8.5 6.8h.01M8.5 12h.01M8.5 17.2h.01" stroke="#475569" stroke-width="1.7" stroke-linecap="round"/>',
+    { darkAccentColor: "#94A3B8" }
+  ),
+  icon(
+    "net-wlc",
+    "Wireless WLC",
+    "network",
+    ["wifi", "ap", "cisco", "wlan"],
+    "#049FD9",
+    '<circle cx="12" cy="15.5" r="1.8" fill="#049FD9"/><path d="M8.2 12.2a5.5 5.5 0 0 1 7.6 0M5.3 9.3a9.5 9.5 0 0 1 13.4 0" fill="none" stroke="#049FD9" stroke-width="1.7" stroke-linecap="round"/>'
+  )
+];
+var BUILTIN_SCHEMA_ICONS = [
+  ...BASE_SCHEMA_ICONS,
+  ...EXTENDED_SCHEMA_ICONS
+];
+var BUILTIN_SCHEMA_ICON_MAP = new Map(
+  BUILTIN_SCHEMA_ICONS.map((entry) => [entry.id, entry])
+);
+
+// src/utils/iconCatalogEngine.ts
+var ICON_PACKS = SCHEMA_ICON_PACKS;
+var BUILTIN_ICON_CATALOG = BUILTIN_SCHEMA_ICONS.map((icon2) => ({
+  id: icon2.id,
+  name: icon2.name,
+  pack: icon2.category,
+  category: icon2.category,
+  keywords: icon2.tags,
+  color: icon2.accentColor === "currentColor" ? "#475569" : icon2.accentColor,
+  svgBody: icon2.bodySvg
+}));
 function sanitizeCustomSvg(raw) {
   if (typeof raw !== "string" || !raw.trim()) {
     return { ok: false, error: "SVG content is required." };
@@ -8945,7 +9683,10 @@ function sanitizeCustomSvg(raw) {
   svg = svg.replace(/<script\b[\s\S]*?<\/script>/gi, "").replace(/<foreignObject\b[\s\S]*?<\/foreignObject>/gi, "").replace(/<iframe\b[\s\S]*?<\/iframe>/gi, "").replace(/<object\b[\s\S]*?<\/object>/gi, "").replace(/<embed\b[^>]*\/?>/gi, "").replace(
     /<style\b[\s\S]*?<\/style>/gi,
     (block) => /@import|expression\s*\(|javascript:|url\s*\(\s*['"]?https?:/i.test(block) ? "" : block
-  ).replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "").replace(/\s+(?:xlink:)?(?:href|src)\s*=\s*(?:"\s*(?:javascript:|data:text\/html)[^"]*"|'\s*(?:javascript:|data:text\/html)[^']*')/gi, "");
+  ).replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "").replace(
+    /\s+(?:xlink:)?(?:href|src)\s*=\s*(?:"\s*(?:javascript:|data:text\/html)[^"]*"|'\s*(?:javascript:|data:text\/html)[^']*')/gi,
+    ""
+  );
   if (!/<svg[\s>]/i.test(svg)) {
     return { ok: false, error: "SVG did not pass security sanitization." };
   }
@@ -8956,12 +9697,11 @@ function searchIcons(query = "", pack, customIcons = []) {
   const builtin = BUILTIN_ICON_CATALOG.filter((item) => {
     if (pack && item.pack !== pack) return false;
     if (!q) return true;
-    return item.id.toLowerCase().includes(q) || item.name.toLowerCase().includes(q) || item.category.toLowerCase().includes(q) || item.keywords.some((k) => k.includes(q));
+    return item.id.toLowerCase().includes(q) || item.name.toLowerCase().includes(q) || item.category.toLowerCase().includes(q) || item.keywords.some((k) => k.toLowerCase().includes(q));
   });
-  const custom = customIcons.filter((c) => {
-    if (pack) return false;
+  const custom = customIcons.filter((item) => {
     if (!q) return true;
-    return c.name.toLowerCase().includes(q) || c.id.toLowerCase().includes(q);
+    return item.name.toLowerCase().includes(q);
   });
   return { builtin, custom };
 }
@@ -9141,15 +9881,15 @@ function registerPhase2DiagramRoutes(app, deps) {
       return;
     }
     const existing = await readCustomIcons();
-    const icon = {
+    const icon2 = {
       id: `icon_${crypto5.randomBytes(5).toString("hex")}`,
       name,
       svgSanitized: sanitized.svg,
       createdAt: (/* @__PURE__ */ new Date()).toISOString()
     };
-    const next = [icon, ...existing.filter((c) => c.name !== name)].slice(0, 200);
+    const next = [icon2, ...existing.filter((c) => c.name !== name)].slice(0, 200);
     await writeCustomIcons(next);
-    res.status(201).json({ ok: true, icon });
+    res.status(201).json({ ok: true, icon: icon2 });
   }));
   app.delete("/api/icons/:iconId", requireAuth("read-write"), safeAsync2(async (req, res) => {
     const iconId = String(req.params.iconId || "");
@@ -9162,6 +9902,154 @@ function registerPhase2DiagramRoutes(app, deps) {
     await writeCustomIcons(next);
     res.json({ ok: true, deletedIconId: iconId });
   }));
+  app.post("/api/diagramming/render", requireAuth("read"), safeAsync2(async (req, res) => {
+    const rawCode = typeof req.body?.code === "string" ? req.body.code.slice(0, 12e4) : "";
+    const rawType = typeof req.body?.diagramType === "string" ? req.body.diagramType.trim() : "";
+    const diagramType = VALID_CANONICAL_TYPES.has(rawType) ? rawType : "cloud-architecture-diagram";
+    const theme = req.body?.theme === "dark" ? "dark" : "light";
+    const background = req.body?.background !== false;
+    const format = req.body?.format === "svg" ? "svg" : req.body?.format === "png" ? "png" : "json";
+    const scale = Math.min(3, Math.max(1, Number(req.body?.scale) || 2));
+    if (!rawCode.trim()) {
+      res.status(400).json({ ok: false, error: 'Diagram source "code" is required.' });
+      return;
+    }
+    const parsed = parseAnyDiagram(rawCode, diagramType);
+    if (!parsed.ok) {
+      res.status(400).json({
+        ok: false,
+        diagramType: parsed.diagramType,
+        error: "Diagram DSL contains syntax errors.",
+        diagnostics: parsed.diagnostics
+      });
+      return;
+    }
+    const svg = renderDiagramToSvg(parsed.diagramType, {
+      code: rawCode,
+      theme,
+      background
+    });
+    if (format === "svg") {
+      res.setHeader("Content-Type", "image/svg+xml; charset=utf-8");
+      res.send(svg);
+      return;
+    }
+    if (format === "png") {
+      try {
+        const resvgMod = await import("@resvg/resvg-js");
+        const resvg = new resvgMod.Resvg(svg, { fitTo: { mode: "zoom", value: scale } });
+        const png = resvg.render().asPng();
+        res.setHeader("Content-Type", "image/png");
+        res.send(Buffer.from(png));
+        return;
+      } catch (err) {
+        res.status(501).json({
+          ok: false,
+          error: "Server PNG rasterizer (@resvg/resvg-js) is unavailable in this runtime.",
+          detail: err instanceof Error ? err.message : void 0
+        });
+        return;
+      }
+    }
+    res.json({
+      ok: true,
+      diagramType: parsed.diagramType,
+      title: parsed.title || null,
+      stats: {
+        nodes: parsed.nodeCount,
+        edges: parsed.edgeCount,
+        groups: parsed.groupCount
+      },
+      diagnostics: parsed.diagnostics,
+      svg
+    });
+  }));
+  app.get("/api/diagramming/openapi.json", (_req, res) => {
+    res.json({
+      openapi: "3.1.0",
+      info: {
+        title: "Calque Schema Diagramming & Governance API",
+        version: "1.0.0",
+        description: "Deterministic DSL rendering, governance models, Eraserbot PR monitors, OAuth integrations (GitHub, Notion, Confluence), and MCP JSON-RPC endpoints."
+      },
+      servers: [{ url: "/", description: "Current Calque instance" }],
+      paths: {
+        "/api/diagramming/render": {
+          post: {
+            summary: "Render architecture, flowchart, ERD, sequence, or BPMN DSL to SVG",
+            security: [{ bearerAuth: [] }],
+            requestBody: {
+              required: true,
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    required: ["code"],
+                    properties: {
+                      code: { type: "string" },
+                      diagramType: {
+                        type: "string",
+                        enum: Array.from(VALID_CANONICAL_TYPES)
+                      },
+                      theme: { type: "string", enum: ["light", "dark"], default: "light" },
+                      background: { type: "boolean", default: true },
+                      format: { type: "string", enum: ["json", "svg", "png"], default: "json" },
+                      scale: { type: "number", minimum: 1, maximum: 3, default: 2 }
+                    }
+                  }
+                }
+              }
+            },
+            responses: {
+              "200": { description: "Rendered SVG and parsed graph statistics." },
+              "400": { description: "Syntax diagnostics or missing input." },
+              "401": { description: "Bearer token required." }
+            }
+          }
+        },
+        "/api/diagrams/parse": {
+          post: { summary: "Validate & parse any supported Calque diagram grammar" }
+        },
+        "/api/diagrams/format": {
+          post: { summary: "Deterministically format DSL or Freeform diagram JSON" }
+        },
+        "/api/diagrams/export-bpmn": {
+          post: { summary: "Compile BPMN DSL to BPMN 2.0 XML + DI" }
+        },
+        "/api/schema/monitors": {
+          get: { summary: "List active Eraserbot PR monitors" },
+          post: { summary: "Create a PR architecture monitor" }
+        },
+        "/api/schema/monitors/test": {
+          post: { summary: "Dry-run changed file paths against active PR monitors" }
+        },
+        "/api/webhooks/github/eraserbot": {
+          post: { summary: "HMAC-SHA256 verified GitHub PR webhook endpoint" }
+        },
+        "/api/integrations/catalog": {
+          get: { summary: "Inspect real OAuth configuration and connection status" }
+        },
+        "/api/integrations/github/sync": {
+          post: { summary: "Push Markdown or SVG diagram artifact to GitHub repository" }
+        },
+        "/api/integrations/notion/sync": {
+          post: { summary: "Create or update a Notion documentation page with diagram summary" }
+        },
+        "/api/integrations/confluence/sync": {
+          post: { summary: "Publish a Confluence v2 documentation page via Atlassian OAuth" }
+        },
+        "/api/mcp": {
+          get: { summary: "MCP server manifest & capabilities" },
+          post: { summary: "MCP JSON-RPC 2.0 endpoint (initialize, tools/list, tools/call)" }
+        }
+      },
+      components: {
+        securitySchemes: {
+          bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT / Schema API Token" }
+        }
+      }
+    });
+  });
 }
 
 // server/routes/phases3to8Routes.ts
@@ -9526,8 +10414,8 @@ function validateAiAttachment(input) {
       error: "Terraform variable value files (.tfvars) are rejected for security reasons."
     };
   }
-  const MAX_BYTES = 10 * 1024 * 1024;
-  if (typeof input.sizeBytes === "number" && input.sizeBytes > MAX_BYTES) {
+  const MAX_BYTES2 = 10 * 1024 * 1024;
+  if (typeof input.sizeBytes === "number" && input.sizeBytes > MAX_BYTES2) {
     return {
       ok: false,
       status: 400,
@@ -11427,9 +12315,232 @@ function registerPhases3to8Routes(app, deps) {
 }
 
 // server/routes/schemaGovernanceRoutes.ts
-import crypto9 from "crypto";
-import fs10 from "fs/promises";
-import path10 from "path";
+import crypto10 from "crypto";
+import path11 from "path";
+
+// packages/storage/src/index.ts
+import crypto9 from "node:crypto";
+import fs10 from "node:fs";
+import path10 from "node:path";
+import { createRequire } from "node:module";
+var require2 = createRequire(import.meta.url);
+function loadNodeSqlite() {
+  const mod = require2("node:sqlite");
+  if (!mod || typeof mod.DatabaseSync !== "function") {
+    throw new Error("Built-in node:sqlite (DatabaseSync) is unavailable in this Node runtime.");
+  }
+  return mod;
+}
+function resolveEncryptionKey(dataDir) {
+  const envKey = process.env.CALQUE_ENCRYPTION_KEY?.trim();
+  if (envKey) {
+    if (/^[0-9a-fA-F]{64}$/.test(envKey)) {
+      return Buffer.from(envKey, "hex");
+    }
+    return crypto9.createHash("sha256").update(envKey, "utf8").digest();
+  }
+  fs10.mkdirSync(dataDir, { recursive: true });
+  const keyFile = path10.join(dataDir, ".calque-vault.key");
+  try {
+    const existing = fs10.readFileSync(keyFile, "utf8").trim();
+    if (/^[0-9a-fA-F]{64}$/.test(existing)) {
+      return Buffer.from(existing, "hex");
+    }
+  } catch {
+  }
+  const generated = crypto9.randomBytes(32).toString("hex");
+  fs10.writeFileSync(keyFile, generated, { encoding: "utf8", mode: 384 });
+  return Buffer.from(generated, "hex");
+}
+function encryptAesGcm(plaintext, key) {
+  const iv = crypto9.randomBytes(12);
+  const cipher = crypto9.createCipheriv("aes-256-gcm", key, iv);
+  const encrypted = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `enc:v1:${iv.toString("base64url")}:${tag.toString("base64url")}:${encrypted.toString("base64url")}`;
+}
+function decryptAesGcm(payload, key) {
+  if (!payload || !payload.startsWith("enc:v1:")) return null;
+  const parts = payload.split(":");
+  if (parts.length !== 5) return null;
+  try {
+    const iv = Buffer.from(parts[2], "base64url");
+    const tag = Buffer.from(parts[3], "base64url");
+    const ciphertext = Buffer.from(parts[4], "base64url");
+    const decipher = crypto9.createDecipheriv("aes-256-gcm", key, iv);
+    decipher.setAuthTag(tag);
+    const decrypted = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+    return decrypted.toString("utf8");
+  } catch {
+    return null;
+  }
+}
+var SqliteStorageAdapter = class {
+  constructor(dataDir, dbFileName = "calque.db") {
+    this.engine = "sqlite";
+    this.inTx = false;
+    fs10.mkdirSync(dataDir, { recursive: true });
+    this.location = path10.join(path10.resolve(dataDir), dbFileName);
+    this.key = resolveEncryptionKey(dataDir);
+    const { DatabaseSync } = loadNodeSqlite();
+    this.db = new DatabaseSync(this.location);
+    this.db.exec(`
+      PRAGMA journal_mode = WAL;
+      PRAGMA busy_timeout = 5000;
+      PRAGMA foreign_keys = ON;
+    `);
+    this.runMigrations();
+  }
+  runMigrations() {
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS calque_migrations (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        applied_at TEXT NOT NULL
+      );
+    `);
+    const applied = new Set(
+      this.db.prepare("SELECT id FROM calque_migrations").all().map((r) => Number(r.id))
+    );
+    const migrations = [
+      {
+        id: 1,
+        name: "create_calque_kv",
+        sql: `
+          CREATE TABLE IF NOT EXISTS calque_kv (
+            namespace TEXT NOT NULL,
+            key TEXT NOT NULL,
+            value_json TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            PRIMARY KEY (namespace, key)
+          );
+          CREATE INDEX IF NOT EXISTS idx_calque_kv_ns ON calque_kv(namespace);
+        `
+      },
+      {
+        id: 2,
+        name: "create_calque_oauth_vault",
+        sql: `
+          CREATE TABLE IF NOT EXISTS calque_oauth_vault (
+            session_id TEXT NOT NULL,
+            provider TEXT NOT NULL,
+            secret_enc TEXT NOT NULL,
+            expires_at INTEGER NOT NULL,
+            updated_at TEXT NOT NULL,
+            PRIMARY KEY (session_id, provider)
+          );
+          CREATE INDEX IF NOT EXISTS idx_calque_oauth_exp ON calque_oauth_vault(expires_at);
+        `
+      }
+    ];
+    const insertMig = this.db.prepare(
+      "INSERT INTO calque_migrations (id, name, applied_at) VALUES (?, ?, ?)"
+    );
+    for (const mig of migrations) {
+      if (applied.has(mig.id)) continue;
+      this.transaction(() => {
+        this.db.exec(mig.sql);
+        insertMig.run(mig.id, mig.name, (/* @__PURE__ */ new Date()).toISOString());
+      });
+    }
+  }
+  get(namespace, key) {
+    const row = this.db.prepare("SELECT value_json FROM calque_kv WHERE namespace = ? AND key = ?").get(namespace, key);
+    if (!row || typeof row.value_json !== "string") return null;
+    try {
+      return JSON.parse(row.value_json);
+    } catch {
+      return null;
+    }
+  }
+  set(namespace, key, value) {
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const json = JSON.stringify(value);
+    this.db.prepare(
+      `INSERT INTO calque_kv (namespace, key, value_json, updated_at)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT(namespace, key) DO UPDATE SET
+           value_json = excluded.value_json,
+           updated_at = excluded.updated_at`
+    ).run(namespace, key, json, now);
+  }
+  delete(namespace, key) {
+    const res = this.db.prepare("DELETE FROM calque_kv WHERE namespace = ? AND key = ?").run(namespace, key);
+    return Number(res.changes || 0) > 0;
+  }
+  list(namespace) {
+    const rows = this.db.prepare("SELECT key, value_json, updated_at FROM calque_kv WHERE namespace = ? ORDER BY updated_at DESC").all(namespace);
+    const out = [];
+    for (const row of rows) {
+      if (typeof row.key !== "string" || typeof row.value_json !== "string") continue;
+      try {
+        out.push({
+          key: row.key,
+          value: JSON.parse(row.value_json),
+          updatedAt: typeof row.updated_at === "string" ? row.updated_at : ""
+        });
+      } catch {
+      }
+    }
+    return out;
+  }
+  transaction(fn) {
+    if (this.inTx) return fn();
+    this.inTx = true;
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const result = fn();
+      this.db.exec("COMMIT");
+      return result;
+    } catch (err) {
+      try {
+        this.db.exec("ROLLBACK");
+      } catch {
+      }
+      throw err;
+    } finally {
+      this.inTx = false;
+    }
+  }
+  encryptSecret(plaintext) {
+    return encryptAesGcm(plaintext, this.key);
+  }
+  decryptSecret(ciphertext) {
+    return decryptAesGcm(ciphertext, this.key);
+  }
+  close() {
+    this.db.close();
+  }
+};
+var adapterCache = /* @__PURE__ */ new Map();
+function getStorageAdapter(opts) {
+  const dbUrl = (opts.databaseUrl ?? process.env.DATABASE_URL ?? "").trim();
+  if (dbUrl.startsWith("postgres://") || dbUrl.startsWith("postgresql://")) {
+    throw new Error(
+      'PostgreSQL adapter configured via DATABASE_URL, but the "pg" driver is not installed yet. Install "pg" or unset DATABASE_URL to use built-in SQLite.'
+    );
+  }
+  const dbFileName = opts.dbFileName || "calque.db";
+  const cacheKey = path10.resolve(opts.dataDir, dbFileName);
+  const existing = adapterCache.get(cacheKey);
+  if (existing) return existing;
+  const created = new SqliteStorageAdapter(opts.dataDir, dbFileName);
+  adapterCache.set(cacheKey, created);
+  return created;
+}
+function migrateJsonFileToStorage(storage, namespace, key, legacyFilePath) {
+  const existing = storage.get(namespace, key);
+  if (existing !== null) return existing;
+  try {
+    if (!fs10.existsSync(legacyFilePath)) return null;
+    const raw = fs10.readFileSync(legacyFilePath, "utf8");
+    const parsed = JSON.parse(raw);
+    storage.set(namespace, key, parsed);
+    return parsed;
+  } catch {
+    return null;
+  }
+}
 
 // src/types/schemaGovernance.ts
 var ARCH_RULE_CATEGORY_META = [
@@ -11728,7 +12839,7 @@ function evaluateGovernanceRules(models, rules) {
     switch (rule.predicateKind) {
       case "require_owner": {
         const missing = models.filter(
-          (m) => m.criticality === "Tier 1" && (!m.owner.trim() || m.owner.trim().toLowerCase() === "unassigned")
+          (m) => m.criticality === "Tier 1" && (!(m.owner || "").trim() || (m.owner || "").trim().toLowerCase() === "unassigned")
         );
         if (missing.length > 0) {
           findings.push({
@@ -11747,7 +12858,7 @@ function evaluateGovernanceRules(models, rules) {
       }
       case "require_sla": {
         const missing = models.filter(
-          (m) => m.criticality === "Tier 1" && !m.slaTarget.trim()
+          (m) => m.criticality === "Tier 1" && !(m.slaTarget || "").trim()
         );
         if (missing.length > 0) {
           findings.push({
@@ -11767,7 +12878,7 @@ function evaluateGovernanceRules(models, rules) {
       case "require_description":
       case "require_runtime_spec": {
         const missing = models.filter(
-          (m) => m.kind !== "Boundary" && m.kind !== "ERD Table" && (!m.description.trim() || !m.runtime.trim() && !m.database.trim())
+          (m) => m.kind !== "Boundary" && m.kind !== "ERD Table" && (!(m.description || "").trim() || !(m.runtime || "").trim() && !(m.database || "").trim())
         );
         if (missing.length > 0) {
           findings.push({
@@ -12408,25 +13519,18 @@ var DEFAULT_MONITORED_GLOBS = [
   "**/infra/**/*"
 ];
 function resolveGovernanceFile(dataDir) {
-  const root = path10.resolve(dataDir);
-  const target = path10.resolve(root, "schema-governance.json");
-  if (!target.startsWith(root + path10.sep)) {
+  const root = path11.resolve(dataDir);
+  const target = path11.resolve(root, "schema-governance.json");
+  if (!target.startsWith(root + path11.sep)) {
     throw new Error("Invalid governance store path.");
   }
   return target;
 }
 async function loadServerSchemaGovernance(dataDir) {
-  try {
-    const filePath = resolveGovernanceFile(dataDir);
-    const raw = await fs10.readFile(filePath, "utf8");
-    const parsed = JSON.parse(raw);
-    return {
-      models: Array.isArray(parsed.models) ? parsed.models : [],
-      rules: Array.isArray(parsed.rules) ? parsed.rules : [],
-      proposals: Array.isArray(parsed.proposals) ? parsed.proposals : [],
-      updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : (/* @__PURE__ */ new Date()).toISOString()
-    };
-  } catch {
+  const storage = getStorageAdapter({ dataDir });
+  const legacyPath = resolveGovernanceFile(dataDir);
+  const parsed = migrateJsonFileToStorage(storage, "schema", "governance", legacyPath) || storage.get("schema", "governance");
+  if (!parsed) {
     return {
       models: [],
       rules: [],
@@ -12434,17 +13538,22 @@ async function loadServerSchemaGovernance(dataDir) {
       updatedAt: (/* @__PURE__ */ new Date()).toISOString()
     };
   }
+  return {
+    models: Array.isArray(parsed.models) ? parsed.models : [],
+    rules: Array.isArray(parsed.rules) ? parsed.rules : [],
+    proposals: Array.isArray(parsed.proposals) ? parsed.proposals : [],
+    updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : (/* @__PURE__ */ new Date()).toISOString()
+  };
 }
 async function saveServerSchemaGovernance(dataDir, state) {
-  const filePath = resolveGovernanceFile(dataDir);
-  await fs10.mkdir(path10.dirname(filePath), { recursive: true });
+  const storage = getStorageAdapter({ dataDir });
   const payload = {
     models: state.models.slice(0, 500),
     rules: state.rules.slice(0, 200),
     proposals: state.proposals.slice(0, 120),
     updatedAt: (/* @__PURE__ */ new Date()).toISOString()
   };
-  await safeAtomicWriteFile(filePath, JSON.stringify(payload, null, 2), 384);
+  storage.set("schema", "governance", payload);
 }
 function cleanJsonText(raw) {
   return raw.trim().replace(/^```json\s*/i, "").replace(/^```\s*/i, "").replace(/```\s*$/i, "").trim();
@@ -12493,11 +13602,11 @@ function verifyGithubHmacSignature(req, secret) {
   }
   const rawBody = req.rawBody;
   const payload = rawBody ?? Buffer.from(JSON.stringify(req.body || {}), "utf8");
-  const expected = "sha256=" + crypto9.createHmac("sha256", secret).update(payload).digest("hex");
+  const expected = "sha256=" + crypto10.createHmac("sha256", secret).update(payload).digest("hex");
   const a = Buffer.from(sigHeader, "utf8");
   const b = Buffer.from(expected, "utf8");
   if (a.length !== b.length) return false;
-  return crypto9.timingSafeEqual(a, b);
+  return crypto10.timingSafeEqual(a, b);
 }
 var SCHEMA_GOVERNANCE_MCP_TOOLS = [
   {
@@ -13171,11 +14280,3043 @@ ${safeModelContext(models)}`,
   });
 }
 
+// server/routes/schemaPlatformRoutes.ts
+import crypto11 from "crypto";
+import path12 from "path";
+
+// server/services/eraserbotPipeline.ts
+function slugId(raw) {
+  const clean = raw.trim().replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40);
+  return clean || "Node";
+}
+function parseUnifiedDiffFiles(diffText) {
+  const entries = [];
+  let current = null;
+  for (const line of diffText.split(/\r?\n/)) {
+    const diffHeader = line.match(/^diff --git a\/(.+?) b\/(.+)$/);
+    if (diffHeader) {
+      if (current) entries.push(current);
+      current = {
+        filename: diffHeader[2].trim(),
+        status: "modified",
+        addedLines: [],
+        removedLines: []
+      };
+      continue;
+    }
+    const plusFile = line.match(/^\+\+\+\s+(?:b\/)?(.+)$/);
+    if (plusFile && !current) {
+      current = {
+        filename: plusFile[1].trim(),
+        status: "modified",
+        addedLines: [],
+        removedLines: []
+      };
+      continue;
+    }
+    if (!current) continue;
+    if (line.startsWith("new file mode")) {
+      current.status = "added";
+    } else if (line.startsWith("deleted file mode")) {
+      current.status = "removed";
+    } else if (line.startsWith("+") && !line.startsWith("+++")) {
+      current.addedLines.push(line.slice(1));
+    } else if (line.startsWith("-") && !line.startsWith("---")) {
+      current.removedLines.push(line.slice(1));
+    }
+  }
+  if (current) entries.push(current);
+  return entries;
+}
+function iconForTerraformType(tfType) {
+  const t = tfType.toLowerCase();
+  if (t.includes("db") || t.includes("rds") || t.includes("sql") || t.includes("dynamo")) return "database";
+  if (t.includes("redis") || t.includes("cache") || t.includes("elasticache")) return "redis";
+  if (t.includes("s3") || t.includes("bucket") || t.includes("storage")) return "aws-s3";
+  if (t.includes("sqs") || t.includes("sns") || t.includes("pubsub") || t.includes("kafka")) return "kafka";
+  if (t.includes("lambda") || t.includes("function")) return "aws-lambda";
+  if (t.includes("vpc") || t.includes("subnet") || t.includes("security_group")) return "shield";
+  if (t.includes("lb") || t.includes("gateway") || t.includes("ingress")) return "globe";
+  return "server";
+}
+function scanLinesForEntities(file, lines, change) {
+  const out = [];
+  const lower = file.filename.toLowerCase();
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line || line.startsWith("//") || line.startsWith("#") || line.startsWith("--")) continue;
+    if (lower.endsWith(".sql")) {
+      const m = line.match(/CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?[`"']?([a-zA-Z0-9_.-]+)[`"']?/i);
+      if (m) {
+        out.push({ id: slugId(`tbl_${m[1]}`), name: m[1], source: "sql", icon: "database", change, file: file.filename });
+      }
+      continue;
+    }
+    if (lower.endsWith(".prisma")) {
+      const m = line.match(/^model\s+([A-Za-z0-9_]+)\s*\{?/);
+      if (m) {
+        out.push({ id: slugId(`mdl_${m[1]}`), name: m[1], source: "prisma", icon: "database", change, file: file.filename });
+      }
+      continue;
+    }
+    if (lower.endsWith(".tf")) {
+      const m = line.match(/^resource\s+"([^"]+)"\s+"([^"]+)"/);
+      if (m) {
+        out.push({
+          id: slugId(`${m[1]}_${m[2]}`),
+          name: `${m[2]} (${m[1]})`,
+          source: "terraform",
+          icon: iconForTerraformType(m[1]),
+          change,
+          file: file.filename
+        });
+      }
+      continue;
+    }
+    if (lower.includes("openapi") || lower.includes("swagger")) {
+      const m = line.match(/^["']?(\/[a-zA-Z0-9_/{}-]+)["']?\s*:/);
+      if (m) {
+        out.push({ id: slugId(`api_${m[1]}`), name: m[1], source: "openapi", icon: "globe", change, file: file.filename });
+      }
+      continue;
+    }
+    if (/\.(ts|js|mjs|cjs)$/.test(lower)) {
+      const m = line.match(/\.(get|post|put|patch|delete)\(\s*['"`](\/api\/[^'"`]+)['"`]/i);
+      if (m) {
+        out.push({
+          id: slugId(`rt_${m[1]}_${m[2]}`),
+          name: `${m[1].toUpperCase()} ${m[2]}`,
+          source: "route",
+          icon: "server",
+          change,
+          file: file.filename
+        });
+      }
+      continue;
+    }
+    if (lower.endsWith(".yaml") || lower.endsWith(".yml")) {
+      const k8s = line.match(/^kind:\s*(Deployment|StatefulSet|Service|Ingress|CronJob)\b/i);
+      if (k8s) {
+        out.push({
+          id: slugId(`k8s_${k8s[1]}_${out.length + 1}`),
+          name: `K8s ${k8s[1]}`,
+          source: "k8s",
+          icon: k8s[1].toLowerCase() === "ingress" ? "globe" : "server",
+          change,
+          file: file.filename
+        });
+      }
+    }
+  }
+  return out;
+}
+function extractArchitectureChanges(files) {
+  const byId = /* @__PURE__ */ new Map();
+  for (const file of files) {
+    for (const e of scanLinesForEntities(file, file.removedLines, "removed")) {
+      byId.set(e.id, e);
+    }
+    for (const e of scanLinesForEntities(file, file.addedLines, "added")) {
+      const prev = byId.get(e.id);
+      if (prev && prev.change === "removed") {
+        byId.set(e.id, { ...e, change: "modified" });
+      } else {
+        byId.set(e.id, e);
+      }
+    }
+  }
+  return Array.from(byId.values()).slice(0, 60);
+}
+function synthesizeDslFromChanges(entities, title = "Eraserbot Architecture Sync") {
+  const active = entities.filter((e) => e.change !== "removed");
+  if (active.length === 0) {
+    return `title ${title}
+direction right
+Repo [icon: github, color: white] > Monitor [icon: server, color: white]`;
+  }
+  const lines = [`title ${title}`, "direction right"];
+  const groups = /* @__PURE__ */ new Map();
+  for (const e of active) {
+    const key = e.source === "sql" || e.source === "prisma" ? "DataLayer" : e.source === "terraform" || e.source === "k8s" ? "Infrastructure" : "ApiLayer";
+    const arr = groups.get(key) || [];
+    arr.push(e);
+    groups.set(key, arr);
+  }
+  for (const [groupName, items] of groups.entries()) {
+    lines.push(`${groupName} [color: white] {`);
+    for (const item of items) {
+      const cleanLabel = item.name.replace(/["\[\]]/g, "").slice(0, 36);
+      lines.push(`  ${item.id} [label: "${cleanLabel}", icon: ${item.icon}, color: white]`);
+    }
+    lines.push("}");
+  }
+  const apiNodes = groups.get("ApiLayer") || [];
+  const infraNodes = groups.get("Infrastructure") || [];
+  const dataNodes = groups.get("DataLayer") || [];
+  if (apiNodes[0] && dataNodes[0]) {
+    lines.push(`${apiNodes[0].id} > ${dataNodes[0].id}: queries`);
+  }
+  if (apiNodes[0] && infraNodes[0]) {
+    lines.push(`${apiNodes[0].id} > ${infraNodes[0].id}: deploys`);
+  }
+  if (infraNodes[0] && dataNodes[0]) {
+    lines.push(`${infraNodes[0].id} > ${dataNodes[0].id}: persists`);
+  }
+  return lines.join("\n");
+}
+async function fetchGitHubPrFiles(repo, prNumber, token, fetchImpl = fetch) {
+  try {
+    const res = await fetchImpl(`https://api.github.com/repos/${repo}/pulls/${prNumber}/files?per_page=100`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/vnd.github+json",
+        "User-Agent": "Calque-Schema-Bot"
+      }
+    });
+    if (!res.ok) return { ok: false, error: `GitHub PR files fetch failed (HTTP ${res.status})` };
+    const data = await res.json();
+    const files = data.map((f) => {
+      const patch = typeof f.patch === "string" ? f.patch : "";
+      const addedLines = [];
+      const removedLines = [];
+      for (const line of patch.split(/\r?\n/)) {
+        if (line.startsWith("+") && !line.startsWith("+++")) addedLines.push(line.slice(1));
+        else if (line.startsWith("-") && !line.startsWith("---")) removedLines.push(line.slice(1));
+      }
+      const status = f.status === "added" || f.status === "removed" || f.status === "renamed" ? f.status : "modified";
+      return { filename: String(f.filename || "unknown"), status, addedLines, removedLines };
+    });
+    return { ok: true, files };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "Network error fetching PR files" };
+  }
+}
+async function commitDiagramToGitHubBranch(repo, branch, filePath, content, message, token, fetchImpl = fetch) {
+  try {
+    let sha;
+    const getRes = await fetchImpl(
+      `https://api.github.com/repos/${repo}/contents/${filePath}?ref=${encodeURIComponent(branch)}`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: "application/vnd.github+json",
+          "User-Agent": "Calque-Schema-Bot"
+        }
+      }
+    );
+    if (getRes.ok) {
+      const existing = await getRes.json();
+      sha = existing.sha;
+    }
+    const putRes = await fetchImpl(`https://api.github.com/repos/${repo}/contents/${filePath}`, {
+      method: "PUT",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/vnd.github+json",
+        "Content-Type": "application/json",
+        "User-Agent": "Calque-Schema-Bot"
+      },
+      body: JSON.stringify({
+        message,
+        branch,
+        content: Buffer.from(content, "utf8").toString("base64"),
+        ...sha ? { sha } : {}
+      })
+    });
+    if (!putRes.ok) {
+      return { committed: false, reason: `GitHub Contents API returned HTTP ${putRes.status}`, path: filePath };
+    }
+    const json = await putRes.json().catch(() => ({}));
+    return { committed: true, path: filePath, url: json.content?.html_url };
+  } catch (err) {
+    return { committed: false, reason: err instanceof Error ? err.message : "Network error committing to Git", path: filePath };
+  }
+}
+function buildEraserbotSummaryMarkdown(repo, entities, prNumber) {
+  const added = entities.filter((e) => e.change === "added");
+  const modified = entities.filter((e) => e.change === "modified");
+  const removed = entities.filter((e) => e.change === "removed");
+  const heading = prNumber ? `### Calque Schema Bot \u2014 PR #${prNumber} (\`${repo}\`)` : `### Calque Schema Bot \u2014 Architecture Diff (\`${repo}\`)`;
+  const lines = [
+    heading,
+    "",
+    `Detected **${added.length} added**, **${modified.length} modified**, and **${removed.length} removed** architecture component(s).`
+  ];
+  if (added.length > 0) {
+    lines.push("", "**Added**", ...added.slice(0, 15).map((e) => `- \`[${e.source}]\` **${e.name}** (\`${e.file}\`)`));
+  }
+  if (modified.length > 0) {
+    lines.push("", "**Modified**", ...modified.slice(0, 15).map((e) => `- \`[${e.source}]\` **${e.name}** (\`${e.file}\`)`));
+  }
+  if (removed.length > 0) {
+    lines.push("", "**Removed**", ...removed.slice(0, 15).map((e) => `- \`[${e.source}]\` ~~${e.name}~~ (\`${e.file}\`)`));
+  }
+  return lines.join("\n");
+}
+async function runEraserbotPipeline(options) {
+  const warnings = [];
+  let mode = "dry-run";
+  let files = [];
+  if (options.unifiedDiff && options.unifiedDiff.trim()) {
+    files = parseUnifiedDiffFiles(options.unifiedDiff);
+  } else if (options.prNumber && options.githubToken) {
+    const fetched = await fetchGitHubPrFiles(
+      options.repo,
+      options.prNumber,
+      options.githubToken,
+      options.fetchImpl
+    );
+    if (fetched.ok) {
+      files = fetched.files;
+      mode = "live-github";
+    } else {
+      warnings.push(fetched.error);
+    }
+  } else if (Array.isArray(options.changedFiles) && options.changedFiles.length > 0) {
+    files = options.changedFiles.map((f) => ({
+      filename: f,
+      status: "modified",
+      addedLines: [],
+      removedLines: []
+    }));
+    warnings.push("No unified diff supplied \u2014 file names only analyzed (dry-run).");
+  } else {
+    warnings.push("No unifiedDiff provided and GITHUB_APP_TOKEN not configured (dry-run).");
+  }
+  const entities = extractArchitectureChanges(files);
+  const dsl = synthesizeDslFromChanges(entities, options.title || options.repo);
+  const svg = renderDiagramToSvg("cloud-architecture-diagram", {
+    code: dsl,
+    theme: "light",
+    background: true
+  });
+  const summaryMarkdown = buildEraserbotSummaryMarkdown(options.repo, entities, options.prNumber);
+  let gitCommit = {
+    committed: false,
+    reason: options.saveToGit ? "Dry-run or missing GITHUB_APP_TOKEN / branch" : "saveToGit disabled"
+  };
+  if (options.saveToGit && options.githubToken && options.branch) {
+    const outPath = (options.outputPath || "docs/architecture/schema-diagram.svg").replace(/^\/+/, "");
+    gitCommit = await commitDiagramToGitHubBranch(
+      options.repo,
+      options.branch,
+      outPath,
+      svg,
+      `chore(schema): update architecture diagram (${entities.length} changes)`,
+      options.githubToken,
+      options.fetchImpl
+    );
+  }
+  return {
+    repo: options.repo,
+    prNumber: options.prNumber,
+    branch: options.branch,
+    mode,
+    filesAnalyzed: files.length,
+    entities,
+    dsl,
+    svg,
+    summaryMarkdown,
+    gitCommit,
+    warnings
+  };
+}
+
+// server/routes/schemaPlatformRoutes.ts
+function matchMonitorPaths(monitorPaths, changedFiles) {
+  if (!monitorPaths || monitorPaths.length === 0) return changedFiles.length > 0;
+  return changedFiles.some(
+    (file) => monitorPaths.some((pattern) => {
+      const clean = pattern.trim().replace(/^\.?\//, "").replace(/\*+$/, "");
+      if (!clean) return false;
+      const normFile = file.trim().replace(/^\.?\//, "");
+      return normFile === clean || normFile.startsWith(clean);
+    })
+  );
+}
+function verifyGitHubSignature(rawPayload, signatureHeader, secret) {
+  if (!signatureHeader || !secret) return false;
+  const expected = `sha256=${crypto11.createHmac("sha256", secret).update(rawPayload).digest("hex")}`;
+  const a = Buffer.from(signatureHeader);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length) return false;
+  return crypto11.timingSafeEqual(a, b);
+}
+var platformStoreLocks = /* @__PURE__ */ new Map();
+function withPlatformStoreLock(dataDir, fn) {
+  const key = path12.resolve(dataDir);
+  const prev = platformStoreLocks.get(key) || Promise.resolve();
+  const next = prev.catch(() => void 0).then(fn);
+  platformStoreLocks.set(key, next.finally(() => {
+    if (platformStoreLocks.get(key) === next) platformStoreLocks.delete(key);
+  }));
+  return next;
+}
+function safeString(v, maxLen) {
+  return typeof v === "string" ? v.trim().slice(0, maxLen) : "";
+}
+function hashToken(raw) {
+  return crypto11.createHash("sha256").update(raw).digest("hex");
+}
+async function loadSchemaPlatformStore(dataDir) {
+  const storage = getStorageAdapter({ dataDir });
+  const legacyPath = path12.join(dataDir, "schema-platform.json");
+  const parsed = migrateJsonFileToStorage(storage, "schema", "platform", legacyPath) || storage.get("schema", "platform");
+  if (!parsed) {
+    return { monitors: [], tokens: [], runs: [], seenDeliveries: [] };
+  }
+  return {
+    monitors: Array.isArray(parsed.monitors) ? parsed.monitors : [],
+    tokens: Array.isArray(parsed.tokens) ? parsed.tokens : [],
+    runs: Array.isArray(parsed.runs) ? parsed.runs : [],
+    seenDeliveries: Array.isArray(parsed.seenDeliveries) ? parsed.seenDeliveries : []
+  };
+}
+async function saveSchemaPlatformStore(dataDir, store) {
+  const storage = getStorageAdapter({ dataDir });
+  storage.set("schema", "platform", store);
+}
+async function verifySchemaApiToken(dataDir, rawToken) {
+  if (!rawToken || !rawToken.startsWith("cs_")) return { ok: false };
+  const candidateHashBuf = Buffer.from(hashToken(rawToken), "hex");
+  return withPlatformStoreLock(dataDir, async () => {
+    const store = await loadSchemaPlatformStore(dataDir);
+    const now = Date.now();
+    const match = store.tokens.find((t) => {
+      if (!t.tokenHash || typeof t.tokenHash !== "string") return false;
+      const storedBuf = Buffer.from(t.tokenHash, "hex");
+      if (storedBuf.length !== candidateHashBuf.length) return false;
+      return crypto11.timingSafeEqual(storedBuf, candidateHashBuf);
+    });
+    if (!match) return { ok: false };
+    if (match.expiresAt && Date.parse(match.expiresAt) <= now) return { ok: false };
+    match.lastUsedAt = new Date(now).toISOString();
+    await saveSchemaPlatformStore(dataDir, store);
+    const scope = match.scope === "read" || match.scope === "admin" || match.scope === "read-write" ? match.scope : "read-write";
+    return {
+      ok: true,
+      token: { id: match.id, label: match.label, prefix: match.prefix, scope }
+    };
+  });
+}
+var PLATFORM_MCP_TOOLS = [
+  ...SCHEMA_GOVERNANCE_MCP_TOOLS,
+  {
+    name: "schema_list_monitors",
+    description: "List configured Eraserbot / Schema Bot PR architecture monitors.",
+    inputSchema: { type: "object", properties: {} }
+  },
+  {
+    name: "schema_create_monitor",
+    description: "Create a repository PR monitor that regenerates a canonical architecture diagram.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: { type: "string" },
+        repo: { type: "string" },
+        prompt: { type: "string" },
+        saveToGit: { type: "boolean" }
+      },
+      required: ["name", "repo", "prompt"]
+    }
+  },
+  {
+    name: "eraserbot_run_monitor",
+    description: "Run the Eraserbot PR diff & architecture regeneration pipeline on a monitor or pasted unified diff.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        monitorId: { type: "string" },
+        repo: { type: "string" },
+        prNumber: { type: "number" },
+        branch: { type: "string" },
+        unifiedDiff: { type: "string" },
+        changedFiles: { type: "array", items: { type: "string" } },
+        saveToGit: { type: "boolean" }
+      },
+      required: ["repo"]
+    }
+  },
+  {
+    name: "schema_list_versions",
+    description: "List immutable server-side version snapshots for a Schema sceneId.",
+    inputSchema: { type: "object", properties: { sceneId: { type: "string" } }, required: ["sceneId"] }
+  },
+  {
+    name: "schema_save_version",
+    description: "Save a new immutable version snapshot for a Schema sceneId.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        sceneId: { type: "string" },
+        label: { type: "string" },
+        author: { type: "string" },
+        elements: { type: "array" },
+        proposalMarkdown: { type: "string" },
+        architectureDsl: { type: "string" }
+      },
+      required: ["sceneId"]
+    }
+  },
+  {
+    name: "schema_diff_versions",
+    description: "Compute structured element, doc, and DSL diff between two Schema version snapshots.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        sceneId: { type: "string" },
+        fromId: { type: "string" },
+        toId: { type: "string" }
+      },
+      required: ["sceneId", "fromId", "toId"]
+    }
+  },
+  {
+    name: "schema_list_chats",
+    description: "List persistent Schema AI chat threads stored in SQLite/Postgres.",
+    inputSchema: { type: "object", properties: {} }
+  },
+  {
+    name: "schema_render_diagram",
+    description: "Deterministically render Architecture/Flowchart/ERD/Sequence/BPMN DSL into crisp SVG.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        code: { type: "string" },
+        diagramType: { type: "string" },
+        theme: { type: "string", enum: ["light", "dark"] }
+      },
+      required: ["code"]
+    }
+  },
+  {
+    name: "schema_import_models",
+    description: "Parse and optionally commit SQL, Prisma, Terraform, OpenAPI, CSV, JSON, or YAML models into governance.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        format: { type: "string" },
+        content: { type: "string" },
+        sourceLabel: { type: "string" },
+        commit: { type: "boolean" }
+      },
+      required: ["format", "content"]
+    }
+  }
+];
+var VALID_IMPORT_FORMATS2 = /* @__PURE__ */ new Set([
+  "sql",
+  "prisma",
+  "terraform",
+  "openapi",
+  "csv",
+  "json"
+]);
+var VALID_MODEL_KINDS = /* @__PURE__ */ new Set([
+  "Gateway",
+  "Service",
+  "Datastore",
+  "Cache",
+  "Event Bus",
+  "Client",
+  "Storage",
+  "Boundary",
+  "ERD Table",
+  "External",
+  "Network",
+  "Component"
+]);
+function parseYamlModelsToJson(yamlText) {
+  const items = [];
+  let current = null;
+  for (const rawLine of yamlText.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#")) continue;
+    if (line.startsWith("- ")) {
+      if (current && Object.keys(current).length > 0) items.push(current);
+      current = {};
+      const rest = line.slice(2).trim();
+      const idx = rest.indexOf(":");
+      if (idx > 0) {
+        current[rest.slice(0, idx).trim()] = rest.slice(idx + 1).trim().replace(/^["']|["']$/g, "");
+      }
+    } else if (current) {
+      const idx = line.indexOf(":");
+      if (idx > 0) {
+        current[line.slice(0, idx).trim()] = line.slice(idx + 1).trim().replace(/^["']|["']$/g, "");
+      }
+    }
+  }
+  if (current && Object.keys(current).length > 0) items.push(current);
+  return JSON.stringify(items);
+}
+async function postGitHubPrComment(repo, prNumber, body, token, fetchImpl = fetch) {
+  if (!token) {
+    return { posted: false, reason: "GITHUB_APP_TOKEN not configured" };
+  }
+  if (!repo || !prNumber || prNumber <= 0) {
+    return { posted: false, reason: "Missing repository or PR number" };
+  }
+  try {
+    const res = await fetchImpl(`https://api.github.com/repos/${repo}/issues/${prNumber}/comments`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/vnd.github+json",
+        "Content-Type": "application/json",
+        "User-Agent": "Calque-Schema-Bot"
+      },
+      body: JSON.stringify({ body })
+    });
+    if (!res.ok) {
+      return { posted: false, reason: `GitHub API returned HTTP ${res.status}` };
+    }
+    const json = await res.json().catch(() => ({}));
+    return { posted: true, commentUrl: json.html_url };
+  } catch (err) {
+    return { posted: false, reason: err instanceof Error ? err.message : "Network error posting comment" };
+  }
+}
+async function executeSchemaMcpTool(dataDir, toolName, args) {
+  if (toolName === "schema_list_monitors") {
+    const store = await loadSchemaPlatformStore(dataDir);
+    return { ok: true, payload: store.monitors };
+  }
+  if (toolName === "schema_list_versions") {
+    const sceneId = safeString(args.sceneId, 120).replace(/[^a-zA-Z0-9_.-]/g, "");
+    if (!sceneId) return { ok: false, code: -32602, message: "sceneId is required." };
+    const storage = getStorageAdapter({ dataDir });
+    const list = storage.get("schema_versions", sceneId) || [];
+    return {
+      ok: true,
+      payload: list.map(({ elements: _e, proposalMarkdown: _m, architectureDsl: _d, ...meta }) => meta)
+    };
+  }
+  if (toolName === "schema_save_version") {
+    const sceneId = safeString(args.sceneId, 120).replace(/[^a-zA-Z0-9_.-]/g, "");
+    if (!sceneId) return { ok: false, code: -32602, message: "sceneId is required." };
+    const elements = Array.isArray(args.elements) ? args.elements.slice(0, 2e3) : [];
+    const storage = getStorageAdapter({ dataDir });
+    const created = storage.transaction(() => {
+      const existing = storage.get("schema_versions", sceneId) || [];
+      const nextRev = existing.reduce((max, v) => Math.max(max, Number(v.rev) || 0), 0) + 1;
+      const rec = {
+        id: `ver_${crypto11.randomBytes(6).toString("hex")}`,
+        sceneId,
+        rev: nextRev,
+        label: safeString(args.label, 120) || "MCP Checkpoint",
+        author: safeString(args.author, 80) || "MCP Agent",
+        elementCount: elements.length,
+        elements,
+        proposalMarkdown: typeof args.proposalMarkdown === "string" ? args.proposalMarkdown.slice(0, 2e5) : "",
+        architectureDsl: typeof args.architectureDsl === "string" ? args.architectureDsl.slice(0, 12e4) : "",
+        createdAt: (/* @__PURE__ */ new Date()).toISOString()
+      };
+      storage.set("schema_versions", sceneId, [rec, ...existing].slice(0, 100));
+      return rec;
+    });
+    const { elements: _e, proposalMarkdown: _m, architectureDsl: _d, ...meta } = created;
+    return { ok: true, payload: meta };
+  }
+  if (toolName === "schema_diff_versions") {
+    const sceneId = safeString(args.sceneId, 120).replace(/[^a-zA-Z0-9_.-]/g, "");
+    const fromId = safeString(args.fromId, 64);
+    const toId = safeString(args.toId, 64);
+    const storage = getStorageAdapter({ dataDir });
+    const list = storage.get("schema_versions", sceneId) || [];
+    const fromVer = list.find((v) => v.id === fromId);
+    const toVer = list.find((v) => v.id === toId);
+    if (!fromVer || !toVer) return { ok: false, code: -32004, message: "One or both versions not found." };
+    const fromMap = new Map(fromVer.elements.map((e) => [String(e.id || ""), JSON.stringify(e)]));
+    const toMap = new Map(toVer.elements.map((e) => [String(e.id || ""), JSON.stringify(e)]));
+    let addedCount = 0;
+    let removedCount = 0;
+    let changedCount = 0;
+    for (const [id, raw] of toMap.entries()) {
+      if (!fromMap.has(id)) addedCount += 1;
+      else if (fromMap.get(id) !== raw) changedCount += 1;
+    }
+    for (const id of fromMap.keys()) if (!toMap.has(id)) removedCount += 1;
+    return {
+      ok: true,
+      payload: {
+        fromRev: fromVer.rev,
+        toRev: toVer.rev,
+        addedCount,
+        removedCount,
+        changedCount,
+        markdownChanged: fromVer.proposalMarkdown !== toVer.proposalMarkdown,
+        dslChanged: fromVer.architectureDsl !== toVer.architectureDsl
+      }
+    };
+  }
+  if (toolName === "schema_list_chats") {
+    const storage = getStorageAdapter({ dataDir });
+    return { ok: true, payload: storage.list("schema_chats").map((r) => r.value) };
+  }
+  if (toolName === "schema_render_diagram") {
+    const code = typeof args.code === "string" ? args.code.slice(0, 12e4) : "";
+    if (!code.trim()) return { ok: false, code: -32602, message: "code is required." };
+    const dt = safeString(args.diagramType, 48) || "cloud-architecture-diagram";
+    const theme = args.theme === "dark" ? "dark" : "light";
+    const parsed = parseAnyDiagram(code, dt);
+    if (!parsed.ok) return { ok: false, code: -32602, message: "Invalid diagram DSL." };
+    const svg = renderDiagramToSvg(parsed.diagramType, { code, theme, background: true });
+    return {
+      ok: true,
+      payload: {
+        diagramType: parsed.diagramType,
+        stats: { nodes: parsed.nodeCount, edges: parsed.edgeCount, groups: parsed.groupCount },
+        svg
+      }
+    };
+  }
+  if (toolName === "schema_import_models") {
+    const fmtRaw = safeString(args.format, 20).toLowerCase();
+    const content = typeof args.content === "string" ? args.content.slice(0, 25e4) : "";
+    if (!content.trim()) return { ok: false, code: -32602, message: "content is required." };
+    const effectiveFormat = fmtRaw === "yaml" || fmtRaw === "yml" ? "json" : VALID_IMPORT_FORMATS2.has(fmtRaw) ? fmtRaw : "json";
+    const effectiveContent = fmtRaw === "yaml" || fmtRaw === "yml" ? parseYamlModelsToJson(content) : content;
+    const sourceLabel = safeString(args.sourceLabel, 120) || `mcp.${fmtRaw || "json"}`;
+    const gov = await loadServerSchemaGovernance(dataDir);
+    const { records, warnings } = parseSchemaImportToModels(effectiveContent, effectiveFormat, sourceLabel);
+    const preview = computeImportDiffPreview(gov.models, records, effectiveFormat, sourceLabel, warnings);
+    if (args.commit && records.length > 0) {
+      const byKey = new Map(gov.models.map((m) => [m.key, m]));
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      for (const rec of records) {
+        const key = rec.key || slugifyModelKey(rec.name || "model");
+        const prev = byKey.get(key);
+        byKey.set(
+          key,
+          prev ? { ...prev, ...rec, key, id: prev.id, rev: prev.rev + 1, createdAt: prev.createdAt, updatedAt: now, lastSyncedAt: now } : {
+            id: rec.id || `mod_${crypto11.randomBytes(6).toString("hex")}`,
+            key,
+            name: rec.name || key,
+            kind: rec.kind || "Component",
+            systemGroup: rec.systemGroup || "Imported",
+            description: rec.description || "",
+            owner: rec.owner || "Unassigned",
+            capability: rec.capability || "",
+            criticality: rec.criticality || "Tier 2",
+            lifecycle: rec.lifecycle || "active",
+            environment: rec.environment || "production",
+            region: rec.region || "us-east-1",
+            vpcName: rec.vpcName || "main-vpc",
+            subnetTier: rec.subnetTier || "app",
+            database: rec.database || "",
+            runtime: rec.runtime || "",
+            slaTarget: rec.slaTarget || "",
+            tags: Array.isArray(rec.tags) ? rec.tags : [effectiveFormat],
+            source: rec.source || "csv",
+            sourceRef: rec.sourceRef || sourceLabel,
+            lastSyncedAt: now,
+            connections: Array.isArray(rec.connections) ? rec.connections : [],
+            linkedElementIds: Array.isArray(rec.linkedElementIds) ? rec.linkedElementIds : [],
+            customFields: rec.customFields && typeof rec.customFields === "object" ? rec.customFields : {},
+            rev: 1,
+            createdAt: now,
+            updatedAt: now
+          }
+        );
+      }
+      gov.models = Array.from(byKey.values());
+      await saveServerSchemaGovernance(dataDir, gov);
+    }
+    return { ok: true, payload: { committed: Boolean(args.commit), parsedCount: records.length, preview, totalModels: gov.models.length } };
+  }
+  if (toolName === "eraserbot_run_monitor") {
+    const repo = safeString(args.repo, 200);
+    if (!repo) return { ok: false, code: -32602, message: "repo is required." };
+    const result = await runEraserbotPipeline({
+      repo,
+      prNumber: typeof args.prNumber === "number" ? args.prNumber : void 0,
+      branch: safeString(args.branch, 120) || void 0,
+      unifiedDiff: typeof args.unifiedDiff === "string" ? args.unifiedDiff : void 0,
+      changedFiles: Array.isArray(args.changedFiles) ? args.changedFiles.map((f) => safeString(f, 200)).filter(Boolean) : void 0,
+      saveToGit: Boolean(args.saveToGit),
+      githubToken: process.env.GITHUB_APP_TOKEN || process.env.GITHUB_TOKEN
+    });
+    return { ok: true, payload: result };
+  }
+  if (toolName === "schema_create_monitor") {
+    const name = safeString(args.name, 120);
+    const repo = safeString(args.repo, 200);
+    const prompt = safeString(args.prompt, 2e3);
+    if (!name || !repo) {
+      return { ok: false, code: -32602, message: "name and repo are required." };
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const paths = Array.isArray(args.paths) ? args.paths.map((p) => safeString(p, 200)).filter(Boolean).slice(0, 20) : [];
+    const record = {
+      id: `mon_${crypto11.randomBytes(6).toString("hex")}`,
+      name,
+      repo,
+      prompt: prompt || "Map architecture from repository.",
+      paths,
+      saveToGit: Boolean(args.saveToGit),
+      active: true,
+      createdAt: now,
+      updatedAt: now
+    };
+    const store = await loadSchemaPlatformStore(dataDir);
+    store.monitors = [record, ...store.monitors];
+    await saveSchemaPlatformStore(dataDir, store);
+    return { ok: true, payload: record };
+  }
+  if (toolName === "list_models") {
+    const gov = await loadServerSchemaGovernance(dataDir);
+    const kindFilter = safeString(args.kind, 40).toLowerCase();
+    const regionFilter = safeString(args.region, 60).toLowerCase();
+    const models = gov.models.filter((m) => {
+      if (kindFilter && m.kind.toLowerCase() !== kindFilter) return false;
+      if (regionFilter && m.region.toLowerCase() !== regionFilter) return false;
+      return true;
+    });
+    return { ok: true, payload: { count: models.length, models } };
+  }
+  if (toolName === "get_model") {
+    const key = safeString(args.key, 120);
+    if (!key) return { ok: false, code: -32602, message: "key is required." };
+    const gov = await loadServerSchemaGovernance(dataDir);
+    const found = gov.models.find((m) => m.key === key || m.id === key);
+    if (!found) return { ok: false, code: -32004, message: `Model not found: ${key}` };
+    return { ok: true, payload: found };
+  }
+  if (toolName === "upsert_model") {
+    const name = safeString(args.name, 140);
+    if (!name) return { ok: false, code: -32602, message: "name is required." };
+    const key = safeString(args.key, 120) || slugifyModelKey(name);
+    const gov = await loadServerSchemaGovernance(dataDir);
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const existingIdx = gov.models.findIndex((m) => m.key === key);
+    const rawKind = safeString(args.kind, 40);
+    const kind = VALID_MODEL_KINDS.has(rawKind) ? rawKind : "Service";
+    const rawTier = safeString(args.subnetTier, 20);
+    const subnetTier = ["edge", "public", "app", "data", "isolated", "none"].includes(rawTier) ? rawTier : "app";
+    let saved;
+    if (existingIdx >= 0) {
+      const prev = gov.models[existingIdx];
+      saved = {
+        ...prev,
+        name,
+        kind: args.kind !== void 0 ? kind : prev.kind,
+        owner: args.owner !== void 0 ? safeString(args.owner, 100) : prev.owner,
+        description: args.description !== void 0 ? safeString(args.description, 1e3) : prev.description,
+        region: args.region !== void 0 ? safeString(args.region, 60) : prev.region,
+        vpcName: args.vpcName !== void 0 ? safeString(args.vpcName, 100) : prev.vpcName,
+        subnetTier: args.subnetTier !== void 0 ? subnetTier : prev.subnetTier,
+        runtime: args.runtime !== void 0 ? safeString(args.runtime, 120) : prev.runtime,
+        database: args.database !== void 0 ? safeString(args.database, 120) : prev.database,
+        rev: prev.rev + 1,
+        updatedAt: now
+      };
+      gov.models[existingIdx] = saved;
+    } else {
+      saved = {
+        id: `mod_${crypto11.randomBytes(6).toString("hex")}`,
+        key,
+        name,
+        kind,
+        systemGroup: safeString(args.systemGroup, 100) || "Core Platform",
+        description: safeString(args.description, 1e3) || "",
+        owner: safeString(args.owner, 100) || "Unassigned",
+        capability: safeString(args.capability, 100) || "",
+        criticality: "Tier 2",
+        lifecycle: "active",
+        environment: "production",
+        region: safeString(args.region, 60) || "us-east-1",
+        vpcName: safeString(args.vpcName, 100) || "main-vpc",
+        subnetTier,
+        database: safeString(args.database, 120) || "",
+        runtime: safeString(args.runtime, 120) || "",
+        slaTarget: safeString(args.slaTarget, 40) || "",
+        tags: ["mcp"],
+        source: "manual",
+        sourceRef: "mcp://upsert_model",
+        lastSyncedAt: now,
+        connections: [],
+        linkedElementIds: [],
+        customFields: {},
+        rev: 1,
+        createdAt: now,
+        updatedAt: now
+      };
+      gov.models = [saved, ...gov.models];
+    }
+    await saveServerSchemaGovernance(dataDir, gov);
+    return { ok: true, payload: { model: saved, created: existingIdx === -1 } };
+  }
+  if (toolName === "list_rules") {
+    const gov = await loadServerSchemaGovernance(dataDir);
+    const rules = gov.rules.length > 0 ? gov.rules : buildStarterGovernanceRules();
+    return { ok: true, payload: { count: rules.length, rules } };
+  }
+  if (toolName === "list_proposals") {
+    const gov = await loadServerSchemaGovernance(dataDir);
+    return { ok: true, payload: { count: gov.proposals.length, proposals: gov.proposals } };
+  }
+  if (toolName === "draft_proposal") {
+    const title = safeString(args.title, 140);
+    if (!title) return { ok: false, code: -32602, message: "title is required." };
+    const gov = await loadServerSchemaGovernance(dataDir);
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const targetModels = Array.isArray(args.targetModels) && args.targetModels.length > 0 ? args.targetModels : gov.models;
+    const bomDelta = computeProposalBomDelta(gov.models, targetModels);
+    const appliedRuleCodes = Array.isArray(args.appliedRuleCodes) ? args.appliedRuleCodes.map((c) => safeString(c, 40)).filter(Boolean) : [];
+    const proposal = {
+      id: `prop_${crypto11.randomBytes(6).toString("hex")}`,
+      title,
+      summary: safeString(args.summary, 600) || `Draft proposal for ${title}`,
+      status: "draft",
+      authorType: "mcp_agent",
+      authorName: "MCP Agent",
+      baseRevision: gov.models.reduce((max, m) => Math.max(max, m.rev || 1), 1),
+      planMarkdown: safeString(args.planMarkdown, 8e3) || `## ${title}
+
+${safeString(args.summary, 600)}`,
+      appliedRuleCodes,
+      bomDelta,
+      targetModels,
+      requiredApprovals: 1,
+      reviewerDecisions: [],
+      latestRunVersion: null,
+      createdAt: now,
+      updatedAt: now
+    };
+    gov.proposals = [proposal, ...gov.proposals];
+    await saveServerSchemaGovernance(dataDir, gov);
+    return { ok: true, payload: proposal };
+  }
+  if (toolName === "get_bill_of_materials") {
+    const proposalId = safeString(args.proposalId, 80);
+    if (!proposalId) return { ok: false, code: -32602, message: "proposalId is required." };
+    const gov = await loadServerSchemaGovernance(dataDir);
+    const proposal = gov.proposals.find((p) => p.id === proposalId);
+    if (!proposal) return { ok: false, code: -32004, message: `Proposal not found: ${proposalId}` };
+    const bom = proposal.bomDelta?.length ? proposal.bomDelta : computeProposalBomDelta(gov.models, proposal.targetModels || gov.models);
+    return {
+      ok: true,
+      payload: {
+        proposalId: proposal.id,
+        title: proposal.title,
+        added: bom.filter((i) => i.change === "added").length,
+        modified: bom.filter((i) => i.change === "modified").length,
+        removed: bom.filter((i) => i.change === "removed").length,
+        items: bom
+      }
+    };
+  }
+  if (toolName === "run_review_agent") {
+    const gov = await loadServerSchemaGovernance(dataDir);
+    const proposalId = safeString(args.proposalId, 80);
+    const proposal = proposalId ? gov.proposals.find((p) => p.id === proposalId) : void 0;
+    if (proposalId && !proposal) {
+      return { ok: false, code: -32004, message: `Proposal not found: ${proposalId}` };
+    }
+    const targetModels = proposal?.targetModels?.length ? proposal.targetModels : gov.models;
+    const rules = gov.rules.length > 0 ? gov.rules : buildStarterGovernanceRules();
+    const findings = evaluateGovernanceRules(targetModels, rules);
+    const summary = computeReviewCategorySummary(findings, false);
+    const mustFixCount = findings.filter((f) => f.severity === "must_fix").length;
+    return {
+      ok: true,
+      payload: {
+        proposalId: proposal?.id || null,
+        evaluatedModels: targetModels.length,
+        evaluatedRules: rules.length,
+        mustFixCount,
+        optionalCount: findings.length - mustFixCount,
+        status: mustFixCount > 0 ? "changes_requested" : "approved",
+        categorySummary: summary,
+        findings
+      }
+    };
+  }
+  return { ok: false, code: -32601, message: `Unsupported MCP tool: ${toolName || "unknown"}` };
+}
+function registerSchemaPlatformRoutes(app, opts) {
+  const { dataDir, requireAuth } = opts;
+  app.get("/api/schema/status", requireAuth("read"), async (_req, res) => {
+    try {
+      const [platform, gov] = await Promise.all([
+        loadSchemaPlatformStore(dataDir),
+        loadServerSchemaGovernance(dataDir)
+      ]);
+      res.json({
+        ok: true,
+        counts: {
+          monitors: platform.monitors.length,
+          activeMonitors: platform.monitors.filter((m) => m.active).length,
+          tokens: platform.tokens.length,
+          webhookRuns: platform.runs.length,
+          models: gov.models.length,
+          rules: gov.rules.length,
+          proposals: gov.proposals.length
+        },
+        env: {
+          githubOAuthConfigured: Boolean(process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET),
+          githubWebhookSecretConfigured: Boolean(process.env.GITHUB_WEBHOOK_SECRET),
+          notionOAuthConfigured: Boolean(process.env.NOTION_CLIENT_ID && process.env.NOTION_CLIENT_SECRET),
+          confluenceOAuthConfigured: Boolean(process.env.CONFLUENCE_CLIENT_ID && process.env.CONFLUENCE_CLIENT_SECRET)
+        },
+        lastRun: platform.runs[0] || null
+      });
+    } catch {
+      res.status(500).json({ error: "Unable to load Schema backend status." });
+    }
+  });
+  app.get("/api/schema/monitors/runs", requireAuth("read"), async (_req, res) => {
+    try {
+      const store = await loadSchemaPlatformStore(dataDir);
+      res.json({ ok: true, runs: store.runs });
+    } catch {
+      res.status(500).json({ error: "Unable to load monitor runs." });
+    }
+  });
+  app.get("/api/schema/monitors", requireAuth("read"), async (_req, res) => {
+    try {
+      const store = await loadSchemaPlatformStore(dataDir);
+      res.json({ ok: true, monitors: store.monitors });
+    } catch {
+      res.status(500).json({ error: "Unable to load monitors." });
+    }
+  });
+  app.post("/api/schema/monitors", requireAuth("read-write"), async (req, res) => {
+    try {
+      const body = req.body && typeof req.body === "object" ? req.body : {};
+      const name = safeString(body.name, 120);
+      const repo = safeString(body.repo, 200);
+      const prompt = safeString(body.prompt, 2e3);
+      if (!name || !repo) {
+        res.status(400).json({ error: "Monitor name and repository are required." });
+        return;
+      }
+      const paths = Array.isArray(body.paths) ? body.paths.map((p) => safeString(p, 200)).filter(Boolean).slice(0, 20) : [];
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      const record = {
+        id: `mon_${crypto11.randomBytes(6).toString("hex")}`,
+        name,
+        repo,
+        prompt: prompt || "Map production VPC, ingress, API services, and primary databases.",
+        paths,
+        saveToGit: Boolean(body.saveToGit),
+        active: true,
+        createdAt: now,
+        updatedAt: now
+      };
+      const store = await loadSchemaPlatformStore(dataDir);
+      store.monitors = [record, ...store.monitors];
+      await saveSchemaPlatformStore(dataDir, store);
+      res.status(201).json({ ok: true, monitor: record });
+    } catch {
+      res.status(500).json({ error: "Unable to create monitor." });
+    }
+  });
+  app.patch("/api/schema/monitors/:id", requireAuth("read-write"), async (req, res) => {
+    try {
+      const id = safeString(req.params.id, 64);
+      const body = req.body && typeof req.body === "object" ? req.body : {};
+      const store = await loadSchemaPlatformStore(dataDir);
+      const idx = store.monitors.findIndex((m) => m.id === id);
+      if (idx === -1) {
+        res.status(404).json({ error: "Monitor not found." });
+        return;
+      }
+      const prev = store.monitors[idx];
+      const updated = {
+        ...prev,
+        name: body.name !== void 0 ? safeString(body.name, 120) || prev.name : prev.name,
+        repo: body.repo !== void 0 ? safeString(body.repo, 200) || prev.repo : prev.repo,
+        prompt: body.prompt !== void 0 ? safeString(body.prompt, 2e3) || prev.prompt : prev.prompt,
+        saveToGit: typeof body.saveToGit === "boolean" ? body.saveToGit : prev.saveToGit,
+        active: typeof body.active === "boolean" ? body.active : prev.active,
+        updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+      };
+      store.monitors[idx] = updated;
+      await saveSchemaPlatformStore(dataDir, store);
+      res.json({ ok: true, monitor: updated });
+    } catch {
+      res.status(500).json({ error: "Unable to update monitor." });
+    }
+  });
+  app.delete("/api/schema/monitors/:id", requireAuth("read-write"), async (req, res) => {
+    try {
+      const id = safeString(req.params.id, 64);
+      const store = await loadSchemaPlatformStore(dataDir);
+      const next = store.monitors.filter((m) => m.id !== id);
+      if (next.length === store.monitors.length) {
+        res.status(404).json({ error: "Monitor not found." });
+        return;
+      }
+      store.monitors = next;
+      await saveSchemaPlatformStore(dataDir, store);
+      res.json({ ok: true });
+    } catch {
+      res.status(500).json({ error: "Unable to delete monitor." });
+    }
+  });
+  app.post("/api/schema/monitors/:id/run", requireAuth("read-write"), async (req, res) => {
+    try {
+      const id = safeString(req.params.id, 64);
+      const body = req.body && typeof req.body === "object" ? req.body : {};
+      const store = await loadSchemaPlatformStore(dataDir);
+      const monitor = store.monitors.find((m) => m.id === id);
+      if (!monitor) {
+        res.status(404).json({ ok: false, error: "Monitor not found." });
+        return;
+      }
+      const result = await runEraserbotPipeline({
+        repo: monitor.repo,
+        prNumber: typeof body.prNumber === "number" ? body.prNumber : void 0,
+        branch: safeString(body.branch, 120) || void 0,
+        title: monitor.name,
+        unifiedDiff: typeof body.unifiedDiff === "string" ? body.unifiedDiff.slice(0, 25e4) : void 0,
+        changedFiles: Array.isArray(body.changedFiles) ? body.changedFiles.map((f) => safeString(f, 200)).filter(Boolean).slice(0, 100) : void 0,
+        saveToGit: typeof body.saveToGit === "boolean" ? body.saveToGit : monitor.saveToGit,
+        githubToken: process.env.GITHUB_APP_TOKEN || process.env.GITHUB_TOKEN
+      });
+      await withPlatformStoreLock(dataDir, async () => {
+        const fresh = await loadSchemaPlatformStore(dataDir);
+        const idx = fresh.monitors.findIndex((m) => m.id === id);
+        if (idx >= 0) {
+          fresh.monitors[idx] = {
+            ...fresh.monitors[idx],
+            lastRunAt: (/* @__PURE__ */ new Date()).toISOString(),
+            lastStatus: result.entities.length > 0 ? "updated" : "no_arch_change",
+            ...result.prNumber ? { lastPrNumber: result.prNumber } : {}
+          };
+        }
+        fresh.runs = [
+          {
+            id: `run_${crypto11.randomBytes(6).toString("hex")}`,
+            deliveryId: `manual_${Date.now()}`,
+            repo: monitor.repo,
+            event: result.mode === "live-github" ? "manual_pr_fetch" : "manual_dry_run",
+            prNumber: result.prNumber,
+            changedFilesCount: result.filesAnalyzed,
+            matchedMonitors: result.entities.length > 0 ? 1 : 0,
+            commentPosted: false,
+            signatureVerified: result.mode === "live-github",
+            timestamp: (/* @__PURE__ */ new Date()).toISOString()
+          },
+          ...fresh.runs || []
+        ].slice(0, 100);
+        await saveSchemaPlatformStore(dataDir, fresh);
+      });
+      res.json({ ok: true, result });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : "Pipeline run failed." });
+    }
+  });
+  app.get("/api/schema/tokens", requireAuth("read"), async (_req, res) => {
+    try {
+      const store = await loadSchemaPlatformStore(dataDir);
+      res.json({
+        ok: true,
+        tokens: store.tokens.map(({ id, label, prefix, scope, expiresAt, lastUsedAt, createdAt }) => ({
+          id,
+          label,
+          prefix,
+          scope: scope || "read-write",
+          expiresAt: expiresAt || null,
+          lastUsedAt: lastUsedAt || null,
+          createdAt
+        }))
+      });
+    } catch {
+      res.status(500).json({ error: "Unable to load API tokens." });
+    }
+  });
+  app.post("/api/schema/tokens", requireAuth("read-write"), async (req, res) => {
+    try {
+      const body = req.body && typeof req.body === "object" ? req.body : {};
+      const label = safeString(body.label, 80) || "CI / Diagramming Token";
+      const secret = `cs_${crypto11.randomBytes(24).toString("base64url")}`;
+      const prefix = secret.slice(0, 10);
+      const rawScope = safeString(body.scope, 20);
+      const scope = rawScope === "read" || rawScope === "admin" ? rawScope : "read-write";
+      const expiresInDays = Number(body.expiresInDays);
+      const expiresAt = Number.isFinite(expiresInDays) && expiresInDays > 0 && expiresInDays <= 365 ? new Date(Date.now() + expiresInDays * 864e5).toISOString() : void 0;
+      const record = {
+        id: `tok_${crypto11.randomBytes(6).toString("hex")}`,
+        label,
+        prefix,
+        tokenHash: hashToken(secret),
+        scope,
+        expiresAt,
+        createdAt: (/* @__PURE__ */ new Date()).toISOString()
+      };
+      await withPlatformStoreLock(dataDir, async () => {
+        const store = await loadSchemaPlatformStore(dataDir);
+        store.tokens = [record, ...store.tokens];
+        await saveSchemaPlatformStore(dataDir, store);
+      });
+      res.status(201).json({
+        ok: true,
+        token: {
+          id: record.id,
+          label: record.label,
+          prefix: record.prefix,
+          scope: record.scope,
+          expiresAt: record.expiresAt || null,
+          createdAt: record.createdAt
+        },
+        secret
+      });
+    } catch {
+      res.status(500).json({ error: "Unable to create API token." });
+    }
+  });
+  app.delete("/api/schema/tokens/:id", requireAuth("read-write"), async (req, res) => {
+    try {
+      const id = safeString(req.params.id, 64);
+      const store = await loadSchemaPlatformStore(dataDir);
+      const next = store.tokens.filter((t) => t.id !== id);
+      if (next.length === store.tokens.length) {
+        res.status(404).json({ error: "Token not found." });
+        return;
+      }
+      store.tokens = next;
+      await saveSchemaPlatformStore(dataDir, store);
+      res.json({ ok: true });
+    } catch {
+      res.status(500).json({ error: "Unable to revoke API token." });
+    }
+  });
+  app.post("/api/schema/models/import", requireAuth("read-write"), async (req, res) => {
+    try {
+      const body = req.body && typeof req.body === "object" ? req.body : {};
+      const rawFormatInput = safeString(body.format, 20).toLowerCase();
+      const sourceLabel = safeString(body.sourceLabel, 120) || `import.${rawFormatInput || "json"}`;
+      const rawContent = typeof body.content === "string" ? body.content.slice(0, 25e4) : "";
+      const commit = Boolean(body.commit);
+      let effectiveFormat = "json";
+      let effectiveContent = rawContent;
+      if (rawFormatInput === "yaml" || rawFormatInput === "yml") {
+        effectiveFormat = "json";
+        effectiveContent = parseYamlModelsToJson(rawContent);
+      } else if (VALID_IMPORT_FORMATS2.has(rawFormatInput)) {
+        effectiveFormat = rawFormatInput;
+      } else {
+        res.status(400).json({ ok: false, error: `Unsupported import format: ${rawFormatInput || "missing"}` });
+        return;
+      }
+      if (!rawContent.trim()) {
+        res.status(400).json({ ok: false, error: "Import content cannot be empty." });
+        return;
+      }
+      const gov = await loadServerSchemaGovernance(dataDir);
+      const { records, warnings } = parseSchemaImportToModels(effectiveContent, effectiveFormat, sourceLabel);
+      const preview = computeImportDiffPreview(gov.models, records, effectiveFormat, sourceLabel, warnings);
+      let importedCount = 0;
+      if (commit && records.length > 0) {
+        const byKey = new Map(gov.models.map((m) => [m.key, m]));
+        const now = (/* @__PURE__ */ new Date()).toISOString();
+        for (const rec of records) {
+          const recKey = rec.key || slugifyModelKey(rec.name || "model");
+          const prev = byKey.get(recKey);
+          if (prev) {
+            byKey.set(recKey, {
+              ...prev,
+              ...rec,
+              key: recKey,
+              id: prev.id,
+              rev: prev.rev + 1,
+              createdAt: prev.createdAt,
+              updatedAt: now,
+              lastSyncedAt: now
+            });
+          } else {
+            const normalized = {
+              id: rec.id || `mod_${crypto11.randomBytes(6).toString("hex")}`,
+              key: recKey,
+              name: rec.name || recKey,
+              kind: rec.kind || "Component",
+              systemGroup: rec.systemGroup || "Imported",
+              description: rec.description || "",
+              owner: rec.owner || "Unassigned",
+              capability: rec.capability || "",
+              criticality: rec.criticality || "Tier 2",
+              lifecycle: rec.lifecycle || "active",
+              environment: rec.environment || "production",
+              region: rec.region || "us-east-1",
+              vpcName: rec.vpcName || "main-vpc",
+              subnetTier: rec.subnetTier || "app",
+              database: rec.database || "",
+              runtime: rec.runtime || "",
+              slaTarget: rec.slaTarget || "",
+              tags: Array.isArray(rec.tags) ? rec.tags : [effectiveFormat],
+              source: rec.source || "csv",
+              sourceRef: rec.sourceRef || sourceLabel,
+              lastSyncedAt: now,
+              connections: Array.isArray(rec.connections) ? rec.connections : [],
+              linkedElementIds: Array.isArray(rec.linkedElementIds) ? rec.linkedElementIds : [],
+              customFields: rec.customFields && typeof rec.customFields === "object" ? rec.customFields : {},
+              rev: 1,
+              createdAt: now,
+              updatedAt: now
+            };
+            byKey.set(recKey, normalized);
+          }
+          importedCount += 1;
+        }
+        gov.models = Array.from(byKey.values());
+        await saveServerSchemaGovernance(dataDir, gov);
+      }
+      res.json({
+        ok: true,
+        committed: commit,
+        importedCount,
+        totalModels: gov.models.length,
+        preview,
+        records
+      });
+    } catch (err) {
+      res.status(500).json({
+        ok: false,
+        error: err instanceof Error ? err.message : "Unable to import models."
+      });
+    }
+  });
+  app.get("/api/mcp", (_req, res) => {
+    res.json({
+      ok: true,
+      name: "calque-schema-mcp",
+      version: "1.0.0",
+      transport: "http",
+      protocolVersion: "2024-11-05",
+      tools: PLATFORM_MCP_TOOLS
+    });
+  });
+  app.post("/api/mcp", requireAuth("read"), async (req, res) => {
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const method = safeString(body.method, 64);
+    const id = body.id ?? null;
+    if (method === "initialize") {
+      res.json({
+        jsonrpc: "2.0",
+        id,
+        result: {
+          protocolVersion: "2024-11-05",
+          capabilities: { tools: {} },
+          serverInfo: { name: "calque-schema-mcp", version: "1.0.0" }
+        }
+      });
+      return;
+    }
+    if (method === "tools/list") {
+      res.json({
+        jsonrpc: "2.0",
+        id,
+        result: { tools: PLATFORM_MCP_TOOLS }
+      });
+      return;
+    }
+    if (method === "tools/call") {
+      const params = body.params && typeof body.params === "object" ? body.params : {};
+      const toolName = safeString(params.name, 80);
+      const args = params.arguments && typeof params.arguments === "object" ? params.arguments : {};
+      try {
+        const outcome = await executeSchemaMcpTool(dataDir, toolName, args);
+        if (!outcome.ok) {
+          res.json({
+            jsonrpc: "2.0",
+            id,
+            error: { code: outcome.code, message: outcome.message }
+          });
+          return;
+        }
+        res.json({
+          jsonrpc: "2.0",
+          id,
+          result: {
+            content: [{ type: "text", text: JSON.stringify(outcome.payload, null, 2) }]
+          }
+        });
+      } catch (err) {
+        res.json({
+          jsonrpc: "2.0",
+          id,
+          error: { code: -32603, message: err instanceof Error ? err.message : "Internal MCP execution error." }
+        });
+      }
+      return;
+    }
+    res.status(400).json({
+      jsonrpc: "2.0",
+      id,
+      error: { code: -32600, message: `Unsupported MCP method: ${method || "missing"}` }
+    });
+  });
+  app.post("/api/schema/monitors/test", requireAuth("read"), async (req, res) => {
+    try {
+      const changedFiles = Array.isArray(req.body?.changedFiles) ? req.body.changedFiles.map((f) => safeString(f, 300)).filter(Boolean) : [];
+      const repoFilter = safeString(req.body?.repo, 200).toLowerCase();
+      const store = await loadSchemaPlatformStore(dataDir);
+      const matches = store.monitors.filter((m) => m.active && (!repoFilter || m.repo.toLowerCase() === repoFilter)).filter((m) => matchMonitorPaths(m.paths, changedFiles)).map((m) => ({ id: m.id, name: m.name, repo: m.repo, paths: m.paths, saveToGit: m.saveToGit }));
+      res.json({ ok: true, changedFiles, matchedCount: matches.length, matches });
+    } catch {
+      res.status(500).json({ error: "Unable to test monitor paths." });
+    }
+  });
+  app.post(["/api/webhooks/github", "/api/webhooks/github/eraserbot"], async (req, res) => {
+    try {
+      const secret = process.env.GITHUB_WEBHOOK_SECRET || "";
+      const raw = typeof req.rawBody === "string" ? req.rawBody : JSON.stringify(req.body || {});
+      if (secret) {
+        const sig = req.header("x-hub-signature-256");
+        if (!verifyGitHubSignature(raw, sig, secret)) {
+          res.status(401).json({ error: "Invalid webhook signature." });
+          return;
+        }
+      }
+      const deliveryId = safeString(req.header("x-github-delivery"), 100) || void 0;
+      const eventName = safeString(req.header("x-github-event"), 60) || "pull_request";
+      const body = req.body && typeof req.body === "object" ? req.body : {};
+      const repoObj = body.repository && typeof body.repository === "object" ? body.repository : {};
+      const repoFull = safeString(repoObj.full_name, 200);
+      const prObj = body.pull_request && typeof body.pull_request === "object" ? body.pull_request : {};
+      const prNumber = typeof prObj.number === "number" ? prObj.number : void 0;
+      const fileSet = /* @__PURE__ */ new Set();
+      if (Array.isArray(body.changed_files)) {
+        for (const f of body.changed_files) {
+          const s = safeString(f, 300);
+          if (s) fileSet.add(s);
+        }
+      }
+      const pushCommitSources = [];
+      if (body.head_commit && typeof body.head_commit === "object") {
+        pushCommitSources.push(body.head_commit);
+      }
+      if (Array.isArray(body.commits)) {
+        for (const c of body.commits) {
+          if (c && typeof c === "object") pushCommitSources.push(c);
+        }
+      }
+      for (const c of pushCommitSources) {
+        for (const field of ["added", "modified", "removed"]) {
+          const arr = c[field];
+          if (Array.isArray(arr)) {
+            for (const f of arr) {
+              const s = safeString(f, 300);
+              if (s) fileSet.add(s);
+            }
+          }
+        }
+      }
+      const changedFiles = Array.from(fileSet);
+      const outcome = await withPlatformStoreLock(dataDir, async () => {
+        const store = await loadSchemaPlatformStore(dataDir);
+        if (deliveryId && store.seenDeliveries.includes(deliveryId)) {
+          return { duplicate: true, matched: [] };
+        }
+        const matched = [];
+        const now = (/* @__PURE__ */ new Date()).toISOString();
+        store.monitors = store.monitors.map((m) => {
+          if (!m.active) return m;
+          const repoMatches = !repoFull || m.repo.toLowerCase() === repoFull.toLowerCase();
+          if (!repoMatches) return m;
+          const pathMatches = matchMonitorPaths(m.paths, changedFiles.length ? changedFiles : ["*"]);
+          if (!pathMatches && changedFiles.length > 0) return m;
+          const updated = {
+            ...m,
+            lastRunAt: now,
+            lastStatus: changedFiles.length > 0 ? "updated" : "no_arch_change",
+            lastPrNumber: prNumber,
+            updatedAt: now
+          };
+          matched.push(updated);
+          return updated;
+        });
+        if (deliveryId) {
+          store.seenDeliveries = [deliveryId, ...store.seenDeliveries].slice(0, 200);
+        }
+        const runRecord = {
+          id: `run_${crypto11.randomBytes(6).toString("hex")}`,
+          deliveryId,
+          event: eventName,
+          repo: repoFull || "unknown",
+          prNumber,
+          changedFilesCount: changedFiles.length,
+          matchedMonitors: matched.length,
+          signatureVerified: Boolean(secret),
+          commentPosted: false,
+          timestamp: now
+        };
+        store.runs = [runRecord, ...store.runs].slice(0, 100);
+        await saveSchemaPlatformStore(dataDir, store);
+        return { duplicate: false, matched, runId: runRecord.id };
+      });
+      if (outcome.duplicate) {
+        res.json({ ok: true, duplicate: true, matchedMonitors: 0 });
+        return;
+      }
+      const commentBody = outcome.matched.length === 0 ? "No active Schema monitors matched this Pull Request." : [
+        "### Calque Schema Bot Update",
+        `Matched **${outcome.matched.length}** architecture monitor(s)${prNumber ? ` on PR #${prNumber}` : ""}:`,
+        ...outcome.matched.map((m) => `- **${m.name}** (\`${m.repo}\`) \u2014 status: \`${m.lastStatus}\``)
+      ].join("\n");
+      const prCommentResult = outcome.matched.length > 0 && prNumber ? await postGitHubPrComment(
+        repoFull,
+        prNumber,
+        commentBody,
+        process.env.GITHUB_APP_TOKEN || process.env.GITHUB_TOKEN
+      ) : { posted: false, reason: outcome.matched.length === 0 ? "No matching monitors" : "No PR number" };
+      if (prCommentResult.posted && outcome.runId) {
+        await withPlatformStoreLock(dataDir, async () => {
+          const store = await loadSchemaPlatformStore(dataDir);
+          const target = store.runs.find((r) => r.id === outcome.runId);
+          if (target) {
+            target.commentPosted = true;
+            await saveSchemaPlatformStore(dataDir, store);
+          }
+        });
+      }
+      res.json({
+        ok: true,
+        duplicate: false,
+        runId: outcome.runId,
+        matchedMonitors: outcome.matched.length,
+        signatureVerified: Boolean(secret),
+        commentBody,
+        commentPosted: prCommentResult.posted,
+        commentPostReason: prCommentResult.reason,
+        commentUrl: prCommentResult.commentUrl
+      });
+    } catch {
+      res.status(500).json({ error: "Unable to process GitHub webhook." });
+    }
+  });
+  const cleanSceneKey = (raw) => raw.replace(/[^a-zA-Z0-9_.-]/g, "").slice(0, 120);
+  app.get("/api/schema/versions/:sceneId", requireAuth("read"), (req, res) => {
+    const sceneId = cleanSceneKey(String(req.params.sceneId || ""));
+    if (!sceneId) {
+      res.status(400).json({ ok: false, error: "Valid sceneId is required." });
+      return;
+    }
+    const storage = getStorageAdapter({ dataDir });
+    const list = storage.get("schema_versions", sceneId) || [];
+    res.json({
+      ok: true,
+      sceneId,
+      versions: list.map(({ elements: _e, proposalMarkdown: _m, architectureDsl: _d, ...meta }) => meta)
+    });
+  });
+  app.post("/api/schema/versions/:sceneId", requireAuth("read-write"), (req, res) => {
+    const sceneId = cleanSceneKey(String(req.params.sceneId || ""));
+    if (!sceneId) {
+      res.status(400).json({ ok: false, error: "Valid sceneId is required." });
+      return;
+    }
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const elements = Array.isArray(body.elements) ? body.elements.slice(0, 2e3) : [];
+    const label = safeString(body.label, 120) || "Checkpoint";
+    const author = safeString(body.author, 80) || "Schema User";
+    const proposalMarkdown = typeof body.proposalMarkdown === "string" ? body.proposalMarkdown.slice(0, 2e5) : "";
+    const architectureDsl = typeof body.architectureDsl === "string" ? body.architectureDsl.slice(0, 12e4) : "";
+    const storage = getStorageAdapter({ dataDir });
+    const created = storage.transaction(() => {
+      const existing = storage.get("schema_versions", sceneId) || [];
+      const nextRev = existing.reduce((max, v) => Math.max(max, v.rev || 0), 0) + 1;
+      const rec = {
+        id: `ver_${crypto11.randomBytes(6).toString("hex")}`,
+        sceneId,
+        rev: nextRev,
+        label,
+        author,
+        elementCount: elements.length,
+        elements,
+        proposalMarkdown,
+        architectureDsl,
+        createdAt: (/* @__PURE__ */ new Date()).toISOString()
+      };
+      storage.set("schema_versions", sceneId, [rec, ...existing].slice(0, 100));
+      return rec;
+    });
+    const { elements: _e, proposalMarkdown: _m, architectureDsl: _d, ...meta } = created;
+    res.status(201).json({ ok: true, version: meta });
+  });
+  app.get("/api/schema/versions/:sceneId/:versionId", requireAuth("read"), (req, res) => {
+    const sceneId = cleanSceneKey(String(req.params.sceneId || ""));
+    const versionId = safeString(req.params.versionId, 64);
+    const storage = getStorageAdapter({ dataDir });
+    const list = storage.get("schema_versions", sceneId) || [];
+    const found = list.find((v) => v.id === versionId);
+    if (!found) {
+      res.status(404).json({ ok: false, error: "Version snapshot not found." });
+      return;
+    }
+    res.json({ ok: true, version: found });
+  });
+  app.get("/api/schema/versions/:sceneId/:fromId/diff/:toId", requireAuth("read"), (req, res) => {
+    const sceneId = cleanSceneKey(String(req.params.sceneId || ""));
+    const fromId = safeString(req.params.fromId, 64);
+    const toId = safeString(req.params.toId, 64);
+    const storage = getStorageAdapter({ dataDir });
+    const list = storage.get("schema_versions", sceneId) || [];
+    const fromVer = list.find((v) => v.id === fromId);
+    const toVer = list.find((v) => v.id === toId);
+    if (!fromVer || !toVer) {
+      res.status(404).json({ ok: false, error: "One or both version snapshots not found." });
+      return;
+    }
+    const fromMap = new Map(fromVer.elements.map((e) => [String(e.id || ""), JSON.stringify(e)]));
+    const toMap = new Map(toVer.elements.map((e) => [String(e.id || ""), JSON.stringify(e)]));
+    let added = 0;
+    let removed = 0;
+    let changed = 0;
+    for (const [id, raw] of toMap.entries()) {
+      if (!fromMap.has(id)) added += 1;
+      else if (fromMap.get(id) !== raw) changed += 1;
+    }
+    for (const id of fromMap.keys()) {
+      if (!toMap.has(id)) removed += 1;
+    }
+    res.json({
+      ok: true,
+      fromRev: fromVer.rev,
+      toRev: toVer.rev,
+      addedCount: added,
+      removedCount: removed,
+      changedCount: changed,
+      markdownChanged: fromVer.proposalMarkdown !== toVer.proposalMarkdown,
+      dslChanged: fromVer.architectureDsl !== toVer.architectureDsl
+    });
+  });
+  app.delete("/api/schema/versions/:sceneId/:versionId", requireAuth("read-write"), (req, res) => {
+    const sceneId = cleanSceneKey(String(req.params.sceneId || ""));
+    const versionId = safeString(req.params.versionId, 64);
+    const storage = getStorageAdapter({ dataDir });
+    const deleted = storage.transaction(() => {
+      const list = storage.get("schema_versions", sceneId) || [];
+      const next = list.filter((v) => v.id !== versionId);
+      if (next.length === list.length) return false;
+      storage.set("schema_versions", sceneId, next);
+      return true;
+    });
+    if (!deleted) {
+      res.status(404).json({ ok: false, error: "Version snapshot not found." });
+      return;
+    }
+    res.json({ ok: true });
+  });
+  app.get("/api/schema/chats", requireAuth("read"), (_req, res) => {
+    const storage = getStorageAdapter({ dataDir });
+    const rows = storage.list("schema_chats");
+    res.json({ ok: true, chats: rows.map((r) => r.value) });
+  });
+  app.post("/api/schema/chats", requireAuth("read-write"), (req, res) => {
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const storage = getStorageAdapter({ dataDir });
+    const id = safeString(body.id, 64) || `chat_${crypto11.randomBytes(6).toString("hex")}`;
+    const existing = storage.get("schema_chats", id);
+    const role = body.role === "assistant" ? "assistant" : "user";
+    const text = safeString(body.text, 8e3);
+    if (!text) {
+      res.status(400).json({ ok: false, error: 'Message "text" is required.' });
+      return;
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const thread = {
+      id,
+      title: safeString(body.title, 120) || existing?.title || text.slice(0, 60),
+      sceneId: safeString(body.sceneId, 120) || existing?.sceneId,
+      messages: [
+        ...existing?.messages || [],
+        { role, text, createdAt: now }
+      ].slice(-100),
+      updatedAt: now
+    };
+    storage.set("schema_chats", id, thread);
+    res.status(existing ? 200 : 201).json({ ok: true, chat: thread });
+  });
+  app.delete("/api/schema/chats/:id", requireAuth("read-write"), (req, res) => {
+    const id = safeString(req.params.id, 64);
+    const storage = getStorageAdapter({ dataDir });
+    if (!storage.delete("schema_chats", id)) {
+      res.status(404).json({ ok: false, error: "Chat thread not found." });
+      return;
+    }
+    res.json({ ok: true });
+  });
+}
+
+// server/routes/collabCoreRoutes.ts
+import crypto15 from "node:crypto";
+
+// packages/storage/src/collabStore.ts
+import crypto12 from "node:crypto";
+function cleanSafeKey(raw, maxLen = 120) {
+  return raw.replace(/[^a-zA-Z0-9_.-]/g, "").slice(0, maxLen);
+}
+function getYjsRoomSnapshot(storage, roomId) {
+  return storage.get("yjs_snapshots", cleanSafeKey(roomId));
+}
+function saveBoardVersion(storage, input) {
+  const fileKey = cleanSafeKey(input.fileId);
+  return storage.transaction(() => {
+    const list = storage.get("board_versions", fileKey) || [];
+    const nextRev = list.reduce((max, v) => Math.max(max, v.rev || 0), 0) + 1;
+    const rec = {
+      id: `bver_${crypto12.randomBytes(6).toString("hex")}`,
+      fileId: fileKey,
+      rev: nextRev,
+      label: (input.label || "Checkpoint").trim().slice(0, 120),
+      authorLabel: (input.authorLabel || "User").trim().slice(0, 80),
+      elementCount: input.elements.length,
+      elements: input.elements.slice(0, 3e3),
+      createdAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+    storage.set("board_versions", fileKey, [rec, ...list].slice(0, 100));
+    return rec;
+  });
+}
+function computeBoardVersionDiff(fromVer, toVer) {
+  const fromMap = new Map(fromVer.elements.map((e) => [String(e.id || ""), JSON.stringify(e)]));
+  const toMap = new Map(toVer.elements.map((e) => [String(e.id || ""), JSON.stringify(e)]));
+  let addedCount = 0;
+  let removedCount = 0;
+  let changedCount = 0;
+  for (const [id, raw] of toMap.entries()) {
+    if (!fromMap.has(id)) addedCount += 1;
+    else if (fromMap.get(id) !== raw) changedCount += 1;
+  }
+  for (const id of fromMap.keys()) {
+    if (!toMap.has(id)) removedCount += 1;
+  }
+  return { fromRev: fromVer.rev, toRev: toVer.rev, addedCount, removedCount, changedCount };
+}
+
+// packages/auth-sync/src/sharePass.ts
+import crypto13 from "node:crypto";
+function hashShareToken(rawToken) {
+  return crypto13.createHash("sha256").update(rawToken).digest("hex");
+}
+function hashSharePassword(password) {
+  const salt = crypto13.randomBytes(16).toString("hex");
+  const derived = crypto13.scryptSync(password, salt, 32).toString("hex");
+  return `${salt}:${derived}`;
+}
+function verifySharePassword(password, storedHash) {
+  const [salt, hex] = storedHash.split(":");
+  if (!salt || !hex) return false;
+  const derived = crypto13.scryptSync(password, salt, 32);
+  const expected = Buffer.from(hex, "hex");
+  if (derived.length !== expected.length) return false;
+  return crypto13.timingSafeEqual(derived, expected);
+}
+function generateSharePass(input) {
+  const plaintextToken = `csp_${crypto13.randomBytes(20).toString("base64url")}`;
+  const role = input.role === "editor" || input.role === "commenter" ? input.role : "viewer";
+  const expiresAt = typeof input.expiresInHours === "number" && input.expiresInHours > 0 ? new Date(Date.now() + input.expiresInHours * 36e5).toISOString() : void 0;
+  const record = {
+    id: `sp_${crypto13.randomBytes(6).toString("hex")}`,
+    fileId: input.fileId,
+    tokenHash: hashShareToken(plaintextToken),
+    tokenPrefix: plaintextToken.slice(0, 10),
+    role,
+    passwordHash: input.password?.trim() ? hashSharePassword(input.password.trim()) : void 0,
+    allowedDomains: (input.allowedDomains || []).map((d) => d.trim().toLowerCase().replace(/^@/, "")).filter(Boolean).slice(0, 20),
+    expiresAt,
+    maxUses: typeof input.maxUses === "number" && input.maxUses > 0 ? Math.floor(input.maxUses) : void 0,
+    usesCount: 0,
+    createdAt: (/* @__PURE__ */ new Date()).toISOString()
+  };
+  return { record, plaintextToken };
+}
+function evaluateSharePassAccess(pass, input = {}) {
+  const now = input.nowMs ?? Date.now();
+  if (pass.revokedAt) return { ok: false, status: 403, reason: "Share pass has been revoked." };
+  if (pass.expiresAt && now > Date.parse(pass.expiresAt)) {
+    return { ok: false, status: 403, reason: "Share pass has expired." };
+  }
+  if (pass.maxUses !== void 0 && pass.usesCount >= pass.maxUses) {
+    return { ok: false, status: 403, reason: "Share pass reached its maximum uses." };
+  }
+  if (pass.allowedDomains.length > 0) {
+    const email = (input.email || "").trim().toLowerCase();
+    const domain = email.includes("@") ? email.split("@")[1] : "";
+    if (!domain || !pass.allowedDomains.includes(domain)) {
+      return { ok: false, status: 403, reason: "Email domain is not permitted by this share pass." };
+    }
+  }
+  if (pass.passwordHash) {
+    if (!input.password || !verifySharePassword(input.password, pass.passwordHash)) {
+      return { ok: false, status: 403, reason: "Password required or incorrect." };
+    }
+  }
+  return { ok: true, role: pass.role };
+}
+
+// server/services/mediaStore.ts
+import crypto14 from "node:crypto";
+import fs11 from "node:fs/promises";
+import path13 from "node:path";
+var ALLOWED_MIME = /* @__PURE__ */ new Map([
+  ["image/png", ".png"],
+  ["image/jpeg", ".jpg"],
+  ["image/webp", ".webp"],
+  ["image/svg+xml", ".svg"],
+  ["audio/webm", ".webm"],
+  ["audio/mp4", ".m4a"],
+  ["audio/mpeg", ".mp3"],
+  ["video/webm", ".webm"],
+  ["video/mp4", ".mp4"],
+  ["application/pdf", ".pdf"]
+]);
+var MAX_BYTES = 25 * 1024 * 1024;
+async function saveMediaObject(dataDir, input) {
+  const mimeType = input.mimeType.split(";")[0].trim().toLowerCase();
+  const ext2 = ALLOWED_MIME.get(mimeType);
+  if (!ext2) {
+    return { ok: false, error: `Unsupported media type: ${mimeType || "unknown"}` };
+  }
+  const cleanB64 = input.base64.replace(/^data:[^;]+;base64,/, "");
+  const buf = Buffer.from(cleanB64, "base64");
+  if (buf.length === 0) return { ok: false, error: "Media payload is empty." };
+  if (buf.length > MAX_BYTES) return { ok: false, error: "Media payload exceeds 25 MiB limit." };
+  if (mimeType === "image/png" && !buf.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) {
+    return { ok: false, error: "Invalid PNG file signature." };
+  }
+  if (mimeType === "image/jpeg" && !(buf[0] === 255 && buf[1] === 216 && buf[2] === 255)) {
+    return { ok: false, error: "Invalid JPEG file signature." };
+  }
+  if (mimeType === "application/pdf" && buf.subarray(0, 5).toString("ascii") !== "%PDF-") {
+    return { ok: false, error: "Invalid PDF file signature." };
+  }
+  if (mimeType === "image/svg+xml" && /<script\b|on\w+\s*=|javascript:/i.test(buf.toString("utf8"))) {
+    return { ok: false, error: "SVG payload rejected: active script content is not permitted." };
+  }
+  const key = `med_${Date.now()}_${crypto14.randomBytes(6).toString("hex")}${ext2}`;
+  const mediaDir = path13.join(dataDir, "media");
+  await fs11.mkdir(mediaDir, { recursive: true });
+  await fs11.writeFile(path13.join(mediaDir, key), buf);
+  await fs11.writeFile(path13.join(mediaDir, `${key}.mime`), mimeType, "utf8");
+  return {
+    ok: true,
+    meta: {
+      key,
+      mimeType,
+      bytes: buf.length,
+      url: `/api/media/${key}`,
+      backend: "local",
+      createdAt: (/* @__PURE__ */ new Date()).toISOString()
+    }
+  };
+}
+async function readMediaObject(dataDir, rawKey) {
+  const safeKey = path13.basename(rawKey).replace(/[^a-zA-Z0-9_.-]/g, "");
+  if (!safeKey || safeKey !== rawKey || safeKey.endsWith(".mime")) {
+    return { ok: false };
+  }
+  const fullPath = path13.join(dataDir, "media", safeKey);
+  try {
+    const bytes = await fs11.readFile(fullPath);
+    const mimeType = await fs11.readFile(`${fullPath}.mime`, "utf8").catch(() => "application/octet-stream");
+    return { ok: true, bytes, mimeType: mimeType.trim() || "application/octet-stream" };
+  } catch {
+    return { ok: false };
+  }
+}
+
+// server/services/redisPubSub.ts
+import { EventEmitter } from "node:events";
+var InMemoryRoomBus = class {
+  constructor() {
+    this.mode = "in-memory";
+    this.emitter = new EventEmitter();
+    this.emitter.setMaxListeners(500);
+  }
+  publish(roomId, payload) {
+    this.emitter.emit(`calque:room:${roomId}`, payload);
+  }
+  subscribe(roomId, handler) {
+    const ch = `calque:room:${roomId}`;
+    this.emitter.on(ch, handler);
+    return () => {
+      this.emitter.off(ch, handler);
+    };
+  }
+  ping() {
+    return true;
+  }
+  close() {
+    this.emitter.removeAllListeners();
+  }
+};
+var singleton = new InMemoryRoomBus();
+function getRoomBroadcastBus() {
+  return singleton;
+}
+
+// server/routes/collabCoreRoutes.ts
+function safeStr(v, maxLen, fallback = "") {
+  return typeof v === "string" ? v.trim().slice(0, maxLen) : fallback;
+}
+function registerCollabCoreRoutes(app, deps) {
+  const { appId, dataDir, requireAuth } = deps;
+  const storage = getStorageAdapter({ dataDir });
+  const bus = getRoomBroadcastBus();
+  app.get("/api/ready", (_req, res) => {
+    try {
+      storage.set("_health", `ready_${appId}`, { ts: Date.now() });
+      res.json({
+        ok: true,
+        ready: true,
+        service: appId,
+        storageEngine: storage.engine,
+        pubsubMode: bus.mode,
+        redisConfigured: Boolean(process.env.REDIS_URL),
+        s3Configured: Boolean(process.env.S3_ENDPOINT && process.env.S3_BUCKET),
+        turnConfigured: Boolean(process.env.TURN_URLS)
+      });
+    } catch (err) {
+      res.status(503).json({
+        ok: false,
+        ready: false,
+        error: err instanceof Error ? err.message : "Storage unavailable"
+      });
+    }
+  });
+  app.get("/api/rooms/:roomId/snapshot", requireAuth("read"), (req, res) => {
+    const snap = getYjsRoomSnapshot(storage, String(req.params.roomId || ""));
+    if (!snap) {
+      res.json({ ok: true, exists: false, snapshot: null });
+      return;
+    }
+    res.json({ ok: true, exists: true, snapshot: snap });
+  });
+  app.get("/api/collections", requireAuth("read"), (_req, res) => {
+    const rows = storage.list("board_collections");
+    const items = rows.map((r) => r.value).filter((c) => c.appId === appId).sort((a, b) => a.sortOrder - b.sortOrder);
+    res.json({ ok: true, collections: items });
+  });
+  app.post("/api/collections", requireAuth("read-write"), (req, res) => {
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const name = safeStr(body.name, 100);
+    if (!name) {
+      res.status(400).json({ ok: false, error: "Collection name is required." });
+      return;
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const rec = {
+      id: `col_${crypto15.randomBytes(6).toString("hex")}`,
+      appId,
+      name,
+      icon: safeStr(body.icon, 40) || void 0,
+      sortOrder: Number.isFinite(Number(body.sortOrder)) ? Number(body.sortOrder) : 0,
+      isPrivate: Boolean(body.isPrivate),
+      createdAt: now,
+      updatedAt: now
+    };
+    storage.set("board_collections", rec.id, rec);
+    res.status(201).json({ ok: true, collection: rec });
+  });
+  app.patch("/api/collections/:id", requireAuth("read-write"), (req, res) => {
+    const id = cleanSafeKey(String(req.params.id || ""), 64);
+    const existing = storage.get("board_collections", id);
+    if (!existing) {
+      res.status(404).json({ ok: false, error: "Collection not found." });
+      return;
+    }
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const updated = {
+      ...existing,
+      name: body.name !== void 0 ? safeStr(body.name, 100, existing.name) : existing.name,
+      icon: body.icon !== void 0 ? safeStr(body.icon, 40) : existing.icon,
+      isPrivate: typeof body.isPrivate === "boolean" ? body.isPrivate : existing.isPrivate,
+      sortOrder: Number.isFinite(Number(body.sortOrder)) ? Number(body.sortOrder) : existing.sortOrder,
+      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+    storage.set("board_collections", id, updated);
+    res.json({ ok: true, collection: updated });
+  });
+  app.delete("/api/collections/:id", requireAuth("read-write"), (req, res) => {
+    const id = cleanSafeKey(String(req.params.id || ""), 64);
+    if (!storage.delete("board_collections", id)) {
+      res.status(404).json({ ok: false, error: "Collection not found." });
+      return;
+    }
+    res.json({ ok: true });
+  });
+  app.get("/api/boards/:fileId/versions", requireAuth("read"), (req, res) => {
+    const fileId = cleanSafeKey(String(req.params.fileId || ""));
+    const list = storage.get("board_versions", fileId) || [];
+    res.json({
+      ok: true,
+      fileId,
+      versions: list.map(({ elements: _e, ...meta }) => meta)
+    });
+  });
+  app.post("/api/boards/:fileId/versions", requireAuth("read-write"), (req, res) => {
+    const fileId = cleanSafeKey(String(req.params.fileId || ""));
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const elements = Array.isArray(body.elements) ? body.elements : [];
+    const created = saveBoardVersion(storage, {
+      fileId,
+      label: safeStr(body.label, 120) || "Checkpoint",
+      authorLabel: safeStr(body.author, 80) || "User",
+      elements
+    });
+    const { elements: _e, ...meta } = created;
+    res.status(201).json({ ok: true, version: meta });
+  });
+  app.get("/api/boards/:fileId/versions/:versionId", requireAuth("read"), (req, res) => {
+    const fileId = cleanSafeKey(String(req.params.fileId || ""));
+    const vid = cleanSafeKey(String(req.params.versionId || ""), 64);
+    const list = storage.get("board_versions", fileId) || [];
+    const found = list.find((v) => v.id === vid);
+    if (!found) {
+      res.status(404).json({ ok: false, error: "Version not found." });
+      return;
+    }
+    res.json({ ok: true, version: found });
+  });
+  app.get("/api/boards/:fileId/versions/:fromId/diff/:toId", requireAuth("read"), (req, res) => {
+    const fileId = cleanSafeKey(String(req.params.fileId || ""));
+    const list = storage.get("board_versions", fileId) || [];
+    const fromVer = list.find((v) => v.id === String(req.params.fromId || ""));
+    const toVer = list.find((v) => v.id === String(req.params.toId || ""));
+    if (!fromVer || !toVer) {
+      res.status(404).json({ ok: false, error: "One or both versions not found." });
+      return;
+    }
+    res.json({ ok: true, ...computeBoardVersionDiff(fromVer, toVer) });
+  });
+  app.delete("/api/boards/:fileId/versions/:versionId", requireAuth("read-write"), (req, res) => {
+    const fileId = cleanSafeKey(String(req.params.fileId || ""));
+    const vid = cleanSafeKey(String(req.params.versionId || ""), 64);
+    const list = storage.get("board_versions", fileId) || [];
+    const next = list.filter((v) => v.id !== vid);
+    if (next.length === list.length) {
+      res.status(404).json({ ok: false, error: "Version not found." });
+      return;
+    }
+    storage.set("board_versions", fileId, next);
+    res.json({ ok: true });
+  });
+  app.get("/api/share-passes/:fileId", requireAuth("read"), (req, res) => {
+    const fileId = cleanSafeKey(String(req.params.fileId || ""));
+    const includeRevoked = req.query.includeRevoked === "1";
+    const rows = storage.list("share_passes");
+    const passes = rows.map((r) => r.value).filter((p) => p.fileId === fileId && (includeRevoked || !p.revokedAt)).map(({ tokenHash: _th, passwordHash: _ph, ...safe }) => ({
+      ...safe,
+      hasPassword: Boolean(_ph)
+    }));
+    res.json({ ok: true, passes });
+  });
+  app.post("/api/share-passes", requireAuth("read-write"), (req, res) => {
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const fileId = cleanSafeKey(safeStr(body.fileId, 120));
+    if (!fileId) {
+      res.status(400).json({ ok: false, error: "fileId is required." });
+      return;
+    }
+    const roleRaw = safeStr(body.role, 20);
+    const { record, plaintextToken } = generateSharePass({
+      fileId,
+      role: roleRaw,
+      password: typeof body.password === "string" ? body.password : void 0,
+      allowedDomains: Array.isArray(body.allowedDomains) ? body.allowedDomains : [],
+      expiresInHours: typeof body.expiresInHours === "number" ? body.expiresInHours : void 0,
+      maxUses: typeof body.maxUses === "number" ? body.maxUses : void 0
+    });
+    storage.set("share_passes", record.id, record);
+    const { tokenHash: _th, passwordHash: _ph, ...safe } = record;
+    res.status(201).json({
+      ok: true,
+      pass: { ...safe, hasPassword: Boolean(_ph) },
+      token: plaintextToken
+    });
+  });
+  app.post("/api/share-passes/verify", (req, res) => {
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const rawToken = safeStr(body.token, 200);
+    if (!rawToken) {
+      res.status(400).json({ ok: false, error: "Share pass token is required." });
+      return;
+    }
+    const targetHashBuf = Buffer.from(hashShareToken(rawToken), "hex");
+    const hit = storage.list("share_passes").find((r) => {
+      if (!r.value.tokenHash || r.value.tokenHash.length !== targetHashBuf.length * 2) return false;
+      try {
+        return crypto15.timingSafeEqual(Buffer.from(r.value.tokenHash, "hex"), targetHashBuf);
+      } catch {
+        return false;
+      }
+    });
+    if (!hit) {
+      res.status(404).json({ ok: false, error: "Share pass not found." });
+      return;
+    }
+    const outcome = evaluateSharePassAccess(hit.value, {
+      password: typeof body.password === "string" ? body.password : void 0,
+      email: typeof body.email === "string" ? body.email : void 0
+    });
+    if (!outcome.ok) {
+      res.status(outcome.status).json({ ok: false, error: outcome.reason });
+      return;
+    }
+    const updated = { ...hit.value, usesCount: hit.value.usesCount + 1 };
+    storage.set("share_passes", updated.id, updated);
+    res.json({ ok: true, fileId: updated.fileId, role: outcome.role });
+  });
+  app.delete("/api/share-passes/:id", requireAuth("read-write"), (req, res) => {
+    const id = cleanSafeKey(String(req.params.id || ""), 64);
+    const found = storage.get("share_passes", id);
+    if (!found) {
+      res.status(404).json({ ok: false, error: "Share pass not found." });
+      return;
+    }
+    storage.set("share_passes", id, { ...found, revokedAt: (/* @__PURE__ */ new Date()).toISOString() });
+    res.json({ ok: true });
+  });
+  app.get("/api/boards/:fileId/comments", requireAuth("read"), (req, res) => {
+    const fileId = cleanSafeKey(String(req.params.fileId || ""));
+    const list = storage.get("board_comments", fileId) || [];
+    res.json({ ok: true, comments: list });
+  });
+  app.post("/api/boards/:fileId/comments", requireAuth("read-write"), (req, res) => {
+    const fileId = cleanSafeKey(String(req.params.fileId || ""));
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const text = safeStr(body.body, 4e3);
+    if (!text) {
+      res.status(400).json({ ok: false, error: "Comment body is required." });
+      return;
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const rec = {
+      id: `cmt_${crypto15.randomBytes(6).toString("hex")}`,
+      fileId,
+      author: safeStr(body.author, 80) || "Guest",
+      body: text,
+      anchorX: typeof body.anchorX === "number" ? body.anchorX : void 0,
+      anchorY: typeof body.anchorY === "number" ? body.anchorY : void 0,
+      resolved: false,
+      createdAt: now,
+      updatedAt: now
+    };
+    const list = storage.get("board_comments", fileId) || [];
+    storage.set("board_comments", fileId, [rec, ...list].slice(0, 500));
+    bus.publish(fileId, { type: "comment_added", comment: rec });
+    res.status(201).json({ ok: true, comment: rec });
+  });
+  app.patch("/api/boards/:fileId/comments/:id", requireAuth("read-write"), (req, res) => {
+    const fileId = cleanSafeKey(String(req.params.fileId || ""));
+    const cid = cleanSafeKey(String(req.params.id || ""), 64);
+    const list = storage.get("board_comments", fileId) || [];
+    const idx = list.findIndex((c) => c.id === cid);
+    if (idx < 0) {
+      res.status(404).json({ ok: false, error: "Comment not found." });
+      return;
+    }
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const updated = {
+      ...list[idx],
+      body: body.body !== void 0 ? safeStr(body.body, 4e3, list[idx].body) : list[idx].body,
+      resolved: typeof body.resolved === "boolean" ? body.resolved : list[idx].resolved,
+      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+    list[idx] = updated;
+    storage.set("board_comments", fileId, list);
+    res.json({ ok: true, comment: updated });
+  });
+  app.delete("/api/boards/:fileId/comments/:id", requireAuth("read-write"), (req, res) => {
+    const fileId = cleanSafeKey(String(req.params.fileId || ""));
+    const cid = cleanSafeKey(String(req.params.id || ""), 64);
+    const list = storage.get("board_comments", fileId) || [];
+    const next = list.filter((c) => c.id !== cid);
+    if (next.length === list.length) {
+      res.status(404).json({ ok: false, error: "Comment not found." });
+      return;
+    }
+    storage.set("board_comments", fileId, next);
+    res.json({ ok: true });
+  });
+  app.post("/api/media/upload", requireAuth("read-write"), async (req, res) => {
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const base64 = typeof body.base64 === "string" ? body.base64 : "";
+    const mimeType = safeStr(body.mimeType, 100);
+    const out = await saveMediaObject(dataDir, { base64, mimeType });
+    if (!out.ok) {
+      res.status(400).json({ ok: false, error: out.error });
+      return;
+    }
+    res.status(201).json({ ok: true, media: out.meta });
+  });
+  app.get("/api/media/:key", async (req, res) => {
+    const found = await readMediaObject(dataDir, String(req.params.key || ""));
+    if (!found.ok) {
+      res.status(404).json({ ok: false, error: "Media object not found." });
+      return;
+    }
+    res.setHeader("Content-Type", found.mimeType);
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    if (found.mimeType === "image/svg+xml" || found.mimeType === "application/pdf") {
+      res.setHeader("Content-Disposition", "attachment");
+    }
+    res.setHeader("Cache-Control", "private, max-age=3600");
+    res.send(found.bytes);
+  });
+}
+
+// server/routes/traceRoutes.ts
+import crypto16 from "node:crypto";
+function safeStr2(v, maxLen, fallback = "") {
+  return typeof v === "string" ? v.trim().slice(0, maxLen) : fallback;
+}
+function convertElementsToReactWireframe(title, elements) {
+  const shapes = elements.filter((e) => !e.isDeleted && e.type !== "arrow" && e.type !== "line" && e.type !== "freedraw");
+  const lines = shapes.slice(0, 40).map((el, idx) => {
+    const label = safeStr2(el.text || el.name, 80, `Block ${idx + 1}`).replace(/[<>{}]/g, "");
+    if (el.type === "text") {
+      return `      <p className="text-sm text-zinc-700">${label}</p>`;
+    }
+    return `      <div className="rounded-md border border-zinc-200 bg-white px-4 py-3 text-sm font-medium text-zinc-900">${label}</div>`;
+  });
+  const safeName = title.replace(/[^A-Za-z0-9]/g, "") || "TraceWireframe";
+  return [
+    `export function ${safeName}() {`,
+    `  return (`,
+    `    <section className="mx-auto max-w-4xl space-y-3 p-6 bg-white">`,
+    `      <h1 className="text-xl font-semibold text-zinc-900">${title.replace(/[<>{}]/g, "")}</h1>`,
+    ...lines,
+    `    </section>`,
+    `  );`,
+    `}`
+  ].join("\n");
+}
+function safeSvgColor(raw, fallback) {
+  const v = safeStr2(raw, 32, fallback);
+  if (/^#[0-9a-fA-F]{3,8}$/.test(v)) return v;
+  if (/^(?:transparent|none|white|black|currentColor)$/i.test(v)) return v;
+  if (/^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)$/.test(v)) return v;
+  return fallback;
+}
+function escapeXml2(raw) {
+  return raw.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function convertElementsToSchemaDsl(title, elements) {
+  const active = elements.filter((e) => !e.isDeleted);
+  const nodes = active.filter((e) => e.type !== "arrow" && e.type !== "line" && e.type !== "freedraw" && e.type !== "text");
+  const arrows = active.filter((e) => e.type === "arrow" || e.type === "line");
+  const keyById = /* @__PURE__ */ new Map();
+  const usedKeys = /* @__PURE__ */ new Set();
+  const lines = [`title ${safeStr2(title, 80, "From Trace")}`, "direction right"];
+  nodes.slice(0, 80).forEach((n, idx) => {
+    const rawId = String(n.id || `node_${idx + 1}`);
+    const label = safeStr2(n.text || n.name, 64, `Node ${idx + 1}`).replace(/["\[\]\r\n]+/g, " ").trim();
+    const baseKey = label.replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 28) || `Node_${idx + 1}`;
+    let key = baseKey;
+    let suffix = 2;
+    while (usedKeys.has(key)) {
+      key = `${baseKey.slice(0, 24)}_${suffix++}`;
+    }
+    usedKeys.add(key);
+    keyById.set(rawId, key);
+    const variant = safeStr2(n.shapeVariant, 32);
+    const shapeAttr = variant === "cylinder" || /postgres|redis|mongo|db|database|sql/i.test(label) ? ", shape: cylinder" : n.type === "diamond" ? ", shape: diamond" : "";
+    lines.push(`${key} [label: "${label}"${shapeAttr}, color: white]`);
+  });
+  for (const a of arrows.slice(0, 160)) {
+    const sb = a.startBinding;
+    const eb = a.endBinding;
+    const s = sb?.elementId ? keyById.get(sb.elementId) : null;
+    const t = eb?.elementId ? keyById.get(eb.elementId) : null;
+    if (s && t && s !== t) {
+      const edgeLabel = safeStr2(a.text, 40).replace(/[:\r\n]+/g, " ").trim();
+      lines.push(edgeLabel ? `${s} > ${t}: ${edgeLabel}` : `${s} > ${t}`);
+    }
+  }
+  return lines.join("\n");
+}
+function renderTraceElementsToSvg(elements, theme = "light") {
+  const active = elements.filter((e) => !e.isDeleted && e.type !== "freedraw").slice(0, 400);
+  const bg = theme === "dark" ? "#0d0e12" : "#f3f4f6";
+  const cardBg = theme === "dark" ? "#161820" : "#ffffff";
+  const strokeDefault = theme === "dark" ? "#cbd5e1" : "#141518";
+  const textDefault = theme === "dark" ? "#f2f4f8" : "#141518";
+  const byId = /* @__PURE__ */ new Map();
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const el of active) {
+    const x = Number.isFinite(Number(el.x)) ? Number(el.x) : 0;
+    const y = Number.isFinite(Number(el.y)) ? Number(el.y) : 0;
+    const w = Math.max(24, Number.isFinite(Number(el.width)) ? Math.abs(Number(el.width)) : 120);
+    const h = Math.max(24, Number.isFinite(Number(el.height)) ? Math.abs(Number(el.height)) : 56);
+    if (typeof el.id === "string") byId.set(el.id, { cx: x + w / 2, cy: y + h / 2 });
+    minX = Math.min(minX, x);
+    minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x + w);
+    maxY = Math.max(maxY, y + h);
+  }
+  if (!Number.isFinite(minX)) {
+    minX = 0;
+    minY = 0;
+    maxX = 800;
+    maxY = 480;
+  }
+  const pad = 48;
+  const vx = Math.floor(minX - pad);
+  const vy = Math.floor(minY - pad);
+  const vw = Math.max(320, Math.min(4096, Math.ceil(maxX - minX + pad * 2)));
+  const vh = Math.max(240, Math.min(4096, Math.ceil(maxY - minY + pad * 2)));
+  const edges = [];
+  const shapes = [];
+  for (const el of active) {
+    const x = Math.round(Number(el.x) || 0);
+    const y = Math.round(Number(el.y) || 0);
+    const w = Math.max(24, Math.round(Math.abs(Number(el.width) || 120)));
+    const h = Math.max(24, Math.round(Math.abs(Number(el.height) || 56)));
+    const stroke = safeSvgColor(el.strokeColor, strokeDefault);
+    const fill = el.backgroundColor === "transparent" ? "none" : safeSvgColor(el.backgroundColor, cardBg);
+    const rawLabel = safeStr2(el.text, 120).split("\n")[0] || "";
+    const label = escapeXml2(rawLabel);
+    if (el.type === "arrow" || el.type === "line") {
+      const sb = el.startBinding;
+      const eb = el.endBinding;
+      const sp = sb?.elementId ? byId.get(sb.elementId) : null;
+      const ep = eb?.elementId ? byId.get(eb.elementId) : null;
+      const x1 = sp ? Math.round(sp.cx) : x;
+      const y1 = sp ? Math.round(sp.cy) : y;
+      const x2 = ep ? Math.round(ep.cx) : x + (Number(el.width) || 80);
+      const y2 = ep ? Math.round(ep.cy) : y + (Number(el.height) || 0);
+      edges.push(
+        `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${stroke}" stroke-width="1.5" ${el.type === "arrow" ? 'marker-end="url(#calque-arrow)"' : ""}/>`
+      );
+      continue;
+    }
+    if (el.type === "text") {
+      const fontSize = Math.max(12, Math.min(48, Number(el.fontSize) || 16));
+      if (label) {
+        shapes.push(
+          `<text x="${x}" y="${y + fontSize}" font-family="Plus Jakarta Sans, sans-serif" font-size="${fontSize}" font-weight="600" fill="${textDefault}">${label}</text>`
+        );
+      }
+      continue;
+    }
+    if (el.type === "ellipse") {
+      shapes.push(
+        `<ellipse cx="${x + w / 2}" cy="${y + h / 2}" rx="${w / 2}" ry="${h / 2}" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>` + (label ? `<text x="${x + w / 2}" y="${y + h / 2 + 4}" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="13" fill="${textDefault}">${label}</text>` : "")
+      );
+      continue;
+    }
+    if (el.type === "diamond") {
+      const pts = `${x + w / 2},${y} ${x + w},${y + h / 2} ${x + w / 2},${y + h} ${x},${y + h / 2}`;
+      shapes.push(
+        `<polygon points="${pts}" fill="${fill}" stroke="${stroke}" stroke-width="1.5" stroke-linejoin="round"/>` + (label ? `<text x="${x + w / 2}" y="${y + h / 2 + 4}" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="13" fill="${textDefault}">${label}</text>` : "")
+      );
+      continue;
+    }
+    shapes.push(
+      `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>` + (label ? `<text x="${x + w / 2}" y="${y + h / 2 + 4}" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="13" fill="${textDefault}">${label}</text>` : "")
+    );
+  }
+  const defs = `<defs><marker id="calque-arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 Z" fill="${strokeDefault}"/></marker></defs>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vx} ${vy} ${vw} ${vh}" width="${vw}" height="${vh}">${defs}<rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" fill="${bg}"/>${edges.join("\n")}
+${shapes.join("\n")}</svg>`;
+}
+function registerTraceRoutes(app, deps) {
+  const { dataDir, requireAuth } = deps;
+  const storage = getStorageAdapter({ dataDir });
+  app.get("/api/trace/libraries", requireAuth("read"), (req, res) => {
+    const scope = safeStr2(req.query.scope, 20);
+    const items = storage.list("trace_libraries").map((r) => r.value).filter((lib) => !scope ? true : lib.scope === scope);
+    res.json({ ok: true, libraries: items });
+  });
+  app.post("/api/trace/libraries", requireAuth("read-write"), (req, res) => {
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const name = safeStr2(body.name, 120);
+    if (!name) {
+      res.status(400).json({ ok: false, error: "Library name is required." });
+      return;
+    }
+    const rawScope = safeStr2(body.scope, 20);
+    const scope = rawScope === "team" || rawScope === "public" ? rawScope : "personal";
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const rec = {
+      id: `lib_${crypto16.randomBytes(6).toString("hex")}`,
+      scope,
+      name,
+      description: safeStr2(body.description, 400),
+      items: Array.isArray(body.items) ? body.items.slice(0, 200) : [],
+      installsCount: 0,
+      createdAt: now,
+      updatedAt: now
+    };
+    storage.set("trace_libraries", rec.id, rec);
+    res.status(201).json({ ok: true, library: rec });
+  });
+  app.patch("/api/trace/libraries/:id", requireAuth("read-write"), (req, res) => {
+    const id = cleanSafeKey(String(req.params.id || ""), 64);
+    const existing = storage.get("trace_libraries", id);
+    if (!existing) {
+      res.status(404).json({ ok: false, error: "Library not found." });
+      return;
+    }
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const updated = {
+      ...existing,
+      name: body.name !== void 0 ? safeStr2(body.name, 120, existing.name) : existing.name,
+      description: body.description !== void 0 ? safeStr2(body.description, 400) : existing.description,
+      items: Array.isArray(body.items) ? body.items.slice(0, 200) : existing.items,
+      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+    storage.set("trace_libraries", id, updated);
+    res.json({ ok: true, library: updated });
+  });
+  app.delete("/api/trace/libraries/:id", requireAuth("read-write"), (req, res) => {
+    const id = cleanSafeKey(String(req.params.id || ""), 64);
+    if (!storage.delete("trace_libraries", id)) {
+      res.status(404).json({ ok: false, error: "Library not found." });
+      return;
+    }
+    res.json({ ok: true });
+  });
+  app.post("/api/trace/ai/sketch-to-code", requireAuth("read-write"), (req, res) => {
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const elements = Array.isArray(body.elements) ? body.elements : [];
+    const title = safeStr2(body.title, 80, "TraceWireframe");
+    const code = convertElementsToReactWireframe(title, elements);
+    const genId = `tgen_${crypto16.randomBytes(6).toString("hex")}`;
+    storage.set("trace_generations", genId, {
+      id: genId,
+      fileId: cleanSafeKey(safeStr2(body.fileId, 120, "untitled")),
+      kind: "react",
+      outputText: code,
+      provider: "deterministic",
+      createdAt: (/* @__PURE__ */ new Date()).toISOString()
+    });
+    res.json({ ok: true, id: genId, provider: "deterministic", code });
+  });
+  app.post("/api/trace/ai/sketch-to-schema", requireAuth("read-write"), (req, res) => {
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const elements = Array.isArray(body.elements) ? body.elements : [];
+    const title = safeStr2(body.title, 80, "Trace Diagram");
+    const dsl = convertElementsToSchemaDsl(title, elements);
+    res.json({ ok: true, provider: "deterministic", dsl, targetRoute: "/app/schema" });
+  });
+  app.get("/api/trace/generations", requireAuth("read"), (req, res) => {
+    const fileId = safeStr2(req.query.fileId, 120);
+    const items = storage.list("trace_generations").map((r) => r.value).filter((g) => !fileId ? true : g.fileId === fileId).sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || "")).slice(0, 50);
+    res.json({ ok: true, generations: items });
+  });
+  app.post("/api/trace/ai/beautify", requireAuth("read-write"), (req, res) => {
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const raw = Array.isArray(body.elements) ? body.elements : [];
+    const snap = (v) => Math.round((Number.isFinite(Number(v)) ? Number(v) : 0) / 8) * 8;
+    const beautified = raw.slice(0, 500).map((el) => ({
+      ...el,
+      x: el.x !== void 0 ? snap(el.x) : el.x,
+      y: el.y !== void 0 ? snap(el.y) : el.y,
+      width: el.width !== void 0 ? Math.max(24, snap(el.width)) : el.width,
+      height: el.height !== void 0 ? Math.max(24, snap(el.height)) : el.height,
+      roughness: 0,
+      bowing: 0,
+      strokeWidth: 1.5,
+      fillStyle: "solid"
+    }));
+    res.json({ ok: true, provider: "deterministic", elements: beautified, count: beautified.length });
+  });
+  app.post("/api/trace/export", requireAuth("read"), async (req, res) => {
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const elements = Array.isArray(body.elements) ? body.elements : [];
+    const theme = body.theme === "dark" ? "dark" : "light";
+    const format = body.format === "png" ? "png" : body.format === "json" ? "json" : "svg";
+    const svg = renderTraceElementsToSvg(elements, theme);
+    if (format === "svg") {
+      res.setHeader("Content-Type", "image/svg+xml; charset=utf-8");
+      res.send(svg);
+      return;
+    }
+    if (format === "png") {
+      try {
+        const resvgMod = await import("@resvg/resvg-js");
+        const png = new resvgMod.Resvg(svg, { fitTo: { mode: "zoom", value: 2 } }).render().asPng();
+        res.setHeader("Content-Type", "image/png");
+        res.send(Buffer.from(png));
+        return;
+      } catch {
+        res.status(501).json({ ok: false, error: "PNG rasterizer unavailable." });
+        return;
+      }
+    }
+    res.json({ ok: true, format: "svg", svg, elementCount: elements.length });
+  });
+}
+
+// server/routes/huddleRoutes.ts
+import crypto17 from "node:crypto";
+function safeStr3(v, maxLen, fallback = "") {
+  return typeof v === "string" ? v.trim().slice(0, maxLen) : fallback;
+}
+function clusterStickiesDeterministically(stickies) {
+  const buckets = /* @__PURE__ */ new Map();
+  const RULES = [
+    ["Performance & Speed", /\b(slow|latency|perf|speed|fast|load|timeout|cache|memory|cpu)\b/i],
+    ["Reliability & Bugs", /\b(bug|crash|error|fail|broken|outage|incident|fix|flaky)\b/i],
+    ["UX & Design", /\b(ui|ux|design|layout|mobile|color|font|button|onboarding|copy)\b/i],
+    ["Process & Collaboration", /\b(meeting|review|retro|sprint|sync|docs|process|owner|handoff)\b/i],
+    ["Security & Infra", /\b(auth|oauth|token|security|rbac|deploy|docker|ci|db|postgres|backup)\b/i]
+  ];
+  for (const s of stickies) {
+    const matched = RULES.find(([, re]) => re.test(s.text))?.[0] || "General Ideas";
+    const arr = buckets.get(matched) || [];
+    arr.push(s.id);
+    buckets.set(matched, arr);
+  }
+  return Array.from(buckets.entries()).map(([theme, stickyIds]) => ({ theme, stickyIds, count: stickyIds.length })).sort((a, b) => b.count - a.count);
+}
+function summarizeWorkshopStickies(stickies) {
+  const decisions = [];
+  const risks = [];
+  const actionItems = [];
+  for (const s of stickies) {
+    const t = s.text.trim();
+    if (!t) continue;
+    if (/\b(decid|agree|ship|adopt|choose|approved)\b/i.test(t)) decisions.push(t);
+    else if (/\b(risk|block|concern|worry|debt|fail|outage)\b/i.test(t)) risks.push(t);
+    else if (/\b(todo|action|owner|will|should|follow[- ]up|fix|build|add)\b/i.test(t)) actionItems.push(t);
+  }
+  const summaryMarkdown = [
+    `### Huddle Summary (${stickies.length} stickies analyzed)`,
+    "",
+    `**Decisions (${decisions.length})**`,
+    ...decisions.length ? decisions.map((d) => `- ${d}`) : ["- _None tagged yet_"],
+    "",
+    `**Risks & Blockers (${risks.length})**`,
+    ...risks.length ? risks.map((r) => `- ${r}`) : ["- _None identified_"],
+    "",
+    `**Action Items (${actionItems.length})**`,
+    ...actionItems.length ? actionItems.map((a) => `- [ ] ${a}`) : ["- _None extracted yet_"]
+  ].join("\n");
+  return { decisions, risks, actionItems, summaryMarkdown };
+}
+function computeVoteTallies(vote) {
+  const map = /* @__PURE__ */ new Map();
+  for (const b of vote.ballots) {
+    map.set(b.targetElementId, (map.get(b.targetElementId) || 0) + b.weight);
+  }
+  return Array.from(map.entries()).map(([targetElementId, totalVotes]) => ({ targetElementId, totalVotes })).sort((a, b) => b.totalVotes - a.totalVotes);
+}
+function safeCsvCell(raw) {
+  let s = String(raw ?? "").replace(/\r?\n/g, " ");
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  return `"${s.replace(/"/g, '""')}"`;
+}
+function registerHuddleRoutes(app, deps) {
+  const { dataDir, requireAuth } = deps;
+  const storage = getStorageAdapter({ dataDir });
+  const bus = getRoomBroadcastBus();
+  app.get("/api/huddle/sessions/:id", requireAuth("read"), (req, res) => {
+    const id = cleanSafeKey(String(req.params.id || ""), 64);
+    const session = storage.get("huddle_sessions", id);
+    if (!session) {
+      res.status(404).json({ ok: false, error: "Session not found." });
+      return;
+    }
+    const breakouts = storage.list("huddle_breakouts").map((r) => r.value).filter((b) => b.sessionId === id);
+    const votes = storage.list("huddle_votes").map((r) => r.value).filter((v) => v.sessionId === id);
+    const polls = storage.list("huddle_polls").map((r) => r.value).filter((p) => p.sessionId === id);
+    res.json({ ok: true, session, breakouts, votes, polls });
+  });
+  app.patch("/api/huddle/sessions/:id", requireAuth("read-write"), (req, res) => {
+    const id = cleanSafeKey(String(req.params.id || ""), 64);
+    const existing = storage.get("huddle_sessions", id);
+    if (!existing) {
+      res.status(404).json({ ok: false, error: "Session not found." });
+      return;
+    }
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const status = body.status === "active" || body.status === "paused" || body.status === "ended" ? body.status : existing.status;
+    const updated = {
+      ...existing,
+      title: body.title !== void 0 ? safeStr3(body.title, 160, existing.title) : existing.title,
+      status,
+      privateMode: typeof body.privateMode === "boolean" ? body.privateMode : existing.privateMode,
+      timerSeconds: Number.isFinite(Number(body.timerSeconds)) ? Math.max(0, Math.min(7200, Math.floor(Number(body.timerSeconds)))) : existing.timerSeconds,
+      agenda: Array.isArray(body.agenda) ? body.agenda.slice(0, 40) : existing.agenda,
+      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+    storage.set("huddle_sessions", id, updated);
+    bus.publish(updated.fileId, { type: "session_updated", session: updated });
+    res.json({ ok: true, session: updated });
+  });
+  app.get("/api/huddle/sessions", requireAuth("read"), (_req, res) => {
+    const sessions2 = storage.list("huddle_sessions").map((r) => r.value);
+    res.json({ ok: true, sessions: sessions2 });
+  });
+  app.post("/api/huddle/sessions", requireAuth("read-write"), (req, res) => {
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const title = safeStr3(body.title, 160) || "Untitled Huddle";
+    const fileId = cleanSafeKey(safeStr3(body.fileId, 120) || `ws_${crypto17.randomBytes(4).toString("hex")}`);
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const rec = {
+      id: `hs_${crypto17.randomBytes(6).toString("hex")}`,
+      fileId,
+      title,
+      templateId: safeStr3(body.templateId, 80) || void 0,
+      status: "active",
+      privateMode: Boolean(body.privateMode),
+      timerSeconds: Math.max(30, Math.min(7200, Number(body.timerSeconds) || 300)),
+      timerEndsAt: null,
+      agenda: Array.isArray(body.agenda) ? body.agenda.slice(0, 30) : [],
+      startedAt: now,
+      updatedAt: now
+    };
+    storage.set("huddle_sessions", rec.id, rec);
+    res.status(201).json({ ok: true, session: rec });
+  });
+  app.patch("/api/huddle/sessions/:id", requireAuth("read-write"), (req, res) => {
+    const id = cleanSafeKey(String(req.params.id || ""), 64);
+    const prev = storage.get("huddle_sessions", id);
+    if (!prev) {
+      res.status(404).json({ ok: false, error: "Session not found." });
+      return;
+    }
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const updated = {
+      ...prev,
+      title: body.title !== void 0 ? safeStr3(body.title, 160, prev.title) : prev.title,
+      status: body.status === "paused" || body.status === "ended" ? body.status : prev.status,
+      privateMode: typeof body.privateMode === "boolean" ? body.privateMode : prev.privateMode,
+      timerSeconds: Number.isFinite(Number(body.timerSeconds)) ? Math.max(0, Number(body.timerSeconds)) : prev.timerSeconds,
+      timerEndsAt: body.timerEndsAt === null ? null : typeof body.timerEndsAt === "string" ? body.timerEndsAt : prev.timerEndsAt,
+      agenda: Array.isArray(body.agenda) ? body.agenda.slice(0, 30) : prev.agenda,
+      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+    storage.set("huddle_sessions", id, updated);
+    bus.publish(updated.fileId, { type: "session_updated", session: updated });
+    res.json({ ok: true, session: updated });
+  });
+  app.post("/api/huddle/sessions/:id/breakouts", requireAuth("read-write"), (req, res) => {
+    const sessionId = cleanSafeKey(String(req.params.id || ""), 64);
+    if (!storage.get("huddle_sessions", sessionId)) {
+      res.status(404).json({ ok: false, error: "Session not found." });
+      return;
+    }
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const rec = {
+      id: `brk_${crypto17.randomBytes(6).toString("hex")}`,
+      sessionId,
+      name: safeStr3(body.name, 100) || "Breakout Room",
+      targetSceneId: cleanSafeKey(safeStr3(body.targetSceneId, 120) || `brk_scene_${crypto17.randomBytes(4).toString("hex")}`),
+      participantIds: Array.isArray(body.participantIds) ? body.participantIds.map((x) => safeStr3(x, 80)).filter(Boolean) : [],
+      status: "open",
+      createdAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+    storage.set("huddle_breakouts", rec.id, rec);
+    res.status(201).json({ ok: true, breakout: rec });
+  });
+  app.post("/api/huddle/sessions/:id/votes", requireAuth("read-write"), (req, res) => {
+    const sessionId = cleanSafeKey(String(req.params.id || ""), 64);
+    if (!storage.get("huddle_sessions", sessionId)) {
+      res.status(404).json({ ok: false, error: "Session not found." });
+      return;
+    }
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const rec = {
+      id: `vote_${crypto17.randomBytes(6).toString("hex")}`,
+      sessionId,
+      roundNum: Number.isFinite(Number(body.roundNum)) ? Number(body.roundNum) : 1,
+      title: safeStr3(body.title, 120) || "Priority Vote",
+      maxVotesPerUser: Math.max(1, Math.min(50, Number(body.maxVotesPerUser) || 3)),
+      anonymous: body.anonymous !== false,
+      status: "open",
+      ballots: [],
+      createdAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+    storage.set("huddle_votes", rec.id, rec);
+    res.status(201).json({ ok: true, vote: { ...rec, tallies: [] } });
+  });
+  app.post("/api/huddle/votes/:vid/ballot", requireAuth("read-write"), (req, res) => {
+    const vid = cleanSafeKey(String(req.params.vid || ""), 64);
+    const vote = storage.get("huddle_votes", vid);
+    if (!vote) {
+      res.status(404).json({ ok: false, error: "Voting round not found." });
+      return;
+    }
+    if (vote.status !== "open") {
+      res.status(409).json({ ok: false, error: "Voting round is closed." });
+      return;
+    }
+    const parentSession = storage.get("huddle_sessions", vote.sessionId);
+    if (parentSession && parentSession.status === "ended") {
+      res.status(409).json({ ok: false, error: "Session has already ended." });
+      return;
+    }
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const voterKey = safeStr3(body.voterKey, 80);
+    const targetElementId = safeStr3(body.targetElementId, 120);
+    if (!voterKey || !targetElementId) {
+      res.status(400).json({ ok: false, error: "voterKey and targetElementId are required." });
+      return;
+    }
+    const weight = Math.max(1, Math.min(10, Math.floor(Number(body.weight) || 1)));
+    const usedByVoter = vote.ballots.filter((b) => b.voterKey === voterKey).reduce((sum, b) => sum + b.weight, 0);
+    if (usedByVoter + weight > vote.maxVotesPerUser) {
+      res.status(409).json({
+        ok: false,
+        error: `Vote limit exceeded (${vote.maxVotesPerUser} max per participant).`
+      });
+      return;
+    }
+    const dupIdx = vote.ballots.findIndex((b) => b.voterKey === voterKey && b.targetElementId === targetElementId);
+    if (dupIdx >= 0) {
+      res.status(409).json({ ok: false, error: "Already voted for this item in this round." });
+      return;
+    }
+    vote.ballots.push({ voterKey, targetElementId, weight });
+    storage.set("huddle_votes", vid, vote);
+    res.json({ ok: true, remainingVotes: vote.maxVotesPerUser - (usedByVoter + weight), ballotCount: vote.ballots.length });
+  });
+  app.post("/api/huddle/votes/:vid/reveal", requireAuth("read-write"), (req, res) => {
+    const vid = cleanSafeKey(String(req.params.vid || ""), 64);
+    const vote = storage.get("huddle_votes", vid);
+    if (!vote) {
+      res.status(404).json({ ok: false, error: "Voting round not found." });
+      return;
+    }
+    vote.status = "revealed";
+    storage.set("huddle_votes", vid, vote);
+    res.json({ ok: true, status: "revealed", tallies: computeVoteTallies(vote) });
+  });
+  app.get("/api/huddle/votes/:vid/export", requireAuth("read"), (req, res) => {
+    const vid = cleanSafeKey(String(req.params.vid || ""), 64);
+    const vote = storage.get("huddle_votes", vid);
+    if (!vote) {
+      res.status(404).json({ ok: false, error: "Voting round not found." });
+      return;
+    }
+    const tallies = computeVoteTallies(vote);
+    const csv = [
+      "target_element_id,total_votes",
+      ...tallies.map((t) => `${safeCsvCell(t.targetElementId)},${t.totalVotes}`)
+    ].join("\n");
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="vote-${vid}.csv"`);
+    res.send(csv);
+  });
+  app.post("/api/huddle/sessions/:id/polls", requireAuth("read-write"), (req, res) => {
+    const sessionId = cleanSafeKey(String(req.params.id || ""), 64);
+    if (!storage.get("huddle_sessions", sessionId)) {
+      res.status(404).json({ ok: false, error: "Session not found." });
+      return;
+    }
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const question = safeStr3(body.question, 240);
+    const rawOpts = Array.isArray(body.options) ? body.options : [];
+    const options = rawOpts.map((o, idx) => ({ id: `opt_${idx + 1}`, label: safeStr3(typeof o === "string" ? o : o?.label, 120) })).filter((o) => o.label);
+    if (!question || options.length < 2) {
+      res.status(400).json({ ok: false, error: "question and at least 2 options are required." });
+      return;
+    }
+    const rec = {
+      id: `poll_${crypto17.randomBytes(6).toString("hex")}`,
+      sessionId,
+      question,
+      options,
+      allowMultiple: Boolean(body.allowMultiple),
+      anonymous: body.anonymous !== false,
+      status: "open",
+      responses: [],
+      createdAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+    storage.set("huddle_polls", rec.id, rec);
+    res.status(201).json({ ok: true, poll: rec });
+  });
+  app.post("/api/huddle/polls/:pid/respond", requireAuth("read-write"), (req, res) => {
+    const pid = cleanSafeKey(String(req.params.pid || ""), 64);
+    const poll = storage.get("huddle_polls", pid);
+    if (!poll || poll.status !== "open") {
+      res.status(404).json({ ok: false, error: "Open poll not found." });
+      return;
+    }
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const voterKey = safeStr3(body.voterKey, 80);
+    const validIds = new Set(poll.options.map((o) => o.id));
+    const optionIds = (Array.isArray(body.optionIds) ? body.optionIds : []).map((x) => safeStr3(x, 40)).filter((id) => validIds.has(id));
+    if (!voterKey || optionIds.length === 0) {
+      res.status(400).json({ ok: false, error: "voterKey and valid optionIds are required." });
+      return;
+    }
+    const nextIds = poll.allowMultiple ? optionIds : [optionIds[0]];
+    poll.responses = [...poll.responses.filter((r) => r.voterKey !== voterKey), { voterKey, optionIds: nextIds }];
+    storage.set("huddle_polls", pid, poll);
+    const counts = Object.fromEntries(poll.options.map((o) => [o.id, poll.responses.filter((r) => r.optionIds.includes(o.id)).length]));
+    res.json({ ok: true, totalResponses: poll.responses.length, counts });
+  });
+  app.get("/api/huddle/talktracks", requireAuth("read"), (req, res) => {
+    const fileId = safeStr3(req.query.fileId, 120);
+    const items = storage.list("talktracks").map((r) => r.value).filter((t) => !fileId ? true : t.fileId === fileId);
+    res.json({ ok: true, talktracks: items });
+  });
+  app.post("/api/huddle/talktracks", requireAuth("read-write"), (req, res) => {
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const fileId = cleanSafeKey(safeStr3(body.fileId, 120));
+    const mediaStorageKey = safeStr3(body.mediaStorageKey, 160);
+    if (!fileId || !mediaStorageKey) {
+      res.status(400).json({ ok: false, error: "fileId and mediaStorageKey are required." });
+      return;
+    }
+    const rec = {
+      id: `tt_${crypto17.randomBytes(6).toString("hex")}`,
+      fileId,
+      title: safeStr3(body.title, 160) || "Board Walkthrough",
+      mediaStorageKey,
+      mimeType: safeStr3(body.mimeType, 80) || "audio/webm",
+      durationSec: Math.max(0, Math.round(Number(body.durationSec) || 0)),
+      frameMarkers: Array.isArray(body.frameMarkers) ? body.frameMarkers.slice(0, 60) : [],
+      aiSummary: null,
+      createdAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+    storage.set("talktracks", rec.id, rec);
+    res.status(201).json({ ok: true, talktrack: rec });
+  });
+  app.post("/api/huddle/talktracks/:id/transcribe", requireAuth("read-write"), (_req, res) => {
+    if (!process.env.GEMINI_API_KEY && !process.env.OPENAI_API_KEY) {
+      res.status(503).json({
+        ok: false,
+        code: "AI_NOT_CONFIGURED",
+        error: "Set GEMINI_API_KEY or OPENAI_API_KEY to transcribe Talktrack audio."
+      });
+      return;
+    }
+    res.status(501).json({ ok: false, error: "Wire live transcription worker via configured AI key." });
+  });
+  app.delete("/api/huddle/talktracks/:id", requireAuth("read-write"), (req, res) => {
+    const id = cleanSafeKey(String(req.params.id || ""), 64);
+    if (!storage.delete("talktracks", id)) {
+      res.status(404).json({ ok: false, error: "Talktrack not found." });
+      return;
+    }
+    res.json({ ok: true });
+  });
+  app.post("/api/huddle/ai/cluster", requireAuth("read-write"), (req, res) => {
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const stickies = Array.isArray(body.stickies) ? body.stickies : [];
+    res.json({ ok: true, provider: "deterministic", clusters: clusterStickiesDeterministically(stickies) });
+  });
+  app.post("/api/huddle/ai/summarize", requireAuth("read-write"), (req, res) => {
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const stickies = Array.isArray(body.stickies) ? body.stickies : [];
+    res.json({ ok: true, provider: "deterministic", ...summarizeWorkshopStickies(stickies) });
+  });
+  app.get("/api/huddle/action-items", requireAuth("read"), (req, res) => {
+    const fileId = safeStr3(req.query.fileId, 120);
+    const items = storage.list("action_items").map((r) => r.value).filter((it) => !fileId ? true : it.fileId === fileId);
+    res.json({ ok: true, items });
+  });
+  app.post("/api/huddle/action-items", requireAuth("read-write"), (req, res) => {
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const fileId = cleanSafeKey(safeStr3(body.fileId, 120) || "default");
+    const title = safeStr3(body.title, 200);
+    if (!title) {
+      res.status(400).json({ ok: false, error: "Action item title is required." });
+      return;
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const rec = {
+      id: `act_${crypto17.randomBytes(6).toString("hex")}`,
+      fileId,
+      sourceElementId: safeStr3(body.sourceElementId, 120) || void 0,
+      title,
+      assigneeLabel: safeStr3(body.assigneeLabel, 80) || void 0,
+      priority: body.priority === "low" || body.priority === "high" || body.priority === "urgent" ? body.priority : "medium",
+      status: "open",
+      syncStatus: "local",
+      createdAt: now,
+      updatedAt: now
+    };
+    storage.set("action_items", rec.id, rec);
+    res.status(201).json({ ok: true, item: rec });
+  });
+  app.patch("/api/huddle/action-items/:id", requireAuth("read-write"), (req, res) => {
+    const id = cleanSafeKey(String(req.params.id || ""), 64);
+    const item = storage.get("action_items", id);
+    if (!item) {
+      res.status(404).json({ ok: false, error: "Action item not found." });
+      return;
+    }
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const updated = {
+      ...item,
+      title: body.title !== void 0 ? safeStr3(body.title, 200, item.title) : item.title,
+      assigneeLabel: body.assigneeLabel !== void 0 ? safeStr3(body.assigneeLabel, 80) || void 0 : item.assigneeLabel,
+      priority: body.priority === "low" || body.priority === "medium" || body.priority === "high" || body.priority === "urgent" ? body.priority : item.priority,
+      status: body.status === "open" || body.status === "in_progress" || body.status === "done" ? body.status : item.status,
+      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+    storage.set("action_items", id, updated);
+    res.json({ ok: true, item: updated });
+  });
+  app.delete("/api/huddle/action-items/:id", requireAuth("read-write"), (req, res) => {
+    const id = cleanSafeKey(String(req.params.id || ""), 64);
+    if (!storage.delete("action_items", id)) {
+      res.status(404).json({ ok: false, error: "Action item not found." });
+      return;
+    }
+    res.json({ ok: true });
+  });
+  app.post("/api/huddle/action-items/:id/push", requireAuth("read-write"), (req, res) => {
+    const id = cleanSafeKey(String(req.params.id || ""), 64);
+    const item = storage.get("action_items", id);
+    if (!item) {
+      res.status(404).json({ ok: false, error: "Action item not found." });
+      return;
+    }
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const provider = safeStr3(body.provider, 20);
+    if (provider === "plan") {
+      const updated = {
+        ...item,
+        externalProvider: "plan",
+        externalKey: `PLAN-${id.slice(-4).toUpperCase()}`,
+        externalUrl: `/app/plan?create=${encodeURIComponent(item.title)}`,
+        syncStatus: "synced",
+        updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+      };
+      storage.set("action_items", id, updated);
+      res.json({ ok: true, item: updated });
+      return;
+    }
+    if (provider === "github" && !process.env.GITHUB_APP_TOKEN) {
+      res.status(401).json({ ok: false, code: "GITHUB_NOT_CONNECTED", error: "Set GITHUB_APP_TOKEN to push issues to GitHub." });
+      return;
+    }
+    if (provider === "linear" && !process.env.LINEAR_CLIENT_ID) {
+      res.status(401).json({ ok: false, code: "LINEAR_NOT_CONNECTED", error: "Configure LINEAR_CLIENT_ID/SECRET to push issues to Linear." });
+      return;
+    }
+    if (provider === "jira" && !process.env.JIRA_CLIENT_ID) {
+      res.status(401).json({ ok: false, code: "JIRA_NOT_CONNECTED", error: "Configure JIRA_CLIENT_ID/SECRET to push issues to Jira." });
+      return;
+    }
+    res.status(400).json({ ok: false, error: "Unsupported external provider (use plan, linear, jira, or github)." });
+  });
+}
+
+// packages/contracts/src/index.ts
+var CALQUE_CONTRACT_VERSION = "1.0.0";
+var CALQUE_APP_MANIFESTS = {
+  hq: {
+    id: "hq",
+    name: "Calque HQ",
+    tagline: "Unified workspace hub, SSO, catalog, and cross-app search.",
+    basePath: "/app/home",
+    defaultPort: 3100,
+    restBasePath: "/api/hq",
+    mcpEndpoint: "/api/mcp",
+    capabilities: ["documents", "planning", "mcp"],
+    standalonePackage: "apps/hq",
+    extractionStage: "standalone"
+  },
+  schema: {
+    id: "schema",
+    name: "Calque Schema",
+    tagline: "Diagram-as-code, technical RFC docs, governance CMDB, and PR monitors.",
+    basePath: "/app/schema",
+    defaultPort: 3101,
+    restBasePath: "/api/schema",
+    mcpEndpoint: "/api/mcp",
+    capabilities: ["canvas", "documents", "dsl", "governance", "mcp"],
+    standalonePackage: "apps/schema",
+    extractionStage: "standalone"
+  },
+  deck: {
+    id: "deck",
+    name: "Calque Deck",
+    tagline: "Interactive presentations with live embedded architecture diagrams.",
+    basePath: "/app/deck",
+    defaultPort: 3102,
+    restBasePath: "/api/deck",
+    mcpEndpoint: "/api/mcp",
+    capabilities: ["presentations", "mcp"],
+    standalonePackage: "apps/deck",
+    extractionStage: "standalone"
+  },
+  frame: {
+    id: "frame",
+    name: "Calque Frame",
+    tagline: "UI wireframing and interactive product prototyping studio.",
+    basePath: "/app/frame",
+    defaultPort: 3103,
+    restBasePath: "/api/frame",
+    mcpEndpoint: "/api/mcp",
+    capabilities: ["wireframes", "mcp"],
+    standalonePackage: "apps/frame",
+    extractionStage: "standalone"
+  },
+  flow: {
+    id: "flow",
+    name: "Calque Flow",
+    tagline: "Process maps, SOPs, and operational automation flows.",
+    basePath: "/app/flow",
+    defaultPort: 3104,
+    restBasePath: "/api/flow",
+    mcpEndpoint: "/api/mcp",
+    capabilities: ["workflows", "mcp"],
+    standalonePackage: "apps/flow",
+    extractionStage: "standalone"
+  },
+  plan: {
+    id: "plan",
+    name: "Calque Plan",
+    tagline: "Roadmaps, tasks, specs, and cross-app delivery boards.",
+    basePath: "/app/plan",
+    defaultPort: 3105,
+    restBasePath: "/api/plan",
+    mcpEndpoint: "/api/mcp",
+    capabilities: ["planning", "documents", "mcp"],
+    standalonePackage: "apps/plan",
+    extractionStage: "standalone"
+  },
+  atlas: {
+    id: "atlas",
+    name: "Calque Atlas",
+    tagline: "Connected knowledge base and engineering wiki.",
+    basePath: "/app/atlas",
+    defaultPort: 3106,
+    restBasePath: "/api/atlas",
+    mcpEndpoint: "/api/mcp",
+    capabilities: ["knowledge", "documents", "mcp"],
+    standalonePackage: "apps/atlas",
+    extractionStage: "standalone"
+  },
+  sketch: {
+    id: "sketch",
+    name: "Calque Sketch",
+    tagline: "Freehand drawing and visual ideation canvas.",
+    basePath: "/app/sketch",
+    defaultPort: 3107,
+    restBasePath: "/api/sketch",
+    mcpEndpoint: "/api/mcp",
+    capabilities: ["canvas", "whiteboard", "mcp"],
+    standalonePackage: "apps/sketch",
+    extractionStage: "standalone"
+  },
+  workshop: {
+    id: "workshop",
+    name: "Calque Workshop",
+    tagline: "Collaborative workshops, retros, and live facilitation boards.",
+    basePath: "/app/workshop",
+    defaultPort: 3108,
+    restBasePath: "/api/workshop",
+    mcpEndpoint: "/api/mcp",
+    capabilities: ["canvas", "whiteboard", "mcp"],
+    standalonePackage: "apps/workshop",
+    extractionStage: "standalone"
+  }
+};
+
 // src/utils/serverAuth.ts
-import crypto10 from "crypto";
-import fs11 from "fs/promises";
+import crypto18 from "crypto";
+import fs12 from "fs/promises";
 import { readFileSync } from "fs";
-import path11 from "path";
+import path14 from "path";
 import { getApp, getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 function getFirebaseProjectId() {
@@ -13183,7 +17324,7 @@ function getFirebaseProjectId() {
     const candidates = [
       new URL("../../firebase-applet-config.json", import.meta.url),
       new URL("./firebase-applet-config.json", import.meta.url),
-      path11.resolve(process.cwd(), "firebase-applet-config.json")
+      path14.resolve(process.cwd(), "firebase-applet-config.json")
     ];
     for (const cand of candidates) {
       try {
@@ -13225,7 +17366,7 @@ function scopeSatisfies(actual, required) {
 var ServerSessionSigner = class {
   constructor(dataDir) {
     this.secretHex = null;
-    this.secretFile = path11.join(dataDir, "session-secret.key");
+    this.secretFile = path14.join(dataDir, "session-secret.key");
   }
   async getSecret() {
     if (this.secretHex) return this.secretHex;
@@ -13234,22 +17375,22 @@ var ServerSessionSigner = class {
       return this.secretHex;
     }
     try {
-      const existing = (await fs11.readFile(this.secretFile, "utf-8")).trim();
+      const existing = (await fs12.readFile(this.secretFile, "utf-8")).trim();
       if (existing.length >= 32) {
         this.secretHex = existing;
         return existing;
       }
     } catch {
     }
-    const generated = crypto10.randomBytes(32).toString("hex");
-    await fs11.mkdir(path11.dirname(this.secretFile), { recursive: true });
-    await fs11.writeFile(this.secretFile, generated, { mode: 384 });
+    const generated = crypto18.randomBytes(32).toString("hex");
+    await fs12.mkdir(path14.dirname(this.secretFile), { recursive: true });
+    await fs12.writeFile(this.secretFile, generated, { mode: 384 });
     this.secretHex = generated;
     return generated;
   }
   async issueGuestToken(label = "Local Workspace User", ttlMs = 12 * 36e5) {
     const secret = await this.getSecret();
-    const uid = `guest_${crypto10.randomBytes(6).toString("hex")}`;
+    const uid = `guest_${crypto18.randomBytes(6).toString("hex")}`;
     const exp = Date.now() + ttlMs;
     const payload = Buffer.from(
       JSON.stringify({
@@ -13260,7 +17401,7 @@ var ServerSessionSigner = class {
         exp
       })
     ).toString("base64url");
-    const sig = crypto10.createHmac("sha256", secret).update(payload).digest("base64url");
+    const sig = crypto18.createHmac("sha256", secret).update(payload).digest("base64url");
     return {
       token: `vlm_sess_${payload}.${sig}`,
       expiresAt: new Date(exp).toISOString(),
@@ -13275,11 +17416,11 @@ var ServerSessionSigner = class {
     const [payload, sig] = parts;
     if (!payload || !sig) return null;
     const secret = await this.getSecret();
-    const expectedSig = crypto10.createHmac("sha256", secret).update(payload).digest("base64url");
+    const expectedSig = crypto18.createHmac("sha256", secret).update(payload).digest("base64url");
     try {
       const a = Buffer.from(sig);
       const b = Buffer.from(expectedSig);
-      if (a.length !== b.length || !crypto10.timingSafeEqual(a, b)) return null;
+      if (a.length !== b.length || !crypto18.timingSafeEqual(a, b)) return null;
       const decoded = JSON.parse(Buffer.from(payload, "base64url").toString("utf-8"));
       if (decoded.typ !== "guest-session" || !decoded.uid || !decoded.exp || decoded.exp < Date.now()) {
         return null;
@@ -13316,6 +17457,22 @@ async function authenticateBearerCredential(rawCredential, deps) {
         actor: apiAuth.token.name,
         scope: apiAuth.token.scope,
         tokenPrefix: apiAuth.token.prefix
+      }
+    };
+  }
+  if (token.startsWith("cs_") && !token.startsWith("cs_jwt.") && deps.verifySchemaApiToken) {
+    const schemaAuth = await deps.verifySchemaApiToken(token);
+    if (!schemaAuth.ok) {
+      return { ok: false, error: "Invalid, expired, or revoked Schema API token." };
+    }
+    return {
+      ok: true,
+      auth: {
+        kind: "api-token",
+        uid: schemaAuth.token.id,
+        actor: `Schema Token: ${schemaAuth.token.label}`,
+        scope: schemaAuth.token.scope,
+        tokenPrefix: schemaAuth.token.prefix
       }
     };
   }
@@ -14567,7 +18724,7 @@ var ServerObservabilityTracker = class {
 };
 
 // src/utils/serverOAuthHelpers.ts
-import crypto11 from "node:crypto";
+import crypto19 from "node:crypto";
 var STATE_TTL_MS = 10 * 60 * 1e3;
 var MAX_PENDING_STATES = 1e3;
 var SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1e3;
@@ -14575,6 +18732,35 @@ var MAX_SESSIONS = 5e3;
 var globalStore = globalThis;
 var pendingStates = globalStore.__velumOAuthPendingStates ??= /* @__PURE__ */ new Map();
 var sessions = globalStore.__velumOAuthSessions ??= /* @__PURE__ */ new Map();
+var OAUTH_NS = "oauth_sessions";
+function initOAuthVault(storage) {
+  globalStore.__velumOAuthStorage = storage;
+  const now = Date.now();
+  for (const row of storage.list(OAUTH_NS)) {
+    if (!row.value || typeof row.value.expiresAt !== "number" || row.value.expiresAt <= now) {
+      storage.delete(OAUTH_NS, row.key);
+      continue;
+    }
+    const plain = storage.decryptSecret(row.value.enc);
+    if (!plain) continue;
+    try {
+      const parsed = JSON.parse(plain);
+      sessions.set(row.key, { providers: parsed.providers || {}, expiresAt: row.value.expiresAt });
+    } catch {
+      storage.delete(OAUTH_NS, row.key);
+    }
+  }
+}
+function persistOAuthSession(sessionId, entry) {
+  const storage = globalStore.__velumOAuthStorage;
+  if (!storage) return;
+  if (!entry) {
+    storage.delete(OAUTH_NS, sessionId);
+    return;
+  }
+  const enc = storage.encryptSecret(JSON.stringify(entry));
+  storage.set(OAUTH_NS, sessionId, { enc, expiresAt: entry.expiresAt });
+}
 var OAUTH_STATE_COOKIE_NAME = "oauth_state_nonce";
 var OAUTH_SESSION_COOKIE_NAME = "oauth_session";
 var OAUTH_PROVIDER_CONFIGS = {
@@ -14619,10 +18805,32 @@ var OAUTH_PROVIDER_CONFIGS = {
     tokenUrl: "https://slack.com/api/oauth.v2.access",
     scope: "chat:write,incoming-webhook",
     callbackPath: "/auth/callback/slack"
+  },
+  notion: {
+    id: "notion",
+    label: "Notion",
+    clientIdEnv: "NOTION_CLIENT_ID",
+    clientSecretEnv: "NOTION_CLIENT_SECRET",
+    authorizeUrl: "https://api.notion.com/v1/oauth/authorize",
+    tokenUrl: "https://api.notion.com/v1/oauth/token",
+    scope: "",
+    callbackPath: "/auth/callback/notion",
+    extraAuthParams: { owner: "user" }
+  },
+  confluence: {
+    id: "confluence",
+    label: "Confluence",
+    clientIdEnv: "CONFLUENCE_CLIENT_ID",
+    clientSecretEnv: "CONFLUENCE_CLIENT_SECRET",
+    authorizeUrl: "https://auth.atlassian.com/authorize",
+    tokenUrl: "https://auth.atlassian.com/oauth/token",
+    scope: "read:confluence-content.all write:confluence-content offline_access",
+    callbackPath: "/auth/callback/confluence",
+    extraAuthParams: { audience: "api.atlassian.com", prompt: "consent" }
   }
 };
 function isValidOAuthProvider(raw) {
-  return raw === "github" || raw === "linear" || raw === "jira" || raw === "slack";
+  return raw === "github" || raw === "linear" || raw === "jira" || raw === "slack" || raw === "notion" || raw === "confluence";
 }
 function getAppUrl() {
   const raw = process.env["APP_URL"];
@@ -14640,11 +18848,11 @@ function getRedirectUri(callbackPath = "/auth/callback") {
   return `${getAppUrl()}${callbackPath}`;
 }
 function sha256Hex2(value) {
-  return crypto11.createHash("sha256").update(value, "utf8").digest("hex");
+  return crypto19.createHash("sha256").update(value, "utf8").digest("hex");
 }
 function createPkceVerifierAndChallenge() {
-  const codeVerifier = crypto11.randomBytes(32).toString("base64url");
-  const codeChallenge = crypto11.createHash("sha256").update(codeVerifier, "ascii").digest("base64url");
+  const codeVerifier = crypto19.randomBytes(32).toString("base64url");
+  const codeChallenge = crypto19.createHash("sha256").update(codeVerifier, "ascii").digest("base64url");
   return { codeVerifier, codeChallenge };
 }
 function createOAuthState(provider, options) {
@@ -14657,8 +18865,8 @@ function createOAuthState(provider, options) {
     if (!oldest) break;
     pendingStates.delete(oldest);
   }
-  const state = crypto11.randomBytes(32).toString("hex");
-  const nonce = crypto11.randomBytes(32).toString("hex");
+  const state = crypto19.randomBytes(32).toString("hex");
+  const nonce = crypto19.randomBytes(32).toString("hex");
   let codeVerifier;
   let codeChallenge;
   if (options?.withPkce) {
@@ -14684,7 +18892,7 @@ function consumeOAuthState(expectedProvider, incomingState, cookieNonce) {
   }
   const expectedBuf = Buffer.from(entry.nonceHash, "utf8");
   const actualBuf = Buffer.from(sha256Hex2(cookieNonce), "utf8");
-  if (expectedBuf.length !== actualBuf.length || !crypto11.timingSafeEqual(expectedBuf, actualBuf)) {
+  if (expectedBuf.length !== actualBuf.length || !crypto19.timingSafeEqual(expectedBuf, actualBuf)) {
     return { ok: false };
   }
   return { ok: true, codeVerifier: entry.codeVerifier };
@@ -14699,23 +18907,39 @@ function saveProviderSessionToken(existingSessionId, provider, record) {
     if (!oldest) break;
     sessions.delete(oldest);
   }
-  const sessionId = existingSessionId && sessions.has(existingSessionId) ? existingSessionId : crypto11.randomBytes(32).toString("hex");
+  const sessionId = existingSessionId && sessions.has(existingSessionId) ? existingSessionId : crypto19.randomBytes(32).toString("hex");
   const current = sessions.get(sessionId);
-  sessions.set(sessionId, {
+  const nextEntry = {
     providers: {
       ...current?.providers || {},
       [provider]: record
     },
     expiresAt: now + SESSION_TTL_MS
-  });
+  };
+  sessions.set(sessionId, nextEntry);
+  persistOAuthSession(sessionId, nextEntry);
   return sessionId;
 }
 function getProviderSessionRecord(sessionId, provider) {
   if (!sessionId) return null;
-  const entry = sessions.get(sessionId);
+  let entry = sessions.get(sessionId);
+  if (!entry && globalStore.__velumOAuthStorage) {
+    const row = globalStore.__velumOAuthStorage.get(OAUTH_NS, sessionId);
+    if (row && row.expiresAt > Date.now()) {
+      const plain = globalStore.__velumOAuthStorage.decryptSecret(row.enc);
+      if (plain) {
+        try {
+          entry = JSON.parse(plain);
+          sessions.set(sessionId, entry);
+        } catch {
+        }
+      }
+    }
+  }
   if (!entry) return null;
   if (entry.expiresAt <= Date.now()) {
     sessions.delete(sessionId);
+    persistOAuthSession(sessionId, null);
     return null;
   }
   return entry.providers[provider] || null;
@@ -14740,6 +18964,7 @@ function removeProviderFromSession(sessionId, provider) {
   if (!sessionId) return;
   if (!provider) {
     sessions.delete(sessionId);
+    persistOAuthSession(sessionId, null);
     return;
   }
   const entry = sessions.get(sessionId);
@@ -14747,6 +18972,9 @@ function removeProviderFromSession(sessionId, provider) {
   delete entry.providers[provider];
   if (Object.keys(entry.providers).length === 0) {
     sessions.delete(sessionId);
+    persistOAuthSession(sessionId, null);
+  } else {
+    persistOAuthSession(sessionId, entry);
   }
 }
 function renderOAuthCallbackHtml(success, provider, errorMessage) {
@@ -15208,210 +19436,6 @@ function updateDiagramViaMcp(existingScene, patch) {
 }
 
 // src/utils/cloudScannerEngine.ts
-var CLOUD_PROVIDER_LABELS = {
-  aws: "Amazon Web Services (AWS)",
-  gcp: "Google Cloud Platform (GCP)",
-  azure: "Microsoft Azure",
-  servicenow: "ServiceNow CMDB",
-  cisco: "Cisco & VMware Enterprise Network"
-};
-function scanCloudResources(provider, options) {
-  const account = options?.accountId || (provider === "aws" ? "123456789012" : "prod-infra-cluster");
-  const primaryRegion = options?.region || (provider === "aws" ? "us-east-1" : provider === "gcp" ? "us-central1" : "eastus");
-  let resources = [];
-  if (provider === "aws") {
-    resources = [
-      {
-        id: "alb-main-pub",
-        name: "Public API Load Balancer",
-        type: "Application Load Balancer",
-        category: "network",
-        region: primaryRegion,
-        status: "running",
-        metadata: { scheme: "internet-facing", cert: "ACM-Active" },
-        estimatedMonthlyCost: 28
-      },
-      {
-        id: "ecs-api-cluster",
-        name: "Core Backend ECS Cluster",
-        type: "ECS Fargate Service",
-        category: "compute",
-        region: primaryRegion,
-        status: "running",
-        metadata: { tasks: 8, cpu: "2 vCPU", memory: "4 GB" },
-        estimatedMonthlyCost: 240
-      },
-      {
-        id: "rds-pg-primary",
-        name: "PostgreSQL 16 Multi-AZ",
-        type: "Amazon Aurora RDS",
-        category: "database",
-        region: primaryRegion,
-        status: "running",
-        metadata: { instance: "db.r6g.xlarge", storageGb: 250 },
-        estimatedMonthlyCost: 320
-      },
-      {
-        id: "redis-cache-cluster",
-        name: "ElastiCache Redis",
-        type: "Amazon ElastiCache",
-        category: "database",
-        region: primaryRegion,
-        status: "running",
-        metadata: { nodes: 2, engine: "Redis 7.1" },
-        estimatedMonthlyCost: 75
-      },
-      {
-        id: "s3-assets-vault",
-        name: "calque-prod-assets-vault",
-        type: "Amazon S3 Bucket",
-        category: "storage",
-        region: primaryRegion,
-        status: "running",
-        metadata: { sizeGb: 840, encryption: "AES-256" },
-        estimatedMonthlyCost: 19
-      },
-      {
-        id: "sqs-jobs-queue",
-        name: "background-worker-queue",
-        type: "Amazon SQS FIFO",
-        category: "queue",
-        region: primaryRegion,
-        status: "running",
-        metadata: { deadLetter: "sqs-jobs-dlq" },
-        estimatedMonthlyCost: 8
-      }
-    ];
-  } else if (provider === "gcp") {
-    resources = [
-      {
-        id: "gcp-gke-cluster",
-        name: "Enterprise GKE Cluster",
-        type: "Google Kubernetes Engine",
-        category: "compute",
-        region: primaryRegion,
-        status: "running",
-        metadata: { nodes: 6, nodeType: "e2-standard-4" },
-        estimatedMonthlyCost: 290
-      },
-      {
-        id: "gcp-cloud-sql",
-        name: "Production Cloud SQL",
-        type: "Cloud SQL Postgres",
-        category: "database",
-        region: primaryRegion,
-        status: "running",
-        metadata: { HA: "Regional", tier: "db-custom-4-16384" },
-        estimatedMonthlyCost: 210
-      },
-      {
-        id: "gcp-pubsub-bus",
-        name: "Domain Event Bus",
-        type: "Google Cloud Pub/Sub",
-        category: "queue",
-        region: primaryRegion,
-        status: "running",
-        metadata: { topics: 4, subscriptions: 12 },
-        estimatedMonthlyCost: 15
-      },
-      {
-        id: "gcp-gcs-bucket",
-        name: "calque-global-artifacts",
-        type: "Cloud Storage Multi-Region",
-        category: "storage",
-        region: "US",
-        status: "running",
-        metadata: { storageClass: "Standard" },
-        estimatedMonthlyCost: 22
-      }
-    ];
-  } else if (provider === "azure") {
-    resources = [
-      {
-        id: "az-aks-cluster",
-        name: "Azure Kubernetes Service",
-        type: "AKS Managed Cluster",
-        category: "compute",
-        region: primaryRegion,
-        status: "running",
-        metadata: { pools: 2, k8sVersion: "1.29" },
-        estimatedMonthlyCost: 260
-      },
-      {
-        id: "az-cosmos-db",
-        name: "Global Session Store",
-        type: "Azure Cosmos DB",
-        category: "database",
-        region: primaryRegion,
-        status: "running",
-        metadata: { api: "NoSQL", consistency: "Session" },
-        estimatedMonthlyCost: 180
-      },
-      {
-        id: "az-blob-store",
-        name: "calqueblobprod",
-        type: "Azure Blob Storage",
-        category: "storage",
-        region: primaryRegion,
-        status: "running",
-        metadata: { tier: "Hot", replication: "GRS" },
-        estimatedMonthlyCost: 35
-      }
-    ];
-  } else if (provider === "servicenow") {
-    resources = [
-      {
-        id: "cmdb-ci-checkout",
-        name: "Checkout & Billing Service",
-        type: "Business Service (Tier 1)",
-        category: "compute",
-        status: "running",
-        metadata: { sla: "99.99%", ownerGroup: "Payments-Platform" },
-        estimatedMonthlyCost: 400
-      },
-      {
-        id: "cmdb-ci-crm",
-        name: "Customer Record System",
-        type: "Enterprise App CI",
-        category: "database",
-        status: "running",
-        metadata: { rpo: "15m", rto: "1h" },
-        estimatedMonthlyCost: 350
-      }
-    ];
-  } else {
-    resources = [
-      {
-        id: "cisco-catalyst-core",
-        name: "Core Border Gateway Router",
-        type: "Cisco Catalyst 8000",
-        category: "network",
-        status: "running",
-        metadata: { throughput: "40Gbps", bgpPeers: 4 },
-        estimatedMonthlyCost: 150
-      },
-      {
-        id: "vmware-esxi-pool",
-        name: "DC-East ESXi Host Cluster",
-        type: "VMware vSphere Cluster",
-        category: "compute",
-        status: "running",
-        metadata: { hosts: 8, vcpus: 256, ramGb: 1024 },
-        estimatedMonthlyCost: 520
-      }
-    ];
-  }
-  const totalCost = resources.reduce((acc, r) => acc + r.estimatedMonthlyCost, 0);
-  return {
-    provider,
-    providerLabel: CLOUD_PROVIDER_LABELS[provider],
-    scannedAt: (/* @__PURE__ */ new Date()).toISOString(),
-    accountOrProjectId: account,
-    resources,
-    totalMonthlyCost: totalCost,
-    regionCount: new Set(resources.map((r) => r.region).filter(Boolean)).size || 1
-  };
-}
 function detectDriftBetweenInventoryAndDiagram(inventory, elements) {
   const activeNodes = elements.filter((e) => !e.isDeleted && e.type !== "arrow" && e.type !== "line");
   const nodeEntries = activeNodes.map((n) => ({
@@ -15504,7 +19528,7 @@ ${diagramCode.trim()}${previewComment}
 
 // server.ts
 var __filename = fileURLToPath(import.meta.url);
-var __dirname = path12.dirname(__filename);
+var __dirname = path15.dirname(__filename);
 function isRetryableGeminiError(err) {
   const msg = err instanceof Error ? err.message : String(err || "");
   return /429|503|UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|overloaded/i.test(msg);
@@ -15607,7 +19631,14 @@ async function startServer() {
   app.set("trust proxy", 1);
   app.use(createSecurityHeadersMiddleware());
   app.use(cookieParser());
-  app.use(express.json({ limit: "16mb" }));
+  app.use(
+    express.json({
+      limit: "16mb",
+      verify: (req, _res, buf) => {
+        req.rawBody = buf.toString("utf8");
+      }
+    })
+  );
   app.post("/api/webhooks/stripe", (req, res) => {
     const secret = (process.env.STRIPE_WEBHOOK_SECRET || "").trim();
     if (!secret) {
@@ -15673,17 +19704,19 @@ async function startServer() {
     });
     next();
   });
-  const dataDir = path12.resolve(__dirname, ".velum-data");
-  const workspaceStateFile = path12.join(dataDir, "workspace.json");
+  const dataDir = process.env.CALQUE_DATA_DIR ? path15.resolve(process.env.CALQUE_DATA_DIR) : path15.resolve(__dirname, ".velum-data");
+  const workspaceStateFile = path15.join(dataDir, "workspace.json");
   const governanceStore = new ServerGovernanceStore(dataDir);
   const yjsRoomStore = new ServerYjsRoomStore(dataDir);
+  initOAuthVault(getStorageAdapter({ dataDir }));
   const blobStore = new ServerBlobStore(dataDir);
   const sessionSigner = new ServerSessionSigner(dataDir);
   const requireAuth = (minScope = "read") => {
     return async (req, res, next) => {
       const checked = await authenticateBearerCredential(req.headers.authorization, {
         governanceStore,
-        sessionSigner
+        sessionSigner,
+        verifySchemaApiToken: (rawToken) => verifySchemaApiToken(dataDir, rawToken)
       });
       if (!checked.ok) {
         res.status(401).json({
@@ -15754,7 +19787,8 @@ async function startServer() {
     return async (req, res, next) => {
       const checked = await authenticateBearerCredential(req.headers.authorization, {
         governanceStore,
-        sessionSigner
+        sessionSigner,
+        verifySchemaApiToken: (rawToken) => verifySchemaApiToken(dataDir, rawToken)
       });
       if (!checked.ok) {
         res.status(401).json({
@@ -15825,7 +19859,7 @@ async function startServer() {
   };
   async function readPersistedWorkspace() {
     try {
-      const raw = await fs12.readFile(workspaceStateFile, "utf-8");
+      const raw = await fs13.readFile(workspaceStateFile, "utf-8");
       const parsed = JSON.parse(raw);
       const checked = sanitizeWorkspacePayload(parsed);
       return checked.ok ? checked.payload : null;
@@ -15866,7 +19900,7 @@ async function startServer() {
     });
     let storageReady = false;
     try {
-      await fs12.mkdir(dataDir, { recursive: true });
+      await fs13.mkdir(dataDir, { recursive: true });
       storageReady = true;
     } catch {
       storageReady = false;
@@ -17003,7 +21037,7 @@ ${folderContext ? `Context: ${folderContext}` : ""}`,
         `Synced ${sceneTitle || sceneId || "board"} (${syncMode || "bidirectional"}) via branch ${cleanBranch} (PR #${prNumber})`
       );
       const notification = {
-        id: `notif_git_${Date.now()}_${crypto12.randomBytes(3).toString("hex")}`,
+        id: `notif_git_${Date.now()}_${crypto20.randomBytes(3).toString("hex")}`,
         type: "git_sync",
         title: `Eraserbot PR #${prNumber} synced`,
         preview: `${sceneTitle || "Board"} \u2192 ${cleanPath} (${cleanBranch})`,
@@ -17774,6 +21808,30 @@ ${JSON.stringify(contextSnippets)}`,
     resolveAuthorizedAiClient,
     extractCleanErrorMessage
   });
+  app.get("/api/suite/apps", (_req, res) => {
+    res.json({
+      ok: true,
+      contractVersion: CALQUE_CONTRACT_VERSION,
+      apps: Object.values(CALQUE_APP_MANIFESTS)
+    });
+  });
+  registerSchemaPlatformRoutes(app, {
+    dataDir,
+    requireAuth
+  });
+  registerCollabCoreRoutes(app, {
+    appId: "hq",
+    dataDir,
+    requireAuth
+  });
+  registerTraceRoutes(app, {
+    dataDir,
+    requireAuth
+  });
+  registerHuddleRoutes(app, {
+    dataDir,
+    requireAuth
+  });
   app.post("/api/v1/plan/:sceneId/triage", requireAuth("read-write"), async (req, res) => {
     const sceneId = String(req.params.sceneId || "").trim();
     const title = typeof req.body?.title === "string" ? req.body.title.trim().slice(0, 180) : "";
@@ -17964,8 +22022,28 @@ ${JSON.stringify(contextSnippets)}`,
       return;
     }
     if (tool === "scan_cloud_infra") {
-      const provider = args?.provider || "aws";
-      const inventory = scanCloudResources(provider);
+      const provider = String(args?.provider || "aws").toLowerCase();
+      const suppliedResources = Array.isArray(args?.resources) ? args.resources : null;
+      if (!suppliedResources) {
+        res.status(401).json({
+          ok: false,
+          code: "CLOUD_NOT_CONNECTED",
+          error: `Live ${provider.toUpperCase()} discovery is not connected (procedural mock scanner removed). Supply real "resources" inventory JSON or import Terraform/SQL/OpenAPI via POST /api/schema/models/import.`
+        });
+        return;
+      }
+      const inventory = {
+        provider,
+        providerLabel: provider.toUpperCase(),
+        scannedAt: (/* @__PURE__ */ new Date()).toISOString(),
+        accountOrProjectId: String(args?.accountId || "uploaded-inventory"),
+        resources: suppliedResources,
+        totalMonthlyCost: suppliedResources.reduce(
+          (sum, r) => sum + (Number(r?.estimatedMonthlyCost) || 0),
+          0
+        ),
+        regionCount: new Set(suppliedResources.map((r) => r?.region || "default")).size
+      };
       const boardId = String(args?.boardId || "");
       const target = scenes.find((s) => s.id === boardId);
       const drift = target ? detectDriftBetweenInventoryAndDiagram(inventory, target.elements || []) : null;
@@ -18176,12 +22254,12 @@ Drafted via MCP agent.`).slice(0, 2e4),
       });
       return;
     }
-    const usePkce = rawProvider === "jira";
+    const usePkce = rawProvider === "jira" || rawProvider === "confluence";
     const { state, nonce, codeChallenge } = createOAuthState(rawProvider, { withPkce: usePkce });
     res.cookie(OAUTH_STATE_COOKIE_NAME, nonce, {
       httpOnly: true,
-      secure: true,
-      sameSite: "none",
+      secure: process.env.NODE_ENV === "production" && getAppUrl().startsWith("https://"),
+      sameSite: process.env.NODE_ENV === "production" && getAppUrl().startsWith("https://") ? "none" : "lax",
       path: "/auth/callback",
       maxAge: 10 * 60 * 1e3
     });
@@ -18189,7 +22267,9 @@ Drafted via MCP agent.`).slice(0, 2e4),
     authUrl.searchParams.set("client_id", clientId);
     authUrl.searchParams.set("redirect_uri", getRedirectUri(cfg.callbackPath));
     authUrl.searchParams.set("response_type", "code");
-    authUrl.searchParams.set("scope", cfg.scope);
+    if (cfg.scope) {
+      authUrl.searchParams.set("scope", cfg.scope);
+    }
     authUrl.searchParams.set("state", state);
     if (usePkce && codeChallenge) {
       authUrl.searchParams.set("code_challenge", codeChallenge);
@@ -18251,7 +22331,7 @@ Drafted via MCP agent.`).slice(0, 2e4),
           })
         });
         tokenJson = await resp.json().catch(() => ({}));
-      } else if (provider === "jira") {
+      } else if (provider === "jira" || provider === "confluence") {
         const resp = await fetch(cfg.tokenUrl, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -18262,6 +22342,22 @@ Drafted via MCP agent.`).slice(0, 2e4),
             code,
             redirect_uri: redirectUri,
             ...stateCheck.codeVerifier ? { code_verifier: stateCheck.codeVerifier } : {}
+          })
+        });
+        tokenJson = await resp.json().catch(() => ({}));
+      } else if (provider === "notion") {
+        const basicAuth = Buffer.from(`${clientId}:${clientSecret}`, "utf8").toString("base64");
+        const resp = await fetch(cfg.tokenUrl, {
+          method: "POST",
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+            Authorization: `Basic ${basicAuth}`
+          },
+          body: JSON.stringify({
+            grant_type: "authorization_code",
+            code,
+            redirect_uri: redirectUri
           })
         });
         tokenJson = await resp.json().catch(() => ({}));
@@ -18291,7 +22387,7 @@ Drafted via MCP agent.`).slice(0, 2e4),
       }
       let cloudId;
       let accountLabel;
-      if (provider === "jira") {
+      if (provider === "jira" || provider === "confluence") {
         try {
           const sitesResp = await fetch("https://api.atlassian.com/oauth/token/accessible-resources", {
             headers: {
@@ -18302,10 +22398,12 @@ Drafted via MCP agent.`).slice(0, 2e4),
           if (sitesResp.ok) {
             const sites = await sitesResp.json();
             cloudId = sites[0]?.id;
-            accountLabel = sites[0]?.name || "Atlassian Cloud";
+            accountLabel = sites[0]?.name || (provider === "confluence" ? "Confluence Cloud" : "Atlassian Cloud");
           }
         } catch {
         }
+      } else if (provider === "notion") {
+        accountLabel = typeof tokenJson.workspace_name === "string" && tokenJson.workspace_name ? tokenJson.workspace_name : "Notion Workspace";
       } else if (provider === "github") {
         try {
           const userResp = await fetch("https://api.github.com/user", {
@@ -18365,6 +22463,222 @@ Drafted via MCP agent.`).slice(0, 2e4),
     const sessionId = typeof req.cookies?.[OAUTH_SESSION_COOKIE_NAME] === "string" ? req.cookies[OAUTH_SESSION_COOKIE_NAME] : void 0;
     removeProviderFromSession(sessionId, rawProvider);
     res.json({ ok: true, providers: getOAuthSessionSummary(sessionId) });
+  });
+  app.get("/api/integrations/catalog", (req, res) => {
+    const sessionId = typeof req.cookies?.[OAUTH_SESSION_COOKIE_NAME] === "string" ? req.cookies[OAUTH_SESSION_COOKIE_NAME] : void 0;
+    const summary = getOAuthSessionSummary(sessionId);
+    res.json({
+      ok: true,
+      integrations: [
+        {
+          id: "github",
+          name: "GitHub",
+          category: "Source Control & Eraserbot",
+          description: "OAuth repository sync, PR architecture monitors, and HMAC webhook updates.",
+          configured: summary.github.configured,
+          connected: summary.github.connected,
+          accountLabel: summary.github.accountLabel || null,
+          requiredEnv: ["GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET", "GITHUB_WEBHOOK_SECRET"],
+          callbackUri: getRedirectUri(OAUTH_PROVIDER_CONFIGS.github.callbackPath),
+          syncEndpoint: "/api/integrations/github/sync"
+        },
+        {
+          id: "notion",
+          name: "Notion",
+          category: "Documentation",
+          description: "Push technical RFC docs and live diagram links directly into Notion pages.",
+          configured: summary.notion.configured,
+          connected: summary.notion.connected,
+          accountLabel: summary.notion.accountLabel || null,
+          requiredEnv: ["NOTION_CLIENT_ID", "NOTION_CLIENT_SECRET"],
+          callbackUri: getRedirectUri(OAUTH_PROVIDER_CONFIGS.notion.callbackPath),
+          syncEndpoint: "/api/integrations/notion/sync"
+        },
+        {
+          id: "confluence",
+          name: "Confluence",
+          category: "Documentation",
+          description: "Publish architecture specs and diagram snapshots to Atlassian Confluence Cloud.",
+          configured: summary.confluence.configured,
+          connected: summary.confluence.connected,
+          accountLabel: summary.confluence.accountLabel || null,
+          requiredEnv: ["CONFLUENCE_CLIENT_ID", "CONFLUENCE_CLIENT_SECRET"],
+          callbackUri: getRedirectUri(OAUTH_PROVIDER_CONFIGS.confluence.callbackPath),
+          syncEndpoint: "/api/integrations/confluence/sync"
+        },
+        {
+          id: "vscode",
+          name: "VS Code Extension",
+          category: "Editor & Local Dev",
+          description: "Local extension scaffold in extensions/calque-vscode for .mmd/.calque preview, push/pull, and MCP.",
+          configured: true,
+          connected: false,
+          scaffoldPath: "extensions/calque-vscode",
+          requiredEnv: [],
+          callbackUri: null,
+          syncEndpoint: "/api/diagramming/render"
+        }
+      ]
+    });
+  });
+  app.post("/api/integrations/github/sync", requireAuth("read-write"), async (req, res) => {
+    const sessionId = typeof req.cookies?.[OAUTH_SESSION_COOKIE_NAME] === "string" ? req.cookies[OAUTH_SESSION_COOKIE_NAME] : void 0;
+    const oauthRec = getProviderSessionRecord(sessionId, "github");
+    const token = String(req.body?.token || oauthRec?.accessToken || process.env.GITHUB_APP_TOKEN || "").trim();
+    const repo = String(req.body?.repo || "").trim();
+    const filePath = String(req.body?.path || "docs/architecture.md").trim().replace(/^\/+/, "");
+    const content = typeof req.body?.content === "string" ? req.body.content : "";
+    const message = String(req.body?.message || "chore(schema): sync architecture doc").trim();
+    if (!token) {
+      res.status(401).json({
+        ok: false,
+        code: "NOT_CONNECTED",
+        error: "GitHub is not connected. Configure GITHUB_CLIENT_ID/GITHUB_CLIENT_SECRET and connect via OAuth, or pass a GitHub token."
+      });
+      return;
+    }
+    if (!/^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/.test(repo) || !content) {
+      res.status(400).json({ ok: false, error: 'Valid "repo" (owner/name) and non-empty "content" are required.' });
+      return;
+    }
+    try {
+      const apiUrl = `https://api.github.com/repos/${repo}/contents/${filePath.split("/").map(encodeURIComponent).join("/")}`;
+      let existingSha;
+      const headRes = await fetch(apiUrl, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: "application/vnd.github+json",
+          "User-Agent": "calque-schema"
+        }
+      });
+      if (headRes.ok) {
+        const meta = await headRes.json();
+        existingSha = meta.sha;
+      }
+      const putRes = await fetch(apiUrl, {
+        method: "PUT",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: "application/vnd.github+json",
+          "Content-Type": "application/json",
+          "User-Agent": "calque-schema"
+        },
+        body: JSON.stringify({
+          message,
+          content: Buffer.from(content, "utf8").toString("base64"),
+          ...existingSha ? { sha: existingSha } : {}
+        })
+      });
+      const json = await putRes.json().catch(() => ({}));
+      if (!putRes.ok) {
+        res.status(putRes.status).json({ ok: false, error: json.message || `GitHub HTTP ${putRes.status}` });
+        return;
+      }
+      res.json({ ok: true, provider: "github", url: json.content?.html_url || null, path: filePath, repo });
+    } catch (err) {
+      res.status(502).json({ ok: false, error: err instanceof Error ? err.message : "GitHub sync failed." });
+    }
+  });
+  app.post("/api/integrations/notion/sync", requireAuth("read-write"), async (req, res) => {
+    const sessionId = typeof req.cookies?.[OAUTH_SESSION_COOKIE_NAME] === "string" ? req.cookies[OAUTH_SESSION_COOKIE_NAME] : void 0;
+    const oauthRec = getProviderSessionRecord(sessionId, "notion");
+    const token = String(req.body?.token || oauthRec?.accessToken || "").trim();
+    const parentPageId = String(req.body?.parentPageId || "").trim();
+    const title = String(req.body?.title || "Architecture RFC").trim().slice(0, 200);
+    const markdown = typeof req.body?.content === "string" ? req.body.content.slice(0, 2e3) : "";
+    if (!token) {
+      res.status(401).json({
+        ok: false,
+        code: "NOT_CONNECTED",
+        error: "Notion is not connected. Configure NOTION_CLIENT_ID and NOTION_CLIENT_SECRET and authorize via OAuth."
+      });
+      return;
+    }
+    if (!parentPageId) {
+      res.status(400).json({ ok: false, error: '"parentPageId" is required to create a Notion page.' });
+      return;
+    }
+    try {
+      const resp = await fetch("https://api.notion.com/v1/pages", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Notion-Version": "2022-06-28",
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          parent: { page_id: parentPageId },
+          properties: {
+            title: { title: [{ text: { content: title } }] }
+          },
+          children: markdown ? [
+            {
+              object: "block",
+              type: "paragraph",
+              paragraph: { rich_text: [{ type: "text", text: { content: markdown } }] }
+            }
+          ] : []
+        })
+      });
+      const json = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        res.status(resp.status).json({ ok: false, error: json.message || `Notion HTTP ${resp.status}` });
+        return;
+      }
+      res.json({ ok: true, provider: "notion", pageId: json.id || null, url: json.url || null });
+    } catch (err) {
+      res.status(502).json({ ok: false, error: err instanceof Error ? err.message : "Notion sync failed." });
+    }
+  });
+  app.post("/api/integrations/confluence/sync", requireAuth("read-write"), async (req, res) => {
+    const sessionId = typeof req.cookies?.[OAUTH_SESSION_COOKIE_NAME] === "string" ? req.cookies[OAUTH_SESSION_COOKIE_NAME] : void 0;
+    const oauthRec = getProviderSessionRecord(sessionId, "confluence");
+    const token = String(req.body?.token || oauthRec?.accessToken || "").trim();
+    const cloudId = String(req.body?.cloudId || oauthRec?.cloudId || "").trim();
+    const spaceId = String(req.body?.spaceId || "").trim();
+    const title = String(req.body?.title || "Architecture RFC").trim().slice(0, 200);
+    const bodyText = typeof req.body?.content === "string" ? req.body.content : "";
+    if (!token || !cloudId) {
+      res.status(401).json({
+        ok: false,
+        code: "NOT_CONNECTED",
+        error: "Confluence is not connected. Configure CONFLUENCE_CLIENT_ID and CONFLUENCE_CLIENT_SECRET and authorize via OAuth."
+      });
+      return;
+    }
+    if (!spaceId) {
+      res.status(400).json({ ok: false, error: '"spaceId" is required to publish a Confluence page.' });
+      return;
+    }
+    try {
+      const escapedHtml = bodyText.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      const resp = await fetch(`https://api.atlassian.com/ex/confluence/${encodeURIComponent(cloudId)}/wiki/api/v2/pages`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: "application/json",
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          spaceId,
+          status: "current",
+          title,
+          body: {
+            representation: "storage",
+            value: `<pre>${escapedHtml}</pre>`
+          }
+        })
+      });
+      const json = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        res.status(resp.status).json({ ok: false, error: json.message || `Confluence HTTP ${resp.status}` });
+        return;
+      }
+      const pageUrl = json._links?.base && json._links?.webui ? `${json._links.base}${json._links.webui}` : null;
+      res.json({ ok: true, provider: "confluence", pageId: json.id || null, url: pageUrl });
+    } catch (err) {
+      res.status(502).json({ ok: false, error: err instanceof Error ? err.message : "Confluence sync failed." });
+    }
   });
   app.post("/api/integrations/issues/push", requireAuth("read-write"), async (req, res) => {
     try {
@@ -18806,7 +23120,7 @@ Drafted via MCP agent.`).slice(0, 2e4),
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path12.join(__dirname, "dist");
+    const distPath = path15.join(__dirname, "dist");
     app.use(
       express.static(distPath, {
         index: false,
@@ -18824,7 +23138,7 @@ Drafted via MCP agent.`).slice(0, 2e4),
     );
     app.get(/^(?!\/api\/|\/ws\/|\/auth\/).*/, (_req, res) => {
       res.setHeader("Cache-Control", "no-cache");
-      res.sendFile(path12.join(distPath, "index.html"));
+      res.sendFile(path15.join(distPath, "index.html"));
     });
   }
   const server = http.createServer(app);
