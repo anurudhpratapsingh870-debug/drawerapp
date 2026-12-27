@@ -16,6 +16,8 @@
  * `packages/icons/scripts/sync-icons.ts` and custom team icons from `/api/icons`.
  */
 
+import { EXTENDED_SCHEMA_ICONS } from './manifestExtra';
+
 export const SCHEMA_ICON_PACKS = [
   'general',
   'tech-logos',
@@ -76,7 +78,7 @@ const icon = (
   darkAccentColor: opts?.darkAccentColor,
 });
 
-export const BUILTIN_SCHEMA_ICONS: SchemaIconMeta[] = [
+const BASE_SCHEMA_ICONS: SchemaIconMeta[] = [
   // ── 1. GENERAL (20) ────────────────────────────────────────────────────────
   icon('user', 'User', 'general', ['person', 'actor', 'client', 'c4'], 'currentColor',
     '<circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 20a7 7 0 0 1 14 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'),
@@ -242,6 +244,11 @@ export const BUILTIN_SCHEMA_ICONS: SchemaIconMeta[] = [
     { darkAccentColor: '#94A3B8' }),
   icon('net-wlc', 'Wireless WLC', 'network', ['wifi', 'ap', 'cisco', 'wlan'], '#049FD9',
     '<circle cx="12" cy="15.5" r="1.8" fill="#049FD9"/><path d="M8.2 12.2a5.5 5.5 0 0 1 7.6 0M5.3 9.3a9.5 9.5 0 0 1 13.4 0" fill="none" stroke="#049FD9" stroke-width="1.7" stroke-linecap="round"/>'),
+];
+
+export const BUILTIN_SCHEMA_ICONS: SchemaIconMeta[] = [
+  ...BASE_SCHEMA_ICONS,
+  ...EXTENDED_SCHEMA_ICONS,
 ];
 
 export const BUILTIN_SCHEMA_ICON_MAP = new Map<string, SchemaIconMeta>(

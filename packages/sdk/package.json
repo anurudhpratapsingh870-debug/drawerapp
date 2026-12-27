@@ -1,0 +1,15 @@
+{
+  "name": "@calque/sdk",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Typed HTTP REST and MCP JSON-RPC client SDK enabling any Calque app or external tool to talk to Schema and sibling apps.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts",
+  "dependencies": {
+    "@calque/contracts": "*"
+  },
+  "sideEffects": false
+}

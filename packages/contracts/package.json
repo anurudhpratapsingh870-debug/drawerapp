@@ -1,0 +1,12 @@
+{
+  "name": "@calque/contracts",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Zero-dependency versioned REST, WebSocket, MCP, and cross-app entity contracts shared by all Calque SaaS apps.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts",
+  "sideEffects": false
+}

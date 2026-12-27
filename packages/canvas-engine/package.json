@@ -1,0 +1,15 @@
+{
+  "name": "@calque/canvas-engine",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Headless, framework-free canvas geometry, bounds, viewport, and snapshot-diff contracts shared by Schema, Sketch, Workshop, Frame, and Flow.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts",
+  "dependencies": {
+    "@calque/contracts": "*"
+  },
+  "sideEffects": false
+}

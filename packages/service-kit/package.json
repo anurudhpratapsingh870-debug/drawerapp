@@ -1,0 +1,17 @@
+{
+  "name": "@calque/service-kit",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared SaaS Express server factory providing SSO auth, isolated atomic storage, REST CRUD, cross-app links/embeds, and JSON-RPC 2.0 MCP servers for every Calque app.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts",
+  "dependencies": {
+    "@calque/contracts": "*",
+    "@calque/auth-sync": "*",
+    "express": "^4.21.2"
+  },
+  "sideEffects": false
+}
