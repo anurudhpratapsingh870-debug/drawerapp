@@ -176,6 +176,7 @@ import {
 import { DeckProjectTabs } from './DeckProjectTabs';
 import { DeckOutlineView } from './DeckOutlineView';
 import { DeckAssetsDrawer } from './DeckAssetsDrawer';
+import { DeckDocToDeckModal } from './DeckDocToDeckModal';
 import {
   type DeckTabsStorage,
   type DeckWorkspaceMode,
@@ -368,6 +369,21 @@ export function DeckStudioApp({
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
   const [outlineOpen, setOutlineOpen] = useState(false);
   const [assetsOpen, setAssetsOpen] = useState(false);
+  const [docModalOpen, setDocModalOpen] = useState(false);
+  const [transparentPng, setTransparentPng] = useState(false);
+  const [draftRecovery, setDraftRecovery] = useState<{ savedAt: number; state: DeckState } | null>(() => {
+    try {
+      const raw = window.localStorage.getItem(`calque_deck_draft_${scene.id}`);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as { savedAt: number; state: DeckState };
+      if (parsed?.state?.slides?.length && Date.now() - parsed.savedAt < 7 * 24 * 60 * 60 * 1000) {
+        return parsed;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return null;
+  });
 
   const activeWorkspaceMode: DeckWorkspaceMode = focusEditing
     ? 'focus'
@@ -598,6 +614,14 @@ export function DeckStudioApp({
       deckStateRef.current = nextState;
       setDeckState(nextState);
       const previewElements = syncDeckToPreviewElements(nextTitle, nextState);
+      try {
+        window.localStorage.setItem(
+          `calque_deck_draft_${latestScene.id}`,
+          JSON.stringify({ savedAt: Date.now(), state: { ...nextState, snapshots: [] } })
+        );
+      } catch {
+        // ignore quota errors
+      }
       onUpdateScene({
         ...latestScene,
         title: nextTitle,
@@ -821,12 +845,17 @@ export function DeckStudioApp({
     const slug = scene.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'deck';
     const files: Record<string, Uint8Array> = {};
     const count = exportPages.slides.length;
+    const renderState =
+      format === 'png' && transparentPng
+        ? { ...exportState, slides: exportState.slides.map((sl) => ({ ...sl, backgroundVisible: false })) }
+        : exportState;
     try {
       for (const [index, slide] of exportPages.slides.entries()) {
         setExportBusyLabel('Rendering page ' + (index + 1) + ' of ' + count);
+        const renderSlide = format === 'png' && transparentPng ? { ...slide, backgroundVisible: false } : slide;
         const blob = format === 'svg'
-          ? new Blob([exportSlideAsSvgString(exportState, slide)], { type: 'image/svg+xml' })
-          : await exportSlideAsImageBlob(exportState, slide, format, scale);
+          ? new Blob([exportSlideAsSvgString(renderState, renderSlide)], { type: 'image/svg+xml' })
+          : await exportSlideAsImageBlob(renderState, renderSlide, format, scale);
         const name = slug + '-p' + exportPages.numbers[index] + (format === 'svg' ? '.svg' : '-' + scale + 'x.' + (format === 'jpeg' ? 'jpg' : 'png'));
         if (count === 1) triggerDownload(name, blob, blob.type);
         else files[name] = new Uint8Array(await blob.arrayBuffer());
@@ -1780,6 +1809,16 @@ export function DeckStudioApp({
                   {deckState.mode === 'notes' ? 'Back to Slide Editor' : 'Full Notes & Audio'}
                 </DropdownMenuItem>
                 <DropdownMenuItem
+                  data-testid="deck-more-doc-btn"
+                  onSelect={() => {
+                    setMoreMenuOpen(false);
+                    setDocModalOpen(true);
+                  }}
+                  className="px-2.5 py-2 text-[12px]"
+                >
+                  Document to Deck…
+                </DropdownMenuItem>
+                <DropdownMenuItem
                   data-testid="deck-more-assets-btn"
                   onSelect={() => {
                     setMoreMenuOpen(false);
@@ -2549,6 +2588,40 @@ export function DeckStudioApp({
             )}
             {activeSlide && (
               <section className="deck-editor" aria-label="Selected slide">
+              {draftRecovery && draftRecovery.state.slides.length !== deckState.slides.length && (
+                <div
+                  role="status"
+                  className="px-3 py-1.5 border-b border-[var(--velum-border)] bg-[var(--velum-accent-brand-soft)] text-[12px] flex items-center justify-between gap-2 shrink-0"
+                >
+                  <span className="truncate text-[var(--velum-ink)]">
+                    Unsaved local draft found ({draftRecovery.state.slides.length} {draftRecovery.state.slides.length === 1 ? 'slide' : 'slides'}).
+                  </span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <Button
+                      variant="secondary"
+                      size="xs"
+                      onClick={() => {
+                        commitDeckState(draftRecovery.state);
+                        setDraftRecovery(null);
+                        try { window.localStorage.removeItem(`calque_deck_draft_${scene.id}`); } catch {}
+                        showToast('Recovered local draft');
+                      }}
+                    >
+                      Recover
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      onClick={() => {
+                        setDraftRecovery(null);
+                        try { window.localStorage.removeItem(`calque_deck_draft_${scene.id}`); } catch {}
+                      }}
+                    >
+                      Dismiss
+                    </Button>
+                  </div>
+                </div>
+              )}
               {/* Canva-style instant contextual formatting strip */}
               {deckState.mode === 'edit' && !focusEditing && (
                 <DeckCanvaToolbar
@@ -3208,6 +3281,51 @@ export function DeckStudioApp({
                     onChangeSceneDuration={(dur) => commitDeckState(updateDeckSlide(deckState, activeSlide.id, { sceneDurationSec: dur }))}
                     onMagicAnimate={handleMagicAnimate}
                     onSelectElement={(id) => setSelectedElIds([id])}
+                    onSplitElementAtPlayhead={(id, t) => {
+                      handleUpdateSlideByFn((sl) => {
+                        const target = sl.elements?.find((x) => x.id === id);
+                        if (!target) return sl;
+                        const st = target.animation?.startSec ?? 0;
+                        const en = target.animation?.endSec ?? Math.max(1, sl.sceneDurationSec || 5);
+                        if (t <= st + 0.3 || t >= en - 0.3) return sl;
+                        const part2Id = `${target.kind}_${Date.now().toString(36)}_b`;
+                        const part1 = {
+                          ...target,
+                          animation: {
+                            enter: target.animation?.enter || 'fade',
+                            emphasis: target.animation?.emphasis || 'none',
+                            exit: target.animation?.exit || 'none',
+                            order: target.animation?.order ?? 1,
+                            durationMs: target.animation?.durationMs ?? 520,
+                            delayMs: target.animation?.delayMs ?? 0,
+                            startSec: st,
+                            endSec: Number(t.toFixed(2)),
+                          },
+                        };
+                        const part2 = {
+                          ...structuredClone(target),
+                          id: part2Id,
+                          name: `${target.name || target.kind} (Part 2)`,
+                          zIndex: (target.zIndex ?? 1) + 1,
+                          animation: {
+                            enter: target.animation?.enter || 'fade',
+                            emphasis: target.animation?.emphasis || 'none',
+                            exit: target.animation?.exit || 'none',
+                            order: (target.animation?.order ?? 1) + 1,
+                            durationMs: target.animation?.durationMs ?? 520,
+                            delayMs: 0,
+                            startSec: Number(t.toFixed(2)),
+                            endSec: en,
+                          },
+                        };
+                        setSelectedElIds([part2Id]);
+                        return {
+                          ...sl,
+                          elements: (sl.elements || []).flatMap((x) => (x.id === id ? [part1, part2] : [x])),
+                        };
+                      });
+                      showToast(`Split clip at ${t.toFixed(1)}s`);
+                    }}
                     onUpdateMotionPath={(id, motionPath) => handleUpdateSlideByFn(sl => updateElementOnSlide(sl, id, { motionPath }))}
                     onUpdateElementTiming={(id, startSec, endSec) =>
                       handleUpdateSlideByFn((sl) => {
@@ -3364,6 +3482,24 @@ export function DeckStudioApp({
           </Button>
         </div>
       )}
+
+      <DeckDocToDeckModal
+        open={docModalOpen}
+        onOpenChange={setDocModalOpen}
+        onGenerateSlides={(newSlides, mode) => {
+          const nextSlides =
+            mode === 'replace'
+              ? newSlides
+              : [...deckStateRef.current.slides, ...newSlides];
+          commitDeckState({ ...deckStateRef.current, slides: nextSlides });
+          if (newSlides[0]) setActiveSlideId(newSlides[0].id);
+          showToast(
+            mode === 'replace'
+              ? `Replaced deck with ${newSlides.length} slides (⌘Z to undo)`
+              : `Added ${newSlides.length} slides from document`
+          );
+        }}
+      />
 
       {/* Bulk Set Section Dialog */}
       <Dialog open={sectionDialogOpen} onOpenChange={setSectionDialogOpen}>
@@ -3726,6 +3862,15 @@ export function DeckStudioApp({
                   <span>{exportPages.slides.length > 1 ? "Images (ZIP) and video" : "Images and video"}</span>
                   <span>{canvasW}×{canvasH}</span>
                 </div>
+                <label className="inline-flex items-center gap-2 text-[12px] text-[var(--velum-ink-secondary)] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={transparentPng}
+                    onChange={(e) => setTransparentPng(e.target.checked)}
+                    className="accent-[var(--velum-accent-brand)]"
+                  />
+                  <span>Transparent background (PNG)</span>
+                </label>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                   <button
                     type="button"

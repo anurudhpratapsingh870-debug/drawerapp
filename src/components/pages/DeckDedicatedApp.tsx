@@ -230,7 +230,7 @@ export function DeckDedicatedApp({
     const deck = hydrateDeckState(saveTplTarget);
     const next = saveCustomDeckTemplate(
       saveTplName.trim() || saveTplTarget.title,
-      `Reusable template from ${saveTplTarget.title} (${deck.slides.length} slides)`,
+      `Reusable template from ${saveTplTarget.title} (${deck.slides.length} ${deck.slides.length === 1 ? 'slide' : 'slides'})`,
       saveTplCat,
       deck
     );

@@ -6,6 +6,7 @@ import {
   Play,
   Plus,
   RotateCcw,
+  Scissors,
   Sparkles,
   Trash2,
   X,
@@ -45,6 +46,7 @@ interface DeckMotionTimelineProps {
   onAddScene?: () => void;
   onUpdateElementTiming: (id: string, startSec: number, endSec: number) => void;
   onUpdateMotionPath: (id: string, path: NonNullable<DeckCanvasElement['motionPath']>) => void;
+  onSplitElementAtPlayhead?: (id: string, timeSec: number) => void;
 }
 
 export function DeckMotionTimeline({
@@ -69,6 +71,7 @@ export function DeckMotionTimeline({
   onAddScene,
   onUpdateElementTiming,
   onUpdateMotionPath,
+  onSplitElementAtPlayhead,
 }: DeckMotionTimelineProps) {
   const [view, setView] = useState<'scenes' | 'layers' | 'motion'>('scenes');
   const trackRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -208,6 +211,24 @@ export function DeckMotionTimeline({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          {onSplitElementAtPlayhead && selected && !selected.locked && (() => {
+            const st = selected.animation?.startSec ?? 0;
+            const en = selected.animation?.endSec ?? duration;
+            const canSplit = timeSec > st + 0.3 && timeSec < en - 0.3;
+            return (
+              <button
+                type="button"
+                data-testid="deck-timeline-split-btn"
+                disabled={!canSplit}
+                title={canSplit ? `Split "${getElementDisplayName(selected)}" at ${timeSec.toFixed(1)}s` : 'Scrub playhead inside selected clip to split'}
+                onClick={() => onSplitElementAtPlayhead(selected.id, timeSec)}
+                className="h-7 px-2 rounded-[6px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] disabled:opacity-40 disabled:cursor-not-allowed text-[12px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors"
+              >
+                <Scissors className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Split</span>
+              </button>
+            );
+          })()}
           <button
             type="button"
             data-testid="deck-magic-animate-btn"

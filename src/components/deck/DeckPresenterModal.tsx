@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Clock, EyeOff, ExternalLink, LayoutGrid, Maximize2, Minimize2, Pause, Play, Sparkles } from 'lucide-react';
+import { Clock, Disc, EyeOff, ExternalLink, LayoutGrid, Maximize2, Minimize2, Pause, Play, Sparkles, Square } from 'lucide-react';
 import { SceneDocument } from '../../types/excalidraw';
 import {
   DeckBrandKit,
@@ -90,6 +90,9 @@ export function DeckPresenterModal({
   const [autoplayActive, setAutoplayActive] = useState(false);
   const [rehearsalOpen, setRehearsalOpen] = useState(false);
   const [slideTimings, setSlideTimings] = useState<Record<string, number>>({});
+  const [screenRecActive, setScreenRecActive] = useState(false);
+  const screenRecorderRef = useRef<MediaRecorder | null>(null);
+  const screenChunksRef = useRef<Blob[]>([]);
   const ownerTokenRef = useRef<string>('');
   const channelRef = useRef<BroadcastChannel | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -454,6 +457,41 @@ export function DeckPresenterModal({
       void document.documentElement.requestFullscreen?.().catch(() => undefined);
     }
   }, []);
+
+  const togglePresentAndRecord = useCallback(async () => {
+    if (screenRecActive && screenRecorderRef.current) {
+      screenRecorderRef.current.stop();
+      setScreenRecActive(false);
+      return;
+    }
+    if (!navigator.mediaDevices?.getDisplayMedia || typeof MediaRecorder === 'undefined') return;
+    try {
+      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+      const recorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+      screenChunksRef.current = [];
+      recorder.ondataavailable = (ev) => {
+        if (ev.data.size > 0) screenChunksRef.current.push(ev.data);
+      };
+      recorder.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(screenChunksRef.current, { type: 'video/webm' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'presentation'}-recording.webm`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        setScreenRecActive(false);
+      };
+      screenRecorderRef.current = recorder;
+      recorder.start();
+      setScreenRecActive(true);
+    } catch {
+      setScreenRecActive(false);
+    }
+  }, [screenRecActive, title]);
 
   useEffect(() => {
     const syncFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
@@ -1531,6 +1569,22 @@ export function DeckPresenterModal({
               className="h-8 w-8 rounded-[7px] border border-zinc-700 bg-zinc-900 text-zinc-200 hover:border-zinc-400 inline-flex items-center justify-center cursor-pointer transition-colors"
             >
               <Clock className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              data-testid="deck-presenter-record-btn"
+              aria-pressed={screenRecActive}
+              title={screenRecActive ? 'Stop & download recording (.webm)' : 'Present & Record screen (.webm)'}
+              aria-label={screenRecActive ? 'Stop recording' : 'Present and record'}
+              onClick={() => void togglePresentAndRecord()}
+              className={`h-8 px-2 rounded-[7px] border inline-flex items-center gap-1 text-[11px] font-semibold cursor-pointer transition-colors ${
+                screenRecActive
+                  ? 'border-red-500 bg-red-600 text-white'
+                  : 'border-zinc-700 bg-zinc-900 text-zinc-200 hover:border-zinc-400'
+              }`}
+            >
+              {screenRecActive ? <Square className="w-3 h-3 fill-current" /> : <Disc className="w-3.5 h-3.5" />}
+              <span className="hidden xl:inline">{screenRecActive ? 'Stop' : 'Rec'}</span>
             </button>
             <button
               type="button"

@@ -73,7 +73,7 @@ export function saveCustomDeckTemplate(
   const entry: CustomDeckTemplate = {
     id: `custom_tpl_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
     label: cleanLabel,
-    description: description.trim() || `Saved from ${cleanLabel} (${state.slides.length} slides)`,
+    description: description.trim() || `Saved from ${cleanLabel} (${state.slides.length} ${state.slides.length === 1 ? 'slide' : 'slides'})`,
     category: category.trim() || 'Custom',
     savedAt: new Date().toISOString(),
     state: JSON.parse(JSON.stringify({ ...state, snapshots: [] })) as DeckState,
