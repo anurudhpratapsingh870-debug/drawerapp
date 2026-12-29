@@ -1,6 +1,10 @@
+import { StudioFullscreen } from '../ui/StudioFullscreen';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Inbox, Layers, Zap } from 'lucide-react';
-import { LocalSaveStatus, SceneDocument } from '../../types/excalidraw';
+import {
+  ChartGantt, Columns2, Ellipsis, ListFilter,
+  Redo2, Settings2, Star, Table2, Undo2, Workflow, Zap,
+} from 'lucide-react';
+import { LocalSaveStatus, SceneDocument, SubAppId } from '../../types/excalidraw';
 import {
   PLAN_PRIORITY_LABELS,
   PLAN_STATUS_LABELS,
@@ -41,7 +45,6 @@ import { resolveSceneSubApp } from '../../utils/subAppEngine';
 import { CrossAppBridgeId } from '../../utils/crossAppBridgeEngine';
 import { injectPlanDemoStressTest } from '../../utils/aiSuiteCompiler';
 import {
-  IconArrowLeft,
   IconArrowRight,
   IconCheck,
   IconChevronDown,
@@ -54,8 +57,8 @@ import {
   IconSpark,
   IconSun,
   IconUpload,
-  VelumStudioEmblem,
 } from '../icons/VelumIcons';
+import { StudioSymbol } from '../icons/StudioSymbol';
 import {
   PlanDependencyGridView,
   PlanKanbanView,
@@ -66,12 +69,11 @@ import { PlanItemInspector } from './PlanItemInspector';
 import { PlanPrioritizeView } from './PlanPrioritizeView';
 import { PlanInsightsView } from './PlanInsightsView';
 import { PlanOpsHubModal, PlanTriageDrawer } from './PlanOpsDrawers';
-import { StudioTopBar } from '../ui/StudioTopBar';
-import { StudioSegmentedControl } from '../ui/StudioSegmentedControl';
 import { StudioPopover } from '../ui/StudioPopover';
 import { StudioSyncIndicator } from '../ui/StudioSyncIndicator';
 import { LinkedSuiteSwitcher } from '../ui/LinkedSuiteSwitcher';
 import {
+  Button,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -83,6 +85,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   Select,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
 } from '@/src/components/ui';
 import { StudioBrandGraphButton } from '../studio/StudioBrandGraphButton';
 import { authorizedFetch } from '../../services/clientAuth';
@@ -90,6 +96,8 @@ import { CalqueAiDots, CalqueAiOrb, CalqueCheckbox } from '../ui/VelumPrimitives
 import { EmptyState } from '../ui/EmptyState';
 import { ErrorState } from '../ui/ErrorState';
 import { playTactileSound } from '../../utils/tactileSound';
+import { StudioFileNavigation } from '../ui/StudioFileNavigation';
+import './PlanStudio.css';
 
 export interface PlanStudioAppProps {
   scene: SceneDocument;
@@ -99,6 +107,9 @@ export interface PlanStudioAppProps {
   onCreatePlanBoard: () => void;
   onBackToWorkspace: () => void;
   onBackToMarketing: () => void;
+  onOpenCommandPalette?: () => void;
+  onOpenWorkspaceSettings?: () => void;
+  onOpenStudioWorkspace?: (studio: SubAppId) => void;
   appTheme: 'light' | 'dark';
   onToggleTheme: () => void;
   localSaveStatus: LocalSaveStatus;
@@ -106,14 +117,17 @@ export interface PlanStudioAppProps {
   onPromoteBoard?: (bridgeId: CrossAppBridgeId) => void;
 }
 
-const VIEW_TABS: { id: PlanViewMode; label: string; shortLabel: string; shortcut: string }[] = [
-  { id: 'roadmap', label: 'Roadmap', shortLabel: 'Roadmap', shortcut: '1' },
-  { id: 'kanban', label: 'Kanban', shortLabel: 'Kanban', shortcut: '2' },
-  { id: 'dependencies', label: 'Deps', shortLabel: 'Deps', shortcut: '3' },
-  { id: 'table', label: 'Table', shortLabel: 'Table', shortcut: '4' },
-  { id: 'prioritize', label: 'Prioritize', shortLabel: 'Prioritize', shortcut: '5' },
-  { id: 'insights', label: 'Insights', shortLabel: 'Insights', shortcut: '6' },
-];
+const VIEW_TABS = [
+  { id: 'roadmap', label: 'Roadmap', shortcut: '1', icon: ChartGantt },
+  { id: 'kanban', label: 'Kanban', shortcut: '2', icon: Columns2 },
+  { id: 'dependencies', label: 'Dependencies', shortcut: '3', icon: Workflow },
+  { id: 'table', label: 'Table', shortcut: '4', icon: Table2 },
+] as const;
+
+const MORE_VIEWS = [
+  { id: 'prioritize', label: 'Prioritize', shortcut: '5' },
+  { id: 'insights', label: 'Insights', shortcut: '6' },
+] as const;
 
 function triggerTextDownload(filename: string, content: string, mimeType: string) {
   const blob = new Blob([content], { type: mimeType });
@@ -135,6 +149,9 @@ export function PlanStudioApp({
   onCreatePlanBoard,
   onBackToWorkspace,
   onBackToMarketing,
+  onOpenCommandPalette,
+  onOpenWorkspaceSettings,
+  onOpenStudioWorkspace,
   appTheme,
   onToggleTheme,
   localSaveStatus,
@@ -151,7 +168,9 @@ export function PlanStudioApp({
   const [filterDisplayMode, setFilterDisplayMode] = useState<'dim' | 'hide'>('dim');
   const [activeSavedViewId, setActiveSavedViewId] = useState<string>('sv_all');
   const [boardMenuOpen, setBoardMenuOpen] = useState(false);
-  const [templateMenuOpen, setTemplateMenuOpen] = useState(false);
+  const [navDrawerOpen, setNavDrawerOpen] = useState(false);
+  const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
+  const [viewMenuOpen, setViewMenuOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [conflictsOpen, setConflictsOpen] = useState(false);
   const [moreOpsOpen, setMoreOpsOpen] = useState(false);
@@ -186,6 +205,25 @@ export function PlanStudioApp({
   const toastTimerRef = useRef<number | null>(null);
 
   const isEditingTitleRef = useRef(false);
+  const cancelTitleEditRef = useRef(false);
+  const inspectorTriggerRef = useRef<HTMLElement | null>(null);
+
+  const closeItemInspector = useCallback(() => {
+    setSelectedItemId(null);
+    requestAnimationFrame(() => {
+      if (inspectorTriggerRef.current?.isConnected) inspectorTriggerRef.current.focus();
+      inspectorTriggerRef.current = null;
+    });
+  }, []);
+
+  const selectItem = useCallback((id: string) => {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active !== document.body && !active.closest('[data-testid="plan-item-inspector"]')) {
+      inspectorTriggerRef.current = active;
+    }
+    setSelectedItemId(id);
+    requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('[data-testid="plan-item-inspector"] [aria-label="Close inspector"]')?.focus());
+  }, []);
 
   // Re-hydrate when switching between Plan boards
   useEffect(() => {
@@ -198,7 +236,8 @@ export function PlanStudioApp({
       historyPastRef.current = [];
       historyFutureRef.current = [];
       setBoardMenuOpen(false);
-      setTemplateMenuOpen(false);
+      setHeaderMenuOpen(false);
+      setViewMenuOpen(false);
       setConflictsOpen(false);
       setMoreOpsOpen(false);
     }
@@ -276,14 +315,6 @@ export function PlanStudioApp({
     [planState.items, planState.wipLimits]
   );
 
-  const hasBreachedTriageSla = useMemo(
-    () =>
-      planState.items.some(
-        (i) => i.status === 'triage' && evaluateItemSla(i, planState.slaPolicy).status === 'breached'
-      ),
-    [planState.items, planState.slaPolicy]
-  );
-
   const activeSavedView = useMemo(
     () => (planState.savedViews || []).find((v) => v.id === activeSavedViewId) || null,
     [activeSavedViewId, planState.savedViews]
@@ -316,6 +347,25 @@ export function PlanStudioApp({
       );
     });
   }, [activeSavedView, analysis.conflictItemIds, ownerFilter, planState.items, priorityFilter, searchQuery, squadFilter]);
+
+  const scheduledItems = useMemo(
+    () => planState.items.filter((item) => item.status !== 'triage'),
+    [planState.items]
+  );
+  const triageItemsCount = planState.items.length - scheduledItems.length;
+  const triageHasBreach = useMemo(
+    () =>
+      planState.items.some(
+        (item) =>
+          item.status === 'triage' &&
+          evaluateItemSla(item, planState.slaPolicy).status === 'breached'
+      ),
+    [planState.items, planState.slaPolicy]
+  );
+  const filteredScheduledCount = useMemo(
+    () => filteredItems.filter((item) => item.status !== 'triage').length,
+    [filteredItems]
+  );
 
   const hasActiveFilters = Boolean(
     searchQuery.trim() ||
@@ -551,11 +601,11 @@ export function PlanStudioApp({
       if (newItem.status === 'triage') {
         setTriageOpen(true);
       } else {
-        setSelectedItemId(newItem.id);
+        selectItem(newItem.id);
       }
       showToast(`Created ${newItem.key}`);
     },
-    [commitPlanState, planState, showToast, squadFilter]
+    [commitPlanState, planState, selectItem, showToast, squadFilter]
   );
 
   const handleClearAllFilters = useCallback(() => {
@@ -569,7 +619,9 @@ export function PlanStudioApp({
   // Power keyboard shortcuts: 1-6 views, C new item, T triage, U ops hub, J/K cursor, X select, P/S cycle, Escape closes
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || navDrawerOpen) return;
       const target = e.target as HTMLElement | null;
+      if (target?.closest('[role="menu"], [role="listbox"], [role="dialog"]')) return;
       const isEditingField =
         target &&
         (target.tagName === 'INPUT' ||
@@ -587,10 +639,14 @@ export function PlanStudioApp({
         else if (opsHubOpen) setOpsHubOpen(false);
         else if (triageOpen) setTriageOpen(false);
         else if (boardMenuOpen) setBoardMenuOpen(false);
-        else if (templateMenuOpen) setTemplateMenuOpen(false);
+        else if (headerMenuOpen || viewMenuOpen) return;
         else if (conflictsOpen) setConflictsOpen(false);
         else if (moreOpsOpen) setMoreOpsOpen(false);
-        else if (selectedItemId) setSelectedItemId(null);
+        else if (selectedItemId) closeItemInspector();
+        else if (filtersOpen) {
+          setFiltersOpen(false);
+          document.querySelector<HTMLButtonElement>('[data-testid="plan-filters-toggle-btn"]')?.focus();
+        }
         return;
       }
 
@@ -671,7 +727,7 @@ export function PlanStudioApp({
           const first = planState.items.find((it) => it.id === ids[0]);
           const nextP = order[((first ? order.indexOf(first.priority) : 0) + 1) % order.length];
           handleBulkUpdateItems(ids, { priority: nextP });
-          showToast(`Set ${ids.length} items → ${nextP.toUpperCase()}`);
+          showToast(`Set ${ids.length} ${ids.length === 1 ? 'item' : 'items'} → ${nextP.toUpperCase()}`);
         } else if (selectedItem) {
           const nextP = order[(order.indexOf(selectedItem.priority) + 1) % order.length];
           handleUpdateItem(selectedItem.id, { priority: nextP });
@@ -685,7 +741,7 @@ export function PlanStudioApp({
           const currentIdx = first ? PLAN_STATUS_ORDER.indexOf(first.status) : 0;
           const nextSt = PLAN_STATUS_ORDER[(currentIdx + 1) % PLAN_STATUS_ORDER.length];
           handleBulkUpdateItems(ids, { status: nextSt });
-          showToast(`Set ${ids.length} items → ${PLAN_STATUS_LABELS[nextSt]}`);
+          showToast(`Set ${ids.length} ${ids.length === 1 ? 'item' : 'items'} → ${PLAN_STATUS_LABELS[nextSt]}`);
         } else if (selectedItem) {
           const idx = PLAN_STATUS_ORDER.indexOf(selectedItem.status);
           const nextSt = PLAN_STATUS_ORDER[(idx + 1) % PLAN_STATUS_ORDER.length];
@@ -699,24 +755,28 @@ export function PlanStudioApp({
   }, [
     aiModalOpen,
     boardMenuOpen,
+    closeItemInspector,
     commitPlanState,
     conflictsOpen,
     exportModalOpen,
     filteredItems,
+    filtersOpen,
     handleBulkUpdateItems,
     handleCreateItem,
     handleRedo,
     handleUndo,
     handleUpdateItem,
+    headerMenuOpen,
     moreOpsOpen,
     multiSelectedIds,
+    navDrawerOpen,
     opsHubOpen,
     planState,
     selectedItem,
     selectedItemId,
     showToast,
-    templateMenuOpen,
     triageOpen,
+    viewMenuOpen,
   ]);
 
   const handleUpdateWipLimit = useCallback(
@@ -870,7 +930,7 @@ export function PlanStudioApp({
     const res = rolloverActiveSprint(planState);
     commitPlanState(res.state);
     showToast(
-      `Closed sprint (${res.completedPoints} pts shipped) · Rolled ${res.rolledOverCount} items to ${res.nextSprintName}`
+      `Closed sprint (${res.completedPoints} pts shipped) · Rolled ${res.rolledOverCount} ${res.rolledOverCount === 1 ? 'item' : 'items'} to ${res.nextSprintName}`
     );
   };
 
@@ -1077,46 +1137,44 @@ export function PlanStudioApp({
         items: nextItems,
       });
       setImportFeedback(`Imported ${imported.length} work items from ${file.name}.`);
-      showToast(`Imported ${imported.length} items`);
+      showToast(`Imported ${imported.length} ${imported.length === 1 ? 'item' : 'items'}`);
     };
     reader.readAsText(file);
     e.target.value = '';
   };
 
-  return (
-    <div
-      data-testid="plan-studio-app"
-      className="plan-studio-precision h-screen w-screen overflow-hidden flex flex-col bg-[var(--velum-bg)] text-[var(--velum-ink)]"
-    >
-      {/* UNIFIED 44px CALQUE PLAN TOP BAR */}
-      <StudioTopBar
-        testId="plan-top-bar"
-        left={
-          <>
-            <button
-              type="button"
-              onClick={onBackToWorkspace}
-              data-testid="plan-back-workspace"
-              aria-label="Back to Workspace"
-              title="Back to Workspace"
-              className="calque-icon-btn shrink-0"
-            >
-              <IconArrowLeft size={14} />
-            </button>
-            <span className="studio-header-divider" aria-hidden="true" />
+  const currentExtraView = MORE_VIEWS.find((view) => view.id === planState.viewMode);
+  const openPlanSearch = () => {
+    if (onOpenCommandPalette) onOpenCommandPalette();
+    else setFiltersOpen(true);
+  };
+  const openPlanExport = () => {
+    setImportFeedback(null);
+    setExportModalOpen(true);
+  };
+  const [groupsVisible, setGroupsVisible] = useState(true);
 
+  return (
+    <div data-testid="plan-studio-app" className="plan-studio">
+      <div className="plan-workspace">
+        <header className="plan-topbar" data-testid="plan-top-bar">
+          <div className="plan-breadcrumb">
+            <StudioFileNavigation current={scene} scenes={allScenes} onSwitchScene={onSwitchScene}
+              onHome={onBackToWorkspace} open={navDrawerOpen} onOpenChange={setNavDrawerOpen}
+              onCreate={onCreatePlanBoard} onInbox={() => setTriageOpen(true)}
+              onSettings={onOpenWorkspaceSettings} onTheme={onToggleTheme} onStudio={onOpenStudioWorkspace} />
+            <Button variant="ghost" size="icon" aria-label="Search workspace" title="Search workspace" onClick={openPlanSearch}>
+              <IconSearch size={17} />
+            </Button>
             <DropdownMenu open={boardMenuOpen} onOpenChange={setBoardMenuOpen}>
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
                   aria-label="Switch Calque Plan board"
-                  className="flex items-center gap-1.5 h-[28px] px-2 rounded-[6px] hover:bg-[var(--velum-surface-muted)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  className="plan-board-picker"
                 >
-                  <VelumStudioEmblem app="plan" size={18} tileMode={appTheme === 'dark' ? 'dark' : 'light'} />
-                  <span className="text-[12px] font-semibold tracking-[-0.01em] hidden sm:inline">
-                    Plan
-                  </span>
-                  <IconChevronDown size={12} className="opacity-60" />
+                  <StudioSymbol studio="plan" size={22} />
+                  <span>Plan</span>
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-64 p-1.5 text-[12px]">
@@ -1198,744 +1256,646 @@ export function PlanStudioApp({
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-
-            <div className="hidden sm:inline-grid items-center min-w-0 max-w-[240px]">
-              <span
-                aria-hidden="true"
-                className="invisible whitespace-pre px-1.5 text-[13px] font-semibold col-start-1 row-start-1 truncate pointer-events-none"
-              >
-                {titleDraft || 'Untitled'}
-              </span>
-              <input
-                type="text"
-                aria-label="Plan board title"
-                value={titleDraft}
-                onFocus={() => {
-                  isEditingTitleRef.current = true;
-                }}
-                onChange={(e) => setTitleDraft(e.target.value)}
-                onBlur={() => {
-                  isEditingTitleRef.current = false;
-                  handleCommitTitle();
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    (e.currentTarget as HTMLInputElement).blur();
-                  } else if (e.key === 'Escape') {
-                    setTitleDraft(scene.title);
-                    isEditingTitleRef.current = false;
-                    (e.currentTarget as HTMLInputElement).blur();
-                  }
-                }}
-                className="col-start-1 row-start-1 w-full min-w-0 bg-transparent px-1.5 h-[28px] rounded-[6px] text-[13px] font-semibold text-[var(--velum-ink)] truncate border border-transparent hover:bg-[var(--velum-surface-muted)]/70 focus:border-[var(--velum-accent-brand)] focus:bg-[var(--velum-surface-muted)] focus:outline-none transition-colors"
-              />
-            </div>
-
-            <StudioSyncIndicator
-              localSaveStatus={localSaveStatus}
-              cloudSyncStatus={cloudSyncStatus}
-            />
-          </>
-        }
-        center={
-          <StudioSegmentedControl
-            ariaLabel="Plan views"
-            value={planState.viewMode}
-            onChange={handleSetView}
-            options={VIEW_TABS.map((tab) => ({
-              id: tab.id,
-              label: tab.label,
-              shortLabel: tab.shortLabel,
-              shortcut: tab.shortcut,
-              testId: `plan-view-tab-${tab.id}`,
-            }))}
-          />
-        }
-        right={
-          <>
-            <LinkedSuiteSwitcher scene={scene} allScenes={allScenes} onSwitchScene={onSwitchScene} />
-            <span className="studio-header-divider hidden 2xl:inline-block" aria-hidden="true" />
-            <div className="hidden sm:inline-flex">
-              <StudioBrandGraphButton
-                allScenes={allScenes}
-                currentStudio="plan"
-                onJumpToScene={onSwitchScene}
-                compact
-              />
-            </div>
-            <button
-              type="button"
-              onClick={handleOpenAiModal}
-              data-testid="plan-ai-open-btn"
-              aria-label="AI Plan"
-              title="AI Plan"
-              className="calque-btn-secondary"
-            >
-              <IconSpark size={13} className="text-[var(--velum-accent-brand)]" />
-              <span className="hidden xl:inline">AI Plan</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setImportFeedback(null);
-                setExportModalOpen(true);
-              }}
-              data-testid="plan-export-open-btn"
-              aria-label="Export or import plan"
-              className="hidden sm:inline-flex calque-btn-secondary"
-            >
-              <IconDownload size={13} />
-              <span className="hidden xl:inline">Export</span>
-            </button>
-
-            <div className="inline-flex items-stretch rounded-[8px] overflow-hidden shrink-0">
-              <button
-                type="button"
-                onClick={() => handleCreateItem()}
-                data-testid="plan-new-item-btn"
-                className="calque-btn-primary !rounded-none !h-[36px] sm:!h-[28px] !min-h-0 !pl-3 !pr-2.5 inline-flex items-center gap-1"
-              >
-                <IconPlus size={13} />
-                <span className="hidden sm:inline">New</span>
-              </button>
-              <StudioPopover
-                open={templateMenuOpen}
-                onOpenChange={setTemplateMenuOpen}
-                align="right"
-                widthClass="w-48"
-                ariaLabel="New item from template"
-                trigger={
-                  <button
-                    type="button"
-                    aria-label="New item from template"
-                    aria-expanded={templateMenuOpen}
-                    onClick={() => setTemplateMenuOpen((v) => !v)}
-                    className="h-[36px] sm:h-[28px] w-[28px] sm:w-[24px] rounded-none border-l border-white/25 bg-[var(--velum-accent-brand)] hover:bg-[var(--velum-accent-brand-hover)] text-[var(--velum-on-accent-brand)] flex items-center justify-center cursor-pointer transition-colors"
-                  >
-                    <IconChevronDown size={12} />
-                  </button>
-                }
-              >
-                <div className="text-[12px] space-y-0.5">
-                  <div className="px-2.5 py-1 text-[11px] font-medium text-[var(--velum-ink-muted)]">
-                    Item templates
-                  </div>
-                  {(
-                    [
-                      ['epic', 'Product Epic (3 subtasks)'],
-                      ['bug', 'Bug Report (P0 · 4h SLA)'],
-                      ['security', 'Security Audit'],
-                      ['task', 'Standard Task'],
-                    ] as [PlanItemTemplateKind, string][]
-                  ).map(([tpl, label]) => (
-                    <button
-                      key={tpl}
-                      type="button"
-                      onClick={() => {
-                        setTemplateMenuOpen(false);
-                        handleCreateItem({ template: tpl });
-                      }}
-                      className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </StudioPopover>
-            </div>
-
-            <span className="studio-header-divider" aria-hidden="true" />
-            <button
-              type="button"
-              onClick={onToggleTheme}
-              aria-label={appTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-              title={appTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-              className="calque-icon-btn"
-            >
-              {appTheme === 'dark' ? <IconSun size={14} /> : <IconMoon size={14} />}
-            </button>
-          </>
-        }
-      />
-
-      {/* MAIN STUDIO WORKSPACE + UTILITY STRIP + INSPECTOR */}
-      <main className="flex-1 min-h-0 flex flex-col overflow-hidden relative z-10">
-        <h1 className="sr-only">Calque Plan — {scene.title}</h1>
-        {/* MOBILE / TABLET VIEW SWITCHER STRIP (< lg) */}
-        <div className="lg:hidden shrink-0 border-b border-[var(--velum-border)] bg-[var(--velum-surface)] px-3 py-1.5 flex items-center overflow-x-auto no-scrollbar">
-          <StudioSegmentedControl
-            size="sm"
-            ariaLabel="Plan views"
-            value={planState.viewMode}
-            onChange={handleSetView}
-            options={VIEW_TABS.map((tab) => ({
-              id: tab.id,
-              label: tab.shortLabel,
-              testId: `plan-mobile-tab-${tab.id}`,
-            }))}
-          />
-        </div>
-
-        {/* SLIM 40px PROGRESSIVE UTILITY STRIP */}
-        <div className="min-h-[40px] py-1 sm:py-0 sm:h-[40px] shrink-0 border-b border-[var(--velum-border)] bg-[var(--velum-surface)]/65 px-3 sm:px-3.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 select-none">
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            data-testid="plan-filters-toggle-btn"
-            aria-pressed={filtersOpen || hasActiveFilters}
-            onClick={() => setFiltersOpen((v) => !v)}
-            className={`h-7 px-2.5 rounded-[6px] border text-[11.5px] font-medium whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors ${
-              filtersOpen || hasActiveFilters
-                ? 'border-[var(--velum-accent-brand)]/35 bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] font-semibold'
-                : 'border-transparent bg-[var(--velum-surface-muted)]/65 hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
-            }`}
-          >
-            <IconSearch size={12} />
-            <span>Filters</span>
-            {hasActiveFilters && (
-              <span className="text-[11px] font-semibold px-1.5 rounded-full bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] tabular-nums">
-                {filteredItems.length}
-              </span>
-            )}
-          </button>
-
-          {planState.viewMode === 'roadmap' && (
-            <button
-              type="button"
-              onClick={handleToggleCriticalPath}
-              data-testid="plan-critical-path-toggle"
-              aria-pressed={planState.showCriticalPath}
-              title="Toggle Critical Path analysis on timeline"
-              className={`h-7 px-2.5 rounded-[6px] border text-[11.5px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                planState.showCriticalPath
-                  ? 'border-[var(--velum-accent-brand)]/35 bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] font-semibold'
-                  : 'border-transparent bg-[var(--velum-surface-muted)]/65 hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
-              }`}
-            >
-              Critical Path
-            </button>
-          )}
-
-          <div
-            className="hidden xl:flex items-center gap-1.5 pl-1.5 font-medium whitespace-nowrap tabular-nums text-[11.5px] text-[var(--velum-ink-muted)]"
-            data-testid="plan-metrics-strip"
-          >
-            {hasActiveFilters ? (
-              <span className="text-[var(--velum-ink)] font-semibold">
-                {filteredMetrics.activeItems}/{metrics.activeItems} active · {filteredMetrics.totalPoints} pts · {filteredMetrics.completionPct}% shipped
-              </span>
-            ) : (
-              <span>
-                {metrics.activeItems} active · {metrics.totalPoints} pts · {metrics.completionPct}% shipped
-              </span>
-            )}
+            <span className="plan-breadcrumb-slash" aria-hidden="true">/</span>
+            <span className="plan-breadcrumb-title truncate">{scene.title}</span>
+            <StudioSyncIndicator localSaveStatus={localSaveStatus} cloudSyncStatus={cloudSyncStatus} />
           </div>
-        </div>
+          <div className="plan-header-actions">
+            <StudioFullscreen />
+            <LinkedSuiteSwitcher scene={scene} allScenes={allScenes} onSwitchScene={onSwitchScene} className="plan-linked-suite" />
+            <div className="plan-brand-graph">
+              <StudioBrandGraphButton allScenes={allScenes} currentStudio="plan" onJumpToScene={onSwitchScene} compact />
+            </div>
+            <Button variant="ghost" size="icon" className="plan-history-action" disabled={historyPastRef.current.length === 0} onClick={handleUndo} aria-label="Undo" title="Undo (Ctrl+Z / ⌘Z)">
+              <Undo2 size={18} strokeWidth={1.75} aria-hidden="true" />
+            </Button>
+            <Button variant="ghost" size="icon" className="plan-history-action" disabled={historyFutureRef.current.length === 0} onClick={handleRedo} aria-label="Redo" title="Redo">
+              <Redo2 size={18} strokeWidth={1.75} aria-hidden="true" />
+            </Button>
+            <Button variant="secondary" size="sm" className="plan-export-trigger" onClick={openPlanExport} data-testid="plan-export-open-btn" aria-label="Export or import plan">
+              <IconDownload size={16} />
+              <span>Export</span>
+            </Button>
+            <DropdownMenu open={headerMenuOpen} onOpenChange={setHeaderMenuOpen}>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" aria-label="More board actions">
+                  <Ellipsis size={20} aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem className="sm:hidden" onSelect={handleUndo} disabled={historyPastRef.current.length === 0}>Undo</DropdownMenuItem>
+                <DropdownMenuItem className="sm:hidden" onSelect={handleRedo} disabled={historyFutureRef.current.length === 0}>Redo</DropdownMenuItem>
+                <DropdownMenuItem data-testid="plan-ai-open-btn" onSelect={handleOpenAiModal}>
+                  <IconSpark size={15} />
+                  AI Plan
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={onToggleTheme}>
+                  {appTheme === 'dark' ? <IconSun size={15} /> : <IconMoon size={15} />}
+                  {appTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel>New item from template</DropdownMenuLabel>
+                {([
+                  ['epic', 'Product Epic'],
+                  ['bug', 'Bug Report'],
+                  ['security', 'Security Audit'],
+                  ['task', 'Standard Task'],
+                ] satisfies [PlanItemTemplateKind, string][]).map(([template, label]) => (
+                  <DropdownMenuItem key={template} onSelect={() => handleCreateItem({ template })}>
+                    {label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </header>
 
-        {/* Right: Quiet Triage Inbox, Updates, Conflict Popover & Ops Popover */}
-        <div className="flex items-center gap-1.5 text-[11.5px] shrink-0">
-          <button
-            type="button"
-            data-testid="plan-triage-open-btn"
-            title="Open Triage Inbox (Shortcut: T)"
-            onClick={() => setTriageOpen(true)}
-            className={`h-7 px-2.5 rounded-[6px] border text-[11.5px] font-medium whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors ${
-              hasBreachedTriageSla
-                ? 'border-[var(--velum-danger)]/35 bg-[var(--velum-danger-soft)] text-[var(--velum-danger)]'
-                : 'border-transparent bg-[var(--velum-surface-muted)]/65 hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
-            }`}
-          >
-            {hasBreachedTriageSla ? (
-              <span className="w-1.5 h-1.5 rounded-full bg-[var(--velum-danger)] shrink-0" aria-hidden="true" />
-            ) : (
-              <Inbox className="w-3.5 h-3.5 text-[var(--studio-plan)]" />
+        <main className="plan-main">
+          <div className="plan-heading">
+            <div className="plan-title-row">
+              <h1 className="sr-only">{scene.title}</h1>
+              <div className="plan-title-field">
+                <span aria-hidden="true" className="plan-title-sizer truncate">{titleDraft || 'Untitled Plan'}</span>
+                <input
+                  aria-label="Plan board title"
+                  value={titleDraft}
+                  onFocus={() => { isEditingTitleRef.current = true; }}
+                  onChange={(event) => setTitleDraft(event.target.value)}
+                  onBlur={() => {
+                    isEditingTitleRef.current = false;
+                    if (cancelTitleEditRef.current) cancelTitleEditRef.current = false;
+                    else handleCommitTitle();
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') event.currentTarget.blur();
+                    if (event.key === 'Escape') {
+                      event.stopPropagation();
+                      cancelTitleEditRef.current = true;
+                      setTitleDraft(scene.title);
+                      event.currentTarget.blur();
+                    }
+                  }}
+                  className="plan-title-input truncate"
+                />
+              </div>
+              <Button
+                variant="ghost" size="icon" className="plan-favorite"
+                aria-pressed={scene.isFavorite}
+                aria-label={scene.isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+                title={scene.isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+                onClick={() => onUpdateScene({ ...scene, isFavorite: !scene.isFavorite })}
+              >
+                <Star size={21} strokeWidth={1.75} fill={scene.isFavorite ? 'currentColor' : 'none'} aria-hidden="true" />
+              </Button>
+            </div>
+            <div className="plan-project-actions">
+            <Button variant="ghost" size="sm" aria-expanded={groupsVisible} disabled={!planState.squads.length} onClick={()=>setGroupsVisible(!groupsVisible)} className="plan-groups-toggle">
+              <IconChevronDown size={14}/> Groups
+            </Button>
+            <Button variant="primary" size="md" onClick={() => handleCreateItem()} data-testid="plan-new-item-btn">
+              <IconPlus size={15} />
+              New task
+            </Button>
+            </div>
+          </div>
+          {groupsVisible && planState.squads.length > 0 && <div className="plan-squad-strip" role="group" aria-label="Filter tasks by group">
+            <Button size="sm" variant="ghost" aria-pressed={squadFilter==='all'} onClick={()=>{setSquadFilter('all');setActiveSavedViewId('')}}>All tasks <span>{scheduledItems.length}</span></Button>
+            {planState.squads.map(squad=><Button key={squad.id} size="sm" variant="ghost" aria-pressed={squadFilter===squad.id}
+              onClick={()=>{setSquadFilter(squadFilter===squad.id?'all':squad.id);setActiveSavedViewId('')}}>
+              {squad.name}<span>{scheduledItems.filter(item=>item.squadId===squad.id).length}</span>
+            </Button>)}
+            {triageItemsCount > 0 && (
+              <Button
+                size="sm"
+                variant="ghost"
+                className="plan-squad-inbox-chip"
+                data-has-warning={triageHasBreach || undefined}
+                data-testid="plan-squad-strip-inbox"
+                aria-label={`Open inbox (${triageItemsCount} ${triageItemsCount === 1 ? 'unscheduled item' : 'unscheduled items'})`}
+                onClick={() => setTriageOpen(true)}
+              >
+                Inbox <span>{triageItemsCount}</span>
+              </Button>
             )}
-            <span>Triage</span>
-            <span
-              className={`text-[11px] font-semibold tabular-nums ${
-                hasBreachedTriageSla ? 'text-[var(--velum-danger)]' : 'text-[var(--velum-ink-muted)]'
-              }`}
-            >
-              {metrics.triageCount}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            data-testid="plan-ops-hub-btn"
-            title="Weekly Updates, Releases & Automation Rules (Shortcut: U)"
-            onClick={() => {
-              setOpsHubTab('updates');
-              setOpsHubOpen(true);
+          </div>}
+          {localSaveStatus === 'error' && (
+            <div className="plan-save-error">
+              <ErrorState
+                compact
+                title="Plan changes could not be saved"
+                message="Check that browser storage is available, then retry saving this board."
+                onRetry={() => onUpdateScene({ ...scene })}
+                retryLabel="Retry save"
+              />
+            </div>
+          )}
+          <Tabs
+            value={planState.viewMode}
+            onValueChange={(value) => {
+              playTactileSound('nav');
+              handleSetView(value as PlanViewMode);
             }}
-            className="h-7 px-2.5 rounded-[6px] border border-transparent bg-[var(--velum-surface-muted)]/65 hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] text-[11.5px] font-medium whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+            activationMode="manual"
+            className="plan-view-shell"
           >
-            <Layers className="w-3.5 h-3.5 text-[var(--velum-accent-brand)]" />
-            <span className="hidden sm:inline">Updates</span>
-          </button>
+            <div className="plan-view-bar">
+              <div className="plan-view-links">
+                <TabsList aria-label="Plan views" className="plan-view-tabs">
+                  {VIEW_TABS.map(({ id, label, shortcut, icon: Icon }) => (
+                    <TabsTrigger key={id} value={id} data-testid={`plan-view-tab-${id}`} title={`${label} (${shortcut})`}>
+                      <Icon size={17} strokeWidth={1.75} aria-hidden="true" />
+                      {label}
+                    </TabsTrigger>
+                  ))}
+                  {currentExtraView && (
+                    <TabsTrigger value={currentExtraView.id}>{currentExtraView.label}</TabsTrigger>
+                  )}
+                </TabsList>
+                <DropdownMenu open={viewMenuOpen} onOpenChange={setViewMenuOpen}>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="sm" className="plan-more-views" aria-label="More Plan views">
+                      More <IconChevronDown size={14} />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start">
+                    {MORE_VIEWS.map(({ id, label, shortcut }) => (
+                      <DropdownMenuItem key={id} onSelect={() => handleSetView(id)} data-testid={`plan-view-tab-${id}`}>
+                        {label}<span className="ml-auto tabular-nums text-[var(--velum-ink-muted)]">{shortcut}</span>
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+              <div className="plan-view-actions">
+                {analysis.conflictEdges.length > 0 ? (
+                  <StudioPopover
+                    open={conflictsOpen}
+                    onOpenChange={setConflictsOpen}
+                    align="right"
+                    widthClass="w-72"
+                    ariaLabel="Dependency schedule conflicts"
+                    trigger={
+                      <button
+                        type="button"
+                        data-testid="plan-conflict-banner"
+                        aria-expanded={conflictsOpen}
+                        aria-label={`${analysis.conflictEdges.length} ${analysis.conflictEdges.length === 1 ? 'dependency conflict' : 'dependency conflicts'}`}
+                        onClick={() => setConflictsOpen((v) => !v)}
+                        className="plan-conflict-trigger"
+                      >
+                        <span className="w-1.5 h-1.5 rounded-full bg-[var(--velum-danger)] shrink-0" />
+                        <span className="font-semibold tabular-nums">
+                          {analysis.conflictEdges.length}
+                          <span className="plan-conflict-word"> {analysis.conflictEdges.length === 1 ? 'conflict' : 'conflicts'}</span>
+                        </span>
+                        <IconChevronDown size={11} className="plan-conflict-chevron opacity-70" />
+                      </button>
+                    }
+                  >
+                    <div className="p-2 space-y-2.5 text-[12px]">
+                      <div className="space-y-0.5">
+                        <div className="font-semibold text-[var(--velum-ink)]">
+                          {analysis.conflictEdges.length} Finish-to-Start Overlap{analysis.conflictEdges.length === 1 ? '' : 's'}
+                        </div>
+                        <p className="text-[11.5px] text-[var(--velum-ink-muted)] leading-snug">
+                          Downstream items start before an upstream blocker completes. Shift conflicted timelines forward to align dependencies.
+                        </p>
+                      </div>
+                      <div className="flex flex-col gap-1.5 pt-1 border-t border-[var(--velum-border)]">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setConflictsOpen(false);
+                            handleCascadeShiftDownstream();
+                          }}
+                          data-testid="plan-cascade-shift-btn"
+                          className="w-full h-8 px-2.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[11.5px] font-medium flex items-center justify-between cursor-pointer transition-colors"
+                        >
+                          <span>Cascade Shift</span>
+                          <span className="text-[11px] font-medium tabular-nums text-[var(--velum-ink-muted)]">
+                            +{cascadePreview?.maxShiftWeeks || 1}w
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setConflictsOpen(false);
+                            handleCapacityAwareResolve();
+                          }}
+                          data-testid="plan-capacity-resolve-btn"
+                          className="w-full h-8 px-2.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[11.5px] font-medium cursor-pointer transition-colors"
+                        >
+                          Capacity-Aware Leveling
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setConflictsOpen(false);
+                            handleAutoResolveConflicts();
+                          }}
+                          data-testid="plan-auto-resolve-btn"
+                          className="w-full h-8 px-2.5 rounded-[6px] border border-[var(--velum-danger)]/35 bg-[var(--velum-danger-soft)] hover:bg-[var(--velum-danger)]/15 text-[var(--velum-danger)] text-[11.5px] font-semibold cursor-pointer transition-colors"
+                        >
+                          Auto-Resolve All Conflicts
+                        </button>
+                      </div>
+                    </div>
+                  </StudioPopover>
+                ) : <span data-testid="plan-conflicts-clear" className="sr-only">No conflicts</span>}
 
-          {analysis.conflictEdges.length > 0 ? (
-            <StudioPopover
-              open={conflictsOpen}
-              onOpenChange={setConflictsOpen}
-              align="right"
-              widthClass="w-72"
-              ariaLabel="Dependency schedule conflicts"
-              trigger={
-                <button
-                  type="button"
-                  data-testid="plan-conflict-banner"
-                  aria-expanded={conflictsOpen}
-                  onClick={() => setConflictsOpen((v) => !v)}
-                  className="h-8 px-2.5 rounded-[6px] border border-[var(--velum-danger)]/35 bg-[var(--velum-danger-soft)] text-[var(--velum-danger)] text-[11.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors hover:border-[var(--velum-danger)]/60"
+                <Button
+                  type="button" variant="ghost" size="icon"
+                  data-testid="plan-filters-toggle-btn"
+                  aria-label="Filters"
+                  title="Filters"
+                  aria-expanded={filtersOpen}
+                  aria-controls={filtersOpen ? 'plan-filter-controls' : undefined}
+                  onClick={() => setFiltersOpen((value) => !value)}
                 >
-                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--velum-danger)] shrink-0" />
-                  <span className="font-semibold tabular-nums">
-                    {analysis.conflictEdges.length} {analysis.conflictEdges.length === 1 ? 'conflict' : 'conflicts'}
-                  </span>
-                  <IconChevronDown size={11} className="opacity-70" />
-                </button>
-              }
-            >
-              <div className="p-2 space-y-2.5 text-[12px]">
-                <div className="space-y-0.5">
-                  <div className="font-semibold text-[var(--velum-ink)]">
-                    {analysis.conflictEdges.length} Finish-to-Start Overlap{analysis.conflictEdges.length === 1 ? '' : 's'}
+                  <ListFilter size={18} strokeWidth={1.75} aria-hidden="true" />
+                  {hasActiveFilters && <span className="plan-filter-count tabular-nums">{filteredScheduledCount}</span>}
+                </Button>
+                <DropdownMenu open={moreOpsOpen} onOpenChange={setMoreOpsOpen}>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="icon" data-testid="plan-more-ops-btn" aria-label="More plan operations" title="Plan operations">
+                      <Settings2 size={18} strokeWidth={1.75} aria-hidden="true" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" aria-label="More plan operations">
+                    <DropdownMenuLabel className="tabular-nums" data-testid="plan-metrics-strip">
+                      {hasActiveFilters ? filteredMetrics.activeItems : metrics.activeItems} active · {filteredMetrics.totalPoints} pts · {filteredMetrics.completionPct}% shipped
+                    </DropdownMenuLabel>
+                    <DropdownMenuItem data-testid="plan-ops-hub-btn" onSelect={() => { setOpsHubTab('updates'); setOpsHubOpen(true); }}>
+                      Updates, releases and rules
+                    </DropdownMenuItem>
+                    <DropdownMenuItem data-testid="plan-stress-test-btn" onSelect={() => {
+                      commitPlanState(injectPlanDemoStressTest(planState));
+                      showToast('Triggered dependency conflict & P0 SLA breach simulation');
+                    }}>
+                      Simulate Schedule Conflict
+                    </DropdownMenuItem>
+                    {analysis.conflictEdges.length > 0 && (
+                      <DropdownMenuItem onSelect={handleAutoResolveConflicts}>Auto-resolve all conflicts</DropdownMenuItem>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            </div>
+
+            {filtersOpen && (
+              <div
+                id="plan-filter-controls"
+                data-testid="plan-filters-drawer"
+                className="plan-filter-controls shrink-0 border-b border-[var(--velum-border)] bg-[var(--velum-surface)] px-3 sm:px-4 py-1.5 flex flex-wrap items-center gap-1.5 select-none"
+              >
+                <label className="relative flex items-center">
+                  <span className="sr-only">Search plan items</span>
+                  <IconSearch size={13} className="absolute left-2.5 opacity-55 pointer-events-none text-[var(--velum-ink-muted)]" />
+                  <input
+                    type="search"
+                    data-testid="plan-search-input"
+                    placeholder="Filter items…"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="h-7 w-32 sm:w-40 pl-7 pr-2 rounded-[6px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-[12px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent-brand)] focus:ring-2 focus:ring-[var(--velum-accent-ring)]"
+                  />
+                </label>
+
+                <Select
+                  ariaLabel="Filter by squad"
+                  testId="plan-squad-filter"
+                  compact
+                  value={squadFilter}
+                  onChange={(val) => {
+                    setSquadFilter(val);
+                    setActiveSavedViewId('');
+                  }}
+                  options={[
+                    { value: 'all', label: 'All squads' },
+                    ...planState.squads.map((sq) => ({ value: sq.id, label: sq.name })),
+                  ]}
+                />
+
+                <Select
+                  ariaLabel="Filter by priority"
+                  testId="plan-priority-filter"
+                  compact
+                  value={priorityFilter}
+                  onChange={(val) => {
+                    setPriorityFilter(val as PlanPriority | 'all');
+                    setActiveSavedViewId('');
+                  }}
+                  options={[
+                    { value: 'all', label: 'All priorities' },
+                    ...(['p0', 'p1', 'p2', 'p3'] as PlanPriority[]).map((p) => ({
+                      value: p,
+                      label: PLAN_PRIORITY_LABELS[p],
+                    })),
+                  ]}
+                />
+
+                <Select
+                  ariaLabel="Filter by assignee"
+                  testId="plan-owner-filter"
+                  compact
+                  className="max-w-[140px]"
+                  value={ownerFilter}
+                  onChange={(val) => {
+                    setOwnerFilter(val);
+                    setActiveSavedViewId('');
+                  }}
+                  options={[
+                    { value: 'all', label: 'All owners' },
+                    ...ownerOptions.map((owner) => ({ value: owner, label: owner })),
+                  ]}
+                />
+
+                {hasActiveFilters && (
+                  <div className="flex items-center gap-1">
+                    {(planState.viewMode === 'roadmap' || planState.viewMode === 'kanban') && (
+                      <button
+                        type="button"
+                        data-testid="plan-filter-mode-toggle"
+                        title="Toggle dimming vs. hiding non-matching items"
+                        onClick={() => setFilterDisplayMode((m) => (m === 'dim' ? 'hide' : 'dim'))}
+                        className="h-6.5 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] text-[11px] font-medium cursor-pointer whitespace-nowrap transition-colors"
+                      >
+                        {filterDisplayMode === 'dim' ? 'Dim unmatched' : 'Hide unmatched'}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      data-testid="plan-filter-clear"
+                      onClick={handleClearAllFilters}
+                      className="h-6.5 px-2 rounded-[6px] border border-[var(--velum-border)] text-[11px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer whitespace-nowrap transition-colors"
+                    >
+                      Clear ({filteredScheduledCount})
+                    </button>
                   </div>
-                  <p className="text-[11.5px] text-[var(--velum-ink-muted)] leading-snug">
-                    Downstream items start before an upstream blocker completes. Shift conflicted timelines forward to align dependencies.
-                  </p>
-                </div>
-                <div className="flex flex-col gap-1.5 pt-1 border-t border-[var(--velum-border)]">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setConflictsOpen(false);
-                      handleCascadeShiftDownstream();
-                    }}
-                    data-testid="plan-cascade-shift-btn"
-                    className="w-full h-8 px-2.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[11.5px] font-medium flex items-center justify-between cursor-pointer transition-colors"
-                  >
-                    <span>Cascade Shift</span>
-                    <span className="text-[11px] font-medium tabular-nums text-[var(--velum-ink-muted)]">
-                      +{cascadePreview?.maxShiftWeeks || 1}w
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setConflictsOpen(false);
-                      handleCapacityAwareResolve();
-                    }}
-                    data-testid="plan-capacity-resolve-btn"
-                    className="w-full h-8 px-2.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[11.5px] font-medium cursor-pointer transition-colors"
-                  >
-                    Capacity-Aware Leveling
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setConflictsOpen(false);
-                      handleAutoResolveConflicts();
-                    }}
-                    data-testid="plan-auto-resolve-btn"
-                    className="w-full h-8 px-2.5 rounded-[6px] bg-[var(--velum-accent-brand)] hover:bg-[var(--velum-accent-brand-hover)] text-[var(--velum-on-accent-brand)] text-[11.5px] font-medium cursor-pointer transition-colors"
-                  >
-                    Auto-Resolve All Conflicts
-                  </button>
+                )}
+
+                <div className="plan-filter-views flex items-center gap-0.5 pl-1.5 border-l border-[var(--velum-border)]">
+                  {(planState.savedViews || []).slice(0, 4).map((sv) => {
+                    const active = activeSavedViewId === sv.id;
+                    return (
+                      <button
+                        key={sv.id}
+                        type="button"
+                        onClick={() => handleSelectSavedView(sv)}
+                        className={`h-6.5 px-2 rounded-[5px] text-[11px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                          active
+                            ? 'bg-[var(--velum-ink)] text-[var(--velum-canvas)]'
+                            : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                        }`}
+                      >
+                        {sv.name.replace(' ($50k+)', '')}
+                      </button>
+                    );
+                  })}
+                  {(squadFilter !== 'all' || priorityFilter !== 'all' || ownerFilter !== 'all' || searchQuery.trim()) && (
+                    <button
+                      type="button"
+                      onClick={handleSaveCurrentFilterView}
+                      className="h-6.5 px-2 rounded-[5px] border border-dashed border-[var(--velum-border-strong)] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:border-[var(--velum-ink)] cursor-pointer whitespace-nowrap"
+                    >
+                      + Save
+                    </button>
+                  )}
                 </div>
               </div>
-            </StudioPopover>
-          ) : (
-            <span
-              data-testid="plan-conflicts-clear"
-              className="hidden sm:inline-flex items-center gap-1.5 text-[11.5px] font-medium tabular-nums text-[var(--velum-pine)] whitespace-nowrap shrink-0 px-2 h-7 rounded-full bg-[color-mix(in_srgb,var(--velum-pine)_10%,transparent)]"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-[var(--velum-pine)]" aria-hidden="true" />
-              0 conflicts
-            </span>
-          )}
-
-          <DropdownMenu open={moreOpsOpen} onOpenChange={setMoreOpsOpen}>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                data-testid="plan-more-ops-btn"
-                aria-label="More plan operations"
-                className="h-7 px-2.5 rounded-[6px] border border-transparent bg-[var(--velum-surface-muted)]/65 hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] text-[11.5px] font-medium inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
-              >
-                <span>Ops</span>
-                <IconChevronDown size={11} className="opacity-60" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" aria-label="More plan operations" className="w-56 p-1.5 text-[12px]">
-              <DropdownMenuItem
-                data-testid="plan-stress-test-btn"
-                onSelect={() => {
-                  setMoreOpsOpen(false);
-                  const stressed = injectPlanDemoStressTest(planState);
-                  commitPlanState(stressed);
-                  showToast('Triggered dependency conflict & P0 SLA breach simulation');
-                }}
-                className="px-2.5 py-1.5 text-[12px]"
-              >
-                Simulate Schedule Conflict
-              </DropdownMenuItem>
-              {analysis.conflictEdges.length > 0 && (
-                <DropdownMenuItem
-                  onSelect={() => {
-                    setMoreOpsOpen(false);
-                    handleAutoResolveConflicts();
-                  }}
-                  className="px-2.5 py-1.5 text-[12px]"
-                >
-                  Auto-Resolve All Conflicts
-                </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </div>
-
-      {(filtersOpen || hasActiveFilters) && (
-        <div
-          data-testid="plan-filters-drawer"
-          className="shrink-0 border-b border-[var(--velum-border)] bg-[var(--velum-surface)]/95 backdrop-blur-xs px-3 sm:px-4 py-1.5 flex flex-wrap items-center gap-1.5 select-none"
-        >
-          <label className="relative flex items-center">
-            <span className="sr-only">Search plan items</span>
-            <IconSearch size={13} className="absolute left-2.5 opacity-55 pointer-events-none text-[var(--velum-ink-muted)]" />
-            <input
-              type="search"
-              data-testid="plan-search-input"
-              placeholder="Filter items…"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="h-7 w-32 sm:w-40 pl-7 pr-2 rounded-[6px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-[12px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent-brand)] focus:ring-2 focus:ring-[var(--velum-accent-ring)]"
-            />
-          </label>
-
-          <Select
-            ariaLabel="Filter by squad"
-            testId="plan-squad-filter"
-            compact
-            value={squadFilter}
-            onChange={(val) => {
-              setSquadFilter(val);
-              setActiveSavedViewId('');
-            }}
-            options={[
-              { value: 'all', label: 'All squads' },
-              ...planState.squads.map((sq) => ({ value: sq.id, label: sq.name })),
-            ]}
-          />
-
-          <Select
-            ariaLabel="Filter by priority"
-            testId="plan-priority-filter"
-            compact
-            value={priorityFilter}
-            onChange={(val) => {
-              setPriorityFilter(val as PlanPriority | 'all');
-              setActiveSavedViewId('');
-            }}
-            options={[
-              { value: 'all', label: 'All priorities' },
-              ...(['p0', 'p1', 'p2', 'p3'] as PlanPriority[]).map((p) => ({
-                value: p,
-                label: PLAN_PRIORITY_LABELS[p],
-              })),
-            ]}
-          />
-
-          <Select
-            ariaLabel="Filter by assignee"
-            testId="plan-owner-filter"
-            compact
-            className="max-w-[140px]"
-            value={ownerFilter}
-            onChange={(val) => {
-              setOwnerFilter(val);
-              setActiveSavedViewId('');
-            }}
-            options={[
-              { value: 'all', label: 'All owners' },
-              ...ownerOptions.map((owner) => ({ value: owner, label: owner })),
-            ]}
-          />
-
-          {hasActiveFilters && (
-            <div className="flex items-center gap-1">
-              {(planState.viewMode === 'roadmap' || planState.viewMode === 'kanban') && (
-                <button
-                  type="button"
-                  data-testid="plan-filter-mode-toggle"
-                  title="Toggle dimming vs. hiding non-matching items"
-                  onClick={() => setFilterDisplayMode((m) => (m === 'dim' ? 'hide' : 'dim'))}
-                  className="h-6.5 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] text-[11px] font-medium cursor-pointer whitespace-nowrap transition-colors"
-                >
-                  {filterDisplayMode === 'dim' ? 'Dim unmatched' : 'Hide unmatched'}
-                </button>
-              )}
-              <button
-                type="button"
-                data-testid="plan-filter-clear"
-                onClick={handleClearAllFilters}
-                className="h-6.5 px-2 rounded-[6px] border border-[var(--velum-border)] text-[11px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer whitespace-nowrap transition-colors"
-              >
-                Clear ({filteredItems.length})
-              </button>
-            </div>
-          )}
-
-          <div className="hidden xl:flex items-center gap-0.5 pl-1.5 border-l border-[var(--velum-border)]">
-            {(planState.savedViews || []).slice(0, 4).map((sv) => {
-              const active = activeSavedViewId === sv.id;
-              return (
-                <button
-                  key={sv.id}
-                  type="button"
-                  onClick={() => handleSelectSavedView(sv)}
-                  className={`h-6.5 px-2 rounded-[5px] text-[11px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
-                    active
-                      ? 'bg-[var(--velum-ink)] text-[var(--velum-canvas)]'
-                      : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
-                  }`}
-                >
-                  {sv.name.replace(' ($50k+)', '')}
-                </button>
-              );
-            })}
-            {(squadFilter !== 'all' || priorityFilter !== 'all' || ownerFilter !== 'all' || searchQuery.trim()) && (
-              <button
-                type="button"
-                onClick={handleSaveCurrentFilterView}
-                className="h-6.5 px-2 rounded-[5px] border border-dashed border-[var(--velum-border-strong)] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:border-[var(--velum-ink)] cursor-pointer whitespace-nowrap"
-              >
-                + Save
-              </button>
             )}
-          </div>
-        </div>
-      )}
 
-        {/* MAIN STUDIO WORKSPACE + RIGHT ITEM INSPECTOR */}
-        <div className="flex-1 min-h-0 flex overflow-hidden relative">
-          <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
-          {hasActiveFilters && filteredItems.length === 0 ? (
-            <div
-              data-testid="plan-filter-empty-state"
-              className="flex-1 flex items-center justify-center p-8"
-            >
-              <EmptyState
-                className="max-w-md"
-                icon={<IconSearch size={20} />}
-                title="No tasks match active filters"
-                description="Try adjusting or resetting your search term, priority, squad, or assignee filters."
-                actionSlot={
+              {/* MAIN STUDIO WORKSPACE + RIGHT ITEM INSPECTOR */}
+              <div className="flex-1 min-h-0 flex overflow-hidden relative">
+                <TabsContent value={planState.viewMode} className="plan-view-content">
+                {hasActiveFilters && filteredItems.length === 0 ? (
+                  <div
+                    data-testid="plan-filter-empty-state"
+                    className="flex-1 flex items-center justify-center p-8"
+                  >
+                    <EmptyState
+                      className="max-w-md"
+                      icon={<IconSearch size={20} />}
+                      title="No tasks match active filters"
+                      description="Try adjusting or resetting your search term, priority, squad, or assignee filters."
+                      actionSlot={
+                        <button
+                          type="button"
+                          data-testid="plan-reset-filters-btn"
+                          onClick={handleClearAllFilters}
+                          className="calque-btn-secondary !h-8 !px-4"
+                        >
+                          Reset Filters ×
+                        </button>
+                      }
+                    />
+                  </div>
+                ) : planState.items.length === 0 || (planState.viewMode === 'roadmap' && planState.items.every((item) => item.status === 'triage')) ? (
+                  <div className="plan-empty-view">
+                    <EmptyState
+                      className="max-w-md"
+                      icon={<ChartGantt size={20} strokeWidth={1.75} />}
+                      title={planState.items.length ? 'No scheduled tasks yet' : 'No tasks yet'}
+                      description={planState.items.length ? 'Review incoming tasks in the inbox to add them to the roadmap.' : 'Add a task to start planning this board.'}
+                      actionSlot={planState.items.length
+                        ? <Button variant="secondary" onClick={() => setTriageOpen(true)}>Open inbox</Button>
+                        : <Button variant="secondary" onClick={() => handleCreateItem()}>Create first task</Button>}
+                    />
+                  </div>
+                ) : (
+                  <>
+                    {planState.viewMode === 'roadmap' && (
+                      <PlanRoadmapView
+                        state={planState}
+                        items={hasActiveFilters && filterDisplayMode === 'dim' ? activeBoardItems : filteredItems}
+                        analysis={analysis}
+                        selectedItemId={selectedItemId}
+                        matchedItemIds={hasActiveFilters ? matchedItemIds : null}
+                        dimNonMatching={hasActiveFilters && filterDisplayMode === 'dim'}
+                        onSelectItem={selectItem}
+                        onUpdateItem={handleUpdateItem}
+                        onUpdateState={commitPlanState}
+                        onToggleCriticalPath={handleToggleCriticalPath}
+                        onQuickAdd={(squadId, startWeek) => handleCreateItem({ squadId, startWeek })}
+                      />
+                    )}
+
+                    {planState.viewMode === 'kanban' && (
+                      <PlanKanbanView
+                        state={planState}
+                        items={hasActiveFilters && filterDisplayMode === 'dim' ? activeBoardItems : filteredItems}
+                        allBoardItems={activeBoardItems}
+                        analysis={analysis}
+                        selectedItemId={selectedItemId}
+                        matchedItemIds={hasActiveFilters ? matchedItemIds : null}
+                        dimNonMatching={hasActiveFilters && filterDisplayMode === 'dim'}
+                        onSelectItem={selectItem}
+                        onUpdateItem={handleUpdateItem}
+                        onUpdateWipLimit={handleUpdateWipLimit}
+                        onQuickAddInStatus={(status) => handleCreateItem({ status })}
+                        onChangeSwimlane={(group: PlanSwimlaneGroup) =>
+                          commitPlanState({ ...planState, kanbanSwimlane: group })
+                        }
+                      />
+                    )}
+
+                    {planState.viewMode === 'dependencies' && (
+                      <PlanDependencyGridView
+                        state={planState}
+                        items={filteredItems}
+                        analysis={analysis}
+                        selectedItemId={selectedItemId}
+                        onSelectItem={selectItem}
+                        onAutoResolve={handleAutoResolveConflicts}
+                      />
+                    )}
+
+                    {planState.viewMode === 'table' && (
+                      <PlanTableView
+                        state={planState}
+                        items={filteredItems}
+                        analysis={analysis}
+                        selectedItemId={selectedItemId}
+                        onSelectItem={selectItem}
+                        onUpdateItem={handleUpdateItem}
+                        onBulkUpdateItems={handleBulkUpdateItems}
+                        onBulkDeleteItems={handleBulkDeleteItems}
+                        onPromoteToDeck={onPromoteBoard ? () => onPromoteBoard('board-to-deck') : undefined}
+                      />
+                    )}
+
+                    {planState.viewMode === 'prioritize' && (
+                      <PlanPrioritizeView
+                        items={filteredItems}
+                        squads={planState.squads}
+                        selectedItemId={selectedItemId}
+                        onSelectItem={selectItem}
+                        onUpdateItem={handleUpdateItem}
+                        onPromoteTopScored={handlePromoteTopScored}
+                      />
+                    )}
+
+                    {planState.viewMode === 'insights' && (
+                      <PlanInsightsView
+                        planState={hasActiveFilters ? { ...planState, items: filteredItems } : planState}
+                        activeFilterSummary={activeFilterSummary}
+                        onSelectSprint={(sprintId) =>
+                          commitPlanState({ ...planState, activeSprintId: sprintId })
+                        }
+                        onRolloverSprint={handleRolloverSprint}
+                        onPromoteToDeck={onPromoteBoard ? () => onPromoteBoard('board-to-deck') : undefined}
+                        onSelectItem={selectItem}
+                      />
+                    )}
+                  </>
+                )}
+              </TabsContent>
+
+              {/* FLOATING BULK TRIAGE / ACTIONS BAR */}
+              {multiSelectedIds.size >= 2 && (
+                <div
+                  data-testid="plan-floating-bulk-bar"
+                  className="plan-bulk-bar fixed bottom-6 left-1/2 -translate-x-1/2 z-40 px-3.5 py-2 rounded-[10px] bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-[var(--shadow-l3)] border border-[var(--velum-border-strong)] flex items-center gap-2.5 text-[12px] velum-animate-in"
+                >
+                  <span className="font-semibold tabular-nums">{multiSelectedIds.size} selected</span>
+                  <div className="h-4 w-px bg-[var(--velum-border)]" />
+                  <div className="flex items-center gap-1">
+                    <span className="text-[var(--velum-ink-muted)] text-[11px]">Priority:</span>
+                    {(['p0', 'p1', 'p2', 'p3'] as PlanPriority[]).map((p) => (
+                      <button
+                        key={p}
+                        type="button"
+                        onClick={() => {
+                          const ids = Array.from(multiSelectedIds);
+                          handleBulkUpdateItems(ids, { priority: p });
+                          showToast(`Updated ${ids.length} ${ids.length === 1 ? 'item' : 'items'} to ${p.toUpperCase()}`);
+                        }}
+                        className="px-2 py-0.5 rounded-[5px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface-hover)] font-mono text-[11px] uppercase cursor-pointer"
+                      >
+                        {p}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="h-4 w-px bg-[var(--velum-border)]" />
+                  <div className="flex items-center gap-1">
+                    <span className="text-[var(--velum-ink-muted)] text-[11px]">Status:</span>
+                    {(['planned', 'in_progress', 'review', 'shipped'] as PlanStatus[]).map((st) => (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() => {
+                          const ids = Array.from(multiSelectedIds);
+                          handleBulkUpdateItems(ids, { status: st });
+                          showToast(`Moved ${ids.length} ${ids.length === 1 ? 'item' : 'items'} to ${PLAN_STATUS_LABELS[st]}`);
+                        }}
+                        className="px-2 py-0.5 rounded-[5px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface-hover)] text-[11px] cursor-pointer"
+                      >
+                        {PLAN_STATUS_LABELS[st]}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="h-4 w-px bg-[var(--velum-border)]" />
                   <button
                     type="button"
-                    data-testid="plan-reset-filters-btn"
-                    onClick={handleClearAllFilters}
-                    className="calque-btn-primary !h-8 !px-4"
+                    onClick={() => handleBulkDeleteItems(Array.from(multiSelectedIds))}
+                    className="px-2.5 py-1 rounded-[6px] bg-[var(--velum-danger)] text-white font-medium text-[11px] cursor-pointer hover:opacity-90"
                   >
-                    Reset Filters ×
+                    Delete
                   </button>
-                }
+                  <button
+                    type="button"
+                    onClick={() => setMultiSelectedIds(new Set())}
+                    className="p-1 hover:bg-[var(--velum-surface-muted)] rounded-[6px] cursor-pointer"
+                    aria-label="Clear selection"
+                  >
+                    <IconClose size={13} />
+                  </button>
+                </div>
+              )}
+
+              {/* RIGHT INSPECTOR SLIDE-OVER DRAWER */}
+              <PlanItemInspector
+                item={selectedItem}
+                state={planState}
+                analysis={analysis}
+                allScenes={allScenes}
+                onClose={closeItemInspector}
+                onUpdate={(patch) => selectedItem && handleUpdateItem(selectedItem.id, patch)}
+                onUpdateAnyItem={handleUpdateItem}
+                onPromoteSubtask={handlePromoteSubtask}
+                onDelete={() => selectedItem && handleDeleteItem(selectedItem.id)}
+                onOpenLinkedScene={(linkedId) => onSwitchScene(linkedId)}
               />
-            </div>
-          ) : (
-            <>
-              {planState.viewMode === 'roadmap' && (
-                <PlanRoadmapView
-                  state={planState}
-                  items={hasActiveFilters && filterDisplayMode === 'dim' ? activeBoardItems : filteredItems}
-                  analysis={analysis}
-                  selectedItemId={selectedItemId}
-                  matchedItemIds={hasActiveFilters ? matchedItemIds : null}
-                  dimNonMatching={hasActiveFilters && filterDisplayMode === 'dim'}
-                  onSelectItem={setSelectedItemId}
-                  onUpdateItem={handleUpdateItem}
-                  onUpdateState={commitPlanState}
-                  onQuickAdd={(squadId, startWeek) => handleCreateItem({ squadId, startWeek })}
-                />
-              )}
 
-              {planState.viewMode === 'kanban' && (
-                <PlanKanbanView
-                  state={planState}
-                  items={hasActiveFilters && filterDisplayMode === 'dim' ? activeBoardItems : filteredItems}
-                  allBoardItems={activeBoardItems}
-                  analysis={analysis}
-                  selectedItemId={selectedItemId}
-                  matchedItemIds={hasActiveFilters ? matchedItemIds : null}
-                  dimNonMatching={hasActiveFilters && filterDisplayMode === 'dim'}
-                  onSelectItem={setSelectedItemId}
-                  onUpdateItem={handleUpdateItem}
-                  onUpdateWipLimit={handleUpdateWipLimit}
-                  onQuickAddInStatus={(status) => handleCreateItem({ status })}
-                  onChangeSwimlane={(group: PlanSwimlaneGroup) =>
-                    commitPlanState({ ...planState, kanbanSwimlane: group })
-                  }
-                />
-              )}
-
-              {planState.viewMode === 'dependencies' && (
-                <PlanDependencyGridView
-                  state={planState}
-                  items={filteredItems}
-                  analysis={analysis}
-                  selectedItemId={selectedItemId}
-                  onSelectItem={setSelectedItemId}
-                  onAutoResolve={handleAutoResolveConflicts}
-                />
-              )}
-
-              {planState.viewMode === 'table' && (
-                <PlanTableView
-                  state={planState}
-                  items={filteredItems}
-                  analysis={analysis}
-                  selectedItemId={selectedItemId}
-                  onSelectItem={setSelectedItemId}
-                  onUpdateItem={handleUpdateItem}
-                  onBulkUpdateItems={handleBulkUpdateItems}
-                  onBulkDeleteItems={handleBulkDeleteItems}
-                  onPromoteToDeck={onPromoteBoard ? () => onPromoteBoard('board-to-deck') : undefined}
-                />
-              )}
-
-              {planState.viewMode === 'prioritize' && (
-                <PlanPrioritizeView
-                  items={filteredItems}
-                  squads={planState.squads}
-                  selectedItemId={selectedItemId}
-                  onSelectItem={setSelectedItemId}
-                  onUpdateItem={handleUpdateItem}
-                  onPromoteTopScored={handlePromoteTopScored}
-                />
-              )}
-
-              {planState.viewMode === 'insights' && (
-                <PlanInsightsView
-                  planState={hasActiveFilters ? { ...planState, items: filteredItems } : planState}
-                  activeFilterSummary={activeFilterSummary}
-                  onSelectSprint={(sprintId) =>
-                    commitPlanState({ ...planState, activeSprintId: sprintId })
-                  }
-                  onRolloverSprint={handleRolloverSprint}
-                  onPromoteToDeck={onPromoteBoard ? () => onPromoteBoard('board-to-deck') : undefined}
-                  onSelectItem={setSelectedItemId}
-                />
-              )}
-            </>
-          )}
-        </div>
-
-        {/* FLOATING BULK TRIAGE / ACTIONS BAR */}
-        {multiSelectedIds.size >= 2 && (
-          <div
-            data-testid="plan-floating-bulk-bar"
-            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 px-3.5 py-2 rounded-[10px] bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-[var(--shadow-l3)] border border-[var(--velum-border-strong)] flex items-center gap-2.5 text-[12px] velum-animate-in"
-          >
-            <span className="font-semibold tabular-nums">{multiSelectedIds.size} selected</span>
-            <div className="h-4 w-px bg-[var(--velum-border)]" />
-            <div className="flex items-center gap-1">
-              <span className="text-[var(--velum-ink-muted)] text-[11px]">Priority:</span>
-              {(['p0', 'p1', 'p2', 'p3'] as PlanPriority[]).map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  onClick={() => {
-                    const ids = Array.from(multiSelectedIds);
-                    handleBulkUpdateItems(ids, { priority: p });
-                    showToast(`Updated ${ids.length} items to ${p.toUpperCase()}`);
-                  }}
-                  className="px-2 py-0.5 rounded-[5px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface-hover)] font-mono text-[11px] uppercase cursor-pointer"
+              {/* TRANSIENT ACTION TOAST WITH UNDO */}
+              {toastMessage && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  data-testid="plan-toast"
+                  className="plan-toast fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-[10px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-[12px] font-medium shadow-[var(--shadow-l3)] flex items-center gap-3"
                 >
-                  {p}
-                </button>
-              ))}
-            </div>
-            <div className="h-4 w-px bg-[var(--velum-border)]" />
-            <div className="flex items-center gap-1">
-              <span className="text-[var(--velum-ink-muted)] text-[11px]">Status:</span>
-              {(['planned', 'in_progress', 'review', 'shipped'] as PlanStatus[]).map((st) => (
-                <button
-                  key={st}
-                  type="button"
-                  onClick={() => {
-                    const ids = Array.from(multiSelectedIds);
-                    handleBulkUpdateItems(ids, { status: st });
-                    showToast(`Moved ${ids.length} items to ${PLAN_STATUS_LABELS[st]}`);
-                  }}
-                  className="px-2 py-0.5 rounded-[5px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface-hover)] text-[11px] cursor-pointer"
-                >
-                  {PLAN_STATUS_LABELS[st]}
-                </button>
-              ))}
-            </div>
-            <div className="h-4 w-px bg-[var(--velum-border)]" />
-            <button
-              type="button"
-              onClick={() => handleBulkDeleteItems(Array.from(multiSelectedIds))}
-              className="px-2.5 py-1 rounded-[6px] bg-[var(--velum-danger)] text-white font-medium text-[11px] cursor-pointer hover:opacity-90"
-            >
-              Delete
-            </button>
-            <button
-              type="button"
-              onClick={() => setMultiSelectedIds(new Set())}
-              className="p-1 hover:bg-[var(--velum-surface-muted)] rounded-[6px] cursor-pointer"
-              aria-label="Clear selection"
-            >
-              <IconClose size={13} />
-            </button>
-          </div>
-        )}
-
-        {/* RIGHT INSPECTOR SLIDE-OVER DRAWER */}
-        <PlanItemInspector
-          item={selectedItem}
-          state={planState}
-          analysis={analysis}
-          allScenes={allScenes}
-          onClose={() => setSelectedItemId(null)}
-          onUpdate={(patch) => selectedItem && handleUpdateItem(selectedItem.id, patch)}
-          onUpdateAnyItem={handleUpdateItem}
-          onPromoteSubtask={handlePromoteSubtask}
-          onDelete={() => selectedItem && handleDeleteItem(selectedItem.id)}
-          onOpenLinkedScene={(linkedId) => onSwitchScene(linkedId)}
-        />
-
-        {/* TRANSIENT ACTION TOAST WITH UNDO */}
-        {toastMessage && (
-          <div
-            role="status"
-            aria-live="polite"
-            data-testid="plan-toast"
-            className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-[10px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-[12px] font-medium shadow-[var(--shadow-l3)] whitespace-nowrap flex items-center gap-3"
-          >
-            <span>{toastMessage}</span>
-            {undoActionRef.current && (
-              <button
-                type="button"
-                data-testid="plan-toast-undo-btn"
-                onClick={() => {
-                  undoActionRef.current?.();
-                  undoActionRef.current = null;
-                  setToastMessage(null);
-                }}
-                className="px-2 py-0.5 rounded-[5px] bg-white/15 hover:bg-white/25 text-[11px] font-semibold cursor-pointer"
-              >
-                Undo
-              </button>
-            )}
-          </div>
-        )}
-        </div>
-      </main>
+                  <span>{toastMessage}</span>
+                  {undoActionRef.current && (
+                    <button
+                      type="button"
+                      data-testid="plan-toast-undo-btn"
+                      onClick={() => {
+                        undoActionRef.current?.();
+                        undoActionRef.current = null;
+                        setToastMessage(null);
+                      }}
+                      className="px-2 py-0.5 rounded-[5px] bg-white/15 hover:bg-white/25 text-[11px] font-semibold cursor-pointer"
+                    >
+                      Undo
+                    </button>
+                  )}
+                </div>
+              )}
+              </div>
+          </Tabs>
+        </main>
+      </div>
 
       {/* TRIAGE INBOX DRAWER */}
       <PlanTriageDrawer
@@ -2123,7 +2083,7 @@ export function PlanStudioApp({
                   data-testid="plan-ai-insert-btn"
                   className="calque-btn-primary !h-8 !px-3.5 disabled:opacity-40"
                 >
-                  Insert {aiPreviewItems.length} Items into Plan
+                  Insert {aiPreviewItems.length} {aiPreviewItems.length === 1 ? 'Item' : 'Items'} into Plan
                 </button>
               </div>
             </form>

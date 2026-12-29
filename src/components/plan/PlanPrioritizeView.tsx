@@ -208,7 +208,7 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
                 type="button"
                 data-testid="prioritize-promote-top-btn"
                 onClick={() => onPromoteTopScored(promotableBacklogIds)}
-                className="calque-btn-primary h-[28px] text-[11.5px]"
+                className="calque-btn-secondary h-[28px] text-[11.5px]"
               >
                 Promote Top {promotableBacklogIds.length}
               </button>

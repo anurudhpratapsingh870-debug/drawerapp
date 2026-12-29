@@ -91,11 +91,34 @@ export interface DeckReviewRoomConfig {
   disableDownloads?: boolean;
 }
 
+import {
+  createBlankDeckState,
+  createEditorialShowcaseDeckState,
+  createPosterShowcaseDeckState,
+  createReelMotionDeckState,
+  createSocialSquareDeckState,
+} from './deckCanvas';
+import type {
+  DeckCanvasElement,
+  DeckElementGradient,
+  DeckFontFamily,
+  DeckTransitionEase,
+} from './deckCanvas';
+export * from './deckCanvas';
+
 export interface DeckSlide {
   id: string;
   layout: DeckSlideLayout;
   surface: DeckSlideSurface;
   transition: DeckSlideTransition;
+  transitionDurationSec?: number;
+  transitionEase?: DeckTransitionEase;
+  sceneDurationSec?: number;
+  backgroundColor?: string;
+  backgroundGradient?: DeckElementGradient | null;
+  backgroundVisible?: boolean;
+  elements?: DeckCanvasElement[];
+  bodyFont?: DeckFontFamily;
   status?: DeckSlideStatus;
   owner?: string;
   sectionTitle?: string;
@@ -136,6 +159,12 @@ export interface DeckState {
   version: number;
   mode: DeckStudioMode;
   viewFormat: DeckViewFormat;
+  formatId?: string;
+  canvasWidth?: number;
+  canvasHeight?: number;
+  showPageNumbers?: boolean;
+  showFooterBar?: boolean;
+  snapshots?: { id: string; label: string; savedAt: string; slides: DeckSlide[] }[];
   brandKit: DeckBrandKit;
   reviewRoom: DeckReviewRoomConfig;
   slides: DeckSlide[];
@@ -257,6 +286,31 @@ export const DECK_STARTER_TEMPLATES: {
     description: 'Cover, metrics, live portal, comparison poll, and decisions closing',
   },
   {
+    id: 'editorial-showcase',
+    label: 'Opening night (Editorial)',
+    description: 'Instrument Serif showcase with draggable botanical studies, KPI cards, chart & closing link',
+  },
+  {
+    id: 'blank',
+    label: 'Blank Canvas Deck',
+    description: 'Single clean editable 16:9 slide ready for free-form design',
+  },
+  {
+    id: 'poster-exhibition',
+    label: 'Exhibition Poster (A3)',
+    description: 'Print-ready portrait poster with editorial serif headline, botanical art & QR code',
+  },
+  {
+    id: 'social-square',
+    label: 'Instagram Post (1:1)',
+    description: 'Square launch graphic ready for social feeds with bold gradient badge & PNG export',
+  },
+  {
+    id: 'reel-motion',
+    label: 'Animated Reel (9:16)',
+    description: 'Vertical motion video scenes with staggered keyframes & one-click .webm export',
+  },
+  {
     id: 'growth-metrics-charts',
     label: 'Growth & Revenue Data Deck',
     description: 'Includes live Bar/Line/Funnel charts, KPI cards, and pull-quotes',
@@ -274,6 +328,21 @@ export const DECK_STARTER_TEMPLATES: {
 ];
 
 export function createDefaultDeckState(templateId?: string): DeckState {
+  if (templateId === 'editorial-showcase') {
+    return createEditorialShowcaseDeckState();
+  }
+  if (templateId === 'blank') {
+    return createBlankDeckState();
+  }
+  if (templateId === 'poster-exhibition') {
+    return createPosterShowcaseDeckState();
+  }
+  if (templateId === 'social-square') {
+    return createSocialSquareDeckState();
+  }
+  if (templateId === 'reel-motion') {
+    return createReelMotionDeckState();
+  }
   const defaultBrandKit: DeckBrandKit = { ...DEFAULT_BRAND_KIT };
   const defaultRoom: DeckReviewRoomConfig = {
     roomId: 'room_q3_exec_review',
@@ -701,6 +770,9 @@ export function hydrateDeckState(scene: SceneDocument): DeckState {
         ? (raw.mode as DeckStudioMode)
         : 'edit',
       viewFormat: raw.viewFormat === 'fluid' ? 'fluid' : 'slides',
+      ...(typeof raw.formatId === 'string' ? { formatId: raw.formatId } : {}),
+      ...(typeof raw.canvasWidth === 'number' && raw.canvasWidth >= 200 ? { canvasWidth: Math.round(raw.canvasWidth) } : {}),
+      ...(typeof raw.canvasHeight === 'number' && raw.canvasHeight >= 200 ? { canvasHeight: Math.round(raw.canvasHeight) } : {}),
       brandKit: {
         ...DEFAULT_BRAND_KIT,
         ...(raw.brandKit || {}),
@@ -718,6 +790,7 @@ export function hydrateDeckState(scene: SceneDocument): DeckState {
         bullets: Array.isArray(s.bullets) ? s.bullets : [],
         metrics: Array.isArray(s.metrics) ? s.metrics : [],
         wordCloudEntries: Array.isArray(s.wordCloudEntries) ? s.wordCloudEntries : undefined,
+        elements: Array.isArray(s.elements) ? s.elements : undefined,
         speakerNotes: typeof s.speakerNotes === 'string' ? s.speakerNotes : '',
         stepBuildEnabled: Boolean(s.stepBuildEnabled),
         surface: s.surface || 'paper',
@@ -2659,6 +2732,35 @@ export function exportDeckToStandaloneHtml(
               .map((b) => `<li>${escapeHtml(b)}</li>`)
               .join('')}</ul>`
           : '';
+
+      if (slide.elements && slide.elements.length > 0) {
+        const bgStyle = slide.backgroundGradient
+          ? `linear-gradient(${slide.backgroundGradient.angle}deg,${slide.backgroundGradient.from},${slide.backgroundGradient.to})`
+          : slide.backgroundColor || bg;
+        const elsHtml = [...slide.elements]
+          .filter((el) => !el.hidden)
+          .sort((a, b) => (a.zIndex ?? 0) - (b.zIndex ?? 0))
+          .map((el) => {
+            const box = `position:absolute;left:${(el.x / 1280 * 100).toFixed(2)}%;top:${(el.y / 720 * 100).toFixed(2)}%;width:${(el.width / 1280 * 100).toFixed(2)}%;height:${(el.height / 720 * 100).toFixed(2)}%;opacity:${((el.opacity ?? 100) / 100).toFixed(2)};${el.rotation ? `transform:rotate(${el.rotation}deg);` : ''}`;
+            if (el.kind === 'text') {
+              return `<div style="${box}font-family:'${escapeHtml(el.fontFamily || 'DM Sans')}',sans-serif;font-size:${Math.round((el.fontSize || 32) * 0.78)}px;font-weight:${el.fontWeight || 400};${el.italic ? 'font-style:italic;' : ''}color:${escapeHtml(el.color || '#181a1f')};text-align:${el.align || 'left'};line-height:${el.lineHeight ?? 1.15};white-space:pre-wrap;">${escapeHtml(el.text || '')}</div>`;
+            }
+            if (el.kind === 'image' && el.src) {
+              return `<img src="${escapeHtml(el.src)}" alt="${escapeHtml(el.alt || '')}" style="${box}object-fit:${el.objectFit || 'contain'};border-radius:${el.borderRadius ?? 0}px;" />`;
+            }
+            if (el.kind === 'shape') {
+              const sbg = el.gradient ? `linear-gradient(${el.gradient.angle}deg,${el.gradient.from},${el.gradient.to})` : escapeHtml(el.fill || '#e8ecfb');
+              return `<div style="${box}background:${sbg};border-radius:${el.shapeType === 'circle' ? '50%' : `${el.borderRadius ?? 12}px`};display:flex;align-items:center;justify-content:center;color:${escapeHtml(el.color || '#181a1f')};">${escapeHtml(el.label || '')}</div>`;
+            }
+            if (el.kind === 'link') {
+              const href = el.link?.type === 'url' ? escapeHtml(el.link.target) : '#';
+              return `<a href="${href}" style="${box}background:${escapeHtml(el.fill || '#181a1f')};color:${escapeHtml(el.color || '#ffffff')};border-radius:999px;display:flex;align-items:center;justify-content:center;text-decoration:none;font-weight:500;">${escapeHtml(el.text || 'Open')}</a>`;
+            }
+            return '';
+          })
+          .join('');
+        return `<section class="slide" data-idx="${idx}" style="display:${idx === 0 ? 'block' : 'none'};position:relative;background:${bgStyle};width:100vw;height:100vh;overflow:hidden;box-sizing:border-box;">${elsHtml}${slide.speakerNotes.trim() ? `<aside class="notes" style="display:none">${escapeHtml(slide.speakerNotes)}</aside>` : ''}</section>`;
+      }
 
       return `<section class="slide" data-idx="${idx}" style="display:${
         idx === 0 ? 'flex' : 'none'

@@ -12,6 +12,7 @@ import {
 import { IconPlus } from '../icons/VelumIcons';
 
 interface AtlasOutlineViewProps {
+  compact?: boolean;
   state: AtlasState;
   selectedNodeId: string | null;
   onSelectNode: (nodeId: string) => void;
@@ -31,6 +32,7 @@ interface OutlineRow {
 }
 
 export function AtlasOutlineView({
+  compact = false,
   state,
   selectedNodeId,
   onSelectNode,
@@ -64,6 +66,17 @@ export function AtlasOutlineView({
     return out;
   }, [state.nodes, state.rootId]);
 
+  if (compact) return (
+    <nav aria-label="Map branches" className="atlas-tree velum-thin-scroll">
+      {rows.map(({node, depth, hasChildren}) => (
+        <div key={node.id} style={{paddingInlineStart: Math.min(depth, 8) * 12}}>
+          {hasChildren ? <button type="button" aria-expanded={!node.collapsed} aria-label={(node.collapsed ? "Expand " : "Collapse ") + node.title} onClick={() => onToggleCollapse(node.id)}>{node.collapsed ? "›" : "⌄"}</button> : <span aria-hidden>·</span>}
+          <button type="button" className="min-w-0 truncate" aria-current={selectedNodeId === node.id} onClick={() => onSelectNode(node.id)}>{node.title}</button>
+        </div>
+      ))}
+    </nav>
+  );
+
   return (
     <div
       data-testid="atlas-outline-view"
@@ -73,7 +86,7 @@ export function AtlasOutlineView({
         <div className="pb-4 border-b border-[var(--velum-border)] flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="text-[11.5px] font-medium text-[var(--velum-ink-muted)]">
-              Linear hierarchy outline · Keyboard synchronized
+              Outline
             </div>
             <p className="text-[12.5px] text-[var(--velum-ink-secondary)] mt-1">
               <span className="tabular-nums font-semibold text-[var(--velum-ink)]">Tab</span> child ·{' '}

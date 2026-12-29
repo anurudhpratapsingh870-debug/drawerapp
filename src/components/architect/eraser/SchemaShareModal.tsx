@@ -16,6 +16,10 @@ export interface SchemaShareModalProps {
   open: boolean;
   fileId: string;
   boardTitle: string;
+  onOpenCollabIdentity?: () => void;
+  collabRoomId?: string;
+  collabConnected?: boolean;
+  collabPeerCount?: number;
   onClose: () => void;
 }
 
@@ -36,6 +40,10 @@ export function SchemaShareModal({
   open,
   fileId,
   boardTitle,
+  onOpenCollabIdentity,
+  collabRoomId,
+  collabConnected,
+  collabPeerCount = 0,
   onClose,
 }: SchemaShareModalProps) {
   const [linkAccess, setLinkAccess] = useState<LinkAccessMode>('publicly-viewable');
@@ -101,6 +109,36 @@ export function SchemaShareModal({
         </div>
 
         <div className="p-5 space-y-4 overflow-y-auto velum-thin-scroll">
+          {onOpenCollabIdentity && (
+            <div className="p-3 rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-subtle)] flex items-center justify-between gap-3">
+              <div className="min-w-0 space-y-0.5">
+                <div className="text-[12.5px] font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
+                  <span
+                    className={`inline-block w-2 h-2 rounded-full ${
+                      collabConnected ? 'bg-[var(--accent-green)]' : 'bg-[var(--accent-amber)]'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">Live Multiplayer Room</span>
+                </div>
+                <div className="text-[11px] font-mono tabular-nums text-[var(--text-muted)] truncate">
+                  {collabRoomId ? `Room ${collabRoomId}` : 'Local room'} · {collabPeerCount + 1} online
+                </div>
+              </div>
+              <button
+                type="button"
+                data-testid="schema-share-open-collab-btn"
+                onClick={() => {
+                  onClose();
+                  onOpenCollabIdentity();
+                }}
+                className="px-3 h-8 rounded-full bg-[var(--bg-inverse)] text-[var(--text-on-inverse)] text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer hover:opacity-90 transition-opacity"
+              >
+                Invite / Sign In
+              </button>
+            </div>
+          )}
+
           <div className="space-y-1.5">
             <span className="text-[11.5px] font-medium text-[var(--text-variant)] block">
               Link access (6 canonical modes)

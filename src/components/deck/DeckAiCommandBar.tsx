@@ -93,7 +93,7 @@ export function DeckAiCommandBar({
   const deltaItems = pendingPatch
     ? [
         pendingPatch.delta.addedSlides > 0 && `+${pendingPatch.delta.addedSlides} slide`,
-        pendingPatch.delta.updatedSlides > 0 && `~${pendingPatch.delta.updatedSlides} edited`,
+        pendingPatch.delta.updatedSlides > 0 && `${pendingPatch.delta.updatedSlides} edited`,
         pendingPatch.delta.removedSlides > 0 && `-${pendingPatch.delta.removedSlides} removed`,
       ].filter(Boolean)
     : [];

@@ -1,3 +1,25 @@
+import {
+  Check,
+  ChevronDown,
+  Columns2,
+  Download,
+  Filter,
+  GitBranch,
+  LayoutGrid,
+  ListTree,
+  Map as MapIcon,
+  MoreHorizontal,
+  Palette,
+  Plus,
+  Search,
+  Sparkles,
+  Sun,
+  Moon,
+} from 'lucide-react';
+import { StudioSymbol } from '../icons/StudioSymbol';
+import { isCloudInfrastructureBoard } from './atlasUiUtils';
+import './atlas-northstar.css';
+import { StudioSidePanel } from '../ui/StudioSidePanel';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LocalSaveStatus, SceneDocument } from '../../types/excalidraw';
 import {
@@ -93,6 +115,7 @@ import {
   ZenModeOverlay,
 } from './AtlasExperienceOverlays';
 import { StudioTopBar } from '../ui/StudioTopBar';
+import { StudioFileNavigation } from '../ui/StudioFileNavigation';
 import { StudioSegmentedControl } from '../ui/StudioSegmentedControl';
 import { StudioSyncIndicator } from '../ui/StudioSyncIndicator';
 import { LinkedSuiteSwitcher } from '../ui/LinkedSuiteSwitcher';
@@ -107,6 +130,9 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
   Select,
 } from '@/src/components/ui';
 import { AtlasAiCommandBar } from './AtlasAiCommandBar';
@@ -154,6 +180,17 @@ function triggerDownload(filename: string, content: string, mime: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function normalizeInitialAtlasState(scene: SceneDocument): AtlasState {
+  const hydrated = hydrateAtlasState(scene);
+  if (
+    hydrated.viewMode === 'topology' &&
+    !isCloudInfrastructureBoard({ nodes: hydrated.nodes, title: scene.title })
+  ) {
+    return { ...hydrated, viewMode: 'mindmap' };
+  }
+  return hydrated;
+}
+
 export function AtlasStudioApp({
   scene,
   allScenes,
@@ -168,9 +205,14 @@ export function AtlasStudioApp({
   cloudSyncStatus,
   onPromoteBoard,
 }: AtlasStudioAppProps) {
-  const [atlasState, setAtlasState] = useState<AtlasState>(() => hydrateAtlasState(scene));
+  const [atlasState, setAtlasState] = useState<AtlasState>(() => normalizeInitialAtlasState(scene));
   const [titleDraft, setTitleDraft] = useState(scene.title);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [splitView, setSplitView] = useState(false);
+  const [themeMenuOpen, setThemeMenuOpen] = useState(false);
+  const [headerMoreOpen, setHeaderMoreOpen] = useState(false);
+  const [focusNotesTick, setFocusNotesTick] = useState(0);
+  const [focusLinkTick, setFocusLinkTick] = useState(0);
 
   // Modals, Progressive Disclosure & Immersive Modes
   const [boardMenuOpen, setBoardMenuOpen] = useState(false);
@@ -180,6 +222,7 @@ export function AtlasStudioApp({
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [graphModalOpen, setGraphModalOpen] = useState(false);
   const [flashcardsOpen, setFlashcardsOpen] = useState(false);
+  const [outlineOpen, setOutlineOpen] = useState(false);
   const [zenModeOpen, setZenModeOpen] = useState(false);
   const [pitchModeOpen, setPitchModeOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
@@ -215,6 +258,7 @@ export function AtlasStudioApp({
   const [copilotError, setCopilotError] = useState<string | null>(null);
   const [pendingAiPatch, setPendingAiPatch] = useState<AtlasAiPatchResult | null>(null);
   const [qaResult, setQaResult] = useState<AtlasQaResponse | null>(null);
+  const [composerOpen, setComposerOpen] = useState(false);
   const aiCommandInputRef = useRef<HTMLInputElement | null>(null);
 
   const sceneIdRef = useRef(scene.id);
@@ -225,8 +269,9 @@ export function AtlasStudioApp({
   useEffect(() => {
     if (sceneIdRef.current !== scene.id) {
       sceneIdRef.current = scene.id;
-      const hydrated = hydrateAtlasState(scene);
+      const hydrated = normalizeInitialAtlasState(scene);
       setAtlasState(hydrated);
+      setSplitView(false);
       setTitleDraft(scene.title);
       isEditingTitleRef.current = false;
       setSelectedNodeId(null);
@@ -774,6 +819,7 @@ export function AtlasStudioApp({
           target.isContentEditable);
 
       if (e.key === 'Escape') {
+        if (e.defaultPrevented || target?.closest('[role=dialog], [role=menu]')) return;
         if (commandPaletteOpen) setCommandPaletteOpen(false);
         else if (pitchModeOpen) setPitchModeOpen(false);
         else if (zenModeOpen) setZenModeOpen(false);
@@ -783,6 +829,8 @@ export function AtlasStudioApp({
         else if (aiModalOpen) setAiModalOpen(false);
         else if (exportModalOpen) setExportModalOpen(false);
         else if (boardMenuOpen) setBoardMenuOpen(false);
+        else if (selectedNodeId) setSelectedNodeId(null);
+        else if (outlineOpen) setOutlineOpen(false);
         else if (atlasState.focusBranchId) {
           commitAtlasState({ ...atlasState, focusBranchId: null });
         }
@@ -791,7 +839,8 @@ export function AtlasStudioApp({
 
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'i') {
         e.preventDefault();
-        aiCommandInputRef.current?.focus();
+        setComposerOpen(true);
+        requestAnimationFrame(() => aiCommandInputRef.current?.focus());
         return;
       }
 
@@ -807,7 +856,7 @@ export function AtlasStudioApp({
         return;
       }
 
-      if (pitchModeOpen || editing || e.metaKey || e.ctrlKey) return;
+      if (pitchModeOpen || editing || e.metaKey || e.ctrlKey || target?.closest('button, a, [role="menu"], [role="dialog"]')) return;
 
       const activeId = selectedNodeId || atlasState.rootId;
 
@@ -838,7 +887,7 @@ export function AtlasStudioApp({
       if (e.key === 'Enter' && e.shiftKey && activeId && atlasState.viewMode !== 'matrix') {
         e.preventDefault();
         handleInsertParent(activeId);
-      } else if (e.key === 'Tab' && !e.shiftKey && activeId && atlasState.viewMode !== 'matrix') {
+      } else if (e.key === 'Tab' && !e.shiftKey && selectedNodeId && target === document.body && activeId && atlasState.viewMode !== 'matrix') {
         e.preventDefault();
         handleAddChild(activeId);
       } else if (e.key === 'Enter' && activeId && atlasState.viewMode !== 'matrix') {
@@ -868,6 +917,7 @@ export function AtlasStudioApp({
     handleToggleCollapse,
     handleUndo,
     pitchModeOpen,
+    outlineOpen,
     selectedNodeId,
     telemetryModalOpen,
     zenModeOpen,
@@ -892,6 +942,7 @@ export function AtlasStudioApp({
   };
 
   const handleSetViewMode = (viewMode: AtlasViewMode) => {
+    setSplitView(false);
     commitAtlasState({ ...atlasState, viewMode });
   };
 
@@ -942,11 +993,215 @@ export function AtlasStudioApp({
     [atlasState, scene.title, selectedNode?.id]
   );
 
+  const branchToggle = (
+    <button
+      type="button"
+      data-testid="atlas-branches-toggle"
+      aria-expanded={outlineOpen}
+      data-active={outlineOpen ? 'true' : 'false'}
+      onClick={() => setOutlineOpen((v) => !v)}
+      className="atlas-island-tab"
+      title="Toggle branches tree"
+    >
+      <GitBranch size={14} aria-hidden="true" />
+      <span className="hidden md:inline">Branches</span>
+    </button>
+  );
+
+  const isSpatialMode =
+    atlasState.viewMode === 'mindmap' ||
+    atlasState.viewMode === 'tree' ||
+    atlasState.viewMode === 'fishbone' ||
+    atlasState.viewMode === 'timeline';
+
+  const layoutLabel =
+    VIEW_TABS.find((t) => t.id === atlasState.viewMode)?.shortLabel || 'Map';
+
+  const islandsBar = (
+    <div
+      data-testid="atlas-islands-bar"
+      className={`atlas-islands-bar flex items-center justify-between gap-2 ${
+        splitView || atlasState.viewMode === 'treematrix' || atlasState.viewMode === 'matrix'
+          ? 'shrink-0 px-3 py-2 bg-[var(--atlas-canvas-paper)] border-b border-[var(--velum-border)]'
+          : 'absolute top-3 left-3 right-3 z-30 pointer-events-none'
+      }`}
+    >
+      {/* Top-Left Floating Island: Map | Outline | Split | Branches */}
+      <nav
+        aria-label="Calque Atlas Views"
+        className="atlas-island pointer-events-auto shrink-0"
+      >
+        <button
+          type="button"
+          data-testid="atlas-view-tab-mindmap"
+          data-active={!splitView && isSpatialMode ? 'true' : 'false'}
+          aria-pressed={!splitView && isSpatialMode}
+          onClick={() => handleSetViewMode('mindmap')}
+          className="atlas-island-tab"
+        >
+          <MapIcon size={14} aria-hidden="true" />
+          <span>Map</span>
+        </button>
+        <button
+          type="button"
+          data-testid="atlas-view-tab-outline"
+          data-active={!splitView && atlasState.viewMode === 'outline' ? 'true' : 'false'}
+          aria-pressed={!splitView && atlasState.viewMode === 'outline'}
+          onClick={() => handleSetViewMode('outline')}
+          className="atlas-island-tab"
+        >
+          <ListTree size={14} aria-hidden="true" />
+          <span>Outline</span>
+        </button>
+        <button
+          type="button"
+          data-testid="atlas-view-tab-split"
+          data-active={splitView ? 'true' : 'false'}
+          aria-pressed={splitView}
+          onClick={() => setSplitView((v) => !v)}
+          className="atlas-island-tab"
+        >
+          <Columns2 size={14} aria-hidden="true" />
+          <span className="hidden sm:inline">Split</span>
+        </button>
+        <span className="w-px h-4 bg-[var(--velum-border)] mx-0.5 shrink-0" aria-hidden="true" />
+        {branchToggle}
+      </nav>
+
+      {/* Top-Right Floating Island: Theme | Layout | Search */}
+      <div className="atlas-island pointer-events-auto shrink-0">
+        <Popover open={themeMenuOpen} onOpenChange={setThemeMenuOpen}>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              data-testid="atlas-theme-btn"
+              aria-expanded={themeMenuOpen}
+              aria-label="Map theme"
+              className="atlas-island-tab"
+            >
+              <Palette size={14} aria-hidden="true" />
+              <span className="hidden sm:inline">Theme</span>
+            </button>
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-56 p-2 space-y-2 text-[12.5px]">
+            <div className="px-1.5 text-[11px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+              Branch style
+            </div>
+            <div className="grid grid-cols-3 gap-1">
+              {([
+                { id: 'monochrome', label: 'Calm' },
+                { id: 'rainbow', label: 'Rainbow' },
+                { id: 'print', label: 'Print' },
+              ] as const).map((th) => {
+                const active = (atlasState.skeletonTheme || 'monochrome') === th.id;
+                return (
+                  <button
+                    key={th.id}
+                    type="button"
+                    data-testid={`atlas-skeleton-${th.id}`}
+                    aria-pressed={active}
+                    onClick={() => {
+                      commitAtlasState({ ...atlasState, skeletonTheme: th.id });
+                      setThemeMenuOpen(false);
+                    }}
+                    className={`h-8 rounded-[7px] text-[12px] font-medium cursor-pointer transition-colors ${
+                      active
+                        ? 'bg-[var(--velum-ink)] text-[var(--velum-surface)] font-semibold'
+                        : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                    }`}
+                  >
+                    {th.label}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="pt-2 border-t border-[var(--velum-border)] flex items-center justify-between px-1">
+              <span className="text-[12px] text-[var(--velum-ink-secondary)]">Appearance</span>
+              <button
+                type="button"
+                onClick={onToggleTheme}
+                className="h-7 px-2.5 rounded-[7px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface-hover)] text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                {appTheme === 'dark' ? <Sun size={13} aria-hidden="true" /> : <Moon size={13} aria-hidden="true" />}
+                <span>{appTheme === 'dark' ? 'Light' : 'Dark'}</span>
+              </button>
+            </div>
+          </PopoverContent>
+        </Popover>
+
+        <DropdownMenu open={moreViewsOpen} onOpenChange={setMoreViewsOpen}>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              data-testid="atlas-more-views-btn"
+              aria-label="Choose Atlas layout"
+              aria-expanded={moreViewsOpen}
+              className="atlas-island-tab"
+            >
+              <LayoutGrid size={14} aria-hidden="true" />
+              <span className="hidden sm:inline">Layout · {layoutLabel}</span>
+              <ChevronDown size={12} className="opacity-60" aria-hidden="true" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="end"
+            data-testid="atlas-more-views-menu"
+            aria-label="Atlas layout views"
+            className="w-48 p-1.5 text-[12.5px] space-y-0.5"
+          >
+            <DropdownMenuLabel className="px-2.5 py-1 normal-case tracking-normal font-medium">
+              Layout
+            </DropdownMenuLabel>
+            {(['mindmap', 'tree', 'fishbone', 'timeline', 'matrix', 'treematrix', 'topology'] as AtlasViewMode[]).map(
+              (vid) => {
+                const tab = VIEW_TABS.find((t) => t.id === vid)!;
+                const active = !splitView && atlasState.viewMode === tab.id;
+                return (
+                  <DropdownMenuItem
+                    key={tab.id}
+                    data-testid={`atlas-more-tab-${tab.id}`}
+                    onSelect={() => {
+                      setMoreViewsOpen(false);
+                      handleSetViewMode(tab.id);
+                    }}
+                    className={`justify-between px-2.5 py-1.5 text-[12.5px] ${
+                      active
+                        ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] font-semibold'
+                        : 'text-[var(--velum-ink)]'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      {active && <Check size={12} aria-hidden="true" />}
+                      <span>{tab.label === 'Map' ? 'Mindmap' : tab.label}</span>
+                    </span>
+                    <span className="font-mono text-[11px] opacity-55">{tab.shortcut}</span>
+                  </DropdownMenuItem>
+                );
+              }
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        <button
+          type="button"
+          data-testid="atlas-quick-actions-btn"
+          onClick={() => setCommandPaletteOpen(true)}
+          aria-label="Search & commands (⌘K)"
+          title="Search & commands (⌘K)"
+          className="atlas-island-tab"
+        >
+          <Search size={14} aria-hidden="true" />
+          <span className="hidden md:inline">Search</span>
+        </button>
+      </div>
+    </div>
+  );
+
   const safeSlug = scene.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'calque-atlas';
   const primaryViewOptions = useMemo(
     () =>
       VIEW_TABS.filter(
-        (t) => t.id === 'topology' || t.id === 'mindmap' || t.id === 'matrix' || atlasState.viewMode === t.id
+        (t) => t.id === 'outline' || t.id === 'mindmap' || t.id === 'matrix' || atlasState.viewMode === t.id
       ).map((tab) => ({
         id: tab.id,
         label: tab.label,
@@ -1107,152 +1362,168 @@ export function AtlasStudioApp({
       data-testid="atlas-studio-app"
       className="atlas-studio-precision h-screen w-screen overflow-hidden flex flex-col bg-[var(--velum-bg)] text-[var(--velum-ink)]"
     >
-      {/* DEDICATED CALQUE ATLAS TOP NAVBAR (44px Unified Chrome) */}
+      {/* DEDICATED CALQUE ATLAS TOP NAVBAR (48px Unified North-Star Chrome) */}
       <StudioTopBar
         testId="atlas-top-bar"
         left={
           <>
+            <StudioFileNavigation current={scene} scenes={allScenes} onSwitchScene={onSwitchScene} onHome={onBackToWorkspace} />
             <button
               type="button"
               onClick={onBackToWorkspace}
               aria-label="Back to Workspace"
               title="Back to Workspace"
-              className="calque-icon-btn shrink-0"
+              className="calque-icon-btn shrink-0 hidden sm:inline-flex"
             >
               <IconArrowLeft size={14} />
             </button>
-            <span className="studio-header-divider" aria-hidden="true" />
+            <span className="studio-header-divider hidden sm:inline-block" aria-hidden="true" />
 
-            <DropdownMenu open={boardMenuOpen} onOpenChange={setBoardMenuOpen}>
-              <DropdownMenuTrigger asChild>
+            <Popover open={boardMenuOpen} onOpenChange={setBoardMenuOpen}>
+              <PopoverTrigger asChild>
                 <button
                   type="button"
                   data-testid="atlas-board-menu-btn"
                   aria-label="Switch Calque Atlas map"
-                  className="h-7 px-2 rounded-[6px] hover:bg-[var(--velum-surface-muted)] flex items-center gap-1.5 text-[12px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors min-w-0"
+                  aria-haspopup="menu"
+                  aria-expanded={boardMenuOpen}
+                  className="h-8 px-1.5 sm:px-2 rounded-[8px] hover:bg-[var(--velum-surface-muted)] flex items-center gap-1.5 text-[13px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors min-w-0"
                 >
-                  <VelumStudioEmblem
-                    size={18}
-                    app="atlas"
-                    tileMode={appTheme === 'dark' ? 'dark' : 'light'}
-                  />
-                  <span className="text-[12px] font-semibold hidden sm:inline truncate">
-                    Atlas
-                  </span>
-                  <IconChevronDown size={12} className="opacity-60 shrink-0" />
+                  <StudioSymbol studio="atlas" size={18} />
+                  <span className="hidden sm:inline">Atlas</span>
+                  <ChevronDown size={13} className="opacity-60 shrink-0" aria-hidden="true" />
                 </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-72 p-1.5 text-[12px]">
-                <DropdownMenuLabel className="px-2.5 py-1.5 normal-case tracking-normal font-medium">
+              </PopoverTrigger>
+              <PopoverContent
+                align="start"
+                role="menu"
+                aria-label="Calque Atlas map switcher"
+                data-testid="atlas-board-menu"
+                className="w-72 p-1.5 text-[12.5px] space-y-0.5"
+              >
+                <div className="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
                   Atlas maps ({atlasBoards.length})
-                </DropdownMenuLabel>
-                <div className="max-h-40 overflow-y-auto velum-thin-scroll space-y-0.5 my-1">
+                </div>
+                <div className="max-h-44 overflow-y-auto velum-thin-scroll space-y-0.5">
                   {atlasBoards.map((b) => (
-                    <DropdownMenuItem
+                    <button
                       key={b.id}
-                      onSelect={() => {
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
                         setBoardMenuOpen(false);
-                        onSwitchScene(b.id);
+                        if (b.id !== scene.id) onSwitchScene(b.id);
                       }}
-                      className={`justify-between px-2.5 py-1.5 text-[12px] ${
+                      className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[8px] text-[12.5px] text-left cursor-pointer transition-colors ${
                         b.id === scene.id
-                          ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] font-semibold'
-                          : 'text-[var(--velum-ink)]'
+                          ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] font-semibold'
+                          : 'text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
                       }`}
                     >
                       <span className="truncate">{b.title}</span>
-                      {b.id === scene.id && <IconCheck size={12} />}
-                    </DropdownMenuItem>
+                      {b.id === scene.id && <Check size={13} className="shrink-0" aria-hidden="true" />}
+                    </button>
                   ))}
                 </div>
 
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  onSelect={() => {
+                <div className="my-1 border-t border-[var(--velum-border)]" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
                     setBoardMenuOpen(false);
                     onCreateAtlasBoard();
                   }}
-                  className="px-2.5 py-1.5 text-[12px] font-medium"
+                  className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-[8px] text-[12.5px] font-medium text-left hover:bg-[var(--velum-surface-muted)] cursor-pointer"
                 >
-                  <IconPlus size={12} />
+                  <Plus size={13} aria-hidden="true" />
                   <span>New Blank Atlas</span>
-                </DropdownMenuItem>
+                </button>
 
-                <DropdownMenuLabel className="px-2.5 pt-1.5 pb-0.5 normal-case tracking-normal font-medium">
+                <div className="px-2.5 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
                   Starter templates
-                </DropdownMenuLabel>
+                </div>
                 {ATLAS_TEMPLATES.map((tpl) => (
-                  <DropdownMenuItem
+                  <button
                     key={tpl.id}
+                    type="button"
+                    role="menuitem"
                     data-testid={`atlas-template-${tpl.id}`}
-                    onSelect={() => handleApplyTemplate(tpl.id, tpl.name)}
-                    className="flex-col items-start gap-0.5 px-2.5 py-1.5 text-[12px]"
+                    onClick={() => handleApplyTemplate(tpl.id, tpl.name)}
+                    className="w-full flex flex-col items-start gap-0.5 px-2.5 py-1.5 rounded-[8px] text-[12.5px] text-left hover:bg-[var(--velum-surface-muted)] cursor-pointer"
                   >
-                    <div className="font-medium">{tpl.name}</div>
+                    <div className="font-medium truncate w-full">{tpl.name}</div>
                     <div className="text-[11px] text-[var(--velum-ink-muted)] truncate w-full">{tpl.description}</div>
-                  </DropdownMenuItem>
+                  </button>
                 ))}
 
                 {onPromoteBoard && (
                   <>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuLabel className="px-2.5 py-1 normal-case tracking-normal font-medium">
+                    <div className="my-1 border-t border-[var(--velum-border)]" />
+                    <div className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
                       Promote to…
-                    </DropdownMenuLabel>
-                    <DropdownMenuItem
+                    </div>
+                    <button
+                      type="button"
+                      role="menuitem"
                       data-testid="studio-promote-atlas-to-plan"
-                      onSelect={() => {
+                      onClick={() => {
                         setBoardMenuOpen(false);
                         onPromoteBoard('atlas-to-plan');
                       }}
-                      className="justify-between px-2.5 py-1.5 text-[12px] font-medium"
+                      className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-[8px] text-[12.5px] font-medium hover:bg-[var(--velum-surface-muted)] cursor-pointer"
                     >
                       <span>Promote to Plan Roadmap</span>
                       <IconArrowRight size={12} className="opacity-60" />
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
                       data-testid="studio-promote-incident-pack"
-                      variant="destructive"
-                      onSelect={() => {
+                      onClick={() => {
                         setBoardMenuOpen(false);
                         onPromoteBoard('atlas-incident-pack');
                       }}
-                      className="justify-between px-2.5 py-1.5 text-[12px] font-medium"
+                      className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-[8px] text-[12.5px] font-medium text-[var(--velum-danger)] hover:bg-[var(--velum-danger-soft)] cursor-pointer"
                     >
                       <span>Create Incident Deck + Tasks</span>
                       <IconArrowRight size={12} className="opacity-70" />
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
                       data-testid="studio-promote-board-to-deck"
-                      onSelect={() => {
+                      onClick={() => {
                         setBoardMenuOpen(false);
                         onPromoteBoard('board-to-deck');
                       }}
-                      className="justify-between px-2.5 py-1.5 text-[12px] font-medium"
+                      className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-[8px] text-[12.5px] font-medium hover:bg-[var(--velum-surface-muted)] cursor-pointer"
                     >
                       <span>Present Live in Deck</span>
                       <IconArrowRight size={12} className="opacity-60" />
-                    </DropdownMenuItem>
+                    </button>
                   </>
                 )}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  onSelect={() => {
+                <div className="my-1 border-t border-[var(--velum-border)]" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
                     setBoardMenuOpen(false);
                     onBackToMarketing();
                   }}
-                  className="px-2.5 py-1.5 text-[12px] text-[var(--velum-ink-secondary)]"
+                  className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-[12.5px] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
                 >
                   Atlas Overview Page
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+                </button>
+              </PopoverContent>
+            </Popover>
 
             <h1 className="sr-only">Calque Atlas — {scene.title}</h1>
-            <div className="hidden sm:inline-grid items-center min-w-0 max-w-[240px]">
+            <div className="suite-document-title inline-grid items-center min-w-0">
               <span
                 aria-hidden="true"
-                className="invisible whitespace-pre px-1.5 text-[13px] font-semibold col-start-1 row-start-1 truncate pointer-events-none"
+                className="invisible whitespace-pre px-1.5 text-[14px] font-semibold col-start-1 row-start-1 truncate pointer-events-none"
               >
                 {titleDraft || 'Untitled'}
               </span>
@@ -1279,7 +1550,7 @@ export function AtlasStudioApp({
                   }
                 }}
                 aria-label="Atlas map title"
-                className="col-start-1 row-start-1 w-full min-w-0 h-7 px-1.5 rounded-[6px] bg-transparent hover:bg-[var(--velum-surface-muted)]/70 focus:bg-[var(--velum-surface-muted)] text-[13px] font-semibold truncate border border-transparent focus:border-[var(--velum-accent-brand)] focus:outline-none transition-colors"
+                className="col-start-1 row-start-1 w-full min-w-0 h-8 px-1.5 rounded-[7px] bg-transparent hover:bg-[var(--velum-surface-muted)]/70 focus:bg-[var(--velum-surface-muted)] text-[14px] font-semibold tracking-[-0.015em] truncate border border-transparent focus:border-[var(--velum-accent-brand)] focus:outline-none transition-colors"
               />
             </div>
 
@@ -1289,62 +1560,9 @@ export function AtlasStudioApp({
             />
           </>
         }
-        center={
-          <div className="flex items-center gap-1.5">
-            <StudioSegmentedControl
-              ariaLabel="Calque Atlas Views"
-              value={atlasState.viewMode}
-              onChange={(id) => handleSetViewMode(id as AtlasViewMode)}
-              options={primaryViewOptions}
-            />
-            <DropdownMenu open={moreViewsOpen} onOpenChange={setMoreViewsOpen}>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  data-testid="atlas-more-views-btn"
-                  aria-label="More Atlas views"
-                  className="calque-btn-secondary !h-[28px] !px-2 !text-[11.5px]"
-                >
-                  <span>More</span>
-                  <IconChevronDown size={11} className="opacity-60" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="end"
-                data-testid="atlas-more-views-menu"
-                aria-label="More Atlas views"
-                className="w-44 p-1.5 text-[12px] space-y-0.5"
-              >
-                {VIEW_TABS.filter(
-                  (t) => t.id !== 'topology' && t.id !== 'mindmap' && t.id !== 'matrix'
-                ).map((tab) => {
-                  const active = atlasState.viewMode === tab.id;
-                  return (
-                    <DropdownMenuItem
-                      key={tab.id}
-                      data-testid={`atlas-more-tab-${tab.id}`}
-                      onSelect={() => {
-                        setMoreViewsOpen(false);
-                        handleSetViewMode(tab.id);
-                      }}
-                      className={`justify-between px-2.5 py-1.5 text-[12px] ${
-                        active
-                          ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] font-semibold'
-                          : 'text-[var(--velum-ink)]'
-                      }`}
-                    >
-                      <span>{tab.label}</span>
-                      <span className="font-mono text-[11px] opacity-60">{tab.shortcut}</span>
-                    </DropdownMenuItem>
-                  );
-                })}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        }
         right={
           <>
-            <div className="hidden sm:inline-flex items-center gap-0.5">
+            <div className="hidden lg:inline-flex items-center gap-0.5">
               <button
                 type="button"
                 data-testid="atlas-undo-btn"
@@ -1354,7 +1572,7 @@ export function AtlasStudioApp({
                 aria-label="Undo"
                 className="calque-icon-btn disabled:opacity-35"
               >
-                <IconUndo size={13} />
+                <IconUndo size={14} />
               </button>
               <button
                 type="button"
@@ -1365,14 +1583,13 @@ export function AtlasStudioApp({
                 aria-label="Redo"
                 className="calque-icon-btn disabled:opacity-35"
               >
-                <IconRedo size={13} />
+                <IconRedo size={14} />
               </button>
             </div>
-            <span className="studio-header-divider hidden sm:inline-block" aria-hidden="true" />
             <div className="hidden 2xl:inline-flex">
               <LinkedSuiteSwitcher scene={scene} allScenes={allScenes} onSwitchScene={onSwitchScene} />
             </div>
-            <div className="hidden sm:inline-flex">
+            <div className="hidden xl:inline-flex">
               <StudioBrandGraphButton
                 allScenes={allScenes}
                 currentStudio="atlas"
@@ -1381,91 +1598,105 @@ export function AtlasStudioApp({
               />
             </div>
 
-            <button
-              type="button"
-              data-testid="atlas-quick-actions-btn"
-              onClick={() => setCommandPaletteOpen(true)}
-              aria-label="Quick actions (⌘K)"
-              title="Quick actions (⌘K)"
-              className="hidden sm:inline-flex calque-icon-btn !w-7 !h-7"
-            >
-              <IconSearch size={13} />
-            </button>
-
-            <button
-              type="button"
-              data-testid="atlas-filters-toggle"
-              aria-pressed={filtersBarOpen || filterMatched !== null}
-              onClick={() => setFiltersBarOpen((v) => !v)}
-              className={`hidden sm:inline-flex calque-btn-secondary !px-2 ${
-                filtersBarOpen || filterMatched !== null
-                  ? '!border-[var(--velum-accent-brand)] !bg-[var(--velum-accent-soft)] !text-[var(--velum-accent-ink)]'
-                  : ''
-              }`}
-            >
-              <span>Filters</span>
-            </button>
-
-            <button
-              type="button"
-              data-testid="atlas-zen-open-btn"
-              onClick={() => setZenModeOpen(true)}
-              className="hidden md:inline-flex calque-btn-secondary !px-2"
-            >
-              Zen
-            </button>
-
-            <button
-              type="button"
-              data-testid="atlas-pitch-open-btn"
-              onClick={() => setPitchModeOpen(true)}
-              className="hidden sm:inline-flex calque-btn-secondary !px-2"
-            >
-              Pitch
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setAiModalOpen(true)}
-              data-testid="atlas-ai-open-btn"
-              aria-label="AI Studio"
-              title="AI Studio"
-              className="calque-btn-secondary !px-1.5 2xl:!px-2.5"
-            >
-              <IconSpark size={13} className="text-[var(--velum-accent-brand)]" />
-              <span className="hidden 2xl:inline">AI Studio</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setExportModalOpen(true)}
-              data-testid="atlas-export-open-btn"
-              aria-label="Export or Import Knowledge Atlas"
-              className="hidden sm:inline-flex calque-btn-secondary !px-1.5 2xl:!px-2.5"
-            >
-              <IconDownload size={13} />
-              <span className="hidden 2xl:inline">Export</span>
-            </button>
+            <DropdownMenu open={headerMoreOpen} onOpenChange={setHeaderMoreOpen}>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  data-testid="atlas-more-menu-btn"
+                  aria-label="More Atlas tools"
+                  aria-expanded={headerMoreOpen}
+                  className={`calque-icon-btn ${
+                    filtersBarOpen || filterMatched !== null
+                      ? '!bg-[var(--velum-accent-brand-soft)] !text-[var(--velum-accent-brand)]'
+                      : ''
+                  }`}
+                >
+                  <MoreHorizontal size={16} aria-hidden="true" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56 p-1.5 text-[12.5px] space-y-0.5">
+                <DropdownMenuItem
+                  data-testid="atlas-filters-toggle"
+                  onSelect={() => {
+                    setHeaderMoreOpen(false);
+                    setFiltersBarOpen((v) => !v);
+                  }}
+                >
+                  <Filter size={13} aria-hidden="true" />
+                  <span>{filtersBarOpen ? 'Hide filters & depth' : 'Filters & depth'}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  data-testid="atlas-ai-open-btn"
+                  onSelect={() => {
+                    setHeaderMoreOpen(false);
+                    setAiModalOpen(true);
+                  }}
+                >
+                  <Sparkles size={13} className="text-[var(--velum-accent-brand)]" aria-hidden="true" />
+                  <span>AI Knowledge Studio</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  data-testid="atlas-export-open-btn"
+                  onSelect={() => {
+                    setHeaderMoreOpen(false);
+                    setExportModalOpen(true);
+                  }}
+                >
+                  <Download size={13} aria-hidden="true" />
+                  <span>Export &amp; import</span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  data-testid="atlas-zen-open-btn"
+                  onSelect={() => {
+                    setHeaderMoreOpen(false);
+                    setZenModeOpen(true);
+                  }}
+                >
+                  <span>Zen mode</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  data-testid="atlas-pitch-open-btn"
+                  onSelect={() => {
+                    setHeaderMoreOpen(false);
+                    setPitchModeOpen(true);
+                  }}
+                >
+                  <span>Pitch presentation</span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator className="sm:hidden" />
+                <DropdownMenuItem
+                  onSelect={() => {
+                    setHeaderMoreOpen(false);
+                    onToggleTheme();
+                  }}
+                  className="sm:hidden"
+                >
+                  {appTheme === 'dark' ? <Sun size={13} aria-hidden="true" /> : <Moon size={13} aria-hidden="true" />}
+                  <span>{appTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
 
             <button
               type="button"
               onClick={() => handleAddChild(selectedNode?.id || atlasState.rootId)}
               data-testid="atlas-add-child-primary"
+              aria-label={atlasState.viewMode === 'topology' ? 'Add service' : 'Add branch'}
               className="calque-btn-primary"
             >
-              <IconPlus size={12} />
+              <Plus size={13} aria-hidden="true" />
               <span className="hidden sm:inline">
-                {atlasState.viewMode === 'topology' ? 'Add Service' : 'Add Branch'}
+                {atlasState.viewMode === 'topology' ? 'Add service' : 'Add branch'}
               </span>
             </button>
 
-            <span className="studio-header-divider" aria-hidden="true" />
             <button
               type="button"
               onClick={onToggleTheme}
               aria-label={appTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
               title={appTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-              className="calque-icon-btn"
+              className="calque-icon-btn hidden sm:inline-flex"
             >
               {appTheme === 'dark' ? <IconSun size={14} /> : <IconMoon size={14} />}
             </button>
@@ -1473,7 +1704,8 @@ export function AtlasStudioApp({
         }
       />
 
-      {/* COLLAPSIBLE SUB-BAR: ADAPTIVE MINDMAP DEPTH OR SRE TOPOLOGY CONTROLS + SEARCH */}
+      {/* IN-FLOW ISLAND BAR FOR SPLIT, TABLE & MATRIX SO HEADERS NEVER SIT UNDER FLOATING PILLS */}
+      {(splitView || atlasState.viewMode === 'treematrix' || atlasState.viewMode === 'matrix') && islandsBar}
       {(filtersBarOpen ||
         filterMatched !== null ||
         (atlasState.tierFilter && atlasState.tierFilter !== 'all') ||
@@ -1482,27 +1714,6 @@ export function AtlasStudioApp({
         data-testid="atlas-subbar"
         className="shrink-0 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-3 sm:px-4 py-1.5 flex items-center justify-between gap-2 overflow-x-auto velum-thin-scroll"
       >
-        {/* Mobile/Tablet View Switcher */}
-        <div className="flex lg:hidden items-center gap-0.5 p-0.5 rounded-[7px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)] shrink-0">
-          {VIEW_TABS.map((tab) => {
-            const active = atlasState.viewMode === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => handleSetViewMode(tab.id)}
-                className={`h-[22px] px-2 rounded-[5px] text-[11px] font-medium whitespace-nowrap cursor-pointer ${
-                  active
-                    ? 'bg-[var(--velum-segment-active)] text-[var(--velum-segment-active-ink)] font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
-                    : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
-                }`}
-              >
-                {tab.shortLabel}
-              </button>
-            );
-          })}
-        </div>
-
         {atlasState.viewMode === 'topology' ? (
           <div className="hidden sm:flex items-center gap-1.5 shrink-0">
             {/* Tier Filter */}
@@ -1772,7 +1983,30 @@ export function AtlasStudioApp({
 
       {/* MAIN BODY */}
       <main className="flex-1 min-h-0 flex overflow-hidden relative z-10">
+        {outlineOpen && (
+          <div className="atlas-navigator" data-open={outlineOpen}>
+            <button type="button" className="atlas-nav-toggle" aria-label="Close branches" onClick={() => setOutlineOpen(false)}>
+              <svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" fill="none" strokeWidth="1.5" aria-hidden="true">
+                <path d="M5 5v9q0 2 2 2h7M5 9h9"/><circle cx="5" cy="4" r="2.5" fill="var(--instrument-gold)"/><circle cx="15" cy="9" r="2" fill="var(--instrument-blue)"/><circle cx="15" cy="16" r="2" fill="var(--instrument-lilac)"/>
+              </svg>
+              Branches <span className="tabular-nums">{atlasState.nodes.length} nodes</span><span aria-hidden>×</span>
+            </button>
+            <AtlasOutlineView compact
+              state={atlasState}
+              selectedNodeId={selectedNode?.id || null}
+              onSelectNode={(id) => { setSelectedNodeId(id); if (window.innerWidth < 1024) setOutlineOpen(false); }}
+              onUpdateNode={handleUpdateNode}
+              onAddChild={handleAddChild}
+              onAddSibling={handleAddSibling}
+              onToggleCollapse={handleToggleCollapse}
+              onReorderSibling={handleReorderSibling}
+              onIndentNode={(id) => commitAtlasState(indentNode(atlasState, id))}
+              onOutdentNode={(id) => commitAtlasState(outdentNode(atlasState, id))}
+            />
+          </div>
+        )}
         <div className="flex-1 min-w-0 min-h-0 flex flex-col relative overflow-hidden">
+          {!splitView && atlasState.viewMode !== 'treematrix' && atlasState.viewMode !== 'matrix' && islandsBar}
           {focusBreadcrumbs.length > 0 && (
             <div
               data-testid="atlas-focus-breadcrumbs"
@@ -1838,7 +2072,65 @@ export function AtlasStudioApp({
               </div>
             )}
 
-          {atlasState.viewMode === 'topology' ? (
+          {splitView ? (
+            <div
+              data-testid="atlas-split-view"
+              className="atlas-split-pane flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden"
+            >
+              <div className="flex-1 min-w-0 min-h-0 flex flex-col relative overflow-hidden md:border-r md:border-[var(--velum-border)] border-b md:border-b-0 border-[var(--velum-border)]">
+                <AtlasSpatialCanvas
+                  state={{ ...atlasState, viewMode: isSpatialMode ? atlasState.viewMode : 'mindmap' }}
+                  selectedNodeId={selectedNode?.id || null}
+                  onSelectNode={(id) => setSelectedNodeId(id)}
+                  onUpdateNode={handleUpdateNode}
+                  onAddChild={handleAddChild}
+                  onAddBranch={() => handleAddChild(atlasState.rootId)}
+                  onOpenNote={() => {
+                    if (!selectedNodeId) setSelectedNodeId(atlasState.rootId);
+                    setFocusNotesTick((t) => t + 1);
+                  }}
+                  onOpenLink={() => {
+                    if (!selectedNodeId) setSelectedNodeId(atlasState.rootId);
+                    setFocusLinkTick((t) => t + 1);
+                  }}
+                  onToggleCollapse={handleToggleCollapse}
+                  onClearFilters={handleClearFilters}
+                  onAddFloatingTopic={() => {
+                    const { state: next, newNodeId } = addFloatingTopic(atlasState);
+                    commitAtlasState(next);
+                    if (newNodeId) setSelectedNodeId(newNodeId);
+                    showToast('Added Parking Lot idea');
+                  }}
+                  onDockFloatingNode={(floatingId, targetParentId) => {
+                    commitAtlasState(dockFloatingNode(atlasState, floatingId, targetParentId));
+                    showToast('Docked floating topic onto branch');
+                  }}
+                  onSetSkeletonTheme={(th: AtlasSkeletonTheme) =>
+                    commitAtlasState({ ...atlasState, skeletonTheme: th })
+                  }
+                  onDeleteRelation={(relId) => {
+                    commitAtlasState(deleteRelationArc(atlasState, relId));
+                    showToast('Removed relationship arc');
+                  }}
+                  hideBottomPill
+                />
+              </div>
+              <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
+                <AtlasOutlineView
+                  state={atlasState}
+                  selectedNodeId={selectedNode?.id || null}
+                  onSelectNode={(id) => setSelectedNodeId(id)}
+                  onUpdateNode={handleUpdateNode}
+                  onAddChild={handleAddChild}
+                  onAddSibling={handleAddSibling}
+                  onToggleCollapse={handleToggleCollapse}
+                  onReorderSibling={handleReorderSibling}
+                  onIndentNode={(id) => commitAtlasState(indentNode(atlasState, id))}
+                  onOutdentNode={(id) => commitAtlasState(outdentNode(atlasState, id))}
+                />
+              </div>
+            </div>
+          ) : atlasState.viewMode === 'topology' ? (
             <AtlasTopologyCanvas
               state={atlasState}
               selectedNodeId={selectedNode?.id || null}
@@ -1905,6 +2197,15 @@ export function AtlasStudioApp({
               onSelectNode={(id) => setSelectedNodeId(id)}
               onUpdateNode={handleUpdateNode}
               onAddChild={handleAddChild}
+              onAddBranch={() => handleAddChild(atlasState.rootId)}
+              onOpenNote={() => {
+                if (!selectedNodeId) setSelectedNodeId(atlasState.rootId);
+                setFocusNotesTick((t) => t + 1);
+              }}
+              onOpenLink={() => {
+                if (!selectedNodeId) setSelectedNodeId(atlasState.rootId);
+                setFocusLinkTick((t) => t + 1);
+              }}
               onToggleCollapse={handleToggleCollapse}
               onClearFilters={handleClearFilters}
               onAddFloatingTopic={() => {
@@ -1926,7 +2227,18 @@ export function AtlasStudioApp({
               }}
             />
           )}
-          <AtlasAiCommandBar
+          <div className="suite-composer" data-expanded={composerOpen || Boolean(copilotError || pendingAiPatch || copilotLoading || qaResult)} onKeyDown={(e) => {
+              if (e.key === "Escape" && composerOpen) {
+                e.stopPropagation();
+                setComposerOpen(false);
+                e.currentTarget.querySelector("button")?.focus();
+              }
+            }}>
+              <button type="button" className="suite-composer-toggle" aria-expanded={composerOpen} onClick={() => {
+                setComposerOpen(!composerOpen);
+                if (!composerOpen) requestAnimationFrame(() => aiCommandInputRef.current?.focus());
+              }}><IconSpark size={15} />{composerOpen ? "Hide prompt" : "Ask AI"}<kbd>⌘ I</kbd></button>
+              <AtlasAiCommandBar
             selectedNodeTitle={selectedNode?.title || null}
             viewMode={atlasState.viewMode}
             loading={copilotLoading}
@@ -1954,11 +2266,12 @@ export function AtlasStudioApp({
             onClearError={() => setCopilotError(null)}
             inputRef={aiCommandInputRef}
           />
+            </div>
         </div>
 
         {/* RIGHT RICH NODE NOTE SIDECAR (Desktop - opens only when a node is selected) */}
         {selectedNode && (
-          <div className="hidden lg:flex">
+          <StudioSidePanel label={'Node details'}>
             <AtlasNodeSidecar
               state={atlasState}
               node={selectedNode}
@@ -2005,8 +2318,10 @@ export function AtlasStudioApp({
                 );
               }}
               onClose={() => setSelectedNodeId(null)}
+              focusNotesTick={focusNotesTick}
+              focusLinkTick={focusLinkTick}
             />
-          </div>
+          </StudioSidePanel>
         )}
 
         {/* TOP-CENTER TOAST WITH OPTIONAL UNDO */}

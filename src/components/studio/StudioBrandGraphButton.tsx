@@ -71,18 +71,25 @@ export function StudioBrandGraphButton({
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           aria-label={`Brand Kit: ${activeKit.name} (${graphState.variableMode})`}
-          title={`Active Brand Kit: ${activeKit.name} (${graphState.variableMode})`}
+          title={`Brand Kit: ${activeKit.name} (${graphState.variableMode})`}
           className={
             compact
               ? 'calque-icon-btn flex items-center justify-center shrink-0 cursor-pointer relative'
               : 'calque-btn-secondary flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer'
           }
         >
-          <span
-            className="w-2.5 h-2.5 rounded-[3px] shrink-0 ring-1 ring-black/10 dark:ring-white/20"
-            style={{ backgroundColor: activeKit.primaryColor }}
-            aria-hidden="true"
-          />
+          <span className="relative inline-flex items-center justify-center" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="text-[var(--velum-ink-secondary)]">
+              <circle cx="8" cy="8" r="6" />
+              <circle cx="6" cy="6.2" r="0.8" fill="currentColor" stroke="none" />
+              <circle cx="9.8" cy="6.2" r="0.8" fill="currentColor" stroke="none" />
+              <circle cx="6.2" cy="9.6" r="0.8" fill="currentColor" stroke="none" />
+            </svg>
+            <span
+              className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full ring-[1.5px] ring-[var(--velum-surface)]"
+              style={{ backgroundColor: activeKit.primaryColor }}
+            />
+          </span>
           {!compact && (
             <span className="text-[11.5px] max-w-[120px] truncate">{activeKit.name}</span>
           )}

@@ -1,10 +1,65 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import './deck-workbench.css';
+import {
+  BarChart3,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Eye,
+  EyeOff,
+  Film,
+  Grid,
+  History,
+  Image as ImageIcon,
+  Link2,
+  Search,
+  Maximize2,
+  Mic,
+  Minus,
+  MoreHorizontal,
+  MousePointer2,
+  Plus,
+  Keyboard,
+  QrCode,
+  Smile,
+  Square,
+  Table2,
+  Trash2,
+  Type,
+} from 'lucide-react';
+import { StudioSymbol } from '../icons/StudioSymbol';
 import { LocalSaveStatus, SceneDocument } from '../../types/excalidraw';
 import {
+  DECK_FORMAT_PRESETS,
   DECK_LAYOUT_META,
+  DECK_STARTER_MEDIA,
   DECK_STARTER_TEMPLATES,
+  DECK_TEXT_PRESETS,
+  DECK_THEME_PRESETS,
+  type DeckCanvasElement,
+  type DeckShapeType,
+  addElementToSlide,
+  alignMultipleElementsOnSlide,
+  applyMagicAnimateChoreography,
+  applyThemePresetToSlide,
+  convertSlideToFreeCanvas,
+  copyElementStyle,
+  createDeckCanvasElement,
+  deleteElementsFromSlide,
+  distributeElementsOnSlide,
+  duplicateElementsOnSlide,
+  findAndReplaceInDeck,
+  getDeckCanvasSize,
+  groupElementsOnSlide,
+  moveElementToLayerTarget,
+  reorderElementZ,
+  resizeDeckStateMagic,
+  ungroupElementsOnSlide,
+  updateElementOnSlide,
   DeckAiPatchResult,
   DeckSlashCommandId,
+  DeckSlide,
   DeckSlideLayout,
   DeckSlideStatus,
   DeckState,
@@ -50,6 +105,13 @@ import {
   IconChevronDown,
   IconClose,
   IconDownload,
+  IconFlowPulse,
+  IconImage,
+  IconLink,
+  IconMaximize,
+  IconMoreHorizontal,
+  IconSidebarRight,
+  IconText,
   IconMoon,
   IconPlay,
   IconPlus,
@@ -59,12 +121,13 @@ import {
   IconUndo,
   VelumStudioEmblem,
 } from '../icons/VelumIcons';
-import { StudioPopover } from '../ui/StudioPopover';
 import { StudioSegmentedControl } from '../ui/StudioSegmentedControl';
 import { StudioSyncIndicator } from '../ui/StudioSyncIndicator';
 import { LinkedSuiteSwitcher } from '../ui/LinkedSuiteSwitcher';
 import { StudioTopBar } from '../ui/StudioTopBar';
+import { StudioFileNavigation } from '../ui/StudioFileNavigation';
 import {
+  Button,
   Dialog,
   DialogContent,
   DialogTitle,
@@ -76,7 +139,15 @@ import {
   DropdownMenuTrigger,
 } from '@/src/components/ui';
 import { DeckSlideStage } from './DeckSlideStage';
+import { DeckCanvasStage } from './DeckCanvasStage';
+import { DeckObjectInspector } from './DeckObjectInspector';
+import { DeckScaledSlideThumb } from './DeckScaledSlideThumb';
+import { DeckMotionTimeline } from './DeckMotionTimeline';
+import { DeckCanvaToolbar } from './DeckCanvaToolbar';
+import { DECK_VECTOR_ICONS } from './DeckVectorIcons';
+import { exportDeckAsVisualPdfBlob, exportDeckAsWebmVideo, exportSlideAsImageBlob, exportSlideAsSvgString } from '../../utils/deckExporter';
 import { DeckInspectorPanel } from './DeckInspectorPanel';
+import { uploadBlobToServer } from '../../services/workspaceApi';
 import { DeckPresenterModal } from './DeckPresenterModal';
 import {
   DeckAnalyticsAndRoomView,
@@ -131,6 +202,44 @@ function formatClock(sec: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+const SHAPE_GALLERY: { id: DeckShapeType; label: string; icon: React.ReactNode }[] = [
+  { id: 'rect', label: 'Square', icon: <svg viewBox="0 0 28 28" className="w-6 h-6"><rect x="4" y="6" width="20" height="16" fill="currentColor" /></svg> },
+  { id: 'rounded', label: 'Rounded', icon: <svg viewBox="0 0 28 28" className="w-6 h-6"><rect x="4" y="6" width="20" height="16" rx="4" fill="currentColor" /></svg> },
+  { id: 'circle', label: 'Circle', icon: <svg viewBox="0 0 28 28" className="w-6 h-6"><circle cx="14" cy="14" r="9" fill="currentColor" /></svg> },
+  { id: 'triangle', label: 'Triangle', icon: <svg viewBox="0 0 28 28" className="w-6 h-6"><polygon points="14,4 25,23 3,23" fill="currentColor" /></svg> },
+  { id: 'diamond', label: 'Diamond', icon: <svg viewBox="0 0 28 28" className="w-6 h-6"><polygon points="14,3 25,14 14,25 3,14" fill="currentColor" /></svg> },
+  { id: 'star', label: 'Star', icon: <svg viewBox="0 0 28 28" className="w-6 h-6"><polygon points="14,3 17,10 25,11 19,16 21,24 14,20 7,24 9,16 3,11 11,10" fill="currentColor" /></svg> },
+  { id: 'arch', label: 'Arch', icon: <svg viewBox="0 0 28 28" className="w-6 h-6"><path d="M5,24 V13 A9,9 0 0 1 23,13 V24 Z" fill="currentColor" /></svg> },
+  { id: 'badge', label: 'Badge', icon: <svg viewBox="0 0 28 28" className="w-6 h-6"><polygon points="14,2 17,6 22,5 23,10 27,14 23,18 22,23 17,22 14,26 11,22 6,23 5,18 1,14 5,10 6,5 11,6" fill="currentColor" /></svg> },
+  { id: 'bubble', label: 'Bubble', icon: <svg viewBox="0 0 28 28" className="w-6 h-6"><path d="M4,6 H24 Q26,6 26,8 V18 Q26,20 24,20 H11 L6,25 L7,20 H4 Q2,20 2,18 V8 Q2,6 4,6 Z" fill="currentColor" /></svg> },
+  { id: 'pill', label: 'Pill', icon: <svg viewBox="0 0 28 28" className="w-6 h-6"><rect x="3" y="9" width="22" height="10" rx="5" fill="currentColor" /></svg> },
+  { id: 'line', label: 'Line', icon: <svg viewBox="0 0 28 28" className="w-6 h-6"><line x1="4" y1="14" x2="24" y2="14" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" /></svg> },
+  { id: 'arrow', label: 'Arrow', icon: <svg viewBox="0 0 28 28" className="w-6 h-6"><line x1="4" y1="14" x2="20" y2="14" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /><polygon points="25,14 18,9 18,19" fill="currentColor" /></svg> },
+  { id: 'divider', label: 'Divider', icon: <svg viewBox="0 0 28 28" className="w-6 h-6"><line x1="4" y1="14" x2="24" y2="14" stroke="currentColor" strokeWidth="2" strokeDasharray="3 3" strokeLinecap="round" /></svg> },
+];
+
+function DeckSlidePreview({ slide, allScenes = [] }: { slide: DeckSlide; allScenes?: SceneDocument[] }) {
+  return <DeckScaledSlideThumb slide={slide} allScenes={allScenes} />;
+}
+
+function _LegacyDeckSlidePreviewUnused({ slide }: { slide: DeckSlide }) {
+  return (
+    <span className="deck-slide-preview" data-surface={slide.surface} data-layout={slide.layout} aria-hidden="true">
+      <span className="deck-slide-preview-copy">
+        {slide.kicker && <span className="deck-slide-preview-kicker">{slide.kicker}</span>}
+        <strong>{slide.title || 'Untitled slide'}</strong>
+        {slide.subtitle && <span className="deck-slide-preview-subtitle">{slide.subtitle}</span>}
+      </span>
+      {slide.layout === 'code-quote' && slide.mediaUrl && <img src={slide.mediaUrl} alt="" loading="lazy" />}
+      {(slide.layout === 'metrics' || slide.layout === 'chart') && slide.metrics.length > 0 && (
+        <span className="deck-slide-preview-metrics">
+          {slide.metrics.slice(0, 3).map((metric) => <span key={metric.id}>{metric.value}</span>)}
+        </span>
+      )}
+    </span>
+  );
+}
+
 export function DeckStudioApp({
   scene,
   allScenes,
@@ -144,11 +253,45 @@ export function DeckStudioApp({
   localSaveStatus,
   cloudSyncStatus,
 }: DeckStudioAppProps) {
-  const [deckState, setDeckState] = useState<DeckState>(() => hydrateDeckState(scene));
+  const [deckState, setDeckState] = useState<DeckState>(() => ({
+    ...hydrateDeckState(scene),
+    mode: 'edit',
+  }));
   const [titleDraft, setTitleDraft] = useState(scene.title);
   const [activeSlideId, setActiveSlideId] = useState<string>(
     () => hydrateDeckState(scene).slides[0]?.id || ''
   );
+  const [slideZoomPct, setSlideZoomPct] = useState(72);
+  const [autoFitZoom, setAutoFitZoom] = useState(true);
+  const stageScrollerRef = useRef<HTMLDivElement | null>(null);
+  const [notesOpen, setNotesOpen] = useState(false);
+  const [activeDeckTool, setActiveDeckTool] = useState<'select' | 'text' | 'shape' | 'image' | 'chart' | 'table' | 'audio' | 'link'>('select');
+  const [selectedElIds, setSelectedElIds] = useState<string[]>([]);
+  const [editingTextId, setEditingTextId] = useState<string | null>(null);
+  const [clipboardEl, setClipboardEl] = useState<DeckCanvasElement | null>(null);
+  const [previewTransitionKey, setPreviewTransitionKey] = useState(0);
+  const [shapeMenuOpen, setShapeMenuOpen] = useState(false);
+  const [textMenuOpen, setTextMenuOpen] = useState(false);
+  const [iconMenuOpen, setIconMenuOpen] = useState(false);
+  const [shortcutsModalOpen, setShortcutsModalOpen] = useState(false);
+  const [imageMenuOpen, setImageMenuOpen] = useState(false);
+  const [audioModalOpen, setAudioModalOpen] = useState(false);
+  const [showGuides, setShowGuides] = useState(false);
+  const [showBleed, setShowBleed] = useState(false);
+  const [findModalOpen, setFindModalOpen] = useState(false);
+  const [findQuery, setFindQuery] = useState('');
+  const [replaceQuery, setReplaceQuery] = useState('');
+  const [historyModalOpen, setHistoryModalOpen] = useState(false);
+  const [snapshotLabel, setSnapshotLabel] = useState('');
+  const [requestedInspectorTab, setRequestedInspectorTab] = useState<{ tab: 'design' | 'layers' | 'animate'; nonce: number } | null>(null);
+  const [visualPdfPct, setVisualPdfPct] = useState<number | null>(null);
+  const [timelineOpen, setTimelineOpen] = useState(false);
+  const [playheadSec, setPlayheadSec] = useState(0);
+  const [isMotionPlaying, setIsMotionPlaying] = useState(false);
+  const [copiedStyle, setCopiedStyle] = useState<Partial<DeckCanvasElement> | null>(null);
+  const [videoExportPct, setVideoExportPct] = useState<number | null>(null);
+  const [exportBusyLabel, setExportBusyLabel] = useState<string | null>(null);
+  const canvasImageInputRef = useRef<HTMLInputElement | null>(null);
 
   // Walkthrough chapter & narration Play-All
   const [isRecording, setIsRecording] = useState(false);
@@ -161,6 +304,12 @@ export function DeckStudioApp({
   const [dragOverSlideId, setDragOverSlideId] = useState<string | null>(null);
   const [dropInsertIdx, setDropInsertIdx] = useState<number | null>(null);
   const [addSlideMenuOpen, setAddSlideMenuOpen] = useState(false);
+  const [inspectorOpen, setInspectorOpen] = useState(() =>
+    typeof window !== 'undefined' && window.matchMedia('(min-width: 1280px)').matches
+  );
+  const [focusEditing, setFocusEditing] = useState(false);
+  const [compactSlides,setCompactSlides] = useState(false);
+  const [showAssistant, setShowAssistant] = useState(false);
 
   // Team Master Slides
   const [masters, setMasters] = useState<TeamMasterSlide[]>(() => loadTeamMasterSlides());
@@ -198,6 +347,32 @@ export function DeckStudioApp({
   const deckStateRef = useRef(deckState);
   deckStateRef.current = deckState;
   const thumbListRef = useRef<HTMLDivElement | null>(null);
+  const inspectorTriggerRef = useRef<HTMLButtonElement>(null);
+  const assistantTriggerRef = useRef<HTMLButtonElement>(null);
+  const focusTriggerRef = useRef<HTMLButtonElement>(null);
+  const inspectorRef = useRef<HTMLDivElement>(null);
+  const assistantOpen = showAssistant || copilotLoading || Boolean(copilotError || pendingAiPatch);
+
+  const openInspector = (selector: string) => {
+    setInspectorOpen(true);
+    window.requestAnimationFrame(() => inspectorRef.current?.querySelector<HTMLElement>(selector)?.focus());
+  };
+
+  const openAssistant = () => {
+    setShowAssistant(true);
+    window.requestAnimationFrame(() => aiCommandInputRef.current?.focus());
+  };
+
+  const getInsertIndex = (event: React.DragEvent<HTMLDivElement>) => {
+    const list = event.currentTarget;
+    const horizontal = getComputedStyle(list).flexDirection === 'row';
+    const thumbnails = Array.from(list.querySelectorAll<HTMLElement>('[data-deck-thumb-idx]'));
+    const target = thumbnails.findIndex((thumbnail) => {
+      const rect = thumbnail.getBoundingClientRect();
+      return horizontal ? event.clientX < rect.left + rect.width / 2 : event.clientY < rect.top + rect.height / 2;
+    });
+    return target < 0 ? deckState.slides.length : target;
+  };
   const dragSlideIdRef = useRef<string | null>(null);
   const dropInsertIdxRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -206,7 +381,7 @@ export function DeckStudioApp({
     if (sceneIdRef.current !== scene.id) {
       sceneIdRef.current = scene.id;
       const hydrated = hydrateDeckState(scene);
-      setDeckState(hydrated);
+      setDeckState({ ...hydrated, mode: 'edit' });
       setTitleDraft(scene.title);
       setActiveSlideId(hydrated.slides[0]?.id || '');
       setIsRecording(false);
@@ -310,6 +485,271 @@ export function DeckStudioApp({
   }, [activeSlideId, deckState.slides]);
 
   const activeSlide = deckState.slides[activeSlideIndex] || deckState.slides[0];
+  const { width: canvasW, height: canvasH } = useMemo(() => getDeckCanvasSize(deckState), [deckState]);
+  const documentColors = useMemo(() => {
+    const out: string[] = [];
+    const sl = deckState.slides[activeSlideIndex];
+    if (sl?.backgroundColor) out.push(sl.backgroundColor);
+    for (const el of sl?.elements || []) {
+      if (el.color) out.push(el.color);
+      if (el.fill) out.push(el.fill);
+      if (el.bgFill) out.push(el.bgFill);
+      if (el.gradient) out.push(el.gradient.from, el.gradient.to);
+    }
+    return out;
+  }, [deckState.slides, activeSlideIndex]);
+
+  const activeFormatLabel = useMemo(() => {
+    const preset = DECK_FORMAT_PRESETS.find((f) => f.id === deckState.formatId);
+    return preset ? preset.shortLabel : `${canvasW}×${canvasH}`;
+  }, [deckState.formatId, canvasW, canvasH]);
+  const selectedElement = useMemo(() => {
+    if (!activeSlide || selectedElIds.length === 0) return null;
+    return (activeSlide.elements || []).find((el) => el.id === selectedElIds[0]) || null;
+  }, [activeSlide, selectedElIds]);
+
+  useEffect(() => {
+    setSelectedElIds([]);
+    setEditingTextId(null);
+    setPlayheadSec(0);
+    setIsMotionPlaying(false);
+  }, [activeSlideId]);
+
+  useEffect(() => {
+    if (!autoFitZoom || deckState.mode !== 'edit') return;
+    const node = stageScrollerRef.current;
+    if (!node) return;
+    const calcFit = () => {
+      const availW = Math.max(240, node.clientWidth - 72);
+      const availH = Math.max(180, node.clientHeight - 84);
+      const next = Math.max(25, Math.min(115, Math.floor(Math.min(availW / Math.max(1, canvasW), availH / Math.max(1, canvasH)) * 100)));
+      setSlideZoomPct(next);
+    };
+    calcFit();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(calcFit);
+    ro.observe(node);
+    return () => ro.disconnect();
+  }, [autoFitZoom, canvasW, canvasH, deckState.mode, inspectorOpen, timelineOpen, focusEditing]);
+
+  // Smooth real-time motion timeline playback
+  useEffect(() => {
+    if (!isMotionPlaying || !activeSlide) return;
+    const dur = Math.max(1, activeSlide.sceneDurationSec || 5);
+    let rafId = 0;
+    let lastTs = performance.now();
+    const tick = (now: number) => {
+      const dt = Math.min(0.1, Math.max(0, (now - lastTs) / 1000));
+      lastTs = now;
+      setPlayheadSec((prev) => {
+        const next = prev + dt;
+        return next >= dur ? 0 : next;
+      });
+      rafId = window.requestAnimationFrame(tick);
+    };
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [isMotionPlaying, activeSlide]);
+
+  const handleUpdateSlideByFn = useCallback((fn: (slide: DeckSlide) => DeckSlide, skipHistory = false) => {
+    const curr = deckStateRef.current;
+    const target = curr.slides.find((sl) => sl.id === activeSlideId) || curr.slides[0];
+    if (!target) return;
+    const nextSlide = fn(target);
+    commitDeckState({ ...curr, slides: curr.slides.map((sl) => (sl.id === target.id ? nextSlide : sl)) }, undefined, { skipHistory });
+  }, [activeSlideId, commitDeckState]);
+
+  const handleInsertCanvasElement = useCallback((el: DeckCanvasElement, startEditing = false) => {
+    handleUpdateSlideByFn((sl) => addElementToSlide(sl, el));
+    setSelectedElIds([el.id]); setActiveDeckTool('select'); setInspectorOpen(true);
+    if (startEditing) window.setTimeout(() => setEditingTextId(el.id), 20);
+  }, [handleUpdateSlideByFn]);
+
+  const handleUploadCanvasImage = useCallback((file: File, x = 360, y = 120) => {
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const dataUrl = String(reader.result || ''); if (!dataUrl) return;
+      const uploaded = await uploadBlobToServer({ dataUrl, mimeType: file.type || 'image/png', fileName: file.name });
+      handleInsertCanvasElement(createDeckCanvasElement('image', { src: uploaded?.url || dataUrl, alt: file.name, x: Math.max(20, x - 200), y: Math.max(20, y - 160), width: 420, height: 340, objectFit: 'contain' }));
+      showToast('Added image to slide');
+    };
+    reader.readAsDataURL(file);
+  }, [handleInsertCanvasElement, showToast]);
+
+  const handleMagicResize = useCallback((w: number, h: number, formatId?: string) => {
+    const next = resizeDeckStateMagic(deckStateRef.current, w, h, formatId);
+    commitDeckState(next);
+    const label = DECK_FORMAT_PRESETS.find((f) => f.id === formatId)?.shortLabel || `${w}×${h}`;
+    showToast(`Magic Resized to ${label}`);
+  }, [commitDeckState, showToast]);
+
+  const handleCopyStyle = useCallback((el: DeckCanvasElement) => {
+    setCopiedStyle(copyElementStyle(el));
+    showToast('Copied element style');
+  }, [showToast]);
+
+  const handlePasteStyle = useCallback((id: string) => {
+    if (!copiedStyle) return;
+    handleUpdateSlideByFn((sl) => updateElementOnSlide(sl, id, structuredClone(copiedStyle)));
+    showToast('Applied copied style');
+  }, [copiedStyle, handleUpdateSlideByFn, showToast]);
+
+  const handleMagicAnimate = useCallback(() => {
+    handleUpdateSlideByFn((sl) => applyMagicAnimateChoreography(sl));
+    setTimelineOpen(true);
+    setPlayheadSec(0);
+    setIsMotionPlaying(true);
+    showToast('Applied Magic Animate choreography');
+  }, [handleUpdateSlideByFn, showToast]);
+
+  const handleContextAction = useCallback((
+    action: 'duplicate' | 'copy-style' | 'paste-style' | 'forward' | 'backward' | 'lock' | 'delete',
+    elId: string
+  ) => {
+    const el = (deckStateRef.current.slides.find((s) => s.id === activeSlideId)?.elements || []).find((x) => x.id === elId);
+    if (!el) return;
+    if (action === 'duplicate') {
+      let ids: string[] = [];
+      handleUpdateSlideByFn((sl) => { const r = duplicateElementsOnSlide(sl, [elId]); ids = r.newIds; return r.slide; });
+      if (ids.length) setSelectedElIds(ids);
+    } else if (action === 'copy-style') {
+      handleCopyStyle(el);
+    } else if (action === 'paste-style') {
+      handlePasteStyle(elId);
+    } else if (action === 'forward') {
+      handleUpdateSlideByFn((sl) => reorderElementZ(sl, elId, 'forward'));
+    } else if (action === 'backward') {
+      handleUpdateSlideByFn((sl) => reorderElementZ(sl, elId, 'backward'));
+    } else if (action === 'lock') {
+      handleUpdateSlideByFn((sl) => updateElementOnSlide(sl, elId, { locked: !el.locked }));
+    } else if (action === 'delete') {
+      handleUpdateSlideByFn((sl) => deleteElementsFromSlide(sl, [elId]));
+      setSelectedElIds((prev) => prev.filter((id) => id !== elId));
+      showToast('Removed element');
+    }
+  }, [activeSlideId, handleCopyStyle, handlePasteStyle, handleUpdateSlideByFn, showToast]);
+
+  const handleExportRaster = useCallback(async (format: 'png' | 'jpeg', scale = 2) => {
+    if (!activeSlide) return;
+    const label = `${format.toUpperCase()} ${scale}×`;
+    setExportBusyLabel(label);
+    try {
+      const blob = await exportSlideAsImageBlob(deckStateRef.current, activeSlide, format, scale);
+      const slug = sceneRef.current.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'calque-design';
+      triggerDownload(`${slug}-p${activeSlideIndex + 1}-${scale}x.${format === 'jpeg' ? 'jpg' : 'png'}`, blob, blob.type);
+      showToast(`Exported ${label}`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Image export failed');
+    } finally {
+      setExportBusyLabel(null);
+    }
+  }, [activeSlide, activeSlideIndex, showToast]);
+
+  const handleExportSvg = useCallback(() => {
+    if (!activeSlide) return;
+    try {
+      const svg = exportSlideAsSvgString(deckStateRef.current, activeSlide);
+      const slug = sceneRef.current.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'calque-design';
+      triggerDownload(`${slug}-p${activeSlideIndex + 1}.svg`, svg, 'image/svg+xml;charset=utf-8');
+      showToast('Exported SVG vector');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'SVG export failed');
+    }
+  }, [activeSlide, activeSlideIndex, showToast]);
+
+  const handleExportVisualPdf = useCallback(async () => {
+    setVisualPdfPct(0);
+    try {
+      const blob = await exportDeckAsVisualPdfBlob(deckStateRef.current, (pct) => setVisualPdfPct(pct), 1.5);
+      const slug = sceneRef.current.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'calque-design';
+      triggerDownload(`${slug}.pdf`, blob, 'application/pdf');
+      showToast('Exported visual multi-page PDF');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Visual PDF export failed');
+    } finally {
+      window.setTimeout(() => setVisualPdfPct(null), 500);
+    }
+  }, [showToast]);
+
+  const handleSaveSnapshot = useCallback(() => {
+    const label = snapshotLabel.trim() || `Snapshot ${(deckStateRef.current.snapshots?.length || 0) + 1}`;
+    const snap = {
+      id: `snap_${Date.now().toString(36)}`,
+      label,
+      savedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      slides: structuredClone(deckStateRef.current.slides),
+    };
+    const nextSnaps = [snap, ...(deckStateRef.current.snapshots || [])].slice(0, 12);
+    commitDeckState({ ...deckStateRef.current, snapshots: nextSnaps }, undefined, { skipHistory: true });
+    setSnapshotLabel('');
+    showToast(`Saved "${label}"`);
+  }, [commitDeckState, showToast, snapshotLabel]);
+
+  const handleExportWebm = useCallback(async () => {
+    setVideoExportPct(0);
+    try {
+      const blob = await exportDeckAsWebmVideo(deckStateRef.current, (pct) => setVideoExportPct(pct), 30);
+      const slug = sceneRef.current.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'calque-video';
+      triggerDownload(`${slug}.webm`, blob, blob.type || 'video/webm');
+      showToast('Exported animated video (.webm)');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Video export failed');
+    } finally {
+      window.setTimeout(() => setVideoExportPct(null), 600);
+    }
+  }, [showToast]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (deckStateRef.current.mode !== 'edit') return;
+      const tgt = e.target as HTMLElement | null;
+      if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA' || tgt.tagName === 'SELECT' || tgt.isContentEditable)) return;
+      const mod = e.metaKey || e.ctrlKey;
+      if (e.key === 'Escape') { setSelectedElIds([]); setEditingTextId(null); return; }
+      if (mod && e.key.toLowerCase() === 'f') { e.preventDefault(); setFindModalOpen(true); return; }
+      if (!mod && e.key === '?') { e.preventDefault(); setShortcutsModalOpen(true); return; }
+      if (e.shiftKey && !mod && e.key.toLowerCase() === 'r') { e.preventDefault(); setShowGuides((v) => !v); showToast('Toggled rulers & guides'); return; }
+      if (mod && e.key.toLowerCase() === 'a') {
+        e.preventDefault();
+        const allIds = (deckStateRef.current.slides.find((s) => s.id === activeSlideId)?.elements || []).filter((x) => !x.hidden).map((x) => x.id);
+        setSelectedElIds(allIds);
+        return;
+      }
+      if (mod && e.key.toLowerCase() === 'g' && selectedElIds.length > 0) {
+        e.preventDefault();
+        if (e.shiftKey) {
+          handleUpdateSlideByFn((sl) => ungroupElementsOnSlide(sl, selectedElIds));
+          showToast('Ungrouped elements');
+        } else if (selectedElIds.length >= 2) {
+          handleUpdateSlideByFn((sl) => groupElementsOnSlide(sl, selectedElIds).slide);
+          showToast('Grouped elements');
+        }
+        return;
+      }
+      if (mod && e.key === ']' && selectedElement) { e.preventDefault(); handleUpdateSlideByFn((sl) => reorderElementZ(sl, selectedElement.id, e.shiftKey ? 'front' : 'forward')); return; }
+      if (mod && e.key === '[' && selectedElement) { e.preventDefault(); handleUpdateSlideByFn((sl) => reorderElementZ(sl, selectedElement.id, e.shiftKey ? 'back' : 'backward')); return; }
+      if (mod && selectedElement?.kind === 'text' && ['b', 'i', 'u'].includes(e.key.toLowerCase())) {
+        e.preventDefault();
+        const k = e.key.toLowerCase();
+        if (k === 'b') handleUpdateSlideByFn((sl) => updateElementOnSlide(sl, selectedElement.id, { fontWeight: (selectedElement.fontWeight || 400) >= 600 ? 400 : 700 }));
+        if (k === 'i') handleUpdateSlideByFn((sl) => updateElementOnSlide(sl, selectedElement.id, { italic: !selectedElement.italic }));
+        if (k === 'u') handleUpdateSlideByFn((sl) => updateElementOnSlide(sl, selectedElement.id, { underline: !selectedElement.underline }));
+        return;
+      }
+      if (mod && e.shiftKey && e.key.toLowerCase() === 'c' && selectedElement) { e.preventDefault(); handleCopyStyle(selectedElement); return; }
+      if (mod && e.shiftKey && e.key.toLowerCase() === 'v' && selectedElement && copiedStyle) { e.preventDefault(); handlePasteStyle(selectedElement.id); return; }
+      if (mod && e.key.toLowerCase() === 'c' && selectedElement) { setClipboardEl(structuredClone(selectedElement)); showToast('Copied element'); return; }
+      if (mod && e.key.toLowerCase() === 'v' && clipboardEl) { e.preventDefault(); handleInsertCanvasElement(createDeckCanvasElement(clipboardEl.kind, { ...structuredClone(clipboardEl), id: undefined, x: clipboardEl.x + 28, y: clipboardEl.y + 28 })); return; }
+      if (mod && e.key.toLowerCase() === 'd' && selectedElIds.length > 0) { e.preventDefault(); let ids: string[] = []; handleUpdateSlideByFn((sl) => { const r = duplicateElementsOnSlide(sl, selectedElIds); ids = r.newIds; return r.slide; }); if (ids.length) setSelectedElIds(ids); return; }
+      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedElIds.length > 0) { e.preventDefault(); handleUpdateSlideByFn((sl) => deleteElementsFromSlide(sl, selectedElIds)); setSelectedElIds([]); showToast('Removed element'); return; }
+      if (selectedElIds.length > 0 && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) { e.preventDefault(); const step = e.shiftKey ? 10 : 2; const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0; const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0; handleUpdateSlideByFn((sl) => { let n = sl; for (const id of selectedElIds) { const el = n.elements?.find((x) => x.id === id); if (el && !el.locked) n = updateElementOnSlide(n, id, { x: el.x + dx, y: el.y + dy }); } return n; }, true); }
+    };
+    window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey);
+  }, [activeSlideId, clipboardEl, copiedStyle, handleCopyStyle, handleInsertCanvasElement, handlePasteStyle, handleUpdateSlideByFn, selectedElIds, selectedElement, showToast]);
+
+  useEffect(() => {
+    thumbListRef.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [activeSlide?.id, deckState.mode, focusEditing]);
   const readabilityIssues = useMemo(() => auditDeckReadability(deckState), [deckState]);
 
   // Play-All Narrated Slides Loop in Notes view
@@ -353,7 +793,7 @@ export function DeckStudioApp({
   // Keyboard shortcuts (1-4 switch mode, / quick-insert, Escape closes modals)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (presenterOpen) return;
+      if (presenterOpen || e.defaultPrevented) return;
       const target = e.target as HTMLElement | null;
       const editing =
         target &&
@@ -371,12 +811,23 @@ export function DeckStudioApp({
         else if (aiModalOpen) setAiModalOpen(false);
         else if (exportModalOpen) setExportModalOpen(false);
         else if (boardMenuOpen) setBoardMenuOpen(false);
+        else if (moreMenuOpen) setMoreMenuOpen(false);
+        else if (showAssistant && aiCommandInputRef.current === document.activeElement) {
+          setShowAssistant(false);
+          assistantTriggerRef.current?.focus();
+        } else if (inspectorOpen && inspectorTriggerRef.current?.offsetWidth) {
+          setInspectorOpen(false);
+          inspectorTriggerRef.current.focus();
+        } else if (focusEditing && focusTriggerRef.current?.offsetWidth) {
+          setFocusEditing(false);
+          focusTriggerRef.current.focus();
+        }
         return;
       }
 
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'i') {
         e.preventDefault();
-        aiCommandInputRef.current?.focus();
+        openAssistant();
         return;
       }
 
@@ -417,7 +868,8 @@ export function DeckStudioApp({
         !auditModalOpen &&
         !portalModalOpen &&
         !aiModalOpen &&
-        !exportModalOpen
+        !exportModalOpen &&
+        !target?.closest('[role="tablist"], [role="menu"], [role="listbox"], [data-testid="deck-inspector-panel"]')
       ) {
         e.preventDefault();
         const delta = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1;
@@ -443,6 +895,10 @@ export function DeckStudioApp({
   }, [
     activeSlideIndex,
     addSlideMenuOpen,
+    focusEditing,
+    inspectorOpen,
+    moreMenuOpen,
+    showAssistant,
     aiModalOpen,
     auditModalOpen,
     boardMenuOpen,
@@ -745,34 +1201,19 @@ export function DeckStudioApp({
     : 0;
   const estSeconds = Math.max(15, Math.round((notesWordCount / 130) * 60));
 
-  const syncLabel =
-    cloudSyncStatus === 'saving' || localSaveStatus === 'saving'
-      ? 'Saving…'
-      : cloudSyncStatus === 'synced'
-      ? 'Cloud synced'
-      : 'Saved locally';
-
   return (
     <div
       data-testid="deck-studio-app"
-      className="deck-studio-precision h-screen w-screen overflow-hidden flex flex-col bg-[var(--velum-bg)] text-[var(--velum-ink)]"
+      className="deck-studio-precision deck-workbench h-dvh w-full overflow-hidden flex flex-col bg-[var(--velum-bg)] text-[var(--velum-ink)]"
     >
-      {/* DEDICATED CALQUE DECK TOP BAR (46px Unified Chrome) */}
+      {/* CALM 48px CALQUE DECK TOP BAR */}
       <StudioTopBar
         testId="deck-top-bar"
-        className="deck-no-print"
+        className="deck-no-print deck-workbench-header"
         left={
           <>
-            <button
-              type="button"
-              onClick={onBackToWorkspace}
-              aria-label="Back to Workspace"
-              title="Back to Workspace"
-              className="calque-icon-btn shrink-0"
-            >
-              <IconArrowLeft size={14} />
-            </button>
-            <span className="studio-header-divider" aria-hidden="true" />
+            <StudioFileNavigation current={scene} scenes={allScenes} onSwitchScene={onSwitchScene} onHome={onBackToWorkspace} />
+            <span className="studio-header-divider hidden sm:inline-block" aria-hidden="true" />
 
             <DropdownMenu open={boardMenuOpen} onOpenChange={setBoardMenuOpen}>
               <DropdownMenuTrigger asChild>
@@ -780,10 +1221,10 @@ export function DeckStudioApp({
                   type="button"
                   data-testid="deck-board-menu-btn"
                   aria-label="Switch Calque Deck"
-                  className="h-7 px-2 rounded-[6px] hover:bg-[var(--velum-surface-muted)] flex items-center gap-1.5 text-[12px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors min-w-0"
+                  className="h-7 px-1.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] flex items-center gap-1.5 text-[12.5px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors min-w-0"
                 >
-                  <VelumStudioEmblem size={18} app="deck" tileMode={appTheme === 'dark' ? 'dark' : 'light'} />
-                  <span className="hidden sm:inline text-[12px] font-semibold tracking-[-0.01em] truncate">Deck</span>
+                  <StudioSymbol studio="deck" size={18} />
+                  <span className="hidden sm:inline text-[12.5px] font-semibold tracking-[-0.01em] truncate">Deck</span>
                   <IconChevronDown size={12} className="opacity-60 shrink-0" />
                 </button>
               </DropdownMenuTrigger>
@@ -793,6 +1234,11 @@ export function DeckStudioApp({
                 aria-label="Deck Switcher and Starter Templates"
                 className="w-72 p-1.5 text-[12px]"
               >
+                <DropdownMenuItem onSelect={() => { setBoardMenuOpen(false); onBackToWorkspace(); }} className="px-2.5 py-1.5 text-[12.5px] font-medium">
+                  <IconArrowLeft size={13} />
+                  <span>All decks (Hub)</span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
                 <DropdownMenuLabel className="px-2.5 py-1.5 normal-case tracking-normal font-medium">
                   Calque decks ({deckBoards.length})
                 </DropdownMenuLabel>
@@ -861,7 +1307,7 @@ export function DeckStudioApp({
               </DropdownMenuContent>
             </DropdownMenu>
 
-            <div className="hidden sm:inline-grid items-center min-w-0 max-w-[240px]">
+            <div className="inline-grid items-center min-w-0 max-w-[280px]">
               <span
                 aria-hidden="true"
                 className="invisible whitespace-pre px-1.5 text-[13px] font-semibold col-start-1 row-start-1 truncate pointer-events-none"
@@ -887,26 +1333,10 @@ export function DeckStudioApp({
             />
           </>
         }
-        center={
-          <StudioSegmentedControl
-            ariaLabel="Calque Deck Modes"
-            value={deckState.mode}
-            onChange={(mode) => commitDeckState({ ...deckState, mode })}
-            options={MODE_TABS.map((tab) => ({
-              id: tab.id,
-              label: tab.label,
-              shortcut: tab.shortcut,
-              testId: `deck-mode-tab-${tab.id}`,
-            }))}
-          />
-        }
+        center={undefined}
         right={
           <>
-            <div className="hidden 2xl:inline-flex">
-              <LinkedSuiteSwitcher scene={scene} allScenes={allScenes} onSwitchScene={onSwitchScene} />
-            </div>
-            <span className="studio-header-divider hidden 2xl:inline-block" aria-hidden="true" />
-            <div className="hidden sm:inline-flex items-center gap-0.5">
+            <div className="hidden lg:inline-flex items-center gap-0.5">
               <button
                 type="button"
                 data-testid="deck-undo-btn"
@@ -930,26 +1360,20 @@ export function DeckStudioApp({
                 <IconRedo size={13} />
               </button>
             </div>
-            <div className="hidden sm:inline-flex">
-              <StudioBrandGraphButton
-                allScenes={allScenes}
-                currentStudio="deck"
-                onJumpToScene={onSwitchScene}
-                compact
-              />
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setAiModalOpen(true)}
-              data-testid="deck-ai-open-btn"
-              aria-label="AI Storyteller"
-              title="AI Storyteller"
-              className="calque-btn-secondary"
-            >
-              <IconSpark size={12} className="text-[var(--velum-accent-brand)]" />
-              <span className="hidden xl:inline">AI</span>
-            </button>
+            {deckState.mode === 'edit' && activeSlide && (
+              <Button
+                ref={inspectorTriggerRef}
+                variant="ghost"
+                size="icon"
+                aria-label={inspectorOpen ? 'Hide slide inspector' : 'Show slide inspector'}
+                aria-expanded={inspectorOpen}
+                aria-controls="deck-slide-inspector"
+                title="Slide inspector"
+                onClick={() => setInspectorOpen(!inspectorOpen)}
+              >
+                <IconSidebarRight size={15} />
+              </Button>
+            )}
 
             <DropdownMenu open={moreMenuOpen} onOpenChange={setMoreMenuOpen}>
               <DropdownMenuTrigger asChild>
@@ -957,12 +1381,11 @@ export function DeckStudioApp({
                   type="button"
                   data-testid="deck-more-menu-btn"
                   aria-label="Deck Tools"
-                  className={`calque-btn-secondary ${
+                  className={`calque-icon-btn ${
                     isRecording ? '!border-[var(--velum-danger)] !text-[var(--velum-danger)]' : ''
                   }`}
                 >
-                  <span>{isRecording ? `Rec ${formatClock(recordSeconds)}` : 'More'}</span>
-                  <IconChevronDown size={11} className="opacity-60" />
+                  {isRecording ? <span className="tabular-nums text-[11px]">Rec {formatClock(recordSeconds)}</span> : <IconMoreHorizontal size={17} />}
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent
@@ -971,6 +1394,23 @@ export function DeckStudioApp({
                 aria-label="Deck Tools"
                 className="w-52 p-1.5 text-[12px] space-y-0.5"
               >
+                <DropdownMenuItem onSelect={() => { setMoreMenuOpen(false); commitDeckState({ ...deckState, mode: deckState.mode === 'grid' ? 'edit' : 'grid' }); }} className="px-2.5 py-2 text-[12px]">
+                  {deckState.mode === 'grid' ? 'Back to Slide Editor' : 'Slide Sorter Grid (G)'}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => { setMoreMenuOpen(false); commitDeckState({ ...deckState, mode: deckState.mode === 'notes' ? 'edit' : 'notes' }); }} className="px-2.5 py-2 text-[12px]">
+                  {deckState.mode === 'notes' ? 'Back to Slide Editor' : 'Full Notes & Audio'}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  data-testid="deck-more-timeline-btn"
+                  onSelect={() => {
+                    setMoreMenuOpen(false);
+                    setTimelineOpen((v) => !v);
+                  }}
+                  className="px-2.5 py-2 text-[12px]"
+                >
+                  {timelineOpen ? 'Hide Motion Timeline' : 'Open Motion Timeline'}
+                </DropdownMenuItem>
                 <DropdownMenuItem
                   data-testid="deck-slash-open-btn"
                   onSelect={() => {
@@ -991,15 +1431,18 @@ export function DeckStudioApp({
                 >
                   + Insert Live Portal
                 </DropdownMenuItem>
+                <DropdownMenuItem data-testid="deck-ai-open-btn" onSelect={() => setAiModalOpen(true)}>
+                  <IconSpark size={15} />
+                  AI Storyteller
+                </DropdownMenuItem>
                 <DropdownMenuItem
-                  data-testid="deck-more-export-btn"
                   onSelect={() => {
                     setMoreMenuOpen(false);
-                    setExportModalOpen(true);
+                    commitDeckState({ ...deckState, mode: 'analytics' });
                   }}
                   className="px-2.5 py-2 text-[12px]"
                 >
-                  Export Deck
+                  Stats &amp; Review Rooms
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   data-testid="deck-brand-open-btn"
@@ -1034,11 +1477,57 @@ export function DeckStudioApp({
                   }}
                   className={`px-2.5 py-2 text-[12px] ${
                     isRecording
-                      ? 'bg-[var(--velum-danger)] text-white font-semibold focus:bg-[var(--velum-danger)] focus:text-white'
+                      ? 'bg-[var(--velum-danger)] text-[var(--velum-on-accent-brand)] font-semibold focus:bg-[var(--velum-danger)] focus:text-[var(--velum-on-accent-brand)]'
                       : ''
                   }`}
                 >
                   {isRecording ? `Stop Recording (${formatClock(recordSeconds)})` : 'Record Walkthrough'}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => { setMoreMenuOpen(false); onBackToWorkspace(); }}>
+                  <IconArrowLeft size={14} />
+                  Back to workspace
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={onToggleTheme}>
+                  {appTheme === 'dark' ? <IconSun size={15} /> : <IconMoon size={15} />}
+                  {appTheme === 'dark' ? 'Light theme' : 'Dark theme'}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  data-testid="deck-more-find-btn"
+                  onSelect={() => { setMoreMenuOpen(false); setFindModalOpen(true); }}
+                  className="px-2.5 py-2 text-[12px]"
+                >
+                  <Search className="w-3.5 h-3.5" />
+                  <span>Find &amp; replace (⌘F)</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  data-testid="deck-more-history-btn"
+                  onSelect={() => { setMoreMenuOpen(false); setHistoryModalOpen(true); }}
+                  className="px-2.5 py-2 text-[12px]"
+                >
+                  <History className="w-3.5 h-3.5" />
+                  <span>Version history</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  data-testid="deck-more-shortcuts-btn"
+                  onSelect={() => {
+                    setMoreMenuOpen(false);
+                    setShortcutsModalOpen(true);
+                  }}
+                  className="px-2.5 py-2 text-[12px]"
+                >
+                  <Keyboard className="w-3.5 h-3.5" />
+                  <span>Keyboard shortcuts (?)</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  data-testid="deck-more-export-btn"
+                  onSelect={() => {
+                    setMoreMenuOpen(false);
+                    setExportModalOpen(true);
+                  }}
+                  className="px-2.5 py-2 text-[12px]"
+                >
+                  Export Deck
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -1048,54 +1537,58 @@ export function DeckStudioApp({
               data-testid="deck-present-btn"
               aria-label="Present"
               onClick={() => setPresenterOpen(true)}
-              className="calque-btn-primary"
+              className="calque-btn-secondary !h-8 !px-3 inline-flex items-center gap-1.5"
             >
               <IconPlay size={11} />
               <span className="hidden sm:inline">Present</span>
             </button>
-
-            <span className="studio-header-divider" aria-hidden="true" />
             <button
               type="button"
-              onClick={onToggleTheme}
-              aria-label={appTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-              title={appTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-              className="calque-icon-btn"
+              data-testid="deck-share-btn"
+              aria-label="Share deck"
+              onClick={() => setExportModalOpen(true)}
+              className="calque-btn-primary !h-8 !px-3.5"
             >
-              {appTheme === 'dark' ? <IconSun size={14} /> : <IconMoon size={14} />}
+              <span>Share</span>
             </button>
+
           </>
         }
       />
 
-      {/* MOBILE / TABLET MODE STRIP (< lg) */}
-      <div className="deck-no-print lg:hidden shrink-0 border-b border-[var(--velum-border)] bg-[var(--velum-surface)] px-3 py-1.5 flex items-center justify-between gap-2 overflow-x-auto">
+      {/* Mobile mode strip (only < 1024px) */}
+      <div className="deck-mobile-mode-strip deck-no-print">
         <StudioSegmentedControl
-          ariaLabel="Mobile Deck Modes"
+          ariaLabel="Calque Deck Modes"
           size="sm"
           value={deckState.mode}
           onChange={(mode) => commitDeckState({ ...deckState, mode })}
           options={MODE_TABS.map((tab) => ({
             id: tab.id,
             label: tab.shortLabel,
+            testId: `deck-mobile-mode-tab-${tab.id}`,
           }))}
         />
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => setSlashModalOpen(true)}
-            className="calque-btn-secondary !h-7 !px-2.5 tabular-nums !text-[11px]"
-          >
-            / Insert
-          </button>
-          <span className="text-[11px] text-[var(--velum-ink-muted)] whitespace-nowrap tabular-nums">
-            {activeSlideIndex + 1} / {deckState.slides.length}
-          </span>
-        </div>
+        <DropdownMenu open={addSlideMenuOpen} onOpenChange={setAddSlideMenuOpen}>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="sm" data-testid="deck-add-slide-menu-btn" aria-label="Choose slide layout template" title="Add slide">
+              <IconPlus size={15} />
+              <span>Slide</span>
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" data-testid="deck-add-slide-menu" aria-label="Slide layouts">
+            {DECK_LAYOUT_META.map((item) => (
+              <DropdownMenuItem key={item.id} data-testid={`deck-add-layout-${item.id}`} onSelect={() => handleAddSlide(item.id)}>
+                {item.label}
+              </DropdownMenuItem>
+            ))}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => setSlashModalOpen(true)}>Quick insert (/)</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
-      {/* MAIN BODY */}
-      <main className="deck-no-print flex-1 min-h-0 flex overflow-hidden relative z-10">
+      <main className="deck-no-print deck-workbench-main" data-mode={deckState.mode} data-focus-editing={focusEditing}>
         <h1 className="sr-only">Calque Deck — {scene.title}</h1>
         {deckState.mode === 'analytics' ? (
           <DeckAnalyticsAndRoomView
@@ -1211,31 +1704,11 @@ export function DeckStudioApp({
                           : 'border-[var(--velum-border)] hover:border-[var(--velum-border-strong)]'
                       } ${slide.hidden ? 'opacity-55' : ''}`}
                     >
-                      <div
-                        className={`aspect-[16/9] rounded-[8px] border p-3.5 flex flex-col justify-between overflow-hidden ${
-                          slide.surface === 'ink'
-                            ? 'bg-[var(--velum-ink)] text-[var(--velum-surface)] border-[var(--velum-border-strong)]'
-                            : slide.surface === 'cream'
-                            ? 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] border-[var(--velum-border)]'
-                            : 'bg-[var(--velum-surface)] text-[var(--velum-ink)] border-[var(--velum-border)]'
-                        }`}
-                      >
-                        <div className="text-[11px] uppercase tracking-[0.06em] opacity-60 flex justify-between tabular-nums">
-                          <span className="truncate">{slide.layout}</span>
-                          <span>#{idx + 1}</span>
-                        </div>
-                        <div className="text-[13px] font-bold leading-snug line-clamp-2">
-                          {slide.title}
-                        </div>
-                        <div className="tabular-nums text-[11px] opacity-55 truncate">
-                          {slide.portal
-                            ? 'Live Calque Portal'
-                            : slide.chartData
-                            ? `Chart (${slide.chartData.chartType})`
-                            : slide.poll?.enabled
-                            ? 'Interactive Poll'
-                            : slide.subtitle}
-                        </div>
+                      <div className="rounded-[8px] overflow-hidden border border-[var(--velum-border)] relative">
+                        <DeckScaledSlideThumb slide={slide} allScenes={allScenes} canvasWidth={canvasW} canvasHeight={canvasH} />
+                        <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-[5px] bg-black/65 text-white text-[10.5px] font-medium tabular-nums">
+                          #{idx + 1}
+                        </span>
                       </div>
 
                       <div
@@ -1295,80 +1768,48 @@ export function DeckStudioApp({
           </div>
         ) : (
           <>
-            {/* LEFT VERTICAL SLIDE THUMBNAIL RAIL (Desktop & Tablet) */}
-            <aside className="hidden md:flex w-[220px] shrink-0 border-r border-[var(--velum-border)] bg-[var(--velum-surface)] flex-col overflow-hidden">
-              <div className="px-3 py-2.5 border-b border-[var(--velum-border)] flex items-center justify-between">
-                <span className="tabular-nums text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-                  Slides ({deckState.slides.length})
-                </span>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    data-testid="deck-add-slide-btn"
-                    onClick={() => handleAddSlide('split')}
-                    className="text-[11.5px] font-medium text-[var(--velum-accent-brand)] hover:underline cursor-pointer"
-                  >
-                    + Slide
-                  </button>
-                  <StudioPopover
-                    open={addSlideMenuOpen}
-                    onOpenChange={setAddSlideMenuOpen}
-                    align="right"
-                    widthClass="w-52 p-1.5"
-                    testId="deck-add-slide-menu"
-                    ariaLabel="Slide Layout Templates"
-                    trigger={
-                      <button
-                        type="button"
-                        data-testid="deck-add-slide-menu-btn"
-                        aria-label="Choose slide layout template"
-                        aria-expanded={addSlideMenuOpen}
-                        onClick={() => setAddSlideMenuOpen((v) => !v)}
-                        className="h-5 w-5 rounded-[5px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[11px] flex items-center justify-center cursor-pointer transition-colors"
-                      >
-                        ▾
-                      </button>
-                    }
-                  >
-                    <div className="space-y-0.5 max-h-72 overflow-y-auto velum-thin-scroll">
-                      {DECK_LAYOUT_META.map((item) => (
-                        <button
-                          key={item.id}
-                          type="button"
-                          data-testid={`deck-add-layout-${item.id}`}
-                          onClick={() => {
-                            setAddSlideMenuOpen(false);
-                            handleAddSlide(item.id);
-                          }}
-                          className="w-full text-left px-2 py-1.5 rounded-[7px] hover:bg-[var(--velum-surface-muted)] text-[11.5px] cursor-pointer transition-colors"
-                        >
-                          <div className="font-semibold">{item.label}</div>
-                        </button>
-                      ))}
-                    </div>
-                  </StudioPopover>
-                </div>
+            <aside className="deck-filmstrip" aria-label="Slides" data-compact={compactSlides}>
+              <div className="deck-filmstrip-heading">
+                <h2>Slides <span className="tabular-nums">{deckState.slides.length}</span></h2>
+                <Button variant="ghost" size="icon" className="deck-density" aria-pressed={compactSlides}
+                  aria-label="Compact thumbnails" title={compactSlides?'Enlarge thumbnails':'Compact thumbnails'} onClick={()=>setCompactSlides(!compactSlides)}>
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
+                    {compactSlides?<rect x="1" y="3" width="14" height="10" rx="2"/>:<><rect x="2" y="1" width="12" height="6" rx="1"/><rect x="2" y="9" width="12" height="6" rx="1"/></>}
+                  </svg>
+                </Button>
+                <Button variant="ghost" size="icon" data-testid="deck-add-slide-btn" aria-label="Add slide" title="Add slide" onClick={() => handleAddSlide('split')}>
+                  <IconPlus size={16} />
+                </Button>
               </div>
 
               <div
                 ref={thumbListRef}
                 data-testid="deck-thumb-rail-list"
+                onKeyDown={(event) => {
+                  if (event.altKey || event.ctrlKey || event.metaKey) return;
+                  const item = (event.target as HTMLElement).closest<HTMLElement>('[data-deck-thumb-idx]');
+                  if (!item) return;
+                  const current = Number(item.dataset.deckThumbIdx);
+                  const last = deckState.slides.length - 1;
+                  const targets: Record<string, number> = {
+                    ArrowLeft: current - 1,
+                    ArrowUp: current - 1,
+                    ArrowRight: current + 1,
+                    ArrowDown: current + 1,
+                    Home: 0,
+                    End: last,
+                  };
+                  const target = targets[event.key];
+                  if (target === undefined) return;
+                  event.preventDefault();
+                  const index = Math.min(last, Math.max(0, target));
+                  handleSelectSlide(deckState.slides[index].id);
+                  event.currentTarget.querySelector<HTMLElement>(`[data-deck-thumb-idx="${index}"]`)?.focus();
+                }}
                 onDragOver={(e) => {
                   e.preventDefault();
                   e.dataTransfer.dropEffect = 'move';
-                  const listEl = thumbListRef.current;
-                  if (!listEl) return;
-                  const items = Array.from(
-                    listEl.querySelectorAll<HTMLElement>('[data-deck-thumb-idx]')
-                  );
-                  let nextIdx = deckState.slides.length;
-                  for (let i = 0; i < items.length; i += 1) {
-                    const rect = items[i].getBoundingClientRect();
-                    if (e.clientY < rect.top + rect.height / 2) {
-                      nextIdx = i;
-                      break;
-                    }
-                  }
+                  const nextIdx = getInsertIndex(e);
                   dropInsertIdxRef.current = nextIdx;
                   if (dropInsertIdx !== nextIdx) {
                     setDropInsertIdx(nextIdx);
@@ -1390,21 +1831,8 @@ export function DeckStudioApp({
                     dragSlideId ||
                     e.dataTransfer.getData('text/plain');
                   const srcIdx = deckState.slides.findIndex((s) => s.id === sourceId);
-                  let rawTarget = dropInsertIdxRef.current ?? dropInsertIdx;
-                  if (rawTarget === null && thumbListRef.current) {
-                    const items = Array.from(
-                      thumbListRef.current.querySelectorAll<HTMLElement>('[data-deck-thumb-idx]')
-                    );
-                    rawTarget = deckState.slides.length;
-                    for (let i = 0; i < items.length; i += 1) {
-                      const rect = items[i].getBoundingClientRect();
-                      if (e.clientY < rect.top + rect.height / 2) {
-                        rawTarget = i;
-                        break;
-                      }
-                    }
-                  }
-                  if (sourceId && srcIdx !== -1 && rawTarget !== null) {
+                  const rawTarget = dropInsertIdxRef.current ?? getInsertIndex(e);
+                  if (sourceId && srcIdx !== -1) {
                     const finalIdx =
                       rawTarget > srcIdx
                         ? Math.min(deckState.slides.length - 1, rawTarget - 1)
@@ -1419,7 +1847,7 @@ export function DeckStudioApp({
                   setDragSlideId(null);
                   setDropInsertIdx(null);
                 }}
-                className="flex-1 overflow-y-auto velum-thin-scroll p-2.5 flex flex-col gap-2"
+                className="deck-filmstrip-list velum-thin-scroll"
               >
                 {deckState.slides.map((slide, idx) => {
                   const isSelected = slide.id === activeSlide?.id;
@@ -1437,51 +1865,73 @@ export function DeckStudioApp({
                       {showBarBefore && (
                         <div
                           data-testid="deck-thumb-drop-indicator"
-                          className="h-1.5 -my-0.5 rounded-full bg-[var(--velum-accent-brand)] transition-all"
+                          className="deck-filmstrip-drop"
                         />
                       )}
-                      <button
-                        type="button"
-                        draggable
-                        data-deck-thumb-idx={idx}
-                        onDragStart={(e) => {
-                          dragSlideIdRef.current = slide.id;
-                          setDragSlideId(slide.id);
-                          e.dataTransfer.effectAllowed = 'move';
-                          e.dataTransfer.setData('text/plain', slide.id);
-                        }}
-                        onDragEnd={() => {
-                          dragSlideIdRef.current = null;
-                          dropInsertIdxRef.current = null;
-                          setDragSlideId(null);
-                          setDropInsertIdx(null);
-                        }}
-                        data-testid={`deck-thumb-${slide.id}`}
-                        onClick={() => handleSelectSlide(slide.id)}
-                        className={`w-full text-left p-2 rounded-[8px] border transition-all cursor-grab active:cursor-grabbing ${
-                          isDragging
-                            ? 'opacity-45 border-[var(--velum-accent-brand)] border-dashed'
-                            : isSelected
-                            ? 'border-[var(--velum-accent-brand)] bg-[var(--velum-accent-brand-soft)]'
-                            : 'border-[var(--velum-border)] hover:border-[var(--velum-border-strong)]'
-                        } ${slide.hidden ? 'opacity-50' : ''}`}
-                      >
-                        <div className="flex items-center justify-between text-[11px] text-[var(--velum-ink-muted)] mb-1">
-                          <span className="tabular-nums">{String(idx + 1).padStart(2, '0')}</span>
-                          <span className="capitalize">{slide.layout}</span>
-                        </div>
-                        <div
-                          className={`rounded-[7px] border px-2.5 py-2 text-[11px] font-semibold leading-[1.3] overflow-hidden ${
-                            slide.surface === 'ink'
-                              ? 'bg-[var(--velum-ink)] text-[var(--velum-surface)] border-[var(--velum-border-strong)]'
-                              : slide.surface === 'cream'
-                              ? 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] border-[var(--velum-border)]'
-                              : 'bg-[var(--velum-surface)] text-[var(--velum-ink)] border-[var(--velum-border)]'
-                          }`}
+                      <div className="group/thumb relative">
+                        <button
+                          type="button"
+                          draggable
+                          data-deck-thumb-idx={idx}
+                          onDragStart={(e) => {
+                            dragSlideIdRef.current = slide.id;
+                            setDragSlideId(slide.id);
+                            e.dataTransfer.effectAllowed = 'move';
+                            e.dataTransfer.setData('text/plain', slide.id);
+                          }}
+                          onDragEnd={() => {
+                            dragSlideIdRef.current = null;
+                            dropInsertIdxRef.current = null;
+                            setDragSlideId(null);
+                            setDropInsertIdx(null);
+                          }}
+                          data-testid={`deck-thumb-${slide.id}`}
+                          onClick={() => handleSelectSlide(slide.id)}
+                          aria-label={`Slide ${idx + 1}: ${slide.title || 'Untitled slide'}${slide.hidden ? ', hidden' : ''}`}
+                          aria-current={isSelected}
+                          data-dragging={isDragging}
+                          data-slide-hidden={Boolean(slide.hidden)}
+                          className="deck-filmstrip-slide w-full"
                         >
-                          <div className="line-clamp-2 overflow-hidden">{slide.title}</div>
-                        </div>
-                      </button>
+                          <span className="deck-filmstrip-number" aria-hidden="true">{idx + 1}</span>
+                          <DeckScaledSlideThumb slide={slide} allScenes={allScenes} canvasWidth={canvasW} canvasHeight={canvasH} />
+                        </button>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <button
+                              type="button"
+                              aria-label={`Page ${idx + 1} options`}
+                              onClick={(e) => e.stopPropagation()}
+                              className="opacity-0 group-hover/thumb:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 absolute top-1.5 right-1.5 h-6 w-6 rounded-[6px] bg-[var(--velum-surface)]/95 border border-[var(--velum-border-strong)] shadow-xs flex items-center justify-center text-[var(--velum-ink)] cursor-pointer transition-opacity"
+                            >
+                              <MoreHorizontal className="w-3.5 h-3.5" />
+                            </button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="start" className="w-44">
+                            <DropdownMenuItem onSelect={() => { setActiveSlideId(slide.id); handleAddSlide('split'); }}>
+                              <IconPlus size={13} />
+                              <span>Add page after</span>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => handleDuplicateSlide(slide.id)}>
+                              <Copy className="w-3.5 h-3.5" />
+                              <span>Duplicate page</span>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => commitDeckState(toggleSlideHidden(deckState, slide.id))}>
+                              {slide.hidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                              <span>{slide.hidden ? 'Show page' : 'Hide page'}</span>
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              disabled={deckState.slides.length <= 1}
+                              variant="destructive"
+                              onSelect={() => handleDeleteSlide(slide.id)}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>Delete page</span>
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
                     </React.Fragment>
                   );
                 })}
@@ -1491,21 +1941,207 @@ export function DeckStudioApp({
                     deckState.slides.length - 1 && (
                     <div
                       data-testid="deck-thumb-drop-indicator"
-                      className="h-1.5 -my-0.5 rounded-full bg-[var(--velum-accent-brand)] shadow-xs transition-all"
+                      className="deck-filmstrip-drop"
                     />
                   )}
+                <button
+                  type="button"
+                  data-testid="deck-filmstrip-add-page-btn"
+                  onClick={() => handleAddSlide('split')}
+                  className="hidden md:flex items-center justify-center gap-1.5 h-9 mt-1 ml-5 rounded-[7px] border border-dashed border-[var(--velum-border-strong)] text-[12px] font-medium text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors shrink-0"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add page</span>
+                </button>
               </div>
             </aside>
 
-            {/* CENTER STAGE (EDIT OR SPEAKER NOTES MODE) */}
+            {!activeSlide && (
+              <EmptyState title="No slides yet" description="Add a slide to start your presentation." actionLabel="Add slide" onAction={() => handleAddSlide('title')} />
+            )}
             {activeSlide && (
-              <div className="relative flex-1 min-w-0 flex flex-col overflow-hidden">
-              <div className="flex-1 min-w-0 overflow-y-auto velum-thin-scroll bg-[var(--velum-canvas-bg)] p-4 sm:p-6 pb-6 flex flex-col items-center gap-4">
-                {/* Format Toggle (16:9 Fixed Slide vs Fluid Card Scroll) + Brand Kit quick info */}
-                <div className="w-full max-w-4xl flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
-                  <div className="flex items-center gap-2 text-[11px]">
+              <section className="deck-editor" aria-label="Selected slide">
+              {/* Canva-style instant contextual formatting strip */}
+              {deckState.mode === 'edit' && (
+                <DeckCanvaToolbar
+                  slide={activeSlide}
+                  selectedElement={selectedElement}
+                  canvasWidth={canvasW}
+                  canvasHeight={canvasH}
+                  formatId={deckState.formatId}
+                  activeFormatLabel={activeFormatLabel}
+                  showGuides={showGuides}
+                  timelineOpen={timelineOpen}
+                  hasCopiedStyle={Boolean(copiedStyle)}
+                  documentColors={documentColors}
+                  onUpdateSlide={(patch) => commitDeckState(updateDeckSlide(deckState, activeSlide.id, patch))}
+                  onUpdateElement={(id, patch) => handleUpdateSlideByFn((sl) => updateElementOnSlide(sl, id, patch), true)}
+                  onSwitchLayout={(layout) => {
+                    if ((activeSlide.elements?.length || 0) > 0 && !window.confirm('Replace custom canvas elements on this page with the new layout template? (You can Undo with ⌘Z)')) return;
+                    commitDeckState(updateDeckSlide(deckState, activeSlide.id, { layout, elements: undefined }));
+                    showToast('Switched slide layout (⌘Z to undo)');
+                  }}
+                  onMagicResize={handleMagicResize}
+                  onMagicAnimate={handleMagicAnimate}
+                  onToggleGuides={() => setShowGuides((v) => !v)}
+                  onToggleTimeline={() => setTimelineOpen((v) => !v)}
+                  onAddPage={() => handleAddSlide('split')}
+                  onOpenInspectorTab={(t) => {
+                    setInspectorOpen(true);
+                    setRequestedInspectorTab({ tab: t, nonce: Date.now() });
+                  }}
+                  onCopyStyle={handleCopyStyle}
+                  onPasteStyle={handlePasteStyle}
+                  onDuplicateElement={(id) => {
+                    let ids: string[] = [];
+                    handleUpdateSlideByFn((sl) => { const r = duplicateElementsOnSlide(sl, [id]); ids = r.newIds; return r.slide; });
+                    if (ids.length) setSelectedElIds(ids);
+                  }}
+                  onDeleteElement={(id) => {
+                    handleUpdateSlideByFn((sl) => deleteElementsFromSlide(sl, [id]));
+                    setSelectedElIds([]);
+                    showToast('Removed element');
+                  }}
+                  onReorderElement={(id, dir) => handleUpdateSlideByFn((sl) => reorderElementZ(sl, id, dir))}
+                  onTriggerReplaceImage={() => canvasImageInputRef.current?.click()}
+                />
+              )}
+
+              {/* Centered floating top toolbar — real direct-manipulation tools */}
+              {deckState.mode === 'edit' && (
+                <div className="deck-floating-toolbar-wrap">
+                  <input ref={canvasImageInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) handleUploadCanvasImage(f, 640, 360); }} />
+                  <div className="deck-floating-toolbar" role="toolbar" aria-label="Slide tools">
+                    <button type="button" aria-pressed={activeDeckTool === 'select'} onClick={() => setActiveDeckTool('select')} title="Select (V)" aria-label="Select"><MousePointer2 size={15} strokeWidth={1.75} /></button>
+                    <DropdownMenu open={textMenuOpen} onOpenChange={setTextMenuOpen}>
+                      <DropdownMenuTrigger asChild><button type="button" data-testid="deck-tool-text" title="Add text (T)" aria-label="Add text"><Type size={15} strokeWidth={1.75} /></button></DropdownMenuTrigger>
+                      <DropdownMenuContent align="center" className="w-60 p-1.5 space-y-0.5">
+                        <DropdownMenuLabel className="px-2 pt-1 pb-1 normal-case font-semibold text-[12px] text-[var(--velum-ink)]">Text presets</DropdownMenuLabel>
+                        {DECK_TEXT_PRESETS.map((preset) => (
+                          <DropdownMenuItem
+                            key={preset.id}
+                            onSelect={() => {
+                              setTextMenuOpen(false);
+                              handleInsertCanvasElement(createDeckCanvasElement('text', {
+                                ...preset.element,
+                                x: Math.round((canvasW - (preset.element.width || 500)) / 2),
+                                y: Math.round(canvasH * 0.34),
+                              }), true);
+                            }}
+                            className="py-2 px-2.5"
+                          >
+                            <span
+                              style={{
+                                fontFamily: preset.element.fontFamily === 'Instrument Serif' ? "'Instrument Serif', Georgia, serif" : "'DM Sans', sans-serif",
+                                fontWeight: preset.element.fontWeight || 400,
+                                fontStyle: preset.element.italic ? 'italic' : 'normal',
+                                fontSize: preset.id === 'display' ? '18px' : preset.id === 'heading' ? '15px' : preset.id === 'kicker' ? '11px' : '13px',
+                                letterSpacing: preset.id === 'kicker' ? '0.06em' : undefined,
+                              }}
+                            >
+                              {preset.label}
+                            </span>
+                          </DropdownMenuItem>
+                        ))}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                    <DropdownMenu open={shapeMenuOpen} onOpenChange={setShapeMenuOpen}>
+                      <DropdownMenuTrigger asChild><button type="button" data-testid="deck-tool-shape" title="Insert shape" aria-label="Insert shape"><Square size={15} strokeWidth={1.75} /></button></DropdownMenuTrigger>
+                      <DropdownMenuContent align="center" className="w-64 p-2">
+                        <DropdownMenuLabel className="px-1.5 pt-0.5 pb-1.5 normal-case font-semibold text-[12px] text-[var(--velum-ink)]">Shapes &amp; Frames</DropdownMenuLabel>
+                        <div className="grid grid-cols-4 gap-1">
+                          {SHAPE_GALLERY.map((item) => (
+                            <button
+                              key={item.id}
+                              type="button"
+                              title={item.label}
+                              aria-label={`Insert ${item.label}`}
+                              onClick={() => {
+                                setShapeMenuOpen(false);
+                                const st = item.id;
+                                const isLine = st === 'line' || st === 'arrow' || st === 'divider';
+                                const isSq = st === 'circle' || st === 'diamond' || st === 'star' || st === 'badge';
+                                handleInsertCanvasElement(createDeckCanvasElement('shape', {
+                                  shapeType: st,
+                                  x: Math.round(canvasW * 0.36),
+                                  y: Math.round(canvasH * 0.32),
+                                  width: isLine ? Math.min(360, canvasW * 0.5) : isSq ? 180 : 240,
+                                  height: isLine ? 32 : isSq ? 180 : st === 'arch' ? 240 : 140,
+                                  strokeWidth: isLine ? (st === 'divider' ? 2 : 4) : 0,
+                                  borderRadius: st === 'rect' ? 0 : st === 'pill' ? 999 : 16,
+                                }));
+                              }}
+                              className="h-14 rounded-[8px] flex flex-col items-center justify-center gap-1 text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] cursor-pointer transition-colors"
+                            >
+                              {item.icon}
+                              <span className="text-[10px] leading-none truncate max-w-full px-0.5">{item.label}</span>
+                            </button>
+                          ))}
+                        </div>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                    <DropdownMenu open={imageMenuOpen} onOpenChange={setImageMenuOpen}>
+                      <DropdownMenuTrigger asChild><button type="button" data-testid="deck-tool-image" title="Insert image" aria-label="Insert image"><ImageIcon size={15} strokeWidth={1.75} /></button></DropdownMenuTrigger>
+                      <DropdownMenuContent align="center" className="w-56">
+                        <DropdownMenuItem onSelect={() => { setImageMenuOpen(false); canvasImageInputRef.current?.click(); }}>Upload image…</DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuLabel className="normal-case font-medium">Starter studies</DropdownMenuLabel>
+                        {DECK_STARTER_MEDIA.map((m) => (
+                          <DropdownMenuItem key={m.id} onSelect={() => { setImageMenuOpen(false); handleInsertCanvasElement(createDeckCanvasElement('image', { src: m.src, alt: m.label, x: Math.round(canvasW * 0.48), y: Math.round(canvasH * 0.16), width: Math.min(480, Math.round(canvasW * 0.42)), height: Math.min(480, Math.round(canvasH * 0.64)), objectFit: 'contain' })); showToast('Added ' + m.label); }}>
+                            <span className="inline-flex items-center gap-2"><img src={m.src} alt="" className="w-6 h-6 rounded-[4px] object-contain" style={{ backgroundColor: m.bg }} /><span>{m.label}</span></span>
+                          </DropdownMenuItem>
+                        ))}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                    <DropdownMenu open={iconMenuOpen} onOpenChange={setIconMenuOpen}>
+                      <DropdownMenuTrigger asChild><button type="button" data-testid="deck-tool-icons" title="Insert vector icon" aria-label="Insert vector icon"><Smile size={15} strokeWidth={1.75} /></button></DropdownMenuTrigger>
+                      <DropdownMenuContent align="center" className="w-64 p-2">
+                        <DropdownMenuLabel className="px-1.5 pt-0.5 pb-1.5 normal-case font-semibold text-[12px] text-[var(--velum-ink)]">Vector icons</DropdownMenuLabel>
+                        <div className="grid grid-cols-6 gap-1 max-h-56 overflow-y-auto velum-thin-scroll">
+                          {DECK_VECTOR_ICONS.map((def) => {
+                            const IconComp = def.Component;
+                            return (
+                              <button
+                                key={def.id}
+                                type="button"
+                                title={def.label}
+                                aria-label={`Insert ${def.label} icon`}
+                                onClick={() => {
+                                  setIconMenuOpen(false);
+                                  handleInsertCanvasElement(createDeckCanvasElement('icon', {
+                                    iconName: def.id,
+                                    name: def.label,
+                                    x: Math.round(canvasW / 2 - 52),
+                                    y: Math.round(canvasH / 2 - 52),
+                                  }));
+                                  showToast(`Added ${def.label} icon`);
+                                }}
+                                className="h-9 rounded-[7px] flex items-center justify-center text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] cursor-pointer transition-colors"
+                              >
+                                <IconComp size={16} strokeWidth={1.75} />
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                    <button type="button" data-testid="deck-tool-qr" onClick={() => { handleInsertCanvasElement(createDeckCanvasElement('qr', { x: Math.round(canvasW * 0.72), y: Math.round(canvasH * 0.62) })); showToast('Added editable QR code'); }} title="Insert QR code" aria-label="Insert QR code"><QrCode size={15} strokeWidth={1.75} /></button>
+                    <button type="button" data-testid="deck-tool-chart" onClick={() => { handleInsertCanvasElement(createDeckCanvasElement('chart')); showToast('Added editable chart'); }} title="Insert chart on slide" aria-label="Insert chart"><BarChart3 size={15} strokeWidth={1.75} /></button>
+                    <button type="button" data-testid="deck-tool-table" onClick={() => { handleInsertCanvasElement(createDeckCanvasElement('table')); showToast('Added editable table'); }} title="Insert table on slide" aria-label="Insert table"><Table2 size={15} strokeWidth={1.75} /></button>
+                    <button type="button" data-testid="deck-tool-audio" onClick={() => setAudioModalOpen(true)} title="Attach slide audio" aria-label="Attach slide audio"><Mic size={15} strokeWidth={1.75} /></button>
+                    <button type="button" data-testid="deck-tool-link" onClick={() => { if (selectedElement) { setInspectorOpen(true); showToast('Use Link in the right inspector'); } else { handleInsertCanvasElement(createDeckCanvasElement('link')); showToast('Added clickable link button'); } }} title="Add link or slide jump" aria-label="Add link"><Link2 size={15} strokeWidth={1.75} /></button>
+                    <button type="button" data-testid="deck-tool-guides" aria-pressed={showGuides} onClick={() => setShowGuides((v) => !v)} title="Toggle composition guides (⇧R)" aria-label="Toggle guides" className={showGuides ? '!bg-[var(--velum-surface-muted)] !text-[var(--velum-accent-brand)]' : ''}><Grid size={15} strokeWidth={1.75} /></button>
+                    <button type="button" data-testid="deck-tool-timeline" aria-pressed={timelineOpen} onClick={() => setTimelineOpen((v) => !v)} title="Motion & video timeline" aria-label="Motion timeline" className={timelineOpen ? '!bg-[var(--velum-surface-muted)] !text-[var(--velum-accent-brand)]' : ''}><Film size={15} strokeWidth={1.75} /></button>
+                  </div>
+                </div>
+              )}
+
+              <div ref={stageScrollerRef} className="deck-stage-scroller velum-thin-scroll" data-format={deckState.viewFormat}>
+                {/* Format Toggle + Quick Magic Resize Switcher */}
+                <div className="deck-stage-toolbar">
+                  <div className="flex items-center gap-2 text-[11px] min-w-0">
                     <span
-                      className="inline-flex items-center px-2 py-0.5 rounded-[6px] font-medium capitalize"
+                      className="inline-flex items-center px-2 py-0.5 rounded-[6px] font-medium capitalize shrink-0"
                       style={
                         activeSlide.status === 'approved'
                           ? { backgroundColor: 'var(--studio-plan-soft)', color: 'var(--studio-plan)' }
@@ -1516,15 +2152,16 @@ export function DeckStudioApp({
                     >
                       {activeSlide.status || 'draft'}
                     </span>
-                    <span className="tabular-nums uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-                      {activeSlide.owner || 'Team'}
-                      {deckState.brandKit.locked ? ' · Brand Locked' : ''}
-                    </span>
+                    {(activeSlide.owner || deckState.brandKit.locked) && (
+                      <span className="deck-stage-owner">
+                        {[activeSlide.owner, deckState.brandKit.locked && 'Brand locked'].filter(Boolean).join(' · ')}
+                      </span>
+                    )}
                     <span
                       data-testid="deck-speaking-budget"
-                      className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-[5px] bg-[var(--velum-surface)] border border-[var(--velum-border)] tabular-nums text-[var(--velum-ink-secondary)]"
+                      className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-[5px] bg-[var(--velum-surface)] border border-[var(--velum-border)] tabular-nums text-[var(--velum-ink-secondary)] shrink-0"
                     >
-                      ~{speakingBudget.formattedTotal} deck
+                      Est. {speakingBudget.formattedTotal}
                     </span>
                     {(activeSlide.poll || (activeSlide.wordCloudEntries && activeSlide.wordCloudEntries.length > 0)) && (
                       <button
@@ -1540,38 +2177,83 @@ export function DeckStudioApp({
                       </button>
                     )}
                   </div>
-                  <StudioSegmentedControl
-                    ariaLabel="Slide View Format"
-                    size="sm"
-                    value={deckState.viewFormat}
-                    onChange={(fmt) => commitDeckState({ ...deckState, viewFormat: fmt })}
-                    options={[
-                      { id: 'slides', label: '16:9 Slide', testId: 'deck-format-slides' },
-                      { id: 'fluid', label: 'Fluid Card', testId: 'deck-format-fluid' },
-                    ]}
-                  />
+                  <div className="flex items-center gap-2 shrink-0">
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <button
+                          type="button"
+                          data-testid="deck-stage-format-btn"
+                          className="h-7 px-2.5 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-border-strong)] inline-flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--velum-ink)] tabular-nums cursor-pointer transition-colors"
+                        >
+                          <span>{activeFormatLabel}</span>
+                          <span className="text-[var(--velum-ink-muted)] hidden sm:inline">{canvasW}×{canvasH}</span>
+                          <ChevronDown className="w-3 h-3 text-[var(--velum-ink-muted)]" />
+                        </button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-64">
+                        <DropdownMenuLabel className="normal-case font-semibold">Magic Resize</DropdownMenuLabel>
+                        {DECK_FORMAT_PRESETS.map((p) => (
+                          <DropdownMenuItem
+                            key={p.id}
+                            onSelect={() => handleMagicResize(p.width, p.height, p.id)}
+                            className="justify-between"
+                          >
+                            <span className="truncate">{p.label}</span>
+                            <span className="text-[11px] tabular-nums text-[var(--velum-ink-muted)]">{p.width}×{p.height}</span>
+                          </DropdownMenuItem>
+                        ))}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                    <StudioSegmentedControl
+                      ariaLabel="Slide View Format"
+                      size="sm"
+                      value={deckState.viewFormat}
+                      onChange={(fmt) => commitDeckState({ ...deckState, viewFormat: fmt })}
+                      options={[
+                        { id: 'slides', label: 'Canvas', testId: 'deck-format-slides' },
+                        { id: 'fluid', label: 'Fluid', testId: 'deck-format-fluid' },
+                      ]}
+                    />
+                  </div>
                 </div>
 
-                <div className="w-full max-w-4xl">
-                  <DeckSlideStage
+                <div className="flex items-center justify-center w-full">
+                  <DeckCanvasStage
                     slide={activeSlide}
                     slideNumber={activeSlideIndex + 1}
                     totalSlides={deckState.slides.length}
                     allScenes={allScenes}
                     brandKit={deckState.brandKit}
                     viewFormat={deckState.viewFormat}
-                    onVotePoll={(optId) =>
-                      commitDeckState(voteDeckSlidePoll(deckState, activeSlide.id, optId))
-                    }
-                    onSubmitWord={(word) => {
-                      commitDeckState(submitWordCloudEntry(deckState, activeSlide.id, word));
-                      showToast(`Added "${word}" to word cloud`);
-                    }}
+                    canvasWidth={canvasW}
+                    canvasHeight={canvasH}
+                    scale={slideZoomPct / 100}
+                    selectedIds={selectedElIds}
+                    editingTextId={editingTextId}
+                    previewTransitionKey={previewTransitionKey}
+                    motionPlayheadSec={timelineOpen || isMotionPlaying ? playheadSec : null}
+                    showGuides={showGuides}
+                    showBleed={showBleed}
+                    showPageNumbers={Boolean(deckState.showPageNumbers)}
+                    showFooterBar={Boolean(deckState.showFooterBar)}
+                    hasCopiedStyle={Boolean(copiedStyle)}
+                    onContextAction={handleContextAction}
+                    onSelectIds={setSelectedElIds}
+                    onStartEditText={setEditingTextId}
+                    onUpdateElement={(id, patch) => handleUpdateSlideByFn((sl) => updateElementOnSlide(sl, id, patch), true)}
+                    onBatchUpdateElements={(patches) => handleUpdateSlideByFn((sl) => ({ ...sl, elements: (sl.elements || []).map((el) => patches[el.id] ? { ...el, ...patches[el.id] } : el) }), true)}
+                    onGroupSelected={() => { handleUpdateSlideByFn((sl) => groupElementsOnSlide(sl, selectedElIds).slide); showToast('Grouped elements'); }}
+                    onUngroupSelected={() => { handleUpdateSlideByFn((sl) => ungroupElementsOnSlide(sl, selectedElIds)); showToast('Ungrouped elements'); }}
+                    onDistributeSelected={(axis) => { handleUpdateSlideByFn((sl) => distributeElementsOnSlide(sl, selectedElIds, axis)); showToast(`Distributed evenly (${axis})`); }}
+                    onCommitElementHistory={() => setUndoStack((prev) => [...prev.slice(-39), { state: deckStateRef.current, title: sceneRef.current.title }])}
+                    onUpdateSlide={(patch) => commitDeckState(updateDeckSlide(deckState, activeSlide.id, patch))}
+                    onConvertLegacyToCanvas={() => { handleUpdateSlideByFn((sl) => convertSlideToFreeCanvas(sl, deckState.brandKit.headingFont === 'editorial' ? 'Instrument Serif' : 'DM Sans')); showToast('Converted slide to free-form editable canvas'); }}
+                    onDropImageFile={(file, x, y) => handleUploadCanvasImage(file, x, y)}
+                    onNavigateSlide={(num) => { const idx = Math.max(0, Math.min(deckState.slides.length - 1, num - 1)); setActiveSlideId(deckState.slides[idx].id); }}
                     onOpenPortalScene={onSwitchScene}
                     onRequestPickPortal={() => setPortalModalOpen(true)}
-                    onUpdateSlide={(patch) =>
-                      commitDeckState(updateDeckSlide(deckState, activeSlide.id, patch))
-                    }
+                    onVotePoll={(optId) => commitDeckState(voteDeckSlidePoll(deckState, activeSlide.id, optId))}
+                    onSubmitWord={(word) => { commitDeckState(submitWordCloudEntry(deckState, activeSlide.id, word)); showToast(`Added "${word}" to word cloud`); }}
                   />
                 </div>
 
@@ -1603,11 +2285,12 @@ export function DeckStudioApp({
                         <div className="flex items-center justify-between tabular-nums text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                           <span>Speaker Notes · Slide {activeSlideIndex + 1}</span>
                           <span className="tabular-nums">
-                            {notesWordCount} words · ~{estSeconds}s
+                            {notesWordCount} words · Est. {estSeconds}s
                           </span>
                         </div>
                         <textarea
                           rows={6}
+                          aria-label="Speaker notes"
                           value={activeSlide.speakerNotes}
                           onChange={(e) =>
                             commitDeckState(
@@ -1654,7 +2337,184 @@ export function DeckStudioApp({
                   </>
                 )}
               </div>
-              <div className="shrink-0 border-t border-[var(--velum-border)] bg-[var(--velum-bg)]/95 px-3 sm:px-4 py-2 flex justify-center">
+              {deckState.mode === 'edit' && (
+                <>
+                  {/* Clean bottom bar: < 1 / N >, - 72% + Expand */}
+                  <div className="deck-bottom-bar" role="group" aria-label="Slide pagination and zoom">
+                    <div className="deck-bottom-bar-group">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="!w-7 !h-7"
+                        aria-label="Previous slide"
+                        disabled={activeSlideIndex <= 0}
+                        onClick={() => setActiveSlideId(deckState.slides[activeSlideIndex - 1].id)}
+                      >
+                        <ChevronLeft size={14} strokeWidth={1.75} />
+                      </Button>
+                      <span className="tabular-nums min-w-[44px] text-center font-medium">
+                        {activeSlideIndex + 1} / {deckState.slides.length}
+                      </span>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="!w-7 !h-7"
+                        aria-label="Next slide"
+                        disabled={activeSlideIndex >= deckState.slides.length - 1}
+                        onClick={() => setActiveSlideId(deckState.slides[activeSlideIndex + 1].id)}
+                      >
+                        <ChevronRight size={14} strokeWidth={1.75} />
+                      </Button>
+                    </div>
+                    <div className="deck-bottom-bar-group">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="!w-7 !h-7"
+                        aria-label="Zoom slide out"
+                        disabled={slideZoomPct <= 25}
+                        onClick={() => { setAutoFitZoom(false); setSlideZoomPct((z) => Math.max(25, z - 10)); }}
+                      >
+                        <Minus size={13} strokeWidth={1.75} />
+                      </Button>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <button
+                            type="button"
+                            aria-label="Zoom presets"
+                            className="h-7 px-2 rounded-[6px] hover:bg-[var(--velum-surface-muted)] tabular-nums min-w-[44px] text-center font-medium text-[12px] cursor-pointer"
+                          >
+                            {slideZoomPct}%
+                          </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="center" className="w-32">
+                          <DropdownMenuItem onSelect={() => setAutoFitZoom(true)}>
+                            <span>Fit to screen</span>
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          {[50, 75, 100, 125].map((pct) => (
+                            <DropdownMenuItem key={pct} onSelect={() => { setAutoFitZoom(false); setSlideZoomPct(pct); }}>
+                              <span className="tabular-nums">{pct}%</span>
+                            </DropdownMenuItem>
+                          ))}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="!w-7 !h-7"
+                        aria-label="Zoom slide in"
+                        disabled={slideZoomPct >= 150}
+                        onClick={() => { setAutoFitZoom(false); setSlideZoomPct((z) => Math.min(150, z + 10)); }}
+                      >
+                        <Plus size={13} strokeWidth={1.75} />
+                      </Button>
+                      <Button
+                        ref={focusTriggerRef}
+                        variant="ghost"
+                        size="sm"
+                        className="!h-7 !px-2 gap-1"
+                        aria-label={focusEditing ? 'Exit expand view' : 'Expand slide'}
+                        aria-pressed={focusEditing}
+                        onClick={() => {
+                          if (!focusEditing) setInspectorOpen(false);
+                          setFocusEditing(!focusEditing);
+                        }}
+                      >
+                        <Maximize2 size={12} strokeWidth={1.75} />
+                        <span className="hidden sm:inline">{focusEditing ? 'Exit' : 'Expand'}</span>
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* Collapsible Presenter notes drawer */}
+                  <div className="deck-notes-drawer">
+                    <button
+                      type="button"
+                      className="deck-notes-drawer-toggle"
+                      aria-expanded={notesOpen}
+                      aria-controls="deck-quick-notes-panel"
+                      onClick={() => setNotesOpen((v) => !v)}
+                    >
+                      <span className="flex items-center gap-1.5">
+                        <ChevronDown
+                          size={13}
+                          strokeWidth={1.75}
+                          className={`transition-transform duration-150 ${notesOpen ? 'rotate-180' : ''}`}
+                        />
+                        <span>Presenter notes</span>
+                      </span>
+                      <span className="text-[11px] font-medium text-[var(--velum-ink-muted)] tabular-nums">
+                        {notesWordCount > 0 ? `${notesWordCount} words · Est. ${estSeconds}s` : 'Empty'}
+                      </span>
+                    </button>
+                    {notesOpen && (
+                      <div id="deck-quick-notes-panel" className="deck-notes-drawer-body">
+                        <textarea
+                          key={activeSlide.id}
+                          id="deck-quick-notes"
+                          rows={2}
+                          aria-label="Presenter notes"
+                          value={activeSlide.speakerNotes}
+                          placeholder="Add speaking cues and timing notes…"
+                          onChange={(e) => commitDeckState(updateDeckSlide(deckState, activeSlide.id, { speakerNotes: e.target.value }))}
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  <DeckMotionTimeline
+                    open={timelineOpen}
+                    slide={activeSlide}
+                    allSlides={deckState.slides}
+                    activeSlideId={activeSlide.id}
+                    onSelectScene={(sid) => { setActiveSlideId(sid); setPlayheadSec(0); }}
+                    onAddScene={() => handleAddSlide('split')}
+                    playheadSec={playheadSec}
+                    isPlaying={isMotionPlaying}
+                    selectedElementId={selectedElIds[0] || null}
+                    onClose={() => { setIsMotionPlaying(false); setTimelineOpen(false); }}
+                    onTogglePlay={() => setIsMotionPlaying((p) => !p)}
+                    onScrub={(t) => { setIsMotionPlaying(false); setPlayheadSec(t); }}
+                    onResetPlayhead={() => { setPlayheadSec(0); setIsMotionPlaying(false); }}
+                    onChangeSceneDuration={(dur) => commitDeckState(updateDeckSlide(deckState, activeSlide.id, { sceneDurationSec: dur }))}
+                    onMagicAnimate={handleMagicAnimate}
+                    onSelectElement={(id) => { setSelectedElIds([id]); setInspectorOpen(true); }}
+                    onUpdateElementTiming={(id, startSec, endSec) =>
+                      handleUpdateSlideByFn((sl) => {
+                        const targetEl = sl.elements?.find((x) => x.id === id);
+                        if (!targetEl) return sl;
+                        return updateElementOnSlide(sl, id, {
+                          animation: {
+                            enter: targetEl.animation?.enter || 'fade',
+                            emphasis: targetEl.animation?.emphasis || 'none',
+                            exit: targetEl.animation?.exit || 'none',
+                            order: targetEl.animation?.order ?? 1,
+                            durationMs: targetEl.animation?.durationMs ?? 520,
+                            delayMs: targetEl.animation?.delayMs ?? 0,
+                            startSec,
+                            endSec,
+                          },
+                        });
+                      }, true)
+                    }
+                  />
+                </>
+              )}
+              <Button
+                ref={assistantTriggerRef}
+                variant="secondary"
+                size="icon"
+                className="deck-assistant-trigger"
+                aria-label={assistantOpen ? 'Hide Deck assistant' : 'Open Deck assistant'}
+                aria-expanded={assistantOpen}
+                title="Deck assistant"
+                disabled={assistantOpen && !showAssistant}
+                onClick={() => showAssistant ? setShowAssistant(false) : openAssistant()}
+              >
+                <IconSpark size={16} />
+              </Button>
+              <div className="deck-assistant-popover velum-thin-scroll" hidden={!assistantOpen}>
                 <DeckAiCommandBar
                   activeSlideTitle={activeSlide.title}
                   flaggedCount={readabilityIssues.length}
@@ -1669,29 +2529,51 @@ export function DeckStudioApp({
                   inputRef={aiCommandInputRef}
                 />
               </div>
-              </div>
+              </section>
             )}
 
-            {/* RIGHT SLIDE INSPECTOR (Edit mode on Desktop) */}
+            {/* Slide inspector */}
             {deckState.mode === 'edit' && activeSlide && (
-              <div className="hidden lg:flex">
-                <DeckInspectorPanel
+              <div ref={inspectorRef} id="deck-slide-inspector" className="deck-inspector-shell" hidden={!inspectorOpen}>
+                <DeckObjectInspector
                   slide={activeSlide}
+                  allSlides={deckState.slides}
                   allScenes={allScenes}
-                  currentSceneId={scene.id}
-                  canDelete={deckState.slides.length > 1}
-                  onUpdateSlide={(patch) =>
-                    commitDeckState(updateDeckSlide(deckState, activeSlide.id, patch))
-                  }
-                  onDeleteSlide={() => handleDeleteSlide(activeSlide.id)}
-                  onToggleHidden={() =>
-                    commitDeckState(toggleSlideHidden(deckState, activeSlide.id))
-                  }
-                  onSaveAsMaster={(sl) => {
-                    const updated = saveTeamMasterSlide(sl);
-                    setMasters(updated);
-                    showToast(`Saved "${sl.title}" to Team Master Slides`);
+                  selectedElement={selectedElement}
+                  canvasWidth={canvasW}
+                  canvasHeight={canvasH}
+                  formatId={deckState.formatId}
+                  showPageNumbers={Boolean(deckState.showPageNumbers)}
+                  showFooterBar={Boolean(deckState.showFooterBar)}
+                  showBleed={showBleed}
+                  requestedTab={requestedInspectorTab}
+                  onTogglePageNumbers={(next) => commitDeckState({ ...deckState, showPageNumbers: next })}
+                  onToggleFooterBar={(next) => commitDeckState({ ...deckState, showFooterBar: next })}
+                  onToggleBleed={setShowBleed}
+                  hasCopiedStyle={Boolean(copiedStyle)}
+                  onMagicResize={handleMagicResize}
+                  onCopyStyle={handleCopyStyle}
+                  onPasteStyle={handlePasteStyle}
+                  onSelectElement={(id) => setSelectedElIds([id])}
+                  onOpenTimeline={() => setTimelineOpen(true)}
+                  onMagicAnimate={handleMagicAnimate}
+                  onUpdateSlide={(patch) => commitDeckState(updateDeckSlide(deckState, activeSlide.id, patch))}
+                  onApplyThemePreset={(presetId, applyAll) => { const preset = DECK_THEME_PRESETS.find((t) => t.id === presetId); if (!preset) return; if (applyAll) { commitDeckState({ ...deckState, slides: deckState.slides.map((sl) => applyThemePresetToSlide(sl, preset)) }); showToast(`Applied ${preset.name} theme to all slides`); } else { handleUpdateSlideByFn((sl) => applyThemePresetToSlide(sl, preset)); showToast(`Applied ${preset.name} theme`); } }}
+                  onUpdateElement={(id, patch) => handleUpdateSlideByFn((sl) => updateElementOnSlide(sl, id, patch), true)}
+                  onDeleteElement={(id) => { handleUpdateSlideByFn((sl) => deleteElementsFromSlide(sl, [id])); setSelectedElIds([]); showToast('Removed element'); }}
+                  onDuplicateElement={(id) => { let ids: string[] = []; handleUpdateSlideByFn((sl) => { const r = duplicateElementsOnSlide(sl, [id]); ids = r.newIds; return r.slide; }); if (ids.length) setSelectedElIds(ids); }}
+                  onReorderElement={(id, dir) => handleUpdateSlideByFn((sl) => reorderElementZ(sl, id, dir))}
+                  onMoveLayerToTarget={(draggedId, targetId) => handleUpdateSlideByFn((sl) => moveElementToLayerTarget(sl, draggedId, targetId))}
+                  onCommitHistory={() => setUndoStack((prev) => [...prev.slice(-39), { state: deckStateRef.current, title: sceneRef.current.title }])}
+                  onAlignElement={(_id, align) => handleUpdateSlideByFn((sl) => alignMultipleElementsOnSlide(sl, selectedElIds.length ? selectedElIds : [_id], align, canvasW, canvasH))}
+                  onPreviewTransition={() => setPreviewTransitionKey((k) => k + 1)}
+                  onSwitchLayout={(layout) => {
+                    if ((activeSlide.elements?.length || 0) > 0 && !window.confirm('Replace custom canvas elements on this page with the new layout template? (You can Undo with ⌘Z)')) return;
+                    commitDeckState(updateDeckSlide(deckState, activeSlide.id, { layout, elements: undefined }));
+                    showToast('Switched slide layout (⌘Z to undo)');
                   }}
+                  onOpenAudioRecorder={() => setAudioModalOpen(true)}
+                  onCloseMobile={() => { setInspectorOpen(false); inspectorTriggerRef.current?.focus(); }}
                   onNotify={showToast}
                 />
               </div>
@@ -1699,12 +2581,12 @@ export function DeckStudioApp({
           </>
         )}
 
-        {/* BOTTOM-CENTER TOAST */}
+        {/* CANVAS-SCOPED TOAST (Never covers top tabs!) */}
         {toastMsg && (
           <div
             role="status"
             aria-live="polite"
-            className="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-[8px] bg-[var(--velum-ink)] text-[var(--velum-bg)] text-[12px] font-medium shadow-[var(--shadow-l3)] whitespace-nowrap velum-animate-in"
+            className="deck-toast-banner px-3.5 py-2 rounded-[8px] bg-[var(--velum-ink)] text-[var(--velum-bg)] text-[12px] font-medium shadow-[var(--shadow-l3)] whitespace-nowrap velum-animate-in"
           >
             {toastMsg}
           </div>
@@ -1718,6 +2600,8 @@ export function DeckStudioApp({
           title={scene.title}
           slides={deckState.slides}
           brandKit={deckState.brandKit}
+          canvasWidth={canvasW}
+          canvasHeight={canvasH}
           initialSlideId={activeSlide?.id}
           allScenes={allScenes}
           onVotePoll={(sId, optId) =>
@@ -2010,6 +2894,72 @@ export function DeckStudioApp({
           </div>
 
             <div className="p-5 space-y-2.5 text-[13px] overflow-y-auto velum-thin-scroll">
+              <div className="pb-2.5 mb-1 border-b border-[var(--velum-border)] space-y-2">
+                <div className="flex items-center justify-between text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] tabular-nums">
+                  <span>Image &amp; Video Export · {activeFormatLabel}</span>
+                  <span>{canvasW}×{canvasH}</span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                  <button
+                    type="button"
+                    data-testid="deck-export-png-1x"
+                    disabled={Boolean(exportBusyLabel)}
+                    onClick={() => void handleExportRaster('png', 1)}
+                    className="calque-btn-secondary !h-8 !px-2 justify-center !text-[11.5px] disabled:opacity-50"
+                  >
+                    PNG 1×
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="deck-export-png-2x"
+                    disabled={Boolean(exportBusyLabel)}
+                    onClick={() => void handleExportRaster('png', 2)}
+                    className="calque-btn-secondary !h-8 !px-2 justify-center !text-[11.5px] disabled:opacity-50"
+                  >
+                    PNG 2×
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="deck-export-jpg-2x"
+                    disabled={Boolean(exportBusyLabel)}
+                    onClick={() => void handleExportRaster('jpeg', 2)}
+                    className="calque-btn-secondary !h-8 !px-2 justify-center !text-[11.5px] disabled:opacity-50"
+                  >
+                    JPG 2×
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="deck-export-svg-btn"
+                    onClick={handleExportSvg}
+                    className="calque-btn-secondary !h-8 !px-2 justify-center !text-[11.5px]"
+                  >
+                    SVG
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  data-testid="deck-export-webm-btn"
+                  disabled={videoExportPct !== null}
+                  onClick={() => void handleExportWebm()}
+                  className="calque-btn-secondary w-full !h-9 !px-3.5 justify-between font-medium disabled:opacity-65"
+                >
+                  <span>
+                    {videoExportPct !== null
+                      ? `Rendering video… ${videoExportPct}%`
+                      : 'Download Animated Video (.webm)'}
+                  </span>
+                  <Film size={14} />
+                </button>
+                {videoExportPct !== null && (
+                  <div className="h-1.5 w-full rounded-full bg-[var(--velum-surface-muted)] overflow-hidden">
+                    <div
+                      className="h-full bg-[var(--velum-accent-brand)] transition-all duration-150"
+                      style={{ width: `${videoExportPct}%` }}
+                    />
+                  </div>
+                )}
+              </div>
+
               <button
                 type="button"
                 data-testid="deck-export-pptx-btn"
@@ -2051,20 +3001,15 @@ export function DeckStudioApp({
               <button
                 type="button"
                 data-testid="deck-export-pdf-btn"
-                onClick={() => {
-                  const bytes = exportDeckToPdfBytes(scene.title, deckState, allScenes);
-                  const copy = new Uint8Array(bytes.byteLength);
-                  copy.set(bytes);
-                  triggerDownload(
-                    `${scene.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'calque-deck'}.pdf`,
-                    copy.buffer,
-                    'application/pdf'
-                  );
-                  showToast('Downloaded multi-page 16:9 Vector PDF (.pdf)');
-                }}
-                className="calque-btn-secondary w-full !h-10 !px-4 justify-between font-semibold"
+                disabled={visualPdfPct !== null}
+                onClick={() => void handleExportVisualPdf()}
+                className="calque-btn-secondary w-full !h-10 !px-4 justify-between font-semibold disabled:opacity-60"
               >
-                <span>Download 16:9 Multi-Page PDF (.pdf)</span>
+                <span>
+                  {visualPdfPct !== null
+                    ? `Rendering PDF pages… ${visualPdfPct}%`
+                    : `Download Visual PDF (${activeFormatLabel})`}
+                </span>
                 <IconDownload size={14} />
               </button>
 
@@ -2144,19 +3089,171 @@ export function DeckStudioApp({
         </DialogContent>
       </Dialog>
 
+      {/* INLINE SLIDE AUDIO DIALOG (Stays inside Edit mode) */}
+      <Dialog open={audioModalOpen} onOpenChange={setAudioModalOpen}>
+        <DialogContent size="md">
+          <DialogTitle className="sr-only">Slide audio narration</DialogTitle>
+          {activeSlide && (
+            <div className="p-4">
+              <DeckNarrationRecorder
+                slide={activeSlide}
+                isPlayingAll={isPlayingAll}
+                onSaveNarration={(narration) => { commitDeckState(updateDeckSlide(deckState, activeSlide.id, { narration })); showToast('Saved slide narration'); }}
+                onClearNarration={() => { commitDeckState(updateDeckSlide(deckState, activeSlide.id, { narration: null })); showToast('Removed audio'); }}
+                onTogglePlayAll={() => setIsPlayingAll((v) => !v)}
+                onNotify={showToast}
+              />
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* FIND & REPLACE ACROSS ALL SLIDES */}
+      <Dialog open={findModalOpen} onOpenChange={setFindModalOpen}>
+        <DialogContent size="md" className="max-w-md rounded-[12px] p-0 oc-floating-paper">
+          <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between">
+            <DialogTitle className="text-[14px] font-semibold">Find &amp; replace</DialogTitle>
+          </div>
+          <div className="p-5 space-y-3 text-[13px]">
+            <label className="block space-y-1">
+              <span className="text-[12px] text-[var(--velum-ink-muted)]">Find text across all pages</span>
+              <input
+                type="text"
+                autoFocus
+                value={findQuery}
+                onChange={(e) => setFindQuery(e.target.value)}
+                placeholder="Search phrase…"
+                className="w-full h-9 px-3 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[13px] focus:outline-none focus:border-[var(--velum-accent-brand)] focus:bg-[var(--velum-surface)]"
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-[12px] text-[var(--velum-ink-muted)]">Replace with</span>
+              <input
+                type="text"
+                value={replaceQuery}
+                onChange={(e) => setReplaceQuery(e.target.value)}
+                placeholder="Replacement text…"
+                className="w-full h-9 px-3 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[13px] focus:outline-none focus:border-[var(--velum-accent-brand)] focus:bg-[var(--velum-surface)]"
+              />
+            </label>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setFindModalOpen(false)} className="calque-btn-secondary !h-8 !px-3">Close</button>
+              <button
+                type="button"
+                disabled={!findQuery.trim()}
+                onClick={() => {
+                  const res = findAndReplaceInDeck(deckState, findQuery, replaceQuery);
+                  if (res.count === 0) {
+                    showToast('No matching text found');
+                  } else {
+                    commitDeckState(res.state);
+                    showToast(`Replaced ${res.count} occurrence${res.count === 1 ? '' : 's'}`);
+                    setFindModalOpen(false);
+                  }
+                }}
+                className="calque-btn-primary !h-8 !px-3.5 disabled:opacity-45"
+              >
+                Replace all
+              </button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* VERSION HISTORY SNAPSHOTS */}
+      <Dialog open={historyModalOpen} onOpenChange={setHistoryModalOpen}>
+        <DialogContent size="md" className="max-w-md rounded-[12px] p-0 oc-floating-paper">
+          <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between">
+            <DialogTitle className="text-[14px] font-semibold">Version history</DialogTitle>
+          </div>
+          <div className="p-5 space-y-4 text-[13px]">
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={snapshotLabel}
+                onChange={(e) => setSnapshotLabel(e.target.value)}
+                placeholder="Label (e.g. Before client edits)"
+                className="flex-1 h-9 px-3 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[12.5px] focus:outline-none focus:border-[var(--velum-accent-brand)]"
+              />
+              <button type="button" onClick={handleSaveSnapshot} className="calque-btn-primary !h-9 !px-3 shrink-0">Save</button>
+            </div>
+            <div className="space-y-1.5 max-h-60 overflow-y-auto velum-thin-scroll">
+              {!(deckState.snapshots && deckState.snapshots.length) ? (
+                <p className="text-[12px] text-[var(--velum-ink-muted)] py-4 text-center">No saved snapshots yet. Save one before major edits.</p>
+              ) : (
+                deckState.snapshots.map((snap) => (
+                  <div key={snap.id} className="rounded-[8px] border border-[var(--velum-border)] px-3 py-2 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-[12.5px] font-medium truncate">{snap.label}</div>
+                      <div className="text-[11px] text-[var(--velum-ink-muted)] tabular-nums">{snap.savedAt} · {snap.slides.length} pages</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        commitDeckState({ ...deckState, slides: structuredClone(snap.slides) });
+                        setActiveSlideId(snap.slides[0]?.id || '');
+                        setHistoryModalOpen(false);
+                        showToast(`Restored "${snap.label}"`);
+                      }}
+                      className="calque-btn-secondary !h-7 !px-2.5 !text-[11.5px] shrink-0"
+                    >
+                      Restore
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* KEYBOARD SHORTCUTS CHEAT-SHEET */}
+      <Dialog open={shortcutsModalOpen} onOpenChange={setShortcutsModalOpen}>
+        <DialogContent size="md" className="max-w-md rounded-[12px] p-0 oc-floating-paper">
+          <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between">
+            <DialogTitle className="text-[14px] font-semibold">Keyboard shortcuts</DialogTitle>
+          </div>
+          <div className="p-5 grid grid-cols-1 gap-2 text-[12.5px]">
+            {[
+              ['Select all on page', '⌘A / Ctrl+A'],
+              ['Group / Ungroup', '⌘G / ⌘⇧G'],
+              ['Copy / Paste / Duplicate', '⌘C / ⌘V / ⌘D'],
+              ['Copy / Paste style', '⌘⇧C / ⌘⇧V'],
+              ['Bold / Italic / Underline', '⌘B / ⌘I / ⌘U'],
+              ['Bring forward / Send back', '⌘] / ⌘['],
+              ['Bring to front / Send to back', '⌘⇧] / ⌘⇧['],
+              ['Nudge / Big nudge', 'Arrows / Shift+Arrows'],
+              ['Rulers & composition guides', '⇧R'],
+              ['Undo / Redo', '⌘Z / ⌘⇧Z'],
+              ['Free drag (ignore snap)', 'Hold Alt'],
+              ['Present / Exit', '⌘P / Esc'],
+            ].map(([label, key]) => (
+              <div key={label} className="flex items-center justify-between gap-3 py-1 border-b border-[var(--velum-border)]/60 last:border-b-0">
+                <span className="text-[var(--velum-ink-secondary)]">{label}</span>
+                <kbd className="px-1.5 py-0.5 rounded-[5px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface-muted)] font-mono text-[11px] text-[var(--velum-ink)] whitespace-nowrap">{key}</kbd>
+              </div>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+
       {/* DEDICATED 16:9 MULTI-PAGE PRINT CONTAINER (@media print) */}
       <div data-testid="deck-print-container" className="deck-print-only">
         {getPresentableSlides(deckState.slides).map((slide, idx, arr) => (
-          <div key={`print_${slide.id}`} className="deck-print-page">
-            <DeckSlideStage
-              slide={slide}
-              slideNumber={idx + 1}
-              totalSlides={arr.length}
-              allScenes={allScenes}
-              brandKit={deckState.brandKit}
-              viewFormat="slides"
-            />
-          </div>
+            <div className="deck-print-page" key={`print_${slide.id}`}>
+              {(slide.elements?.length || 0) > 0 ? (
+                <DeckScaledSlideThumb slide={slide} allScenes={allScenes} canvasWidth={canvasW} canvasHeight={canvasH} />
+              ) : (
+                <DeckSlideStage
+                  slide={slide}
+                  slideNumber={idx + 1}
+                  totalSlides={arr.length}
+                  allScenes={allScenes}
+                  brandKit={deckState.brandKit}
+                  viewFormat="slides"
+                />
+              )}
+            </div>
         ))}
       </div>
     </div>

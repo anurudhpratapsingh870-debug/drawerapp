@@ -1,3 +1,5 @@
+import { Tabs, TabsContent, TabsList, TabsTrigger, Textarea } from '../ui';
+import { PublicProductHero } from './PublicLandingHero';
 import React, { useState } from 'react';
 import {
   ArrowRight,
@@ -112,70 +114,44 @@ export function ArchitectProductLanding({
 
   return (
     <main className="schema-eraser-studio bg-[var(--bg-page)] text-[var(--text-primary)]">
-      {/* ---------------------------------------------------------------------
-       * 1. HERO (Exact Eraser Centered Editorial Monochrome + 6-Tab Window)
-       * --------------------------------------------------------------------- */}
-      <section className="pt-16 pb-16 lg:pt-24 lg:pb-20 border-b border-[var(--border-hairline)]">
-        <div className="max-w-[1160px] mx-auto px-5 sm:px-8 space-y-12">
-          <div className="max-w-3xl mx-auto text-center space-y-5">
-            <h1 className="font-sans font-semibold text-[clamp(2.4rem,5.2vw,4rem)] leading-[1.06] tracking-[-0.035em] text-[var(--text-primary)]">
-              <span className="block text-[var(--text-subtle)] font-medium text-[0.72em] tracking-[-0.025em] mb-1">
-                AI-native
-              </span>
-              IT architecture governance
-            </h1>
-            <p className="text-[16px] sm:text-[18px] leading-[1.5] text-[var(--text-muted)] max-w-2xl mx-auto">
-              Architecture <strong className="font-medium text-[var(--text-primary)]">models</strong>,{' '}
-              <strong className="font-medium text-[var(--text-primary)]">maps</strong>,{' '}
-              <strong className="font-medium text-[var(--text-primary)]">reviews</strong>, and{' '}
-              <strong className="font-medium text-[var(--text-primary)]">agents</strong> — grounded in your cloud, code, network, CMDB, and docs.
-            </p>
-            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-              <button
-                type="button"
-                data-testid="architect-hero-start-btn"
-                onClick={() => {
-                  playTactileSound('pop');
-                  onLaunchArchitect('default');
-                }}
-                className="h-10 px-5 rounded-[7px] bg-[#171717] hover:bg-[#2a2a2a] dark:bg-zinc-50 dark:hover:bg-zinc-200 text-white dark:text-zinc-900 text-[13.5px] font-medium inline-flex items-center gap-2 cursor-pointer transition-colors"
-              >
-                <span>Try Schema Free</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                data-testid="architect-hero-mermaid-btn"
-                onClick={() => {
-                  playTactileSound('click');
-                  onLaunchArchitect('mermaid');
-                }}
-                className="h-10 px-5 rounded-[7px] border border-[var(--border-default)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-[var(--text-primary)] text-[13.5px] font-medium cursor-pointer transition-colors"
-              >
-                Open Diagram-as-Code
-              </button>
-            </div>
-          </div>
-
+      <PublicProductHero
+        studio="architect"
+        headline="See how your systems fit together."
+        description="Map cloud architecture, model data, and review technical proposals alongside live diagrams."
+        primary={{ label: 'Try Schema free', testId: 'architect-hero-start-btn', action: () => onLaunchArchitect('default') }}
+        secondary={{ label: 'Open diagram-as-code', testId: 'architect-hero-mermaid-btn', action: () => onLaunchArchitect('mermaid') }}
+      >
+        <div className="max-w-[1160px] mx-auto text-start">
           {/* 6-Tab Interactive Product Showcase Window */}
-          <div
+          <Tabs
             id="schema-showcase"
+            value={activeTab}
+            onValueChange={(value) => setActiveTab(value as ShowcaseTabId)}
             data-testid="architect-interactive-stage"
-            className="rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-[0_12px_40px_rgba(15,23,42,0.06)] overflow-hidden scroll-mt-24"
+            className="rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-[var(--shadow-l2)] overflow-hidden scroll-mt-24"
           >
             {/* Window Title Bar */}
             <div className="h-10 px-4 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] flex items-center justify-between text-[12px] text-[var(--text-muted)]">
               <div className="flex items-center gap-2">
                 <SchemaLogoMark size={15} />
                 <span className="font-medium text-[var(--text-primary)]">Production Topology</span>
-                <span className="text-[var(--text-subtle)]">/</span>
-                <span>Three regions · primary, disaster recovery &amp; EU</span>
+                <span className="hidden sm:inline text-[var(--text-subtle)]">/</span>
+                <span className="hidden sm:inline">Three regions · primary, disaster recovery &amp; EU</span>
               </div>
               <span className="font-mono text-[11px] tabular-nums">90%</span>
             </div>
 
+            <TabsList aria-label="Schema governance views" className="grid grid-cols-3 gap-0 px-2 sm:grid-cols-6">
+              {SHOWCASE_TABS.map(({ id, label, icon: Icon }) => (
+                <TabsTrigger key={id} value={id} className="min-h-11 min-w-0 gap-1 px-1 focus-visible:ring-inset">
+                  <Icon className="hidden h-4 w-4 sm:block" aria-hidden="true" />
+                  <span>{label}</span>
+                </TabsTrigger>
+              ))}
+            </TabsList>
             {/* Active Window Canvas */}
-            <div className="min-h-[380px] p-5 sm:p-7 bg-[var(--bg-surface)] relative">
+            {SHOWCASE_TABS.map(({ id }) => (
+              <TabsContent key={id} value={id} className="min-h-[380px] p-5 sm:p-7 bg-[var(--bg-surface)] relative">
               {activeTab === 'maps' && (
                 <div className="space-y-4">
                   <div className="rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-4">
@@ -339,35 +315,11 @@ export function ArchitectProductLanding({
                   <p className="text-[var(--text-muted)]">Named reviewers approve or request changes right inside the proposal thread, linked directly to affected nodes and records.</p>
                 </div>
               )}
-            </div>
-
-            {/* Bottom 6-Tab Switcher Bar (Exact Eraser Layout) */}
-            <div role="tablist" aria-label="Schema Governance Views" className="grid grid-cols-3 sm:grid-cols-6 border-t border-[var(--border-hairline)] bg-[var(--bg-subtle)] divide-x divide-[var(--border-hairline)]">
-              {SHOWCASE_TABS.map((t) => {
-                const Icon = t.icon;
-                const active = activeTab === t.id;
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setActiveTab(t.id)}
-                    className={`h-11 px-3 inline-flex items-center justify-center gap-2 text-[12.5px] font-medium cursor-pointer transition-colors ${
-                      active
-                        ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold'
-                        : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4" />
-                    <span>{t.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+              </TabsContent>
+            ))}
+          </Tabs>
         </div>
-      </section>
+      </PublicProductHero>
 
       {/* ---------------------------------------------------------------------
        * 2. SUPPORTED ECOSYSTEM & IMPORTERS (100% Honest — Zero Fake Logos)
@@ -435,7 +387,7 @@ export function ArchitectProductLanding({
                   {dslNodeCount} flows detected
                 </span>
               </div>
-              <textarea
+              <Textarea
                 aria-label="Interactive Schema DSL snippet"
                 value={dslPreview}
                 onChange={(e) => setDslPreview(e.target.value)}

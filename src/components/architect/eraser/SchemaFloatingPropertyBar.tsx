@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowRight,
@@ -7,7 +7,6 @@ import {
   Copy,
   Layers,
   MoreHorizontal,
-  RotateCcw,
   Spline,
   Trash2,
   Type,
@@ -73,6 +72,57 @@ export function SchemaFloatingPropertyBar({
   const [activeVariant, setActiveVariant] = useState<DiagramFillVariant>('pastel');
   const [colorTarget, setColorTarget] = useState<'both' | 'border'>('both');
   const [hexDraft, setHexDraft] = useState<string>('#FFFFFF');
+  const iconPopoverRef = useRef<HTMLDivElement | null>(null);
+  const swatchPopoverRef = useRef<HTMLDivElement | null>(null);
+  const [iconShiftX, setIconShiftX] = useState(0);
+  const [swatchShiftX, setSwatchShiftX] = useState(0);
+
+  // Clamp floating popovers inside viewport [12px, innerWidth - 12px] so right edge never clips.
+  useEffect(() => {
+    if (!iconPickerOpen) {
+      setIconShiftX(0);
+      return;
+    }
+    const clamp = () => {
+      const el = iconPopoverRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const pad = 12;
+      let delta = 0;
+      if (rect.right > window.innerWidth - pad) delta = window.innerWidth - pad - rect.right;
+      else if (rect.left < pad) delta = pad - rect.left;
+      if (delta !== 0) setIconShiftX((prev) => prev + delta);
+    };
+    const id = window.requestAnimationFrame(clamp);
+    window.addEventListener('resize', clamp);
+    return () => {
+      window.cancelAnimationFrame(id);
+      window.removeEventListener('resize', clamp);
+    };
+  }, [iconPickerOpen]);
+
+  useEffect(() => {
+    if (!swatchOpen) {
+      setSwatchShiftX(0);
+      return;
+    }
+    const clamp = () => {
+      const el = swatchPopoverRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const pad = 12;
+      let delta = 0;
+      if (rect.right > window.innerWidth - pad) delta = window.innerWidth - pad - rect.right;
+      else if (rect.left < pad) delta = pad - rect.left;
+      if (delta !== 0) setSwatchShiftX((prev) => prev + delta);
+    };
+    const id = window.requestAnimationFrame(clamp);
+    window.addEventListener('resize', clamp);
+    return () => {
+      window.cancelAnimationFrame(id);
+      window.removeEventListener('resize', clamp);
+    };
+  }, [swatchOpen]);
 
   useEffect(() => {
     const bg = (selected?.backgroundColor || '').trim().toLowerCase();
@@ -295,26 +345,9 @@ export function SchemaFloatingPropertyBar({
         </>
       )}
 
-      {/* Shape / Service / Group / ERD Controls — exact Eraser dropdown-pill order */}
+      {/* Shape / Service / Group / ERD Controls — contextual single-element actions only */}
       {!isConnector && !isImage && (
         <>
-          {/* Reset Layout (soft blue tint matching Eraser screenshot step_66) */}
-          {onResetLayout && (
-            <>
-              <button
-                type="button"
-                data-testid="inspector-reset-layout-btn"
-                title="Reset layout"
-                onClick={onResetLayout}
-                className="h-7 px-2.5 rounded-[6px] bg-[var(--velum-accent-soft)] hover:opacity-90 text-[11.5px] font-semibold text-[var(--velum-accent)] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
-              >
-                <RotateCcw className="w-3 h-3" />
-                <span className="hidden sm:inline">Reset Layout</span>
-              </button>
-              <div className="w-px h-4 bg-[var(--velum-border)] mx-0.5" />
-            </>
-          )}
-
           {/* Quick Role / Subtitle Edit */}
           <input
             type="text"
@@ -373,7 +406,12 @@ export function SchemaFloatingPropertyBar({
 
             {swatchOpen && (
               <div
+                ref={swatchPopoverRef}
                 data-testid="inspector-swatch-popover"
+                style={{
+                  maxWidth: 'calc(100vw - 24px)',
+                  transform: swatchShiftX ? `translateX(${swatchShiftX}px)` : undefined,
+                }}
                 className="oc-floating-paper oc-popover-panel absolute bottom-full mb-2.5 left-0 w-72 !rounded-[12px] p-3.5 space-y-3 z-50"
               >
                 <div className="flex items-center justify-between gap-2">
@@ -605,7 +643,15 @@ export function SchemaFloatingPropertyBar({
                 <ChevronDown className="w-3 h-3 opacity-60" />
               </button>
               {iconPickerOpen && (
-                <div className="absolute bottom-full mb-2.5 left-0 z-50">
+                <div
+                  ref={iconPopoverRef}
+                  data-testid="inspector-icon-picker-anchor"
+                  style={{
+                    maxWidth: 'calc(100vw - 24px)',
+                    transform: iconShiftX ? `translateX(${iconShiftX}px)` : undefined,
+                  }}
+                  className="absolute bottom-full mb-2.5 right-0 overflow-hidden rounded-[12px] z-50"
+                >
                   <IconPicker
                     open={iconPickerOpen}
                     theme={theme}

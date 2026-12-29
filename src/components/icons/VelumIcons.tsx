@@ -1,3 +1,4 @@
+import { StudioSymbol } from './StudioSymbol';
 import React from 'react';
 
 export interface VelumIconProps extends React.SVGProps<SVGSVGElement> {
@@ -30,74 +31,11 @@ export function VelumBrandMark({
   tileMode?: 'raw' | 'dark' | 'light';
   className?: string;
 }) {
-  const id = React.useId().replace(/:/g, '');
-  const sq =
-    'M 24 0.5 C 44.5 0.5 47.5 3.5 47.5 24 C 47.5 44.5 44.5 47.5 24 47.5 C 3.5 47.5 0.5 44.5 0.5 24 C 0.5 3.5 3.5 0.5 24 0.5 Z';
-
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 48 48"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-hidden="true"
-      className={className}
-    >
-      <defs>
-        <linearGradient id={`${id}-c`} x1="9" y1="16" x2="36" y2="41" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FF7A45" />
-          <stop offset="100%" stopColor="#F43F5E" />
-        </linearGradient>
-        <linearGradient id={`${id}-b`} x1="12" y1="6" x2="39" y2="32" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#38BDF8" />
-          <stop offset="100%" stopColor="#2563EB" />
-        </linearGradient>
-        <linearGradient id={`${id}-o`} x1="12" y1="15" x2="18" y2="33" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#5B46F6" />
-          <stop offset="100%" stopColor="#2E1065" />
-        </linearGradient>
-        <clipPath id={`${id}-cl`}>
-          <path d="M 35.71 36.62 A 16 16 0 0 1 11.26 16.10 A 4.4 4.4 0 0 1 18.38 21.27 A 7.2 7.2 0 0 0 29.38 30.50 A 4.4 4.4 0 0 1 35.71 36.62 Z" />
-        </clipPath>
-        {tileMode === 'dark' && (
-          <linearGradient id={`${id}-bg`} x1="24" y1="0" x2="24" y2="48" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#1E222E" />
-            <stop offset="100%" stopColor="#0D1017" />
-          </linearGradient>
-        )}
-        {tileMode === 'light' && (
-          <linearGradient id={`${id}-bg`} x1="24" y1="0" x2="24" y2="48" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#FFFFFF" />
-            <stop offset="100%" stopColor="#F1F5F9" />
-          </linearGradient>
-        )}
-      </defs>
-      {tileMode === 'dark' && (
-        <path d={sq} fill={`url(#${id}-bg)`} stroke="#FFFFFF" strokeOpacity={0.14} strokeWidth="1" />
-      )}
-      {tileMode === 'light' && (
-        <path d={sq} fill={`url(#${id}-bg)`} stroke="#0F172A" strokeOpacity={0.10} strokeWidth="1" />
-      )}
-      <g transform={tileMode !== 'raw' ? 'translate(24 24) scale(0.75) translate(-24 -24)' : undefined}>
-        <path
-          d="M 35.71 36.62 A 16 16 0 0 1 11.26 16.10 A 4.4 4.4 0 0 1 18.38 21.27 A 7.2 7.2 0 0 0 29.38 30.50 A 4.4 4.4 0 0 1 35.71 36.62 Z"
-          fill={monochrome ? 'currentColor' : `url(#${id}-c)`}
-        />
-        <path
-          d="M 38.31 11.38 A 16 16 0 0 0 13.86 31.90 A 4.4 4.4 0 0 0 20.98 26.73 A 7.2 7.2 0 0 1 31.98 17.50 A 4.4 4.4 0 0 0 38.31 11.38 Z"
-          fill={monochrome ? 'currentColor' : `url(#${id}-b)`}
-          fillOpacity={monochrome ? 0.6 : 1}
-        />
-        <path
-          clipPath={`url(#${id}-cl)`}
-          d="M 38.31 11.38 A 16 16 0 0 0 13.86 31.90 A 4.4 4.4 0 0 0 20.98 26.73 A 7.2 7.2 0 0 1 31.98 17.50 A 4.4 4.4 0 0 0 38.31 11.38 Z"
-          fill={monochrome ? 'currentColor' : `url(#${id}-o)`}
-          fillOpacity={monochrome ? 0.35 : 1}
-        />
-      </g>
-    </svg>
-  );
+  return <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true" fill="currentColor">
+    <path d="M2 6.5 13 1l9 4.5L8 12v7l-6-3z"/>
+    <path opacity={monochrome ? 1 : .62} d="M8 12 22 5.5l-2 6L8 17z"/>
+    <path d="m2 16 6 3 10-4.8 4 2L10 23l-8-4z"/>
+  </svg>;
 }
 
 /* Bespoke Calque Studio Emblems */
@@ -110,87 +48,7 @@ export function VelumSketchEmblem({
   tileMode?: 'raw' | 'dark' | 'light';
   className?: string;
 }) {
-  const id = React.useId().replace(/:/g, '');
-  const sq =
-    'M 24 0.5 C 44.5 0.5 47.5 3.5 47.5 24 C 47.5 44.5 44.5 47.5 24 47.5 C 3.5 47.5 0.5 44.5 0.5 24 C 0.5 3.5 3.5 0.5 24 0.5 Z';
-
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 48 48"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-hidden="true"
-      className={className}
-    >
-      <defs>
-        <linearGradient id={`${id}-c`} x1="0" y1="-10" x2="27" y2="2" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FF7A45" />
-          <stop offset="100%" stopColor="#F43F5E" />
-        </linearGradient>
-        <linearGradient id={`${id}-a`} x1="0" y1="10" x2="27" y2="-2" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FDE047" />
-          <stop offset="100%" stopColor="#F59E0B" />
-        </linearGradient>
-        <linearGradient id={`${id}-o`} x1="2" y1="0" x2="26" y2="0" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#BE123C" />
-          <stop offset="100%" stopColor="#881337" />
-        </linearGradient>
-        <linearGradient id={`${id}-t`} x1="10" y1="36" x2="40" y2="36" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#F59E0B" />
-          <stop offset="100%" stopColor="#FF7A45" />
-        </linearGradient>
-        <clipPath id={`${id}-cl`}>
-          <path d="M 0 0 C 5.5 -6.5 13 -10.5 21.5 -8.5 C 25.5 -7.5 27.5 -4.2 27.5 -0.8 C 27.5 1.8 25 3 22 2.5 L 0 0 Z" />
-        </clipPath>
-        {tileMode === 'dark' && (
-          <linearGradient id={`${id}-bg`} x1="24" y1="0" x2="24" y2="48" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#1E222E" />
-            <stop offset="100%" stopColor="#0D1017" />
-          </linearGradient>
-        )}
-        {tileMode === 'light' && (
-          <linearGradient id={`${id}-bg`} x1="24" y1="0" x2="24" y2="48" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#FFFFFF" />
-            <stop offset="100%" stopColor="#F1F5F9" />
-          </linearGradient>
-        )}
-      </defs>
-      {tileMode === 'dark' && (
-        <path d={sq} fill={`url(#${id}-bg)`} stroke="#FFFFFF" strokeOpacity={0.14} strokeWidth="1" />
-      )}
-      {tileMode === 'light' && (
-        <path d={sq} fill={`url(#${id}-bg)`} stroke="#0F172A" strokeOpacity={0.10} strokeWidth="1" />
-      )}
-      <g transform={tileMode !== 'raw' ? 'translate(24 24) scale(0.75) translate(-24 -24)' : undefined}>
-        <path
-          d="M 14.5 31.5 C 9.5 36.5 8 39.5 14 39.5 C 21 39.5 24 35.5 31.5 36.2 C 35 36.5 37.5 35.8 39.5 34.5"
-          stroke={`url(#${id}-t)`}
-          strokeWidth="5.2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <g transform="translate(14.5 31.5) rotate(-45)">
-          <path
-            d="M 0 0 C 5.5 6.5 13 10.5 21.5 8.5 C 25.5 7.5 27.5 4.2 27.5 0.8 C 27.5 -1.8 25 -3 22 -2.5 L 0 0 Z"
-            fill={`url(#${id}-a)`}
-          />
-          <path
-            d="M 0 0 C 5.5 -6.5 13 -10.5 21.5 -8.5 C 25.5 -7.5 27.5 -4.2 27.5 -0.8 C 27.5 1.8 25 3 22 2.5 L 0 0 Z"
-            fill={`url(#${id}-c)`}
-          />
-          <path
-            clipPath={`url(#${id}-cl)`}
-            d="M 0 0 C 5.5 6.5 13 10.5 21.5 8.5 C 25.5 7.5 27.5 4.2 27.5 0.8 C 27.5 -1.8 25 -3 22 -2.5 L 0 0 Z"
-            fill={`url(#${id}-o)`}
-          />
-          <line x1="2" y1="0" x2="11.5" y2="0" stroke="#FFFFFF" strokeWidth="1.5" strokeLinecap="round" />
-          <circle cx="13.5" cy="0" r="2.4" fill="#FFFFFF" />
-        </g>
-      </g>
-    </svg>
-  );
+  return <StudioSymbol studio={'sketch'} size={size} className={className} />;
 }
 
 export function VelumWorkshopEmblem({
@@ -202,99 +60,7 @@ export function VelumWorkshopEmblem({
   tileMode?: 'raw' | 'dark' | 'light';
   className?: string;
 }) {
-  const id = React.useId().replace(/:/g, '');
-  const sq =
-    'M 24 0.5 C 44.5 0.5 47.5 3.5 47.5 24 C 47.5 44.5 44.5 47.5 24 47.5 C 3.5 47.5 0.5 44.5 0.5 24 C 0.5 3.5 3.5 0.5 24 0.5 Z';
-
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 48 48"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-hidden="true"
-      className={className}
-    >
-      <defs>
-        <linearGradient id={`${id}-a`} x1="6.5" y1="7" x2="28" y2="28.5" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FDE047" />
-          <stop offset="100%" stopColor="#F59E0B" />
-        </linearGradient>
-        <linearGradient id={`${id}-m`} x1="17" y1="12.5" x2="38.5" y2="34" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#34D399" />
-          <stop offset="100%" stopColor="#059669" />
-        </linearGradient>
-        <linearGradient id={`${id}-o`} x1="17" y1="12.5" x2="28" y2="28.5" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#047857" />
-          <stop offset="100%" stopColor="#064E3B" />
-        </linearGradient>
-        <linearGradient id={`${id}-c`} x1="28" y1="27" x2="41" y2="40" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#6366F1" />
-          <stop offset="100%" stopColor="#3730A3" />
-        </linearGradient>
-        <clipPath id={`${id}-cl`}>
-          <rect x="6.5" y="7" width="21.5" height="21.5" rx="5.8" transform="rotate(-8 17.25 17.75)" />
-        </clipPath>
-        {tileMode === 'dark' && (
-          <linearGradient id={`${id}-bg`} x1="24" y1="0" x2="24" y2="48" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#1E222E" />
-            <stop offset="100%" stopColor="#0D1017" />
-          </linearGradient>
-        )}
-        {tileMode === 'light' && (
-          <linearGradient id={`${id}-bg`} x1="24" y1="0" x2="24" y2="48" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#FFFFFF" />
-            <stop offset="100%" stopColor="#F1F5F9" />
-          </linearGradient>
-        )}
-      </defs>
-      {tileMode === 'dark' && (
-        <path d={sq} fill={`url(#${id}-bg)`} stroke="#FFFFFF" strokeOpacity={0.14} strokeWidth="1" />
-      )}
-      {tileMode === 'light' && (
-        <path d={sq} fill={`url(#${id}-bg)`} stroke="#0F172A" strokeOpacity={0.10} strokeWidth="1" />
-      )}
-      <g transform={tileMode !== 'raw' ? 'translate(24 24) scale(0.75) translate(-24 -24)' : undefined}>
-        <rect
-          x="6.5"
-          y="7"
-          width="21.5"
-          height="21.5"
-          rx="5.8"
-          transform="rotate(-8 17.25 17.75)"
-          fill={`url(#${id}-a)`}
-        />
-        <g transform="rotate(5 27.75 23.25)">
-          <path
-            d="M 22.5 12.5 H 33 A 5.5 5.5 0 0 1 38.5 18 V 26.5 L 31 34 H 22.5 A 5.5 5.5 0 0 1 17 28.5 V 18 A 5.5 5.5 0 0 1 22.5 12.5 Z"
-            fill={`url(#${id}-m)`}
-          />
-        </g>
-        <g clipPath={`url(#${id}-cl)`}>
-          <path
-            transform="rotate(5 27.75 23.25)"
-            d="M 22.5 12.5 H 33 A 5.5 5.5 0 0 1 38.5 18 V 26.5 L 31 34 H 22.5 A 5.5 5.5 0 0 1 17 28.5 V 18 A 5.5 5.5 0 0 1 22.5 12.5 Z"
-            fill={`url(#${id}-o)`}
-          />
-        </g>
-        <path
-          transform="rotate(5 27.75 23.25)"
-          d="M 31 34 V 28.8 Q 31 26.5 33.3 26.5 H 38.5 Z"
-          fill="#047857"
-        />
-        <circle cx="13" cy="13.5" r="3.3" fill="#FF5A36" stroke="#FFFFFF" strokeWidth="1.35" />
-        <path
-          d="M 29.9 27.5 Q 28 27 28.5 28.9 L 31.1 38.4 Q 31.6 40.2 32.4 38.7 L 34.3 35.2 Q 35.0 34.0 36.2 33.3 L 39.7 31.4 Q 41.2 30.6 39.4 30.1 Z"
-          fill={`url(#${id}-c)`}
-          stroke="#FFFFFF"
-          strokeOpacity={0.35}
-          strokeWidth="0.9"
-          strokeLinejoin="round"
-        />
-      </g>
-    </svg>
-  );
+  return <StudioSymbol studio={'workshop'} size={size} className={className} />;
 }
 
 export function VelumArchitectEmblem({
@@ -306,82 +72,7 @@ export function VelumArchitectEmblem({
   tileMode?: 'raw' | 'dark' | 'light';
   className?: string;
 }) {
-  const id = React.useId().replace(/:/g, '');
-  const sq =
-    'M 24 0.5 C 44.5 0.5 47.5 3.5 47.5 24 C 47.5 44.5 44.5 47.5 24 47.5 C 3.5 47.5 0.5 44.5 0.5 24 C 0.5 3.5 3.5 0.5 24 0.5 Z';
-
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 48 48"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-hidden="true"
-      className={className}
-    >
-      <defs>
-        <linearGradient id={`${id}-c`} x1="7" y1="22" x2="25" y2="40" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#38BDF8" />
-          <stop offset="100%" stopColor="#0284C7" />
-        </linearGradient>
-        <linearGradient id={`${id}-b`} x1="11.5" y1="17" x2="29.5" y2="35" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#3B82F6" />
-          <stop offset="100%" stopColor="#1D4ED8" />
-        </linearGradient>
-        <linearGradient id={`${id}-o`} x1="11.5" y1="22" x2="25" y2="35" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#4338CA" />
-          <stop offset="100%" stopColor="#1E1B4B" />
-        </linearGradient>
-        <linearGradient id={`${id}-w`} x1="14.5" y1="9.5" x2="38.5" y2="38" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#6366F1" />
-          <stop offset="100%" stopColor="#4338CA" />
-        </linearGradient>
-        <clipPath id={`${id}-cl`}>
-          <rect x="7" y="22" width="18" height="18" rx="4.8" />
-        </clipPath>
-        {tileMode === 'dark' && (
-          <linearGradient id={`${id}-bg`} x1="24" y1="0" x2="24" y2="48" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#1E222E" />
-            <stop offset="100%" stopColor="#0D1017" />
-          </linearGradient>
-        )}
-        {tileMode === 'light' && (
-          <linearGradient id={`${id}-bg`} x1="24" y1="0" x2="24" y2="48" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#FFFFFF" />
-            <stop offset="100%" stopColor="#F1F5F9" />
-          </linearGradient>
-        )}
-      </defs>
-      {tileMode === 'dark' && (
-        <path d={sq} fill={`url(#${id}-bg)`} stroke="#FFFFFF" strokeOpacity={0.14} strokeWidth="1" />
-      )}
-      {tileMode === 'light' && (
-        <path d={sq} fill={`url(#${id}-bg)`} stroke="#0F172A" strokeOpacity={0.10} strokeWidth="1" />
-      )}
-      <g transform={tileMode !== 'raw' ? 'translate(24 24) scale(0.75) translate(-24 -24)' : undefined}>
-        <path
-          d="M 14.5 9.5 H 33.7 A 4.8 4.8 0 0 1 38.5 14.3 V 38"
-          stroke={`url(#${id}-w)`}
-          strokeWidth="4.4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path d="M 29.5 26 H 38.5" stroke={`url(#${id}-w)`} strokeWidth="4.4" strokeLinecap="round" />
-        <rect x="7" y="22" width="18" height="18" rx="4.8" fill={`url(#${id}-c)`} />
-        <rect x="11.5" y="17" width="18" height="18" rx="4.8" fill={`url(#${id}-b)`} />
-        <rect clipPath={`url(#${id}-cl)`} x="11.5" y="17" width="18" height="18" rx="4.8" fill={`url(#${id}-o)`} />
-        <rect x="15" y="21.7" width="10.5" height="2.3" rx="1.15" fill="#FFFFFF" fillOpacity={0.92} />
-        <rect x="15" y="26" width="7" height="2.3" rx="1.15" fill="#FFFFFF" fillOpacity={0.52} />
-        <circle cx="14.5" cy="9.5" r="3.6" fill="#312E81" />
-        <circle cx="14.5" cy="9.5" r="1.6" fill="#FFFFFF" />
-        <circle cx="29.5" cy="26" r="3.4" fill="#312E81" />
-        <circle cx="29.5" cy="26" r="1.5" fill="#FFFFFF" />
-        <circle cx="38.5" cy="38" r="3.6" fill="#0284C7" />
-        <circle cx="38.5" cy="38" r="1.6" fill="#FFFFFF" />
-      </g>
-    </svg>
-  );
+  return <StudioSymbol studio={'architect'} size={size} className={className} />;
 }
 
 export function CalquePlanEmblem({
@@ -393,40 +84,7 @@ export function CalquePlanEmblem({
   tileMode?: 'raw' | 'dark' | 'light';
   className?: string;
 }) {
-  const uid = React.useId().replace(/:/g, '');
-  const showTile = tileMode !== 'raw';
-  return (
-    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden="true" className={className}>
-      <defs>
-        <linearGradient id={`${uid}-p1`} x1="8" y1="10" x2="36" y2="38" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#14B8A6" />
-          <stop offset="100%" stopColor="#0F766E" />
-        </linearGradient>
-        <linearGradient id={`${uid}-p2`} x1="16" y1="22" x2="40" y2="38" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#34D399" />
-          <stop offset="100%" stopColor="#059669" />
-        </linearGradient>
-      </defs>
-      {showTile && (
-        <rect
-          x="1"
-          y="1"
-          width="46"
-          height="46"
-          rx="12"
-          fill={tileMode === 'dark' ? '#0D1317' : '#F4FBF8'}
-          stroke={tileMode === 'dark' ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.08)'}
-        />
-      )}
-      <g transform={showTile ? 'translate(5.2, 5.2) scale(0.78)' : undefined}>
-        <rect x="7" y="10" width="21" height="7.5" rx="3.75" fill={`url(#${uid}-p1)`} />
-        <rect x="16" y="21" width="24" height="7.5" rx="3.75" fill={`url(#${uid}-p2)`} />
-        <rect x="10" y="32" width="16" height="7.5" rx="3.75" fill="#0F172A" opacity="0.86" />
-        <path d="M28 13.75 H34 Q36 13.75 36 16 V19" stroke="#0F766E" strokeWidth="2.4" strokeLinecap="round" fill="none" />
-        <rect x="33.5" y="31.5" width="7.5" height="7.5" rx="2" transform="rotate(45 37.25 35.25)" fill="#F59E0B" />
-      </g>
-    </svg>
-  );
+  return <StudioSymbol studio={'plan'} size={size} className={className} />;
 }
 
 export function CalqueFrameEmblem({
@@ -438,37 +96,7 @@ export function CalqueFrameEmblem({
   tileMode?: 'raw' | 'dark' | 'light';
   className?: string;
 }) {
-  const uid = React.useId().replace(/:/g, '');
-  const showTile = tileMode !== 'raw';
-  return (
-    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden="true" className={className}>
-      <defs>
-        <linearGradient id={`${uid}-f1`} x1="8" y1="8" x2="36" y2="40" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#8B5CF6" />
-          <stop offset="100%" stopColor="#5B21B6" />
-        </linearGradient>
-      </defs>
-      {showTile && (
-        <rect
-          x="1"
-          y="1"
-          width="46"
-          height="46"
-          rx="12"
-          fill={tileMode === 'dark' ? '#13101D' : '#F8F5FF'}
-          stroke={tileMode === 'dark' ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.08)'}
-        />
-      )}
-      <g transform={showTile ? 'translate(5.2, 5.2) scale(0.78)' : undefined}>
-        <rect x="8" y="9" width="22" height="30" rx="5" fill={`url(#${uid}-f1)`} />
-        <rect x="12" y="14" width="14" height="5" rx="2" fill="#FFFFFF" opacity="0.92" />
-        <rect x="12" y="22" width="14" height="11" rx="2.5" fill="#FFFFFF" opacity="0.28" />
-        <rect x="27" y="17" width="13" height="22" rx="4" fill="#EC4899" />
-        <path d="M25 25 C29 25 29 28 33 28" stroke="#FFFFFF" strokeWidth="2.4" strokeLinecap="round" />
-        <circle cx="33.5" cy="28" r="2.6" fill="#FFFFFF" />
-      </g>
-    </svg>
-  );
+  return <StudioSymbol studio={'frame'} size={size} className={className} />;
 }
 
 export function CalqueFlowEmblem({
@@ -480,37 +108,7 @@ export function CalqueFlowEmblem({
   tileMode?: 'raw' | 'dark' | 'light';
   className?: string;
 }) {
-  const uid = React.useId().replace(/:/g, '');
-  const showTile = tileMode !== 'raw';
-  return (
-    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden="true" className={className}>
-      <defs>
-        <linearGradient id={`${uid}-fl1`} x1="6" y1="12" x2="42" y2="36" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#0EA5E9" />
-          <stop offset="100%" stopColor="#0369A1" />
-        </linearGradient>
-      </defs>
-      {showTile && (
-        <rect
-          x="1"
-          y="1"
-          width="46"
-          height="46"
-          rx="12"
-          fill={tileMode === 'dark' ? '#0C151D' : '#F3FAFF'}
-          stroke={tileMode === 'dark' ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.08)'}
-        />
-      )}
-      <g transform={showTile ? 'translate(5.2, 5.2) scale(0.78)' : undefined}>
-        <circle cx="11.5" cy="24" r="5" fill="#10B981" />
-        <path d="M16.5 24 H20.5" stroke="#0369A1" strokeWidth="2.6" strokeLinecap="round" />
-        <rect x="20.5" y="17.5" width="13" height="13" rx="2.6" transform="rotate(45 27 24)" fill={`url(#${uid}-fl1)`} />
-        <path d="M35.5 24 H39.5" stroke="#0369A1" strokeWidth="2.6" strokeLinecap="round" />
-        <circle cx="40.5" cy="24" r="4" fill="#0F172A" />
-        <circle cx="27" cy="24" r="2.4" fill="#FFFFFF" />
-      </g>
-    </svg>
-  );
+  return <StudioSymbol studio={'flow'} size={size} className={className} />;
 }
 
 export function CalqueAtlasEmblem({
@@ -522,38 +120,7 @@ export function CalqueAtlasEmblem({
   tileMode?: 'raw' | 'dark' | 'light';
   className?: string;
 }) {
-  const uid = React.useId().replace(/:/g, '');
-  const showTile = tileMode !== 'raw';
-  return (
-    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden="true" className={className}>
-      <defs>
-        <linearGradient id={`${uid}-a1`} x1="10" y1="10" x2="38" y2="38" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#F59E0B" />
-          <stop offset="100%" stopColor="#B45309" />
-        </linearGradient>
-      </defs>
-      {showTile && (
-        <rect
-          x="1"
-          y="1"
-          width="46"
-          height="46"
-          rx="12"
-          fill={tileMode === 'dark' ? '#19140C' : '#FFFBF2'}
-          stroke={tileMode === 'dark' ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.08)'}
-        />
-      )}
-      <g transform={showTile ? 'translate(5.2, 5.2) scale(0.78)' : undefined}>
-        <path d="M24 24 L12 13 M24 24 L36 13 M24 24 L13 35 M24 24 L36 35" stroke="#D97706" strokeWidth="2.6" strokeLinecap="round" />
-        <circle cx="12" cy="13" r="4.5" fill="#0EA5E9" />
-        <circle cx="36" cy="13" r="4.5" fill="#10B981" />
-        <circle cx="13" cy="35" r="4.5" fill="#8B5CF6" />
-        <circle cx="36" cy="35" r="4.5" fill="#F43F5E" />
-        <circle cx="24" cy="24" r="7.5" fill={`url(#${uid}-a1)`} />
-        <circle cx="24" cy="24" r="2.8" fill="#FFFFFF" />
-      </g>
-    </svg>
-  );
+  return <StudioSymbol studio={'atlas'} size={size} className={className} />;
 }
 
 export function CalqueDeckEmblem({
@@ -565,35 +132,7 @@ export function CalqueDeckEmblem({
   tileMode?: 'raw' | 'dark' | 'light';
   className?: string;
 }) {
-  const uid = React.useId().replace(/:/g, '');
-  const showTile = tileMode !== 'raw';
-  return (
-    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden="true" className={className}>
-      <defs>
-        <linearGradient id={`${uid}-d1`} x1="8" y1="10" x2="40" y2="36" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#F43F5E" />
-          <stop offset="100%" stopColor="#BE123C" />
-        </linearGradient>
-      </defs>
-      {showTile && (
-        <rect
-          x="1"
-          y="1"
-          width="46"
-          height="46"
-          rx="12"
-          fill={tileMode === 'dark' ? '#1A0F14' : '#FFF5F7'}
-          stroke={tileMode === 'dark' ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.08)'}
-        />
-      )}
-      <g transform={showTile ? 'translate(5.2, 5.2) scale(0.78)' : undefined}>
-        <rect x="11" y="8" width="28" height="20" rx="4" fill="#FB7185" opacity="0.45" />
-        <rect x="7" y="13" width="32" height="22" rx="5" fill={`url(#${uid}-d1)`} />
-        <path d="M20 19.5 L29 24 L20 28.5 Z" fill="#FFFFFF" />
-        <path d="M18 39 H30" stroke="#0F172A" strokeWidth="2.8" strokeLinecap="round" />
-      </g>
-    </svg>
-  );
+  return <StudioSymbol studio={'deck'} size={size} className={className} />;
 }
 
 export function VelumStudioEmblem({
@@ -607,14 +146,7 @@ export function VelumStudioEmblem({
   tileMode?: 'raw' | 'dark' | 'light';
   className?: string;
 }) {
-  if (app === 'sketch') return <VelumSketchEmblem size={size} tileMode={tileMode} className={className} />;
-  if (app === 'workshop') return <VelumWorkshopEmblem size={size} tileMode={tileMode} className={className} />;
-  if (app === 'architect') return <VelumArchitectEmblem size={size} tileMode={tileMode} className={className} />;
-  if (app === 'plan') return <CalquePlanEmblem size={size} tileMode={tileMode} className={className} />;
-  if (app === 'frame') return <CalqueFrameEmblem size={size} tileMode={tileMode} className={className} />;
-  if (app === 'flow') return <CalqueFlowEmblem size={size} tileMode={tileMode} className={className} />;
-  if (app === 'atlas') return <CalqueAtlasEmblem size={size} tileMode={tileMode} className={className} />;
-  return <CalqueDeckEmblem size={size} tileMode={tileMode} className={className} />;
+  return <StudioSymbol studio={app} size={size} className={className} />;
 }
 
 /* Calque Brand & Studio Component Aliases */

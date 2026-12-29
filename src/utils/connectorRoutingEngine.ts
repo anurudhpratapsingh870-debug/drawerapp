@@ -123,13 +123,17 @@ export function buildJumpArcPolylineSVGPath(
     const nx = -uy;
     const ny = ux;
 
-    const segCrossings = crossings.filter((c) => c.segmentIndex === i);
+    const segCrossings = crossings
+      .filter((crossing) => crossing.segmentIndex === i && Number.isFinite(crossing.t))
+      .sort((a, b) => a.t - b.t);
     let currDist = 0;
 
     for (const c of segCrossings) {
       const hitDist = c.t * len;
+      if (hitDist <= currDist || hitDist < 0 || hitDist > len) continue;
       const arcStartDist = Math.max(currDist, hitDist - arcRadius);
       const arcEndDist = Math.min(len, hitDist + arcRadius);
+      if (arcEndDist <= arcStartDist) continue;
 
       // Line to start of arc
       const bx = pStart.x + ux * arcStartDist;

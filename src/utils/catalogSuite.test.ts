@@ -61,10 +61,15 @@ test('suiteRouting resolves and builds routes for all 8 landing pages and editor
     const view = subAppToProductView(appId);
     assert.equal(productViewToSubApp(view), appId);
     const editorRoute = resolveRouteFromLocation(`/app/${appId}`, '', '');
-    assert.equal(editorRoute.view, 'editor');
+    assert.equal(editorRoute.view, appId === 'deck' ? 'app-deck' : 'editor');
     assert.equal(editorRoute.subApp, appId);
     assert.equal(buildUrlForRoute('editor', { subApp: appId }), `/app/${appId}`);
   }
+
+  const deckFileRoute = resolveRouteFromLocation('/app/deck/files/deck_test', '', '');
+  assert.equal(deckFileRoute.view, 'editor');
+  assert.equal(deckFileRoute.subApp, 'deck');
+  assert.equal(deckFileRoute.sceneId, 'deck_test');
 
   assert.equal(normalizeAppAlias('Trace'), 'sketch');
   assert.equal(normalizeAppAlias('Plan'), 'plan');

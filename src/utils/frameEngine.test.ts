@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEVICE_PRESETS,
+  FRAME_TEXT_STYLE_PRESETS,
   alignArtboardNodes,
   applyAutoLayoutToArtboard,
   applyFrameAiEditPatch,
@@ -19,6 +20,7 @@ import {
   computeSiblingDistanceGuides,
   computeSmartAnimateMatches,
   createDefaultFrameState,
+  createFloraExhibitionFrameState,
   createInstanceFromMaster,
   createNodeFromKit,
   detachComponentInstance,
@@ -663,4 +665,33 @@ test('AI-Native Frame: applyFrameAiEditPatch and buildArtboardsFromGeminiPayload
     'mobile'
   );
   assert.equal(built.artboards.length, 4);
+});
+
+test('Flora exhibition showcase preset and FRAME_TEXT_STYLE_PRESETS seed Figma-exact geometry', () => {
+  assert.equal(FRAME_TEXT_STYLE_PRESETS.length, 6);
+  const presetIds = FRAME_TEXT_STYLE_PRESETS.map((p) => p.id);
+  assert.deepEqual(presetIds, ['display', 'h1', 'h2', 'body', 'caption', 'mono']);
+
+  const flora = createFloraExhibitionFrameState();
+  assert.equal(flora.pages?.length, 4);
+  assert.equal(flora.artboards.length, 2);
+  assert.equal(flora.artboards[0].preset, 'desktop');
+  assert.equal(flora.artboards[0].width, 1440);
+  assert.equal(flora.artboards[0].height, 990);
+  assert.equal(flora.artboards[1].preset, 'mobile');
+  assert.equal(flora.artboards[1].width, 393);
+  assert.equal(flora.artboards[1].height, 852);
+
+  const poppy = flora.artboards[0].nodes.find((n) => n.id === 'fl_poppy');
+  assert.ok(poppy);
+  assert.equal(poppy.rotation, -6);
+  assert.equal(poppy.imageUrl, '/deck-media/poppy.webp');
+  assert.equal(poppy.width, 720);
+  assert.equal(poppy.height, 700);
+
+  const butterfly = flora.artboards[0].nodes.find((n) => n.id === 'fl_butterfly');
+  assert.ok(butterfly);
+  assert.equal(butterfly.imageUrl, '/deck-media/swallowtail.webp');
+  assert.equal(flora.showRulers, true);
+  assert.ok(flora.edges.length >= 1);
 });

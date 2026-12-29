@@ -1,0 +1,63 @@
+.sketch-calm-studio .trace-color-shelf {
+  display: none;
+}
+
+@media (min-width: 1280px) and (min-height: 650px) {
+  .sketch-calm-studio .trace-instruments[data-tools-bottom=true] [data-testid=sketch-excalidraw-toolbar] {
+    height: 56px;
+    gap: var(--space-xxs);
+    padding-inline: var(--space-xs);
+    border-radius: var(--radius-lg);
+  }
+
+  .sketch-calm-studio .trace-instruments[data-tools-bottom=true] [data-keycap] {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border-radius: var(--radius-md);
+  }
+
+  .sketch-calm-studio .trace-instruments[data-tools-bottom=true] [data-keycap]::after {
+    content: none;
+  }
+
+  .sketch-calm-studio .trace-instruments:not(:has(.oc-popover-panel)) .trace-color-shelf {
+    display: flex;
+    position: absolute;
+    bottom: calc(100% + var(--space-sm));
+    padding: var(--space-xxs) var(--space-xs);
+    background: var(--velum-surface);
+    border: 1px solid var(--velum-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-l2);
+  }
+
+  .sketch-calm-studio .trace-color-shelf button {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    cursor: pointer;
+    border-radius: var(--radius-md);
+  }
+
+  .sketch-calm-studio .trace-color-shelf span {
+    width: 22px;
+    height: 22px;
+    border: 1px solid var(--velum-border);
+    border-radius: var(--radius-pill);
+  }
+
+  .sketch-calm-studio .trace-color-shelf :is(button:hover, button[aria-pressed=true]) span {
+    outline: 2px solid var(--velum-ink);
+    outline-offset: 2px;
+  }
+
+  .sketch-calm-studio .trace-color-shelf button:focus-visible {
+    outline: 2px solid var(--velum-accent-brand);
+  }
+
+  .sketch-calm-studio:has([data-tools-bottom=true]) [data-testid=sketch-convert-shape-chip] {
+    bottom: 132px;
+  }
+}

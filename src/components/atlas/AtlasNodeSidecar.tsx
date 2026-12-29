@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SceneDocument } from '../../types/excalidraw';
 import {
   ATLAS_BRANCH_COLORS,
@@ -52,6 +52,8 @@ interface AtlasNodeSidecarProps {
   onTraceDependencies?: (nodeId: string) => void;
   onSimulateOutage?: (nodeId: string) => void;
   onClose?: () => void;
+  focusNotesTick?: number;
+  focusLinkTick?: number;
 }
 
 export function AtlasNodeSidecar({
@@ -74,7 +76,22 @@ export function AtlasNodeSidecar({
   onTraceDependencies,
   onSimulateOutage,
   onClose,
+  focusNotesTick = 0,
+  focusLinkTick = 0,
 }: AtlasNodeSidecarProps) {
+  const [titleDraft, setTitleDraft] = useState(node?.title || '');
+  const [titleSaveState, setTitleSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const titleDirtyRef = useRef(false);
+  const titleTimerRef = useRef<number | null>(null);
+  const savedIndicatorTimerRef = useRef<number | null>(null);
+  const latestNodeRef = useRef<{ id: string; title: string } | null>(
+    node ? { id: node.id, title: node.title } : null
+  );
+  const onUpdateNodeRef = useRef(onUpdateNode);
+  onUpdateNodeRef.current = onUpdateNode;
+  const notesTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const linkSectionRef = useRef<HTMLDivElement | null>(null);
+
   const [newCheckText, setNewCheckText] = useState('');
   const [newTagText, setNewTagText] = useState('');
   const [newProText, setNewProText] = useState('');
@@ -85,6 +102,70 @@ export function AtlasNodeSidecar({
   const [relLabel, setRelLabel] = useState('Supports');
   const [notePreviewMode, setNotePreviewMode] = useState(false);
   const [sreOpen, setSreOpen] = useState(() => shouldAutoExpandSreSection(state.viewMode, node));
+
+  const flushTitleSave = useCallback((nodeId: string, nextDraft: string, prevTitle: string) => {
+    if (titleTimerRef.current) {
+      window.clearTimeout(titleTimerRef.current);
+      titleTimerRef.current = null;
+    }
+    if (!titleDirtyRef.current) return;
+    titleDirtyRef.current = false;
+    const trimmed = nextDraft.trim();
+    if (trimmed && trimmed !== prevTitle) {
+      onUpdateNodeRef.current(nodeId, { title: trimmed });
+      setTitleSaveState('saved');
+      if (savedIndicatorTimerRef.current) window.clearTimeout(savedIndicatorTimerRef.current);
+      savedIndicatorTimerRef.current = window.setTimeout(() => setTitleSaveState('idle'), 1400);
+    } else {
+      setTitleSaveState('idle');
+    }
+  }, []);
+
+  // Flush pending debounced title on node switch & sync local draft
+  useEffect(() => {
+    const prev = latestNodeRef.current;
+    if (prev && node && prev.id !== node.id && titleDirtyRef.current) {
+      flushTitleSave(prev.id, titleDraft, prev.title);
+    }
+    latestNodeRef.current = node ? { id: node.id, title: node.title } : null;
+    if (node && !titleDirtyRef.current) {
+      setTitleDraft(node.title);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [node?.id, node?.title, flushTitleSave]);
+
+  // Flush pending debounced title on unmount
+  useEffect(() => {
+    return () => {
+      if (titleTimerRef.current) window.clearTimeout(titleTimerRef.current);
+      if (savedIndicatorTimerRef.current) window.clearTimeout(savedIndicatorTimerRef.current);
+    };
+  }, []);
+
+  // Auto-grow Markdown Note textarea so bottom line is never clipped
+  useEffect(() => {
+    const el = notesTextareaRef.current;
+    if (!el || notePreviewMode) return;
+    el.style.height = 'auto';
+    const nextH = Math.min(360, Math.max(132, el.scrollHeight + 8));
+    el.style.height = `${nextH}px`;
+  }, [node?.id, node?.notesMarkdown, notePreviewMode]);
+
+  useEffect(() => {
+    if (focusNotesTick <= 0) return;
+    setNotePreviewMode(false);
+    requestAnimationFrame(() => {
+      notesTextareaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      notesTextareaRef.current?.focus();
+    });
+  }, [focusNotesTick]);
+
+  useEffect(() => {
+    if (focusLinkTick <= 0) return;
+    requestAnimationFrame(() => {
+      linkSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  }, [focusLinkTick]);
 
   useEffect(() => {
     setSreOpen(shouldAutoExpandSreSection(state.viewMode, node));
@@ -262,16 +343,41 @@ export function AtlasNodeSidecar({
 
       {/* Scrollable Inspector Body */}
       <div className="flex-1 overflow-y-auto velum-thin-scroll p-4 space-y-4 text-[12.5px]">
-        {/* Node Title */}
+        {/* Node Title with debounced auto-save */}
         <label className="block space-y-1">
-          <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
-            {state.viewMode === 'topology' ? 'Service title' : 'Topic title'}
+          <span className="flex items-center justify-between text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
+            <span>{state.viewMode === 'topology' ? 'Service title' : 'Topic title'}</span>
+            {titleSaveState === 'saving' && (
+              <span className="text-[11px] text-[var(--velum-ink-muted)]">Saving…</span>
+            )}
+            {titleSaveState === 'saved' && (
+              <span className="text-[11px] text-[var(--velum-pine)]">Saved</span>
+            )}
           </span>
           <input
             type="text"
             data-testid="atlas-node-title-input"
-            value={node.title}
-            onChange={(e) => onUpdateNode(node.id, { title: e.target.value })}
+            value={titleDraft}
+            onChange={(e) => {
+              const nextVal = e.target.value;
+              setTitleDraft(nextVal);
+              titleDirtyRef.current = true;
+              setTitleSaveState('saving');
+              if (titleTimerRef.current) window.clearTimeout(titleTimerRef.current);
+              const capturedId = node.id;
+              const capturedPrev = node.title;
+              titleTimerRef.current = window.setTimeout(() => {
+                flushTitleSave(capturedId, nextVal, capturedPrev);
+              }, 300);
+            }}
+            onBlur={() => flushTitleSave(node.id, titleDraft, node.title)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                flushTitleSave(node.id, titleDraft, node.title);
+                (e.currentTarget as HTMLInputElement).blur();
+              }
+            }}
             className="w-full h-9 px-3 rounded-[6px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-[var(--velum-ink)] text-[13px] font-semibold focus:outline-none focus:border-[var(--velum-accent-brand)] focus:ring-2 focus:ring-[var(--velum-accent-ring)] transition-colors"
           />
         </label>
@@ -953,7 +1059,7 @@ export function AtlasNodeSidecar({
         </div>
 
         {/* Rich Markdown Note + WikiLinks */}
-        <div className="space-y-1.5">
+        <div className="space-y-2 pb-2">
           <div className="flex items-center justify-between">
             <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
               Markdown Note (Supports [[WikiLinks]])
@@ -967,7 +1073,7 @@ export function AtlasNodeSidecar({
             </button>
           </div>
           {notePreviewMode ? (
-            <div className="p-2.5 rounded-[8px] bg-[var(--velum-surface-muted)] text-[12px] leading-relaxed space-y-1.5 whitespace-pre-wrap">
+            <div className="p-3 rounded-[8px] bg-[var(--velum-surface-muted)] text-[12.5px] leading-[1.6] space-y-1.5 whitespace-pre-wrap min-h-[120px]">
               {node.notesMarkdown
                 ? node.notesMarkdown.split(/(\[\[[^\]\n]+\]\])/).map((part, i) => {
                     const m = part.match(/^\[\[(.+)\]\]$/);
@@ -989,16 +1095,18 @@ export function AtlasNodeSidecar({
             </div>
           ) : (
             <textarea
-              rows={4}
+              ref={notesTextareaRef}
+              rows={5}
               data-testid="atlas-node-notes-input"
+              aria-label="Markdown Note"
               value={node.notesMarkdown}
               onChange={(e) => onUpdateNode(node.id, { notesMarkdown: e.target.value })}
               placeholder="Write research notes, [[Target Node]], `code`, or decision context..."
-              className="w-full p-2.5 rounded-[8px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-[var(--velum-ink)] text-[12px] leading-relaxed resize-y focus:outline-none focus:border-[var(--velum-accent-brand)] focus:ring-2 focus:ring-[var(--velum-accent-ring)]"
+              className="w-full min-h-[132px] max-h-[360px] px-3 pt-2.5 pb-4 rounded-[8px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-[var(--velum-ink)] text-[12.5px] leading-[1.6] resize-y overflow-y-auto velum-thin-scroll focus:outline-none focus:border-[var(--velum-accent-brand)] focus:ring-2 focus:ring-[var(--velum-accent-ring)]"
             />
           )}
           {outgoingWikiLinks.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 pt-0.5">
+            <div className="flex flex-wrap gap-1.5 pt-1.5">
               {outgoingWikiLinks.map((ref) => (
                 <button
                   key={ref}
@@ -1105,7 +1213,7 @@ export function AtlasNodeSidecar({
 
         {/* Cross-Branch Relation Arc Creator */}
         {otherNodes.length > 0 && (
-          <div className="space-y-1.5 pt-3 border-t border-[var(--velum-border)]">
+          <div ref={linkSectionRef} className="space-y-1.5 pt-3 border-t border-[var(--velum-border)]">
             <div className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
               Cross-Branch Relationship Arc
             </div>

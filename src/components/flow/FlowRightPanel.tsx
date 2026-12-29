@@ -154,7 +154,7 @@ export function FlowRightPanel({
                   type="button"
                   data-testid="flow-lint-autofix-btn"
                   onClick={onAutoFixLint}
-                  className="calque-btn-primary flex-1 justify-center"
+                  className="calque-btn-secondary flex-1 justify-center !font-semibold !border-[var(--velum-ink)]/25 !text-[var(--velum-ink)]"
                 >
                   Auto-Fix Issues
                 </button>
@@ -503,7 +503,7 @@ export function FlowRightPanel({
                     type="button"
                     onClick={onSimTogglePlay}
                     data-testid="flow-sim-play-toggle"
-                    className="calque-btn-primary flex-1 justify-center"
+                    className="calque-btn-secondary flex-1 justify-center !font-semibold !border-[var(--velum-ink)]/25 !text-[var(--velum-ink)]"
                   >
                     <IconPlay size={12} />
                     <span>{isSimPlaying ? 'Pause' : 'Play'}</span>
@@ -1133,7 +1133,7 @@ export function FlowRightPanel({
                   <button
                     type="button"
                     onClick={() => onDrillSubProcess(selectedNode.subProcessSceneId!)}
-                    className="calque-btn-primary w-full !h-7 justify-center !text-[11.5px]"
+                    className="calque-btn-secondary w-full !h-7 justify-center !text-[11.5px] !font-semibold"
                   >
                     Drill Into Sub-Process →
                   </button>

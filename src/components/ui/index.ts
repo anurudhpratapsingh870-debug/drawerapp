@@ -101,6 +101,7 @@ export {
 } from './CommandPalette';
 export { Tabs, TabsList, TabsTrigger, TabsContent, type TabsListProps } from './Tabs';
 export { Checkbox } from './Checkbox';
+export { ColorSwatchPicker, type ColorSwatchPickerProps } from './ColorSwatchPicker';
 export { Switch } from './Switch';
 export { Slider } from './Slider';
 export { ToggleGroup, ToggleGroupItem } from './ToggleGroup';

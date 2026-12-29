@@ -127,6 +127,70 @@
   box-shadow: var(--ws-shadow-float);
 }
 
+/* Keep the center of a wide board free for shared work. */
+@media (min-width: 1280px) and (min-height: 650px) {
+  .workshop-calm-studio[data-testid=workshop-board-shell] [data-testid=workshop-left-dock] {
+    left: 50%;
+    top: auto;
+    bottom: 24px;
+    translate: -50% 0;
+    transform: none;
+    flex-direction: row;
+    width: max-content;
+    max-width: calc(100% - 576px);
+    gap: 4px;
+    padding: 6px;
+    overflow-x: auto;
+  }
+  .workshop-calm-studio [data-testid=workshop-left-dock] > .h-px {
+    width: 1px;
+    height: 24px;
+    margin: 0 4px;
+  }
+  .workshop-calm-studio [data-testid=workshop-dock-tooltip] {
+    left: var(--huddle-tool-x);
+    translate: -50% -56px;
+  }
+  .workshop-calm-studio [data-workshop-flyout-zone][data-testid$="-flyout"] {
+    top: auto;
+    bottom: 92px;
+    left: 50%;
+    translate: -50% 0;
+    transform: none;
+    max-height: calc(100% - 116px);
+    overflow-y: auto;
+  }
+  .workshop-calm-studio [data-testid=workshop-bottom-left-bar] {
+    left: 16px;
+    bottom: 16px;
+    top: auto;
+    right: auto;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  .workshop-calm-studio [data-testid=workshop-frames-outline-sidebar] {
+    top: auto;
+    bottom: 46px;
+  }
+  .workshop-calm-studio [data-testid=workshop-bottom-right-strip] {
+    right: 16px;
+    bottom: 16px;
+    left: auto;
+    top: auto;
+    align-items: center;
+    justify-content: flex-end;
+    pointer-events: auto;
+  }
+  .workshop-calm-studio .huddle-page-switcher { position: relative; left: auto; top: auto; }
+  .workshop-calm-studio [data-testid=workshop-pages-popover] {
+    inset: auto 0 46px auto;
+    max-height: calc(100dvh - 160px);
+    overflow-y: auto;
+  }
+  .workshop-calm-studio [data-testid=workshop-history-btn] { position: relative; left: auto; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .workshop-calm-studio *,
   .workshop-calm-studio *::before,

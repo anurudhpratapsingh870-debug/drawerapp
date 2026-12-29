@@ -135,6 +135,109 @@ export interface DevicePresetSpec {
   height: number;
 }
 
+export interface FrameTextStylePreset {
+  id: FrameTextStyle;
+  name: string;
+  group: 'Headings' | 'Body' | 'UI';
+  fontFamily: string;
+  fontSize: number;
+  fontWeight: NonNullable<FrameNode['fontWeight']>;
+  lineHeight: number;
+  letterSpacing: number;
+}
+
+export const FRAME_TEXT_STYLE_PRESETS: FrameTextStylePreset[] = [
+  { id: 'display', name: 'Display — Editorial', group: 'Headings', fontFamily: 'Instrument Serif', fontSize: 64, fontWeight: 'normal', lineHeight: 0.96, letterSpacing: -1.5 },
+  { id: 'h1', name: 'Heading 1 — Page Title', group: 'Headings', fontFamily: 'DM Sans', fontSize: 32, fontWeight: 'bold', lineHeight: 1.15, letterSpacing: -0.6 },
+  { id: 'h2', name: 'Heading 2 — Section', group: 'Headings', fontFamily: 'DM Sans', fontSize: 22, fontWeight: 'semibold', lineHeight: 1.25, letterSpacing: -0.3 },
+  { id: 'body', name: 'Body — Paragraph', group: 'Body', fontFamily: 'DM Sans', fontSize: 15, fontWeight: 'normal', lineHeight: 1.5, letterSpacing: 0 },
+  { id: 'caption', name: 'Caption — Small UI', group: 'UI', fontFamily: 'DM Sans', fontSize: 12, fontWeight: 'medium', lineHeight: 1.35, letterSpacing: 0.1 },
+  { id: 'mono', name: 'Mono — Metric / Code', group: 'UI', fontFamily: 'JetBrains Mono', fontSize: 13, fontWeight: 'medium', lineHeight: 1.4, letterSpacing: 0 },
+];
+
+export function createFloraExhibitionFrameState(): FrameState {
+  const desktopAb: FrameArtboard = {
+    id: 'ab_flora_desktop',
+    name: 'Desktop',
+    preset: 'desktop',
+    x: 40,
+    y: 44,
+    width: 1440,
+    height: 990,
+    layoutMode: 'free',
+    gap: 24,
+    padding: 40,
+    isStartScreen: true,
+    devStatus: 'ready-for-dev',
+    nodes: [
+      { id: 'fl_bg', type: 'container', label: 'Canvas Base', x: 0, y: 0, width: 1440, height: 990, variant: 'pastel', fill: '#FAF6EE', strokeWidth: 0, radius: 0, locked: true },
+      { id: 'fl_nav', type: 'navbar', label: 'Flora', sublabel: 'Exhibition    Journal    Visit    ≡', x: 48, y: 32, width: 1344, height: 64, variant: 'pastel', fill: '#FAF6EE', textColor: '#181A1F', strokeWidth: 0, radius: 0, fontFamily: 'DM Sans', fontSize: 17, fontWeight: 'semibold', fixedOnScroll: true },
+      { id: 'fl_poppy', type: 'hero', label: 'Poppy', sublabel: 'Oriental poppy centerpiece', x: 650, y: 150, width: 720, height: 700, rotation: -6, variant: 'pastel', fill: '#FAF6EE', strokeWidth: 0, radius: 0, imageUrl: '/deck-media/poppy.webp', imageFit: 'contain' },
+      { id: 'fl_butterfly', type: 'hero', label: 'Swallowtail', sublabel: 'Tiger swallowtail study', x: 560, y: 112, width: 190, height: 150, rotation: -4, variant: 'pastel', fill: '#FAF6EE', strokeWidth: 0, radius: 0, imageUrl: '/deck-media/swallowtail.webp', imageFit: 'contain' },
+      { id: 'fl_title', type: 'metric', label: 'Flora', sublabel: 'Botanical exhibition', x: 96, y: 230, width: 540, height: 220, variant: 'pastel', fill: '#FAF6EE', textColor: '#181A1F', strokeWidth: 0, radius: 0, fontFamily: 'Instrument Serif', fontSize: 184, fontWeight: 'normal', lineHeight: 0.92, textStyle: 'display' },
+      { id: 'fl_intro', type: 'hero', label: 'A living archive of botanical form, from pressed leaves to wild color.', x: 96, y: 500, width: 470, height: 110, variant: 'pastel', fill: '#FAF6EE', textColor: '#2B2A25', strokeWidth: 0, radius: 0, fontFamily: 'DM Sans', fontSize: 25, fontWeight: 'normal', lineHeight: 1.38, textStyle: 'body' },
+      { id: 'fl_cta', type: 'button', label: 'Explore the collection  ↗', x: 96, y: 660, width: 320, height: 68, variant: 'primary', fill: '#181A1F', textColor: '#FFFFFF', strokeWidth: 0, radius: 999, fontFamily: 'DM Sans', fontSize: 20, fontWeight: 'medium' },
+      { id: 'fl_pager', type: 'tabs', label: 'Carousel', items: ['01', '———', '03', '←  →'], x: 96, y: 840, width: 340, height: 40, variant: 'pastel', fill: '#FAF6EE', textColor: '#181A1F', strokeWidth: 0, radius: 0 },
+    ],
+  };
+
+  const mobileAb: FrameArtboard = {
+    id: 'ab_flora_mobile',
+    name: 'Mobile',
+    preset: 'mobile',
+    x: 1560,
+    y: 44,
+    width: 393,
+    height: 852,
+    layoutMode: 'free',
+    gap: 16,
+    padding: 20,
+    devStatus: 'in-review',
+    nodes: [
+      { id: 'flm_bg', type: 'container', label: 'Mobile Base', x: 0, y: 0, width: 393, height: 852, variant: 'pastel', fill: '#FAF6EE', strokeWidth: 0, radius: 0, locked: true },
+      { id: 'flm_nav', type: 'navbar', label: 'Flora', sublabel: '≡', x: 16, y: 20, width: 361, height: 48, variant: 'pastel', fill: '#FAF6EE', textColor: '#181A1F', strokeWidth: 0, radius: 0 },
+      { id: 'flm_title', type: 'metric', label: 'Flora', x: 24, y: 92, width: 345, height: 110, variant: 'pastel', fill: '#FAF6EE', textColor: '#181A1F', strokeWidth: 0, radius: 0, fontFamily: 'Instrument Serif', fontSize: 96, fontWeight: 'normal', lineHeight: 0.94 },
+      { id: 'flm_img', type: 'hero', label: 'Poppy Mobile', x: 24, y: 220, width: 345, height: 340, rotation: -4, variant: 'pastel', fill: '#FAF6EE', strokeWidth: 0, radius: 0, imageUrl: '/deck-media/poppy.webp', imageFit: 'contain' },
+      { id: 'flm_copy', type: 'hero', label: 'A living archive of botanical form, from pressed leaves to wild color.', x: 24, y: 580, width: 345, height: 90, variant: 'pastel', fill: '#FAF6EE', textColor: '#2B2A25', strokeWidth: 0, radius: 0, fontFamily: 'DM Sans', fontSize: 18, fontWeight: 'normal' },
+      { id: 'flm_cta', type: 'button', label: 'Explore collection  ↗', x: 24, y: 710, width: 345, height: 56, variant: 'primary', fill: '#181A1F', textColor: '#FFFFFF', strokeWidth: 0, radius: 999, fontFamily: 'DM Sans', fontSize: 16, fontWeight: 'medium' },
+    ],
+  };
+
+  return {
+    version: 1,
+    mode: 'design',
+    gridSnap: true,
+    gridSize: 8,
+    showLayoutGrid: false,
+    layoutGridStyle: 'columns-12',
+    showRulers: true,
+    zoom: 0.65,
+    tokens: {
+      previewMode: 'light',
+      activeMode: 'warm-editorial',
+      density: 'cozy',
+      radiusScale: 10,
+      spacingUnit: 8,
+      accentSwatch: '#3B4BE0',
+      modes: DEFAULT_TOKEN_MODES,
+    },
+    pages: [
+      { id: 'pg_home', name: 'Home', artboardIds: ['ab_flora_desktop', 'ab_flora_mobile'] },
+      { id: 'pg_guide', name: 'Field guide', artboardIds: [] },
+      { id: 'pg_exhibition', name: 'Exhibition', artboardIds: [] },
+      { id: 'pg_components', name: 'Components', artboardIds: [] },
+    ],
+    activePageId: 'pg_home',
+    artboards: [desktopAb, mobileAb],
+    edges: [
+      { id: 'edge_flora_1', sourceArtboardId: 'ab_flora_desktop', sourceNodeId: 'fl_cta', targetArtboardId: 'ab_flora_mobile', trigger: 'click', transition: 'smart-morph', actionType: 'navigate' },
+    ],
+    comments: [],
+    components: [],
+    prototypeVariables: [],
+  };
+}
+
 export const DEVICE_PRESETS: Record<DevicePresetId, DevicePresetSpec> = {
   mobile: {
     id: 'mobile',
@@ -242,6 +345,11 @@ export interface FrameNode {
   groupId?: string;
   hidden?: boolean;
   locked?: boolean;
+  rotation?: number;
+  blendMode?: 'normal' | 'multiply' | 'screen' | 'overlay' | 'darken' | 'lighten';
+  imageUrl?: string;
+  imageFit?: 'contain' | 'cover';
+  fixedOnScroll?: boolean;
   masterId?: string;
   isMaster?: boolean;
   instanceOverrides?: string[];

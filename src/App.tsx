@@ -79,7 +79,7 @@ import {
   MarketingFooter,
   ActiveAppView,
 } from './components/MarketingChrome';
-import { VelumSuiteLanding } from './components/landing/VelumSuiteLanding';
+import { CinematicLanding } from './components/landing/CinematicLanding';
 import {
   CATALOG_APP_SPECS,
   CatalogAppId,
@@ -316,6 +316,9 @@ const WorkspaceSettingsPage = lazyWithRetry(() =>
 const SchemaDedicatedApp = lazyWithRetry(() =>
   import('./components/pages/SchemaDedicatedApp').then((m) => ({ default: m.SchemaDedicatedApp }))
 );
+const DeckDedicatedApp = lazyWithRetry(() =>
+  import('./components/pages/DeckDedicatedApp').then((m) => ({ default: m.DeckDedicatedApp }))
+);
 
 const DEFAULT_WORKSPACE_STYLES: CustomStyleRecord[] = [
   {
@@ -478,6 +481,8 @@ function AppShell() {
   );
 
   const [activeView, setActiveView] = useState<ActiveAppView>(initialResolvedRoute.view);
+  const publicStudio = productViewToSubApp(activeView);
+  const cinematicPage = activeView === 'home' || (publicStudio && new URLSearchParams(window.location.search).get('tools') !== '1');
   const [activeResourceId, setActiveResourceId] = useState<string>(
     initialResolvedRoute.resourceId || ''
   );
@@ -2273,6 +2278,7 @@ function AppShell() {
       'app-styles': 'Visual Styles — Calque Workspace',
       'app-integrations': 'Integrations — Calque Workspace',
       'app-schema': 'Schema — Architecture Workspace',
+      'app-deck': 'Deck — Presentations Hub',
       'app-settings': 'Settings — Calque Workspace',
     };
     if (activeView === 'editor' || activeView === 'app-file-editor') {
@@ -2363,6 +2369,7 @@ function AppShell() {
       }
     } catch (err) {
       console.error('Google Sign-In failed or cancelled:', err);
+      throw err instanceof Error ? err : new Error('Google Sign-In failed or was cancelled.');
     }
   }, []);
 
@@ -4389,6 +4396,45 @@ function AppShell() {
           {activeView === 'app-schema' && (
             <SchemaDedicatedApp router={workspaceRouter} data={workspaceData} actions={workspaceActions} />
           )}
+          {activeView === 'app-deck' && (
+            <DeckDedicatedApp
+              router={workspaceRouter}
+              data={workspaceData}
+              actions={workspaceActions}
+              onCreateDeckFromState={(deckTitle, deckState) => {
+                void (async () => {
+                  const m = await import('./utils/deckEngine');
+                  const id = 'scene_deck_' + Date.now();
+                  const newScene: SceneDocument = {
+                    id,
+                    appType: 'deck',
+                    title: deckTitle || 'Untitled deck',
+                    folderId: folders[0]?.id || 'folder_arch',
+                    tags: ['Deck'],
+                    updatedAt: new Date().toISOString(),
+                    isFavorite: false,
+                    author: firebaseUser?.displayName || 'Guest Creator',
+                    collaboratorsCount: 1,
+                    elements: m.syncDeckToPreviewElements(deckTitle || 'Untitled deck', deckState),
+                    comments: [],
+                    studioData: { deck: deckState },
+                    appState: {
+                      viewBackgroundColor: '#f6f6f4',
+                      zoom: 1, scrollX: 0, scrollY: 0, gridSize: 20,
+                      theme: appTheme, zenModeEnabled: false, viewModeEnabled: false,
+                      roughBowing: 0, hachureGap: 5,
+                    },
+                  };
+                  scenesRef.current = [newScene, ...scenesRef.current.filter((x) => x.id !== id)];
+                  setSharedScene(null); setUrlViewMode(false); setUrlSessionError(null); setFocusElementId(null);
+                  setScenes((prev) => [newScene, ...prev]);
+                  setActiveSceneId(id); setEditorInitialMode('default');
+                  navigateToView('editor', { subApp: 'deck', workspaceLens: 'deck', sceneId: id });
+                  if (firebaseUser && workspaceId) { void saveCloudScene(workspaceId, firebaseUser.uid, newScene, true); }
+                })();
+              }}
+            />
+          )}
           </Suspense>
         </ModuleErrorBoundary>
         {quickStartModal.open && (
@@ -4458,6 +4504,9 @@ function AppShell() {
           >
             <Suspense fallback={<StudioCanvasSkeleton label="Calque Plan" />}>
             <PlanStudioApp
+              onOpenCommandPalette={() => setGlobalPaletteOpen(true)}
+              onOpenWorkspaceSettings={() => navigateToView('app-settings')}
+              onOpenStudioWorkspace={(studio) => navigateToView('workspace', { workspaceLens: studio })}
               key={activeScene.id}
               scene={activeScene}
               allScenes={scenes}
@@ -4673,12 +4722,12 @@ function AppShell() {
                 setEditorInitialMode('default');
                 navigateToView('editor', { subApp: targetSub, workspaceLens: targetSub, sceneId: id });
               }}
-              onCreateDeckBoard={() => handleCreateSubAppScene('deck')}
+              onCreateDeckBoard={() => handleCreateSubAppScene('deck', 'default', { templateId: 'blank', customTitle: 'Untitled deck' })}
               onBackToWorkspace={() => {
                 setSharedScene(null);
                 setUrlViewMode(false);
                 setFocusElementId(null);
-                navigateToView('workspace', { workspaceLens: 'deck' });
+                navigateToView('app-deck', { resourceId: 'files' });
               }}
               onBackToMarketing={() => {
                 setSharedScene(null);
@@ -4756,6 +4805,9 @@ function AppShell() {
           onCreateCloudSnapshot={handleCreateCloudSnapshot}
           onSaveCloudComment={handleSaveCloudComment}
           onDeleteCloudComment={handleDeleteCloudComment}
+          googleUser={firebaseUser ? { displayName: firebaseUser.displayName || userInfo?.displayName || 'Google User', email: firebaseUser.email } : null}
+          onSignInGoogle={handleSignInGoogle}
+          onSignOutGoogle={handleSignOut}
           currentUserName={userInfo?.displayName || 'You'}
           cloudSyncStatus={cloudSyncStatus}
           localSaveStatus={localSaveStatus}
@@ -4869,7 +4921,7 @@ function AppShell() {
         </div>
       )}
 
-      <MarketingNavbar
+      {!cinematicPage && <MarketingNavbar
         activeView={activeView}
         activeSubApp={resolveSceneSubApp(activeScene)}
         onLaunchSubApp={handleLaunchSubApp}
@@ -4895,22 +4947,14 @@ function AppShell() {
         theme={appTheme}
         onToggleTheme={handleToggleTheme}
         onOpenShortcuts={() => setShowGlobalShortcuts(true)}
-      />
+      />}
 
       <div className="flex-1">
-        {activeView === 'home' && (
-          <VelumSuiteLanding
-            scenes={scenes}
-            onNavigate={(view, opts) => {
-              navigateToView(view, opts);
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            onLaunchSubApp={handleLaunchSubApp}
-            onCreateSubAppScene={handleCreateSubAppScene}
-          />
+        {cinematicPage && (
+          <CinematicLanding studio={publicStudio ?? undefined} onLaunch={handleLaunchSubApp} onWorkspace={() => navigateToView('app-home')} />
         )}
 
-        {activeView === 'product-sketch' && (
+        {!cinematicPage && activeView === 'product-sketch' && (
           <Suspense fallback={<LandingPageSkeleton label="Calque Trace" />}>
             <SketchProductLanding
               theme={appTheme}
@@ -4958,7 +5002,7 @@ function AppShell() {
           </Suspense>
         )}
 
-        {activeView === 'product-workshop' && (
+        {!cinematicPage && activeView === 'product-workshop' && (
           <Suspense fallback={<LandingPageSkeleton label="Calque Huddle" />}>
             <WorkshopProductLanding
               onNavigate={(view, opts) => {
@@ -5036,7 +5080,7 @@ function AppShell() {
           </Suspense>
         )}
 
-        {activeView === 'product-architect' && (
+        {!cinematicPage && activeView === 'product-architect' && (
           <Suspense fallback={<LandingPageSkeleton label="Calque Schema" />}>
             <ArchitectProductLanding
               onNavigate={(view, opts) => {
@@ -5063,7 +5107,7 @@ function AppShell() {
           </Suspense>
         )}
 
-        {(activeView === 'product-plan' ||
+        {!cinematicPage && (activeView === 'product-plan' ||
           activeView === 'product-frame' ||
           activeView === 'product-flow' ||
           activeView === 'product-atlas' ||
@@ -5104,7 +5148,7 @@ function AppShell() {
         {/* Unified /workspace route renders WorkspaceHomePage inside AppWorkspaceShell above */}
       </div>
 
-      <MarketingFooter
+      {!cinematicPage && <MarketingFooter
           onNavigate={(view, opts) => {
             navigateToView(view, opts);
             if (!opts?.hash) {
@@ -5113,7 +5157,7 @@ function AppShell() {
           }}
           lang={lang}
           onChangeLang={setLang}
-        />
+        />}
 
       <Suspense fallback={null}>
         <StudioStyleDrawer

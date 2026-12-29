@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   DevicePresetId,
+  FRAME_TEXT_STYLE_PRESETS,
   FrameAlignAction,
   FrameArtboard,
   FrameArtboardDevStatus,
@@ -15,6 +16,7 @@ import {
   FrameNodeStateVariant,
   FramePrototypeVariable,
   FrameState,
+  FrameStudioMode,
   PrototypeActionType,
   PrototypeEdge,
   PrototypeTransition,
@@ -42,11 +44,21 @@ import {
 } from '../../utils/frameDepthPro';
 import {
   AlignHorizontalDistributeCenter,
+  AlignHorizontalJustifyCenter,
+  AlignHorizontalJustifyEnd,
+  AlignHorizontalJustifyStart,
   AlignVerticalDistributeCenter,
+  AlignVerticalJustifyCenter,
+  AlignVerticalJustifyEnd,
+  AlignVerticalJustifyStart,
+  ChevronDown,
   LayoutGrid,
+  Sparkles,
+  Upload,
+  X,
 } from 'lucide-react';
 import { IconCheck, IconCopy, IconDownload, IconTrash } from '../icons/VelumIcons';
-import { Select } from '../ui';
+import { Button, ColorSwatchPicker, Popover, PopoverContent, PopoverTrigger, Select, Slider, StudioSegmentedControl } from '../ui';
 
 const PASTEL_SWATCHES = ['#d8e6f8', '#c8e6cd', '#dceeb1', '#f4ecd6', '#f3c9b6', '#e4dcf7'];
 
@@ -64,7 +76,14 @@ const SLICE_OPTIONS: { id: '1x-svg' | '2x-png' | '3x-webp'; label: string }[] = 
   { id: '3x-webp', label: '@3x WebP' },
 ];
 
-const FONT_FAMILIES = ['Inter', 'Geist', 'DM Sans', 'JetBrains Mono', 'Space Grotesk'];
+const FONT_FAMILIES = [
+  'DM Sans',
+  'Instrument Serif',
+  'Inter',
+  'Geist',
+  'JetBrains Mono',
+  'Space Grotesk',
+];
 
 const FONT_WEIGHT_OPTIONS: { id: NonNullable<FrameNode['fontWeight']>; label: string }[] = [
   { id: 'normal', label: '400' },
@@ -111,6 +130,8 @@ interface FrameInspectorPanelProps {
   onUnwrapContainer?: (artboardId: string, containerId: string) => void;
   onRegenNode?: (artboardId: string, node: FrameNode) => void;
   regenNodeLoading?: boolean;
+  onChangeMode?: (mode: FrameStudioMode) => void;
+  onCloseMobile?: () => void;
 }
 
 function downloadBlob(filename: string, blob: Blob) {
@@ -255,9 +276,111 @@ function ScrubNumberInput({
           const next = Number.isFinite(parsed) ? parsed : min;
           onChange(Math.max(min, Math.min(max, next)));
         }}
-        className="w-full rounded-[6px] border border-[var(--velum-border-strong)] hover:border-[var(--velum-ink-muted)] bg-[var(--velum-surface)] px-2 py-1 text-[11.5px] font-mono tabular-nums shadow-[var(--shadow-l0)] focus:outline-none focus:border-[var(--velum-accent-brand)] transition-colors"
+        className="frame-measurement-input tabular-nums"
       />
     </label>
+  );
+}
+
+function CollapsibleSection({
+  title,
+  meta,
+  defaultOpen = false,
+  testId,
+  children,
+}: {
+  title: string;
+  meta?: React.ReactNode;
+  defaultOpen?: boolean;
+  testId?: string;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <section className="frame-insp-accordion" data-testid={testId}>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="frame-insp-trigger"
+      >
+        <span className="truncate">{title}</span>
+        <span className="flex items-center gap-1.5 shrink-0">
+          {meta && (
+            <span className="text-[10.5px] font-medium text-[var(--velum-ink-muted)] tabular-nums">
+              {meta}
+            </span>
+          )}
+          <ChevronDown
+            size={13}
+            strokeWidth={1.75}
+            className="frame-insp-chevron"
+            data-open={open}
+          />
+        </span>
+      </button>
+      {open && <div className="frame-insp-body">{children}</div>}
+    </section>
+  );
+}
+
+function InspectorTabsHeader({
+  mode,
+  onChangeMode,
+  onCloseMobile,
+}: {
+  mode: FrameStudioMode;
+  onChangeMode?: (mode: FrameStudioMode) => void;
+  onCloseMobile?: () => void;
+}) {
+  return (
+    <div className="frame-inspector-tabs">
+      {onChangeMode ? (
+        <div className="flex-1 min-w-0 flex items-center gap-1">
+          <div className="flex-1 min-w-0">
+            <StudioSegmentedControl
+              size="sm"
+              ariaLabel="Inspector mode"
+              value={mode === 'prototype' ? 'prototype' : 'design'}
+              onChange={(next) => onChangeMode(next)}
+              options={[
+                { id: 'design', label: 'Design', testId: 'frame-insp-tab-design' },
+                { id: 'prototype', label: 'Prototype', testId: 'frame-insp-tab-prototype' },
+              ]}
+            />
+          </div>
+          <button
+            type="button"
+            data-testid="frame-insp-tab-inspect"
+            aria-pressed={mode === 'inspect'}
+            onClick={() => onChangeMode(mode === 'inspect' ? 'design' : 'inspect')}
+            title="Toggle Dev Inspect"
+            className={`h-7 px-2 rounded-[6px] text-[11px] font-medium shrink-0 cursor-pointer transition-colors ${
+              mode === 'inspect'
+                ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] font-semibold'
+                : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+            }`}
+          >
+            Dev
+          </button>
+        </div>
+      ) : (
+        <span className="text-[12px] font-semibold text-[var(--velum-ink)]">
+          {mode === 'prototype' ? 'Prototype' : mode === 'inspect' ? 'Dev Inspect' : 'Design'}
+        </span>
+      )}
+      {onCloseMobile && (
+        <Button
+          variant="ghost"
+          size="icon"
+          className="lg:hidden shrink-0 !w-7 !h-7"
+          aria-label="Close inspector"
+          onClick={onCloseMobile}
+        >
+          <X size={15} strokeWidth={1.75} />
+        </Button>
+      )}
+    </div>
   );
 }
 
@@ -297,6 +420,8 @@ export function FrameInspectorPanel({
   onUnwrapContainer,
   onRegenNode,
   regenNodeLoading = false,
+  onChangeMode,
+  onCloseMobile,
 }: FrameInspectorPanelProps) {
   const [codeLang, setCodeLang] = useState<CodeLangTarget>('tailwind');
   const [codeScope, setCodeScope] = useState<'node' | 'artboard'>('node');
@@ -347,8 +472,11 @@ export function FrameInspectorPanel({
 
   if (!artboard) {
     return (
-      <aside className="w-full lg:w-[316px] shrink-0 border-l border-[var(--velum-border)] bg-[var(--velum-surface)] p-4 text-[12.5px] text-[var(--velum-ink-muted)]">
-        Select an artboard or UI component to inspect properties.
+      <aside className="w-full h-full shrink-0 bg-[var(--velum-surface)] flex flex-col overflow-hidden">
+        <InspectorTabsHeader mode={state.mode} onChangeMode={onChangeMode} onCloseMobile={onCloseMobile} />
+        <div className="p-4 text-[12px] text-[var(--velum-ink-muted)]">
+          Select an artboard or UI component to inspect properties.
+        </div>
       </aside>
     );
   }
@@ -415,11 +543,12 @@ export function FrameInspectorPanel({
       <aside
         data-testid="frame-dev-inspect-panel"
         aria-label="Dev Inspect Panel"
-        className="w-full lg:w-[332px] shrink-0 border-l border-[var(--velum-border)] bg-[var(--velum-surface)] flex flex-col overflow-hidden"
+        className="w-full h-full shrink-0 bg-[var(--velum-surface)] flex flex-col overflow-hidden"
       >
-        <div className="px-4 py-2.5 border-b border-[var(--velum-border)] flex items-center justify-between gap-2">
-          <span className="text-[11.5px] font-semibold text-[var(--velum-ink-secondary)]">
-            Dev Mode · Handoff
+        <InspectorTabsHeader mode={state.mode} onChangeMode={onChangeMode} onCloseMobile={onCloseMobile} />
+        <div className="px-3 py-2 border-b border-[var(--velum-border)] flex items-center justify-between gap-2">
+          <span className="text-[11px] font-semibold text-[var(--velum-ink-secondary)]">
+            Handoff
           </span>
           <Select
             ariaLabel="Artboard Dev Readiness Status"
@@ -786,13 +915,14 @@ export function FrameInspectorPanel({
       <aside
         data-testid="frame-prototype-panel"
         aria-label="Prototype Interactions Panel"
-        className="w-full lg:w-[332px] shrink-0 border-l border-[var(--velum-border)] bg-[var(--velum-surface)] flex flex-col overflow-hidden"
+        className="w-full h-full shrink-0 bg-[var(--velum-surface)] flex flex-col overflow-hidden"
       >
-        <div className="px-4 py-2.5 border-b border-[var(--velum-border)] flex items-center justify-between">
-          <span className="text-[11.5px] font-semibold text-[var(--velum-ink-secondary)]">
-            Prototype · Stateful Flows
+        <InspectorTabsHeader mode={state.mode} onChangeMode={onChangeMode} onCloseMobile={onCloseMobile} />
+        <div className="px-3 py-2 border-b border-[var(--velum-border)] flex items-center justify-between">
+          <span className="text-[11px] font-semibold text-[var(--velum-ink-secondary)]">
+            Stateful Flows
           </span>
-          <span className="text-[11.5px] text-[var(--velum-ink-muted)] tabular-nums whitespace-nowrap">
+          <span className="text-[11px] text-[var(--velum-ink-muted)] tabular-nums whitespace-nowrap">
             {state.edges.length} links
           </span>
         </div>
@@ -1233,101 +1363,44 @@ export function FrameInspectorPanel({
     <aside
       data-testid="frame-design-inspector"
       aria-label="Design Properties Inspector"
-      className="w-full lg:w-[332px] shrink-0 border-l border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] flex flex-col overflow-hidden"
+      className="w-full h-full shrink-0 bg-[var(--velum-surface)] text-[var(--velum-ink)] flex flex-col overflow-hidden"
     >
-      <div className="px-3.5 py-2.5 border-b border-[var(--velum-border)] flex items-center justify-between gap-2">
-        <span className="text-[11.5px] font-semibold text-[var(--velum-ink-secondary)] truncate">
+      <InspectorTabsHeader mode={state.mode} onChangeMode={onChangeMode} onCloseMobile={onCloseMobile} />
+
+      <div className="px-3 py-2 border-b border-[var(--velum-border)] flex items-center justify-between gap-2 shrink-0">
+        <h2 className="frame-inspector-title tabular-nums">
           {canvasBackgroundSelected
-            ? 'Canvas · Batch Export'
+            ? 'Canvas export'
             : selectedNodeIds.length > 1
-            ? `${selectedNodeIds.length} Layers Selected`
-            : node
-            ? `Element · ${node.type}`
-            : 'Artboard Properties'}
-        </span>
+            ? `${selectedNodeIds.length} layers selected`
+            : node?.label || artboard.name || 'Artboard'}
+        </h2>
         {node && !canvasBackgroundSelected && (
           <button
             type="button"
             onClick={() => onDeleteNode(artboard.id, node.id)}
             aria-label="Delete selected element"
-            className="text-[var(--velum-danger)] hover:opacity-75 p-1 cursor-pointer shrink-0"
+            title="Delete selected element"
+            className="text-[var(--velum-ink-muted)] hover:text-[var(--velum-danger)] p-1 rounded-[5px] hover:bg-[var(--velum-danger-soft)] cursor-pointer shrink-0 transition-colors"
           >
-            <IconTrash size={14} />
+            <IconTrash size={13} />
           </button>
         )}
       </div>
 
-      {/* Top Align & Distribute Bar */}
-      {!canvasBackgroundSelected && (
-        <div
-          data-testid="frame-align-bar"
-          className="px-3 py-2 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 space-y-1.5"
-        >
-          <div className="grid grid-cols-6 gap-1">
-            {(
-              [
-                { id: 'left', label: '⇤', title: 'Align Left' },
-                { id: 'center', label: '↔', title: 'Align Center' },
-                { id: 'right', label: '⇥', title: 'Align Right' },
-                { id: 'top', label: '⤒', title: 'Align Top' },
-                { id: 'middle', label: '↕', title: 'Align Middle' },
-                { id: 'bottom', label: '⤓', title: 'Align Bottom' },
-              ] as const
-            ).map((btn) => (
-              <button
-                key={btn.id}
-                type="button"
-                title={btn.title}
-                aria-label={btn.title}
-                disabled={alignTargetIds.length === 0 || !onAlignNodes}
-                onClick={() => onAlignNodes?.(artboard.id, alignTargetIds, btn.id)}
-                className="h-6 rounded-[6px] bg-[var(--velum-surface)] text-[var(--velum-ink)] hover:bg-[var(--velum-surface-hover)] disabled:opacity-35 text-[11px] cursor-pointer transition-colors"
-              >
-                {btn.label}
-              </button>
-            ))}
-          </div>
-          <div className="grid grid-cols-3 gap-1">
-            {(
-              [
-                { id: 'horizontal', label: 'Distribute', title: 'Distribute Horizontally', Icon: AlignHorizontalDistributeCenter },
-                { id: 'vertical', label: 'Space V', title: 'Distribute Vertically', Icon: AlignVerticalDistributeCenter },
-                { id: 'tidy', label: 'Tidy', title: 'Tidy Up Spacing', Icon: LayoutGrid },
-              ] as const
-            ).map(({ id, label, title, Icon }) => (
-              <button
-                key={id}
-                type="button"
-                title={title}
-                aria-label={title}
-                disabled={selectedNodeIds.length < 2 || !onDistributeNodes}
-                onClick={() => onDistributeNodes?.(artboard.id, selectedNodeIds, id)}
-                className="h-7 px-1.5 rounded-[6px] bg-[var(--velum-surface)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-hover)] disabled:opacity-35 inline-flex items-center justify-center gap-1 text-[11px] font-medium cursor-pointer whitespace-nowrap transition-colors"
-              >
-                <Icon className="w-3 h-3 shrink-0" aria-hidden="true" />
-                <span>{label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      <div className="flex-1 overflow-y-auto velum-thin-scroll p-3.5 space-y-4 text-[12px]">
+      <div className="flex-1 overflow-y-auto velum-thin-scroll text-[12px]">
         {canvasBackgroundSelected ? (
-          <>
+          <div className="p-3">
             <div
               data-testid="frame-batch-export-panel"
-              className="rounded-[8px] bg-[var(--velum-surface-muted)] p-3.5 space-y-3"
+              className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-subtle)] p-3 space-y-3"
             >
               <div>
-                <div className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
-                  Canvas Batch Export
+                <div className="text-[11px] font-semibold text-[var(--velum-ink-secondary)]">
+                  Batch Export
                 </div>
-                <div className="font-semibold text-[13px] mt-0.5 text-[var(--velum-ink)]">
-                  All Exportable Layers &amp; Screens
-                </div>
-                <p className="text-[11.5px] text-[var(--velum-ink-secondary)] mt-1 leading-snug">
-                  Export every visible layer ({allExportableCount}) and artboard ({state.artboards.length}) across this file at selected scales.
+                <p className="text-[11.5px] text-[var(--velum-ink-muted)] mt-1 leading-snug">
+                  Export every visible layer ({allExportableCount}) and artboard ({state.artboards.length}).
                 </p>
               </div>
               <div className="grid grid-cols-3 gap-1">
@@ -1345,10 +1418,10 @@ export function FrameInspectorPanel({
                             : [...prev, sliceOpt.id]
                         )
                       }
-                      className={`h-7 rounded-[6px] text-[11px] tabular-nums cursor-pointer whitespace-nowrap ${
+                      className={`h-7 rounded-[6px] text-[10.5px] tabular-nums cursor-pointer whitespace-nowrap transition-colors ${
                         checked
-                          ? 'bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] font-semibold'
-                          : 'bg-[var(--velum-surface)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                          ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] font-semibold'
+                          : 'bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
                       }`}
                     >
                       {sliceOpt.label}
@@ -1371,128 +1444,488 @@ export function FrameInspectorPanel({
                       });
                   });
                 }}
-                className="w-full h-8 calque-btn-primary text-[11.5px] flex items-center justify-center gap-1.5 disabled:opacity-45 cursor-pointer"
+                className="w-full h-8 calque-btn-secondary text-[11.5px] flex items-center justify-center gap-1.5 disabled:opacity-45 cursor-pointer"
               >
                 <IconDownload size={13} />
-                <span>Batch Export All Exportable Layers</span>
+                <span>Export all layers</span>
               </button>
             </div>
-          </>
+          </div>
         ) : node ? (
           <>
-            {/* Component Master / Instance Actions + Multi-Edit */}
-            <div className="rounded-[8px] bg-[var(--velum-surface-muted)] p-2.5 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
-                  {node.isMaster
-                    ? '◆ Master Component'
-                    : node.masterId
-                    ? `◇ Linked Instance${
-                        (node.instanceOverrides?.length || 0) > 0
-                          ? ` (${node.instanceOverrides!.length} override)`
-                          : ''
-                      }`
-                    : 'Local Element'}
-                </span>
-                {nodeContrast && (
-                  <span
-                    data-testid="frame-node-contrast-badge"
-                    className={`text-[11px] font-semibold tabular-nums whitespace-nowrap ${
-                      nodeContrast.isDisabled
-                        ? 'text-[var(--velum-ink-muted)]'
-                        : nodeContrast.grade === 'Fail'
-                        ? 'text-[var(--velum-danger)]'
-                        : 'text-[var(--velum-pine)]'
-                    }`}
-                  >
-                    {nodeContrast.isDisabled
-                      ? `${nodeContrast.ratio}:1 Disabled`
-                      : `${nodeContrast.ratio}:1 ${nodeContrast.grade}`}
-                  </span>
+            {/* 1. Position (Open by default) */}
+            <CollapsibleSection title="Position" defaultOpen>
+              <div data-testid="frame-align-bar" className="space-y-1.5">
+                <div className="grid grid-cols-6 gap-1">
+                  {(
+                    [
+                      { id: 'left', icon: <AlignHorizontalJustifyStart className="w-3.5 h-3.5" />, title: 'Align Left' },
+                      { id: 'center', icon: <AlignHorizontalJustifyCenter className="w-3.5 h-3.5" />, title: 'Align Center' },
+                      { id: 'right', icon: <AlignHorizontalJustifyEnd className="w-3.5 h-3.5" />, title: 'Align Right' },
+                      { id: 'top', icon: <AlignVerticalJustifyStart className="w-3.5 h-3.5" />, title: 'Align Top' },
+                      { id: 'middle', icon: <AlignVerticalJustifyCenter className="w-3.5 h-3.5" />, title: 'Align Middle' },
+                      { id: 'bottom', icon: <AlignVerticalJustifyEnd className="w-3.5 h-3.5" />, title: 'Align Bottom' },
+                    ] as const
+                  ).map((btn) => (
+                    <button
+                      key={btn.id}
+                      type="button"
+                      title={btn.title}
+                      aria-label={btn.title}
+                      disabled={alignTargetIds.length === 0 || !onAlignNodes}
+                      onClick={() => onAlignNodes?.(artboard.id, alignTargetIds, btn.id)}
+                      className="h-7 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-subtle)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-hover)] disabled:opacity-35 flex items-center justify-center cursor-pointer transition-colors"
+                    >
+                      {btn.icon}
+                    </button>
+                  ))}
+                </div>
+                {selectedNodeIds.length >= 2 && (
+                  <div className="grid grid-cols-3 gap-1">
+                    {(
+                      [
+                        { id: 'horizontal', label: 'Dist H', title: 'Distribute Horizontally', Icon: AlignHorizontalDistributeCenter },
+                        { id: 'vertical', label: 'Dist V', title: 'Distribute Vertically', Icon: AlignVerticalDistributeCenter },
+                        { id: 'tidy', label: 'Tidy', title: 'Tidy Up Spacing', Icon: LayoutGrid },
+                      ] as const
+                    ).map(({ id, label, title, Icon }) => (
+                      <button
+                        key={id}
+                        type="button"
+                        title={title}
+                        aria-label={title}
+                        disabled={!onDistributeNodes}
+                        onClick={() => onDistributeNodes?.(artboard.id, selectedNodeIds, id)}
+                        className="h-6 px-1 rounded-[5px] border border-[var(--velum-border)] bg-[var(--velum-surface-subtle)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-hover)] inline-flex items-center justify-center gap-1 text-[10.5px] font-medium cursor-pointer whitespace-nowrap transition-colors"
+                      >
+                        <Icon className="w-3 h-3 shrink-0" aria-hidden="true" />
+                        <span>{label}</span>
+                      </button>
+                    ))}
+                  </div>
                 )}
               </div>
 
-              <div className="flex flex-wrap gap-1.5">
-                {!node.masterId ? (
+              <div className="grid grid-cols-2 gap-1.5">
+                <ScrubNumberInput
+                  label="X"
+                  value={node.x}
+                  min={0}
+                  onChange={(v) => onUpdateNode(artboard.id, node.id, { x: v })}
+                />
+                <ScrubNumberInput
+                  label="Y"
+                  value={node.y}
+                  min={0}
+                  onChange={(v) => onUpdateNode(artboard.id, node.id, { y: v })}
+                />
+                <ScrubNumberInput
+                  label="Width"
+                  value={node.width}
+                  min={32}
+                  onChange={(v) => onUpdateNode(artboard.id, node.id, { width: v })}
+                />
+                <ScrubNumberInput
+                  label="Height"
+                  value={node.height}
+                  min={28}
+                  onChange={(v) => onUpdateNode(artboard.id, node.id, { height: v })}
+                />
+                <ScrubNumberInput
+                  label="Rotation °"
+                  value={node.rotation ?? 0}
+                  min={-360}
+                  max={360}
+                  onChange={(v) => onUpdateNode(artboard.id, node.id, { rotation: v })}
+                />
+                <ScrubNumberInput
+                  label="Radius"
+                  value={node.radius ?? state.tokens.radiusScale}
+                  min={0}
+                  max={999}
+                  onChange={(v) => onUpdateNode(artboard.id, node.id, { radius: v, cornerRadii: undefined })}
+                />
+              </div>
+
+              {/* Interactive Figma Constraints Crosshair Widget */}
+              <div className="pt-1.5 border-t border-[var(--velum-border)]/70 space-y-2">
+                <span className="text-[11px] font-medium text-[var(--velum-ink-secondary)]">Constraints</span>
+                <div className="flex items-center gap-2.5">
+                  <div className="relative w-14 h-14 shrink-0 rounded-[7px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface-subtle)]">
+                    <div className="absolute inset-4 rounded-[3px] border border-[var(--velum-ink-muted)]/60" />
+                    {(['left', 'center', 'right'] as const).map((h) => {
+                      const active = (node.constraints?.horizontal || 'scale') === h;
+                      return (
+                        <button
+                          key={h}
+                          type="button"
+                          title={`Pin ${h}`}
+                          aria-label={`Horizontal constraint ${h}`}
+                          onClick={() => onUpdateNode(artboard.id, node.id, { constraints: { horizontal: h, vertical: node.constraints?.vertical || 'top' } })}
+                          className={`absolute top-1/2 -translate-y-1/2 rounded-full cursor-pointer transition-colors ${active ? 'bg-[var(--velum-accent-brand)]' : 'bg-[var(--velum-ink-muted)]/45 hover:bg-[var(--velum-ink)]'} ${h === 'left' ? 'left-1 w-2.5 h-[2px]' : h === 'right' ? 'right-1 w-2.5 h-[2px]' : 'left-1/2 -translate-x-1/2 w-1.5 h-1.5'}`}
+                        />
+                      );
+                    })}
+                    {(['top', 'bottom'] as const).map((v) => {
+                      const active = (node.constraints?.vertical || 'top') === v;
+                      return (
+                        <button
+                          key={v}
+                          type="button"
+                          title={`Pin ${v}`}
+                          aria-label={`Vertical constraint ${v}`}
+                          onClick={() => onUpdateNode(artboard.id, node.id, { constraints: { horizontal: node.constraints?.horizontal || 'scale', vertical: v } })}
+                          className={`absolute left-1/2 -translate-x-1/2 w-[2px] h-2.5 rounded-full cursor-pointer transition-colors ${active ? 'bg-[var(--velum-accent-brand)]' : 'bg-[var(--velum-ink-muted)]/45 hover:bg-[var(--velum-ink)]'} ${v === 'top' ? 'top-1' : 'bottom-1'}`}
+                        />
+                      );
+                    })}
+                  </div>
+                  <div className="flex-1 min-w-0 space-y-1.5">
+                    <Select
+                      ariaLabel="Horizontal constraint"
+                      compact
+                      value={node.constraints?.horizontal || 'scale'}
+                      onChange={(val) =>
+                        onUpdateNode(artboard.id, node.id, {
+                          constraints: {
+                            horizontal: val as FrameNodeConstraints['horizontal'],
+                            vertical: node.constraints?.vertical || 'top',
+                          },
+                        })
+                      }
+                      options={[
+                        { value: 'scale', label: 'Scale H' },
+                        { value: 'left', label: 'Left' },
+                        { value: 'center', label: 'Center' },
+                        { value: 'right', label: 'Right' },
+                      ]}
+                    />
+                    <Select
+                      ariaLabel="Vertical constraint"
+                      compact
+                      value={node.constraints?.vertical || 'top'}
+                      onChange={(val) =>
+                        onUpdateNode(artboard.id, node.id, {
+                          constraints: {
+                            horizontal: node.constraints?.horizontal || 'scale',
+                            vertical: val as FrameNodeConstraints['vertical'],
+                          },
+                        })
+                      }
+                      options={[
+                        { value: 'top', label: 'Top' },
+                        { value: 'bottom', label: 'Bottom' },
+                        { value: 'scale', label: 'Scale V' },
+                      ]}
+                    />
+                  </div>
+                </div>
+                <label className="flex items-center gap-2 text-[11.5px] text-[var(--velum-ink-secondary)] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(node.fixedOnScroll)}
+                    onChange={(e) => onUpdateNode(artboard.id, node.id, { fixedOnScroll: e.target.checked })}
+                    className="accent-[var(--velum-accent-brand)]"
+                  />
+                  <span>Fix position when scrolling</span>
+                </label>
+              </div>
+            </CollapsibleSection>
+
+            {/* 2. Appearance (Open by default) */}
+            <CollapsibleSection
+              title="Appearance"
+              meta={`${Math.round((node.opacity ?? 1) * 100)}%`}
+              defaultOpen
+            >
+              <Select
+                ariaLabel="Layer blend mode"
+                compact
+                value={node.blendMode || 'normal'}
+                onChange={(val) => onUpdateNode(artboard.id, node.id, { blendMode: val as FrameNode['blendMode'] })}
+                options={[
+                  { value: 'normal', label: 'Normal' },
+                  { value: 'multiply', label: 'Multiply' },
+                  { value: 'screen', label: 'Screen' },
+                  { value: 'overlay', label: 'Overlay' },
+                  { value: 'darken', label: 'Darken' },
+                  { value: 'lighten', label: 'Lighten' },
+                ]}
+              />
+
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-medium text-[var(--velum-ink-secondary)]">Opacity</span>
+                  <span className="text-[11px] tabular-nums text-[var(--velum-ink)]">
+                    {Math.round((node.opacity ?? 1) * 100)}%
+                  </span>
+                </div>
+                <Slider
+                  aria-label="Layer opacity"
+                  min={10}
+                  max={100}
+                  step={1}
+                  value={[Math.round((node.opacity ?? 1) * 100)]}
+                  onValueChange={([val]) => {
+                    if (typeof val === 'number') {
+                      onUpdateNode(artboard.id, node.id, { opacity: Math.max(0.1, Math.min(1, val / 100)) });
+                    }
+                  }}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-medium text-[var(--velum-ink-secondary)]">Radius (px)</span>
                   <button
                     type="button"
-                    data-testid="frame-create-master-btn"
-                    onClick={() => onPromoteMaster(artboard.id, node.id)}
-                    className="h-7 px-2.5 calque-btn-primary text-[11px] cursor-pointer whitespace-nowrap"
+                    data-testid="frame-individual-radii-toggle"
+                    onClick={() => setShowIndividualRadii((v) => !v)}
+                    className="text-[10.5px] font-medium underline text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
                   >
-                    Create Master ◆
+                    {showIndividualRadii ? 'Uniform' : 'Corners'}
                   </button>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      data-testid="frame-sync-master-btn"
-                      onClick={() => onPropagateMaster(node.masterId!, node)}
-                      className="h-7 px-2.5 calque-btn-primary text-[11px] cursor-pointer whitespace-nowrap"
-                    >
-                      {node.isMaster ? 'Sync to Instances' : 'Push to Instances'}
-                    </button>
-                    {!node.isMaster && onResetInstanceOverrides && (
+                </div>
+                <input
+                  type="number"
+                  aria-label="Border radius in pixels"
+                  data-testid="frame-node-radius-input"
+                  min={0}
+                  max={64}
+                  value={node.radius ?? state.tokens.radiusScale}
+                  onChange={(e) => {
+                    const nextR = Math.max(0, Number(e.target.value) || 0);
+                    onUpdateNode(artboard.id, node.id, {
+                      radius: nextR,
+                      cornerRadii: undefined,
+                    });
+                  }}
+                  className="frame-measurement-input tabular-nums"
+                />
+              </div>
+
+              {(showIndividualRadii || Boolean(node.cornerRadii)) && (
+                <div
+                  data-testid="frame-corner-radii-grid"
+                  className="grid grid-cols-4 gap-1 rounded-[6px] bg-[var(--velum-surface-subtle)] p-1.5"
+                >
+                  {(['tl', 'tr', 'br', 'bl'] as const).map((corner) => (
+                    <ScrubNumberInput
+                      key={corner}
+                      label={corner.toUpperCase()}
+                      testId={`frame-radius-${corner}`}
+                      value={cornerRadii[corner]}
+                      min={0}
+                      max={64}
+                      onChange={(v) =>
+                        onUpdateNode(artboard.id, node.id, {
+                          cornerRadii: { ...cornerRadii, [corner]: v },
+                        })
+                      }
+                    />
+                  ))}
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-1.5">
+                <div className="space-y-1">
+                  <span className="text-[11px] font-medium text-[var(--velum-ink-secondary)]">Variant</span>
+                  <Select
+                    ariaLabel="Surface variant"
+                    testId="frame-node-variant-select"
+                    compact
+                    value={node.variant || 'surface'}
+                    onChange={(val) =>
+                      onUpdateNode(artboard.id, node.id, {
+                        variant: val as FrameNode['variant'],
+                        fill: val === 'pastel' ? node.fill || '#d8e6f8' : undefined,
+                      })
+                    }
+                    options={[
+                      { value: 'primary', label: 'Primary' },
+                      { value: 'secondary', label: 'Secondary' },
+                      { value: 'surface', label: 'Surface' },
+                      { value: 'pastel', label: 'Pastel' },
+                    ]}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <span className="text-[11px] font-medium text-[var(--velum-ink-secondary)]">Size</span>
+                  <Select
+                    ariaLabel="Size scale"
+                    compact
+                    value={node.sizeVariant || 'md'}
+                    onChange={(val) =>
+                      onUpdateNode(artboard.id, node.id, {
+                        sizeVariant: val as FrameNodeSizeVariant,
+                      })
+                    }
+                    options={[
+                      { value: 'sm', label: 'SM' },
+                      { value: 'md', label: 'MD' },
+                      { value: 'lg', label: 'LG' },
+                    ]}
+                  />
+                </div>
+              </div>
+
+              <div data-testid="frame-state-matrix" className="space-y-1">
+                <span className="text-[11px] font-medium text-[var(--velum-ink-secondary)]">State</span>
+                <Select
+                  ariaLabel="State variant"
+                  testId="frame-node-state-select"
+                  compact
+                  value={node.stateVariant || 'default'}
+                  onChange={(val) =>
+                    onUpdateNode(artboard.id, node.id, {
+                      stateVariant: val as FrameNodeStateVariant,
+                    })
+                  }
+                  options={STATE_MATRIX_ITEMS.map((st) => ({ value: st.id, label: st.label }))}
+                />
+              </div>
+            </CollapsibleSection>
+
+            {/* 3. Fill & Copy (Open by default) */}
+            <CollapsibleSection title="Fill" defaultOpen>
+              {(node.type === 'hero' || node.type === 'avatar') && (
+                <div className="space-y-1.5 pb-1.5 border-b border-[var(--velum-border)]/70">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-medium text-[var(--velum-ink-secondary)]">Image</span>
+                    {node.imageUrl && (
                       <button
                         type="button"
-                        data-testid="frame-reset-overrides-btn"
-                        onClick={() => onResetInstanceOverrides(artboard.id, node.id)}
-                        className="h-7 px-2 calque-btn-secondary text-[11px] cursor-pointer whitespace-nowrap"
+                        onClick={() => onUpdateNode(artboard.id, node.id, { imageUrl: undefined })}
+                        className="text-[10.5px] text-[var(--velum-danger)] hover:underline cursor-pointer"
                       >
-                        Reset Overrides
+                        Clear
                       </button>
                     )}
+                  </div>
+                  <label className="w-full h-7 rounded-[6px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] inline-flex items-center justify-center gap-1.5 text-[11.5px] font-medium cursor-pointer">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>{node.imageUrl ? 'Replace image' : 'Upload image'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!file) return;
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          if (typeof reader.result === 'string') {
+                            onUpdateNode(artboard.id, node.id, { imageUrl: reader.result });
+                          }
+                        };
+                        reader.readAsDataURL(file);
+                      }}
+                    />
+                  </label>
+                </div>
+              )}
+
+              {/* Figma Text Styles Popover + AI Copy Trigger */}
+              <div className="flex items-center justify-between gap-1.5">
+                <Popover>
+                  <PopoverTrigger asChild>
                     <button
                       type="button"
-                      onClick={() => onDetachInstance(artboard.id, node.id)}
-                      className="h-7 px-2 calque-btn-secondary text-[11px] cursor-pointer whitespace-nowrap"
+                      data-testid="frame-text-styles-btn"
+                      className="h-7 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-subtle)] hover:bg-[var(--velum-surface-hover)] text-[11.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
                     >
-                      Detach
+                      <span className="font-semibold">Ag</span>
+                      <span>Text Styles</span>
                     </button>
-                  </>
-                )}
-                <button
-                  type="button"
-                  data-testid="frame-select-matching-btn"
-                  onClick={() => onSelectMatchingNodes(node)}
-                  className="h-7 px-2 calque-btn-secondary text-[11px] cursor-pointer whitespace-nowrap"
-                >
-                  Select Matching
-                </button>
-                {nodeContrast && !nodeContrast.isDisabled && nodeContrast.grade === 'Fail' && (
+                  </PopoverTrigger>
+                  <PopoverContent align="end" className="w-60 p-1.5 space-y-0.5">
+                    <div className="px-2 py-1 text-[11px] font-semibold text-[var(--velum-ink-muted)]">Text Styles</div>
+                    {FRAME_TEXT_STYLE_PRESETS.map((preset) => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() =>
+                          onUpdateNode(artboard.id, node.id, {
+                            textStyle: preset.id,
+                            fontFamily: preset.fontFamily,
+                            fontSize: preset.fontSize,
+                            fontWeight: preset.fontWeight,
+                            lineHeight: preset.lineHeight,
+                            letterSpacing: preset.letterSpacing,
+                          })
+                        }
+                        className="w-full h-9 px-2 rounded-[6px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between gap-2 text-left cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2 min-w-0">
+                          <span className="text-[14px] font-semibold w-6 text-center shrink-0" style={{ fontFamily: `'${preset.fontFamily}', sans-serif` }}>Ag</span>
+                          <span className="text-[12px] truncate">{preset.name}</span>
+                        </span>
+                        <span className="text-[10.5px] tabular-nums text-[var(--velum-ink-muted)] shrink-0">{preset.fontSize}</span>
+                      </button>
+                    ))}
+                  </PopoverContent>
+                </Popover>
+                {onRegenNode && (
                   <button
                     type="button"
-                    onClick={() => {
-                      const fixed = autoFixNodeContrast(node, state.tokens);
-                      onUpdateNode(artboard.id, node.id, {
-                        textColor: fixed.textColor,
-                        height: fixed.height,
-                      });
-                    }}
-                    className="h-7 px-2 rounded-[6px] bg-[var(--velum-danger)] text-[var(--velum-on-accent-brand)] text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+                    disabled={regenNodeLoading}
+                    onClick={() => onRegenNode(artboard.id, node)}
+                    className="h-7 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium inline-flex items-center gap-1 cursor-pointer disabled:opacity-45"
                   >
-                    Fix Contrast
+                    <Sparkles className="w-3 h-3 text-[var(--velum-accent-brand)]" />
+                    <span>{regenNodeLoading ? 'AI…' : 'AI Redo'}</span>
                   </button>
                 )}
               </div>
-            </div>
 
-            <div className="space-y-2.5">
+              <ColorSwatchPicker
+                testId="frame-node-fill-input"
+                aria-label="Node fill color"
+                value={node.fill || '#ffffff'}
+                onChange={(hex) =>
+                  onUpdateNode(artboard.id, node.id, {
+                    variant: node.variant === 'primary' ? 'primary' : 'pastel',
+                    fill: hex,
+                  })
+                }
+                documentColors={artboard.nodes.map((n) => n.fill || '').filter(Boolean)}
+              />
+
+              {node.variant === 'pastel' && (
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {PASTEL_SWATCHES.map((hex) => (
+                    <button
+                      key={hex}
+                      type="button"
+                      aria-label={`Set swatch ${hex}`}
+                      onClick={() => onUpdateNode(artboard.id, node.id, { fill: hex })}
+                      style={{ backgroundColor: hex }}
+                      className={`w-5 h-5 rounded-full border cursor-pointer ${
+                        node.fill === hex
+                          ? 'border-[var(--velum-ink)] ring-2 ring-[var(--velum-accent-brand)]/35'
+                          : 'border-[var(--velum-border-strong)]'
+                      }`}
+                    />
+                  ))}
+                </div>
+              )}
+
               <label className="block space-y-1">
-                <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">Label / Headline</span>
+                <span className="text-[11px] font-medium text-[var(--velum-ink-secondary)]">Label</span>
                 <input
                   type="text"
                   aria-label="Element label or headline"
                   data-testid="frame-node-label-input"
                   value={node.label}
                   onChange={(e) => onUpdateNode(artboard.id, node.id, { label: e.target.value })}
-                  className="w-full rounded-[6px] border border-[var(--velum-border-strong)] hover:border-[var(--velum-ink-muted)] bg-[var(--velum-surface)] px-2.5 py-1.5 text-[12.5px] font-medium text-[var(--velum-ink)] shadow-[var(--shadow-l0)] focus:outline-none focus:border-[var(--velum-accent-brand)] transition-colors"
+                  className="frame-measurement-input font-medium"
                 />
               </label>
 
               <label className="block space-y-1">
-                <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
-                  {node.type === 'icon' ? 'Icon Glyph (star / check / bolt / heart)' : 'Sublabel / Copy'}
+                <span className="text-[11px] font-medium text-[var(--velum-ink-secondary)]">
+                  {node.type === 'icon' ? 'Icon glyph' : 'Sublabel'}
                 </span>
                 <textarea
                   rows={2}
@@ -1501,67 +1934,245 @@ export function FrameInspectorPanel({
                   onChange={(e) =>
                     onUpdateNode(artboard.id, node.id, { sublabel: e.target.value })
                   }
-                  className="w-full rounded-[6px] border border-[var(--velum-border-strong)] hover:border-[var(--velum-ink-muted)] bg-[var(--velum-surface)] px-2.5 py-1.5 text-[12px] text-[var(--velum-ink)] shadow-[var(--shadow-l0)] focus:outline-none focus:border-[var(--velum-accent-brand)] transition-colors"
+                  className="w-full rounded-[6px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface-subtle)] px-2 py-1.5 text-[12px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent-brand)] focus:bg-[var(--velum-surface)] transition-colors"
                 />
               </label>
-            </div>
+            </CollapsibleSection>
 
-            {/* UI3 Pro Controls: AI Redo · Nested Auto Layout · Sizing · Variable Bindings · Props */}
-            <div className="frame-ui3-card p-2.5 space-y-2.5" data-testid="frame-ui3-pro-controls">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-semibold text-[var(--velum-ink)]">
-                  Layout &amp; variable bindings
-                </span>
-                <div className="flex items-center gap-1">
-                  {onRegenNode && (
-                    <button
-                      type="button"
-                      data-testid="frame-regen-node-btn"
-                      disabled={regenNodeLoading}
-                      onClick={() => onRegenNode(artboard.id, node)}
-                      className="h-6 px-2 rounded-[6px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] text-[10.5px] font-medium cursor-pointer disabled:opacity-45 whitespace-nowrap"
-                    >
-                      {regenNodeLoading ? 'Redoing…' : 'AI redo node'}
-                    </button>
-                  )}
-                  {(node.isContainer || node.type === 'container') && onUnwrapContainer ? (
-                    <button
-                      type="button"
-                      onClick={() => onUnwrapContainer(artboard.id, node.id)}
-                      className="h-6 px-2 rounded-[6px] bg-[var(--velum-surface-muted)] text-[10.5px] font-medium cursor-pointer hover:bg-[var(--velum-surface-hover)] whitespace-nowrap"
-                    >
-                      Unwrap
-                    </button>
-                  ) : onWrapInContainer ? (
-                    <button
-                      type="button"
-                      data-testid="frame-wrap-container-btn"
-                      onClick={() =>
-                        onWrapInContainer(
-                          artboard.id,
-                          selectedNodeIds.length > 1 ? selectedNodeIds : [node.id]
-                        )
+            {/* 4. Stroke (Open by default) */}
+            <CollapsibleSection title="Stroke" meta={`${node.strokeWidth ?? 1}px`} defaultOpen>
+              <div className="grid grid-cols-[1fr_76px] gap-2 items-end">
+                <div className="space-y-1">
+                  <span className="text-[11px] font-medium text-[var(--velum-ink-secondary)]">Color</span>
+                  <ColorSwatchPicker
+                    ariaLabel="Stroke color"
+                    value={node.strokeColor || '#e6e6e6'}
+                    onChange={(hex) =>
+                      onUpdateNode(artboard.id, node.id, {
+                        strokeColor: hex,
+                        strokeWidth: node.strokeWidth ?? 1,
+                      })
+                    }
+                    documentColors={artboard.nodes.map((n) => n.strokeColor || '').filter(Boolean)}
+                  />
+                </div>
+                <ScrubNumberInput
+                  label="Width (px)"
+                  value={node.strokeWidth ?? 1}
+                  min={0}
+                  max={8}
+                  onChange={(v) => onUpdateNode(artboard.id, node.id, { strokeWidth: v })}
+                />
+              </div>
+            </CollapsibleSection>
+
+            {/* 5. Effects (Collapsed by default) */}
+            <CollapsibleSection title="Effects" testId="frame-effects-vector-section">
+              <div className="space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-medium text-[var(--velum-ink-secondary)]">Shadow</span>
+                  <button
+                    type="button"
+                    onClick={() => setShowCustomShadow((v) => !v)}
+                    className="text-[10.5px] font-medium underline text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
+                  >
+                    {showCustomShadow ? 'Preset' : 'Custom'}
+                  </button>
+                </div>
+                <Select
+                  ariaLabel="Shadow preset"
+                  compact
+                  value={node.shadow || 'none'}
+                  onChange={(val) =>
+                    onUpdateNode(artboard.id, node.id, {
+                      shadow: val as FrameNodeShadow,
+                      customShadow: undefined,
+                    })
+                  }
+                  options={[
+                    { value: 'none', label: 'Flat' },
+                    { value: 'sm', label: 'Subtle SM' },
+                    { value: 'md', label: 'Elevated MD' },
+                    { value: 'lg', label: 'Floating LG' },
+                  ]}
+                />
+              </div>
+
+              {showCustomShadow && (
+                <div className="grid grid-cols-4 gap-1 rounded-[6px] bg-[var(--velum-surface-subtle)] p-1.5">
+                  {(['x', 'y', 'blur', 'spread'] as const).map((k) => (
+                    <ScrubNumberInput
+                      key={k}
+                      label={k.toUpperCase()}
+                      value={customShadow[k]}
+                      min={-24}
+                      max={64}
+                      onChange={(v) =>
+                        onUpdateNode(artboard.id, node.id, {
+                          customShadow: { ...customShadow, [k]: v },
+                        })
                       }
-                      className="h-6 px-2 rounded-[6px] bg-[var(--velum-surface-muted)] text-[10.5px] font-medium cursor-pointer hover:bg-[var(--velum-surface-hover)] whitespace-nowrap"
-                    >
-                      Wrap frame
-                    </button>
-                  ) : null}
+                    />
+                  ))}
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-1.5">
+                <ScrubNumberInput
+                  label="Layer Blur"
+                  value={node.layerBlur ?? 0}
+                  min={0}
+                  max={24}
+                  onChange={(v) => onUpdateNode(artboard.id, node.id, { layerBlur: v })}
+                />
+                <ScrubNumberInput
+                  label="Backdrop Blur"
+                  value={node.backdropBlur ?? 0}
+                  min={0}
+                  max={24}
+                  onChange={(v) => onUpdateNode(artboard.id, node.id, { backdropBlur: v })}
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-1.5">
+                <div className="space-y-1">
+                  <span className="text-[11px] text-[var(--velum-ink-muted)]">Overflow</span>
+                  <Select
+                    testId="frame-scroll-overflow-select"
+                    ariaLabel="Scroll overflow"
+                    compact
+                    value={node.scrollOverflow || 'hidden'}
+                    onChange={(val) =>
+                      onUpdateNode(artboard.id, node.id, {
+                        scrollOverflow: val as FrameNode['scrollOverflow'],
+                      })
+                    }
+                    options={[
+                      { value: 'hidden', label: 'Clip' },
+                      { value: 'vertical', label: 'Vertical' },
+                      { value: 'horizontal', label: 'Horizontal' },
+                    ]}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <span className="text-[11px] text-[var(--velum-ink-muted)]">Mask</span>
+                  <Select
+                    testId="frame-mask-clip-select"
+                    ariaLabel="Mask clip"
+                    compact
+                    value={node.maskClip || 'none'}
+                    onChange={(val) =>
+                      onUpdateNode(artboard.id, node.id, {
+                        maskClip: val as FrameNode['maskClip'],
+                      })
+                    }
+                    options={[
+                      { value: 'none', label: 'None' },
+                      { value: 'rounded', label: 'Rounded' },
+                      { value: 'pill', label: 'Pill' },
+                      { value: 'circle', label: 'Circle' },
+                    ]}
+                  />
                 </div>
               </div>
 
+              {(node.type === 'icon' || node.type === 'container' || Boolean(node.vectorPreset && node.vectorPreset !== 'none') || Boolean(node.vectorPath)) && (
+                <div className="grid grid-cols-2 gap-1.5 pt-1 border-t border-[var(--velum-border)]">
+                  <Select
+                    testId="frame-vector-preset-select"
+                    ariaLabel="Vector preset"
+                    compact
+                    value={node.vectorPreset || 'none'}
+                    onChange={(val) => {
+                      const preset = VECTOR_BOOLEAN_PRESETS.find((p) => p.id === val);
+                      onUpdateNode(artboard.id, node.id, {
+                        vectorPreset: val as FrameNode['vectorPreset'],
+                        ...(preset
+                          ? { vectorPath: preset.path, booleanOp: preset.defaultBooleanOp }
+                          : { vectorPath: undefined, booleanOp: 'none' }),
+                      });
+                    }}
+                    options={[
+                      { value: 'none', label: 'Standard' },
+                      ...VECTOR_BOOLEAN_PRESETS.map((p) => ({ value: p.id, label: p.label })),
+                    ]}
+                  />
+                  <Select
+                    testId="frame-boolean-op-select"
+                    ariaLabel="Boolean operation"
+                    compact
+                    value={node.booleanOp || 'none'}
+                    onChange={(val) =>
+                      onUpdateNode(artboard.id, node.id, {
+                        booleanOp: val as FrameNode['booleanOp'],
+                      })
+                    }
+                    options={[
+                      { value: 'none', label: 'Stroke' },
+                      { value: 'union', label: 'Union' },
+                      { value: 'subtract', label: 'Subtract' },
+                      { value: 'intersect', label: 'Intersect' },
+                    ]}
+                  />
+                </div>
+              )}
+            </CollapsibleSection>
+
+            {/* 6. Layout & Variable Bindings (Collapsed by default) */}
+            <CollapsibleSection
+              title="Layout"
+              meta={`${Object.values(node.tokenBindings || {}).filter(Boolean).length} bound`}
+              testId="frame-ui3-pro-controls"
+            >
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {onRegenNode && (
+                  <button
+                    type="button"
+                    data-testid="frame-regen-node-btn"
+                    disabled={regenNodeLoading}
+                    onClick={() => onRegenNode(artboard.id, node)}
+                    className="calque-btn-secondary !h-6 !px-2 !text-[10.5px] disabled:opacity-45"
+                  >
+                    {regenNodeLoading ? 'Redoing…' : 'AI redo'}
+                  </button>
+                )}
+                {(node.isContainer || node.type === 'container') && onUnwrapContainer ? (
+                  <button
+                    type="button"
+                    onClick={() => onUnwrapContainer(artboard.id, node.id)}
+                    className="calque-btn-secondary !h-6 !px-2 !text-[10.5px]"
+                  >
+                    Unwrap
+                  </button>
+                ) : onWrapInContainer ? (
+                  <button
+                    type="button"
+                    data-testid="frame-wrap-container-btn"
+                    onClick={() =>
+                      onWrapInContainer(
+                        artboard.id,
+                        selectedNodeIds.length > 1 ? selectedNodeIds : [node.id]
+                      )
+                    }
+                    className="calque-btn-secondary !h-6 !px-2 !text-[10.5px]"
+                  >
+                    Wrap frame
+                  </button>
+                ) : null}
+              </div>
+
               {(node.isContainer || node.type === 'container') && (
-                <div className="space-y-1.5 pt-1.5 border-t border-[var(--velum-border)]">
+                <div className="space-y-1.5">
                   <div className="grid grid-cols-4 gap-1">
                     {(['free', 'auto-vertical', 'auto-horizontal', 'css-grid'] as FrameLayoutMode[]).map((lm) => (
                       <button
                         key={lm}
                         type="button"
                         onClick={() => onUpdateNode(artboard.id, node.id, { layoutMode: lm })}
-                        className={`h-6 rounded-[6px] text-[10px] font-medium cursor-pointer ${
+                        className={`h-6 rounded-[5px] text-[10.5px] font-medium cursor-pointer ${
                           (node.layoutMode || 'auto-vertical') === lm
-                            ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)]'
-                            : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
+                            ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)]'
+                            : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
                         }`}
                       >
                         {lm === 'free' ? 'Free' : lm === 'auto-vertical' ? 'Col' : lm === 'auto-horizontal' ? 'Row' : 'Grid'}
@@ -1586,7 +2197,7 @@ export function FrameInspectorPanel({
                         max={48}
                         value={node.gap ?? 10}
                         onChange={(e) => onUpdateNode(artboard.id, node.id, { gap: Number(e.target.value) || 0 })}
-                        className="w-11 rounded-[6px] border border-[var(--velum-border-strong)] hover:border-[var(--velum-ink-muted)] bg-[var(--velum-surface)] px-1 py-0.5 tabular-nums text-[10.5px] shadow-[var(--shadow-l0)] focus:outline-none focus:border-[var(--velum-accent-brand)]"
+                        className="frame-measurement-input !w-12 !min-h-[24px] !px-1 tabular-nums text-[10.5px]"
                       />
                     </label>
                     <label className="flex items-center gap-1">
@@ -1597,54 +2208,74 @@ export function FrameInspectorPanel({
                         max={64}
                         value={node.padding ?? 12}
                         onChange={(e) => onUpdateNode(artboard.id, node.id, { padding: Number(e.target.value) || 0 })}
-                        className="w-11 rounded-[6px] border border-[var(--velum-border-strong)] hover:border-[var(--velum-ink-muted)] bg-[var(--velum-surface)] px-1 py-0.5 tabular-nums text-[10.5px] shadow-[var(--shadow-l0)] focus:outline-none focus:border-[var(--velum-accent-brand)]"
+                        className="frame-measurement-input !w-12 !min-h-[24px] !px-1 tabular-nums text-[10.5px]"
                       />
                     </label>
                   </div>
                 </div>
               )}
 
-              {/* Child Sizing (Fixed / Hug / Fill) */}
-              <div className="grid grid-cols-2 gap-2 pt-1.5 border-t border-[var(--velum-border)]">
-                <div className="space-y-0.5 text-[10.5px]">
-                  <span className="text-[var(--velum-ink-muted)]">Width sizing</span>
+              <div className="grid grid-cols-2 gap-1.5">
+                <div className="space-y-0.5">
+                  <span className="text-[10.5px] text-[var(--velum-ink-muted)]">Width</span>
                   <Select
                     ariaLabel="Width sizing"
                     compact
                     value={node.sizingH || 'fill'}
                     onChange={(val) => onUpdateNode(artboard.id, node.id, { sizingH: val as 'fixed' | 'hug' | 'fill' })}
                     options={[
-                      { value: 'fill', label: 'Fill container' },
-                      { value: 'fixed', label: 'Fixed px' },
-                      { value: 'hug', label: 'Hug content' },
+                      { value: 'fill', label: 'Fill' },
+                      { value: 'fixed', label: 'Fixed' },
+                      { value: 'hug', label: 'Hug' },
                     ]}
                   />
                 </div>
-                <div className="space-y-0.5 text-[10.5px]">
-                  <span className="text-[var(--velum-ink-muted)]">Height sizing</span>
+                <div className="space-y-0.5">
+                  <span className="text-[10.5px] text-[var(--velum-ink-muted)]">Height</span>
                   <Select
                     ariaLabel="Height sizing"
                     compact
                     value={node.sizingV || 'fixed'}
                     onChange={(val) => onUpdateNode(artboard.id, node.id, { sizingV: val as 'fixed' | 'hug' | 'fill' })}
                     options={[
-                      { value: 'fixed', label: 'Fixed px' },
-                      { value: 'hug', label: 'Hug content' },
-                      { value: 'fill', label: 'Fill container' },
+                      { value: 'fixed', label: 'Fixed' },
+                      { value: 'hug', label: 'Hug' },
+                      { value: 'fill', label: 'Fill' },
                     ]}
                   />
                 </div>
               </div>
 
-              {/* Inline Diamond Variable Binding */}
-              <div className="space-y-1 pt-1.5 border-t border-[var(--velum-border)]">
-                <div className="text-[10.5px] text-[var(--velum-ink-muted)] flex items-center justify-between">
-                  <span>◆ Variable bindings</span>
-                  <span className="text-[10.5px] tabular-nums">
-                    {Object.values(node.tokenBindings || {}).filter(Boolean).length} bound
-                  </span>
+              <div className="space-y-1">
+                <span className="text-[10.5px] text-[var(--velum-ink-muted)]">Scroll behavior</span>
+                <div className="grid grid-cols-3 gap-1">
+                  {(
+                    [
+                      { id: 'none', label: 'Scroll' },
+                      { id: 'top', label: 'Fix top' },
+                      { id: 'bottom', label: 'Fix btm' },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      data-testid={`frame-sticky-${opt.id}`}
+                      onClick={() => onUpdateNode(artboard.id, node.id, { sticky: opt.id })}
+                      className={`h-6 rounded-[5px] text-[10.5px] font-medium cursor-pointer whitespace-nowrap ${
+                        (node.sticky || 'none') === opt.id
+                          ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] font-semibold'
+                          : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
                 </div>
-                <div className="grid grid-cols-2 gap-1.5">
+              </div>
+
+              <div className="space-y-1 pt-1 border-t border-[var(--velum-border)]">
+                <span className="text-[10.5px] font-medium text-[var(--velum-ink-muted)]">Variable bindings</span>
+                <div className="space-y-1">
                   {(
                     [
                       { prop: 'fill', label: 'Fill', group: 'color' },
@@ -1653,13 +2284,13 @@ export function FrameInspectorPanel({
                       { prop: 'radius', label: 'Radius', group: 'number' },
                     ] as const
                   ).map(({ prop, label, group }) => (
-                    <div key={prop} className="flex items-center justify-between gap-1 text-[10.5px]">
+                    <div key={prop} className="flex items-center justify-between gap-2 text-[10.5px]">
                       <span className="text-[var(--velum-ink-muted)] truncate">{label}</span>
                       <Select
                         testId={`frame-bind-${prop}`}
                         ariaLabel={`Bind ${label} token`}
                         compact
-                        className="w-[100px] shrink-0"
+                        className="w-[116px] shrink-0"
                         value={node.tokenBindings?.[prop] || ''}
                         onChange={(raw) => {
                           const val = raw || undefined;
@@ -1672,7 +2303,7 @@ export function FrameInspectorPanel({
                           { value: '', label: 'Raw' },
                           ...FRAME_BINDABLE_TOKENS.filter((t) => t.group === group).map((tok) => ({
                             value: tok.key,
-                            label: `◆ ${tok.label}`,
+                            label: tok.label,
                           })),
                         ]}
                       />
@@ -1680,402 +2311,31 @@ export function FrameInspectorPanel({
                   ))}
                 </div>
               </div>
-            </div>
+            </CollapsibleSection>
 
-            {/* Interactive 5-State Variant Matrix */}
-            <div data-testid="frame-state-matrix" className="space-y-1.5">
-              <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
-                Interactive State Matrix
-              </span>
-              <div className="grid grid-cols-5 gap-1">
-                {STATE_MATRIX_ITEMS.map((st) => {
-                  const active = (node.stateVariant || 'default') === st.id;
-                  return (
-                    <button
-                      key={st.id}
-                      type="button"
-                      data-testid={`frame-state-cell-${st.id}`}
-                      onClick={() =>
-                        onUpdateNode(artboard.id, node.id, { stateVariant: st.id })
-                      }
-                      className={`rounded-[6px] p-1.5 text-center transition cursor-pointer ${
-                        active
-                          ? 'bg-[var(--velum-accent-soft)] ring-1 ring-[var(--velum-accent-brand)]'
-                          : 'bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-surface-muted)]'
-                      }`}
-                    >
-                      <div
-                        className={`h-4 rounded-[6px] mb-1 flex items-center justify-center text-[11px] font-medium ${
-                          st.id === 'disabled'
-                            ? 'opacity-40 bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)]'
-                            : st.id === 'hover'
-                            ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)]'
-                            : st.id === 'pressed'
-                            ? 'bg-[var(--velum-ink)] text-[var(--velum-surface)] scale-95'
-                            : st.id === 'loading'
-                            ? 'bg-[var(--velum-brass)]/20 text-[var(--velum-ink)]'
-                            : 'bg-[var(--velum-surface)] text-[var(--velum-ink)]'
-                        }`}
-                      >
-                        {st.id === 'loading' ? '•••' : 'Aa'}
-                      </div>
-                      <div className="text-[11px] font-medium leading-tight truncate">
-                        {st.label}
-                      </div>
-                      <div className="text-[11px] text-[var(--velum-ink-muted)] leading-tight">
-                        {st.hint}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Variants & Interactive States */}
-            <div className="grid grid-cols-2 gap-2">
-              <div className="block space-y-1">
-                <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">Surface Variant</span>
-                <Select
-                  ariaLabel="Surface variant"
-                  testId="frame-node-variant-select"
-                  compact
-                  value={node.variant || 'surface'}
-                  onChange={(val) =>
-                    onUpdateNode(artboard.id, node.id, {
-                      variant: val as FrameNode['variant'],
-                      fill: val === 'pastel' ? node.fill || '#d8e6f8' : undefined,
-                    })
-                  }
-                  options={[
-                    { value: 'primary', label: 'Primary Ink' },
-                    { value: 'secondary', label: 'Secondary' },
-                    { value: 'surface', label: 'Surface Card' },
-                    { value: 'pastel', label: 'Pastel Swatch' },
-                  ]}
-                />
-              </div>
-
-              <div className="block space-y-1">
-                <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">State Variant</span>
-                <Select
-                  ariaLabel="State variant"
-                  testId="frame-node-state-select"
-                  compact
-                  value={node.stateVariant || 'default'}
-                  onChange={(val) =>
-                    onUpdateNode(artboard.id, node.id, {
-                      stateVariant: val as FrameNodeStateVariant,
-                    })
-                  }
-                  options={[
-                    { value: 'default', label: 'Default' },
-                    { value: 'hover', label: 'Hover' },
-                    { value: 'pressed', label: 'Pressed' },
-                    { value: 'disabled', label: 'Disabled' },
-                    { value: 'loading', label: 'Loading' },
-                  ]}
-                />
-              </div>
-
-              <div className="block space-y-1">
-                <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">Size Scale</span>
-                <Select
-                  ariaLabel="Size scale"
-                  compact
-                  value={node.sizeVariant || 'md'}
-                  onChange={(val) =>
-                    onUpdateNode(artboard.id, node.id, {
-                      sizeVariant: val as FrameNodeSizeVariant,
-                    })
-                  }
-                  options={[
-                    { value: 'sm', label: 'Small (sm)' },
-                    { value: 'md', label: 'Medium (md)' },
-                    { value: 'lg', label: 'Large (lg)' },
-                  ]}
-                />
-              </div>
-
-              <div className="space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">Shadow</span>
+            {/* 7. Typography (Collapsed by default) */}
+            <CollapsibleSection title="Typography" meta={`${node.fontSize ?? 13}px`}>
+              <Select
+                ariaLabel="Font family"
+                compact
+                value={node.fontFamily || 'DM Sans'}
+                onChange={(val) => onUpdateNode(artboard.id, node.id, { fontFamily: val })}
+                options={FONT_FAMILIES.map((ff) => ({ value: ff, label: ff }))}
+              />
+              <div className="grid grid-cols-4 gap-0.5 calque-segment-track">
+                {FONT_WEIGHT_OPTIONS.map((fw) => (
                   <button
+                    key={fw.id}
                     type="button"
-                    onClick={() => setShowCustomShadow((v) => !v)}
-                    className="text-[11px] font-medium underline text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+                    data-active={(node.fontWeight || 'semibold') === fw.id ? 'true' : 'false'}
+                    onClick={() => onUpdateNode(artboard.id, node.id, { fontWeight: fw.id })}
+                    className="calque-segment-btn !px-0 !h-6 justify-center text-[10.5px]"
                   >
-                    {showCustomShadow ? 'Preset' : 'Custom'}
+                    {fw.label}
                   </button>
-                </div>
-                <Select
-                  ariaLabel="Shadow preset"
-                  compact
-                  value={node.shadow || 'none'}
-                  onChange={(val) =>
-                    onUpdateNode(artboard.id, node.id, {
-                      shadow: val as FrameNodeShadow,
-                      customShadow: undefined,
-                    })
-                  }
-                  options={[
-                    { value: 'none', label: 'Flat' },
-                    { value: 'sm', label: 'Subtle SM' },
-                    { value: 'md', label: 'Elevated MD' },
-                    { value: 'lg', label: 'Floating LG' },
-                  ]}
-                />
-              </div>
-            </div>
-
-            {showCustomShadow && (
-              <div className="grid grid-cols-4 gap-1.5 rounded-[8px] bg-[var(--velum-surface-muted)]/60 p-2">
-                {(['x', 'y', 'blur', 'spread'] as const).map((k) => (
-                  <ScrubNumberInput
-                    key={k}
-                    label={k.toUpperCase()}
-                    value={customShadow[k]}
-                    min={-24}
-                    max={64}
-                    onChange={(v) =>
-                      onUpdateNode(artboard.id, node.id, {
-                        customShadow: { ...customShadow, [k]: v },
-                      })
-                    }
-                  />
                 ))}
               </div>
-            )}
-
-            {/* Fill, Stroke & Opacity */}
-            <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">Opacity</span>
-                <span className="text-[11px] tabular-nums text-[var(--velum-ink)]">
-                  {Math.round((node.opacity ?? 1) * 100)}%
-                </span>
-              </div>
-              <input
-                type="range"
-                aria-label="Layer opacity"
-                min={10}
-                max={100}
-                value={Math.round((node.opacity ?? 1) * 100)}
-                onChange={(e) =>
-                  onUpdateNode(artboard.id, node.id, {
-                    opacity: Math.max(0.1, Math.min(1, Number(e.target.value) / 100)),
-                  })
-                }
-                className="w-full accent-[var(--velum-accent-brand)] cursor-pointer"
-              />
-              <div className="grid grid-cols-3 gap-2 items-end">
-                <label className="block space-y-1">
-                  <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">Fill</span>
-                  <input
-                    type="color"
-                    aria-label="Node fill color"
-                    data-testid="frame-node-fill-input"
-                    value={node.fill || '#ffffff'}
-                    onChange={(e) =>
-                      onUpdateNode(artboard.id, node.id, {
-                        variant: node.variant === 'primary' ? 'primary' : 'pastel',
-                        fill: e.target.value,
-                      })
-                    }
-                    className="w-full h-7 rounded-[6px] border border-[var(--velum-border)] bg-transparent cursor-pointer"
-                  />
-                </label>
-                <label className="block space-y-1">
-                  <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">Stroke</span>
-                  <input
-                    type="color"
-                    aria-label="Node stroke color"
-                    value={node.strokeColor || '#e6e6e6'}
-                    onChange={(e) =>
-                      onUpdateNode(artboard.id, node.id, {
-                        strokeColor: e.target.value,
-                        strokeWidth: node.strokeWidth ?? 1,
-                      })
-                    }
-                    className="w-full h-7 rounded-[6px] border border-[var(--velum-border)] bg-transparent cursor-pointer"
-                  />
-                </label>
-                <ScrubNumberInput
-                  label="Stroke W"
-                  value={node.strokeWidth ?? 1}
-                  min={0}
-                  max={8}
-                  onChange={(v) => onUpdateNode(artboard.id, node.id, { strokeWidth: v })}
-                />
-              </div>
-            </div>
-
-            {/* Scroll Overflow, Mask Clip, Blur & Vector Boolean */}
-            <div data-testid="frame-effects-vector-section" className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
-                  Scroll, Mask & Blur
-                </span>
-                <span className="text-[10.5px] text-[var(--velum-ink-muted)] tabular-nums">
-                  {node.maskClip && node.maskClip !== 'none' ? node.maskClip : 'no mask'}
-                </span>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div className="space-y-1">
-                  <span className="text-[10.5px] text-[var(--velum-ink-muted)]">Scroll Overflow</span>
-                  <Select
-                    testId="frame-scroll-overflow-select"
-                    ariaLabel="Scroll overflow"
-                    compact
-                    value={node.scrollOverflow || 'hidden'}
-                    onChange={(val) =>
-                      onUpdateNode(artboard.id, node.id, {
-                        scrollOverflow: val as FrameNode['scrollOverflow'],
-                      })
-                    }
-                    options={[
-                      { value: 'hidden', label: 'Clip' },
-                      { value: 'vertical', label: 'Vertical' },
-                      { value: 'horizontal', label: 'Horizontal' },
-                    ]}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <span className="text-[10.5px] text-[var(--velum-ink-muted)]">Mask Clip</span>
-                  <Select
-                    testId="frame-mask-clip-select"
-                    ariaLabel="Mask clip"
-                    compact
-                    value={node.maskClip || 'none'}
-                    onChange={(val) =>
-                      onUpdateNode(artboard.id, node.id, {
-                        maskClip: val as FrameNode['maskClip'],
-                      })
-                    }
-                    options={[
-                      { value: 'none', label: 'None' },
-                      { value: 'rounded', label: 'Rounded 20px' },
-                      { value: 'pill', label: 'Pill' },
-                      { value: 'circle', label: 'Circle' },
-                    ]}
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <ScrubNumberInput
-                  label="Layer Blur"
-                  value={node.layerBlur ?? 0}
-                  min={0}
-                  max={24}
-                  onChange={(v) => onUpdateNode(artboard.id, node.id, { layerBlur: v })}
-                />
-                <ScrubNumberInput
-                  label="Backdrop Blur"
-                  value={node.backdropBlur ?? 0}
-                  min={0}
-                  max={24}
-                  onChange={(v) => onUpdateNode(artboard.id, node.id, { backdropBlur: v })}
-                />
-              </div>
-
-              {(node.type === 'icon' || node.type === 'container' || Boolean(node.vectorPreset && node.vectorPreset !== 'none') || Boolean(node.vectorPath)) && (
-                <div className="pt-1.5 border-t border-[var(--velum-border)] space-y-1.5">
-                  <span className="text-[11px] font-medium text-[var(--velum-ink-secondary)]">
-                    Vector & Boolean Op
-                  </span>
-                  <div className="grid grid-cols-2 gap-2">
-                    <Select
-                      testId="frame-vector-preset-select"
-                      ariaLabel="Vector preset"
-                      compact
-                      value={node.vectorPreset || 'none'}
-                      onChange={(val) => {
-                        const preset = VECTOR_BOOLEAN_PRESETS.find((p) => p.id === val);
-                        onUpdateNode(artboard.id, node.id, {
-                          vectorPreset: val as FrameNode['vectorPreset'],
-                          ...(preset
-                            ? { vectorPath: preset.path, booleanOp: preset.defaultBooleanOp }
-                            : { vectorPath: undefined, booleanOp: 'none' }),
-                        });
-                      }}
-                      options={[
-                        { value: 'none', label: 'Standard' },
-                        ...VECTOR_BOOLEAN_PRESETS.map((p) => ({ value: p.id, label: p.label })),
-                      ]}
-                    />
-                    <Select
-                      testId="frame-boolean-op-select"
-                      ariaLabel="Boolean operation"
-                      compact
-                      value={node.booleanOp || 'none'}
-                      onChange={(val) =>
-                        onUpdateNode(artboard.id, node.id, {
-                          booleanOp: val as FrameNode['booleanOp'],
-                        })
-                      }
-                      options={[
-                        { value: 'none', label: 'Stroke' },
-                        { value: 'union', label: 'Union' },
-                        { value: 'subtract', label: 'Subtract' },
-                        { value: 'intersect', label: 'Intersect' },
-                      ]}
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {node.variant === 'pastel' && (
-              <div className="space-y-1.5">
-                <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">Pastel Swatches</span>
-                <div className="flex items-center gap-2">
-                  {PASTEL_SWATCHES.map((hex) => (
-                    <button
-                      key={hex}
-                      type="button"
-                      aria-label={`Set swatch ${hex}`}
-                      onClick={() => onUpdateNode(artboard.id, node.id, { fill: hex })}
-                      style={{ backgroundColor: hex }}
-                      className={`w-6 h-6 rounded-full border cursor-pointer ${
-                        node.fill === hex
-                          ? 'border-[var(--velum-ink)] ring-2 ring-[var(--velum-accent-brand)]/35'
-                          : 'border-[var(--velum-border-strong)]'
-                      }`}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Typography Controls */}
-            <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
-              <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">Typography</span>
-              <div className="grid grid-cols-2 gap-2">
-                <Select
-                  ariaLabel="Font family"
-                  compact
-                  value={node.fontFamily || 'Inter'}
-                  onChange={(val) =>
-                    onUpdateNode(artboard.id, node.id, { fontFamily: val })
-                  }
-                  options={FONT_FAMILIES.map((ff) => ({ value: ff, label: ff }))}
-                />
-                <div className="grid grid-cols-4 gap-0.5 calque-segment-track">
-                  {FONT_WEIGHT_OPTIONS.map((fw) => (
-                    <button
-                      key={fw.id}
-                      type="button"
-                      data-active={(node.fontWeight || 'semibold') === fw.id ? 'true' : 'false'}
-                      onClick={() =>
-                        onUpdateNode(artboard.id, node.id, { fontWeight: fw.id })
-                      }
-                      className="calque-segment-btn !px-0 !h-6 justify-center text-[11px]"
-                    >
-                      {fw.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-3 gap-1.5">
                 <ScrubNumberInput
                   label="Size"
                   value={node.fontSize ?? 13}
@@ -2084,7 +2344,7 @@ export function FrameInspectorPanel({
                   onChange={(v) => onUpdateNode(artboard.id, node.id, { fontSize: v })}
                 />
                 <ScrubNumberInput
-                  label="Line H (%)"
+                  label="LH %"
                   value={Math.round((node.lineHeight ?? 1.4) * 100)}
                   min={100}
                   max={220}
@@ -2100,160 +2360,10 @@ export function FrameInspectorPanel({
                   onChange={(v) => onUpdateNode(artboard.id, node.id, { letterSpacing: v })}
                 />
               </div>
-            </div>
+            </CollapsibleSection>
 
-            {/* Responsive Pinning, Scroll Position & Corner Radii */}
-            <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
-              <div className="grid grid-cols-2 gap-2">
-                <div className="block space-y-1">
-                  <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">H-Constraint</span>
-                  <Select
-                    ariaLabel="Horizontal constraint"
-                    compact
-                    value={node.constraints?.horizontal || 'scale'}
-                    onChange={(val) =>
-                      onUpdateNode(artboard.id, node.id, {
-                        constraints: {
-                          horizontal: val as FrameNodeConstraints['horizontal'],
-                          vertical: node.constraints?.vertical || 'top',
-                        },
-                      })
-                    }
-                    options={[
-                      { value: 'scale', label: 'Stretch / Scale' },
-                      { value: 'left', label: 'Pin Left' },
-                      { value: 'center', label: 'Pin Center' },
-                      { value: 'right', label: 'Pin Right' },
-                    ]}
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">Radius (px)</span>
-                    <button
-                      type="button"
-                      data-testid="frame-individual-radii-toggle"
-                      onClick={() => setShowIndividualRadii((v) => !v)}
-                      className="text-[11px] font-medium underline text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
-                    >
-                      {showIndividualRadii ? 'Uniform' : 'Corners'}
-                    </button>
-                  </div>
-                  <input
-                    type="number"
-                    aria-label="Border radius in pixels"
-                    data-testid="frame-node-radius-input"
-                    min={0}
-                    max={64}
-                    value={node.radius ?? state.tokens.radiusScale}
-                    onChange={(e) => {
-                      const nextR = Math.max(0, Number(e.target.value) || 0);
-                      onUpdateNode(artboard.id, node.id, {
-                        radius: nextR,
-                        cornerRadii: undefined,
-                      });
-                    }}
-                    className="w-full rounded-[6px] border border-[var(--velum-border-strong)] hover:border-[var(--velum-ink-muted)] bg-[var(--velum-surface)] px-2.5 py-1 text-[12px] tabular-nums text-[var(--velum-ink)] shadow-[var(--shadow-l0)] focus:outline-none focus:border-[var(--velum-accent-brand)] transition-colors"
-                  />
-                </div>
-              </div>
-
-              {(showIndividualRadii || Boolean(node.cornerRadii)) && (
-                <div
-                  data-testid="frame-corner-radii-grid"
-                  className="grid grid-cols-4 gap-1.5 rounded-[8px] bg-[var(--velum-surface-muted)]/60 p-2"
-                >
-                  {(['tl', 'tr', 'br', 'bl'] as const).map((corner) => (
-                    <ScrubNumberInput
-                      key={corner}
-                      label={corner.toUpperCase()}
-                      testId={`frame-radius-${corner}`}
-                      value={cornerRadii[corner]}
-                      min={0}
-                      max={64}
-                      onChange={(v) =>
-                        onUpdateNode(artboard.id, node.id, {
-                          cornerRadii: { ...cornerRadii, [corner]: v },
-                        })
-                      }
-                    />
-                  ))}
-                </div>
-              )}
-
-              {/* Fix Position While Scrolling */}
-              <div className="space-y-1">
-                <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
-                  Scroll Behavior (Play Mode)
-                </span>
-                <div className="grid grid-cols-3 gap-1">
-                  {(
-                    [
-                      { id: 'none', label: 'Scrolls' },
-                      { id: 'top', label: 'Fix Top' },
-                      { id: 'bottom', label: 'Fix Bottom' },
-                    ] as const
-                  ).map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      data-testid={`frame-sticky-${opt.id}`}
-                      onClick={() => onUpdateNode(artboard.id, node.id, { sticky: opt.id })}
-                      className={`h-7 rounded-[6px] text-[11px] font-medium cursor-pointer whitespace-nowrap ${
-                        (node.sticky || 'none') === opt.id
-                          ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] font-semibold'
-                          : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* Geometry with Scrubbable Labels */}
-            <div className="grid grid-cols-2 gap-2">
-              <ScrubNumberInput
-                label="X"
-                value={node.x}
-                min={0}
-                onChange={(v) => onUpdateNode(artboard.id, node.id, { x: v })}
-              />
-              <ScrubNumberInput
-                label="Y"
-                value={node.y}
-                min={0}
-                onChange={(v) => onUpdateNode(artboard.id, node.id, { y: v })}
-              />
-              <ScrubNumberInput
-                label="Width"
-                value={node.width}
-                min={32}
-                onChange={(v) => onUpdateNode(artboard.id, node.id, { width: v })}
-              />
-              <ScrubNumberInput
-                label="Height"
-                value={node.height}
-                min={28}
-                onChange={(v) => onUpdateNode(artboard.id, node.id, { height: v })}
-              />
-            </div>
-
-            {/* Multi-Scale Asset Slicing (Node Selection) */}
-            <div
-              data-testid="frame-asset-slicing"
-              className="rounded-[8px] bg-[var(--velum-surface-muted)]/60 p-2.5 space-y-2"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
-                  Asset Slicing Export
-                </span>
-                <span className="text-[11px] text-[var(--velum-ink-muted)] tabular-nums">
-                  {activeSlices.length} selected
-                </span>
-              </div>
+            {/* 8. Export (Collapsed by default) */}
+            <CollapsibleSection title="Export" meta={`${activeSlices.length}`} testId="frame-asset-slicing">
               <div className="grid grid-cols-3 gap-1">
                 {SLICE_OPTIONS.map((sliceOpt) => {
                   const checked = activeSlices.includes(sliceOpt.id);
@@ -2268,10 +2378,10 @@ export function FrameInspectorPanel({
                           : [...activeSlices, sliceOpt.id];
                         onUpdateNode(artboard.id, node.id, { exportSlices: next });
                       }}
-                      className={`h-7 rounded-[6px] text-[11px] tabular-nums cursor-pointer whitespace-nowrap ${
+                      className={`h-6 rounded-[5px] text-[10.5px] tabular-nums cursor-pointer whitespace-nowrap ${
                         checked
                           ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] font-semibold'
-                          : 'bg-[var(--velum-surface)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                          : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
                       }`}
                     >
                       {sliceOpt.label}
@@ -2289,59 +2399,140 @@ export function FrameInspectorPanel({
                 className="w-full h-7 calque-btn-secondary text-[11px] flex items-center justify-center gap-1.5 disabled:opacity-45 cursor-pointer"
               >
                 <IconDownload size={12} />
-                <span>Export {activeSlices.length} Asset Slice{activeSlices.length === 1 ? '' : 's'}</span>
+                <span>Export {node.label || 'layer'}</span>
               </button>
-            </div>
+              <label className="block space-y-1">
+                <span className="text-[10.5px] font-medium text-[var(--velum-ink-muted)]">Code Connect JSX</span>
+                <input
+                  type="text"
+                  aria-label="Code Connect JSX snippet"
+                  placeholder='<Button variant="primary">'
+                  value={node.codeConnect || ''}
+                  onChange={(e) => onUpdateNode(artboard.id, node.id, { codeConnect: e.target.value })}
+                  className="frame-measurement-input font-mono text-[10.5px]"
+                />
+              </label>
+            </CollapsibleSection>
 
-            {/* Code Connect Production JSX Mapping */}
-            <label className="block space-y-1 pt-2 border-t border-[var(--velum-border)]">
-              <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
-                Code Connect JSX Snippet
-              </span>
-              <input
-                type="text"
-                aria-label="Code Connect JSX snippet"
-                placeholder='<Button variant="primary">Continue</Button>'
-                value={node.codeConnect || ''}
-                onChange={(e) =>
-                  onUpdateNode(artboard.id, node.id, { codeConnect: e.target.value })
-                }
-                className="w-full rounded-[6px] border border-[var(--velum-border-strong)] hover:border-[var(--velum-ink-muted)] bg-[var(--velum-surface)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--velum-ink)] shadow-[var(--shadow-l0)] focus:outline-none focus:border-[var(--velum-accent-brand)] transition-colors"
-              />
-            </label>
+            {/* 9. QA / A11y & Components (Collapsed by default) */}
+            <CollapsibleSection
+              title="QA / A11y"
+              meta={
+                nodeContrast
+                  ? nodeContrast.isDisabled
+                    ? 'Exempt'
+                    : `${nodeContrast.ratio}:1`
+                  : undefined
+              }
+            >
+              <div className="flex items-center justify-between gap-2 text-[11px]">
+                <span className="text-[var(--velum-ink-secondary)]">
+                  {node.isMaster
+                    ? 'Master component'
+                    : node.masterId
+                    ? 'Linked instance'
+                    : 'Local element'}
+                </span>
+                {nodeContrast && (
+                  <span
+                    data-testid="frame-node-contrast-badge"
+                    className={`font-semibold tabular-nums whitespace-nowrap ${
+                      nodeContrast.isDisabled
+                        ? 'text-[var(--velum-ink-muted)]'
+                        : nodeContrast.grade === 'Fail'
+                        ? 'text-[var(--velum-danger)]'
+                        : 'text-[var(--velum-pine)]'
+                    }`}
+                  >
+                    {nodeContrast.isDisabled
+                      ? `${nodeContrast.ratio}:1 Exempt`
+                      : `${nodeContrast.ratio}:1 ${nodeContrast.grade}`}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {!node.masterId ? (
+                  <button
+                    type="button"
+                    data-testid="frame-create-master-btn"
+                    onClick={() => onPromoteMaster(artboard.id, node.id)}
+                    className="calque-btn-secondary !h-7 !px-2 !text-[11px]"
+                  >
+                    Create Master
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      data-testid="frame-sync-master-btn"
+                      onClick={() => onPropagateMaster(node.masterId!, node)}
+                      className="calque-btn-secondary !h-7 !px-2 !text-[11px]"
+                    >
+                      Sync instances
+                    </button>
+                    {!node.isMaster && onResetInstanceOverrides && (
+                      <button
+                        type="button"
+                        data-testid="frame-reset-overrides-btn"
+                        onClick={() => onResetInstanceOverrides(artboard.id, node.id)}
+                        className="calque-btn-secondary !h-7 !px-2 !text-[11px]"
+                      >
+                        Reset
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => onDetachInstance(artboard.id, node.id)}
+                      className="calque-btn-secondary !h-7 !px-2 !text-[11px]"
+                    >
+                      Detach
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  data-testid="frame-select-matching-btn"
+                  onClick={() => onSelectMatchingNodes(node)}
+                  className="calque-btn-secondary !h-7 !px-2 !text-[11px]"
+                >
+                  Select matching
+                </button>
+                {nodeContrast && !nodeContrast.isDisabled && nodeContrast.grade === 'Fail' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const fixed = autoFixNodeContrast(node, state.tokens);
+                      onUpdateNode(artboard.id, node.id, {
+                        textColor: fixed.textColor,
+                        height: fixed.height,
+                      });
+                    }}
+                    className="h-7 px-2 rounded-[6px] bg-[var(--velum-danger)] text-[var(--velum-on-accent-brand)] text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+                  >
+                    Fix contrast
+                  </button>
+                )}
+              </div>
+            </CollapsibleSection>
           </>
         ) : (
           <>
-            {/* Artboard Inspector */}
-            <label className="block space-y-1">
-              <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">Screen Name</span>
-              <input
-                type="text"
-                aria-label="Artboard screen name"
-                value={artboard.name}
-                onChange={(e) => onUpdateArtboard(artboard.id, { name: e.target.value })}
-                className="w-full rounded-[6px] border border-[var(--velum-border-strong)] hover:border-[var(--velum-ink-muted)] bg-[var(--velum-surface)] px-2.5 py-1.5 text-[12.5px] font-medium text-[var(--velum-ink)] shadow-[var(--shadow-l0)] focus:outline-none focus:border-[var(--velum-accent-brand)] transition-colors"
-              />
-            </label>
-
-            {/* Dimensions & Orientation */}
-            <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
-                  Viewport &amp; Orientation
-                </span>
-                <button
-                  type="button"
-                  data-testid="frame-orientation-toggle"
-                  onClick={() => onRotateArtboard?.(artboard.id)}
-                  className="h-6 px-2 calque-btn-secondary text-[11px] cursor-pointer whitespace-nowrap"
-                >
-                  {isLandscape ? 'Landscape ⇄ Portrait' : 'Portrait ⇄ Landscape'}
-                </button>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
+            {/* Artboard Inspector — calm default open sections + collapsed advanced */}
+            <CollapsibleSection title="Position" defaultOpen>
+              <label className="block space-y-1">
+                <span className="text-[11px] font-medium text-[var(--velum-ink-secondary)]">Screen name</span>
+                <input
+                  type="text"
+                  aria-label="Artboard screen name"
+                  value={artboard.name}
+                  onChange={(e) => onUpdateArtboard(artboard.id, { name: e.target.value })}
+                  className="frame-measurement-input font-medium"
+                />
+              </label>
+              <div className="grid grid-cols-2 gap-1.5">
                 <ScrubNumberInput
-                  label="Width (px)"
+                  label="Width"
                   testId="frame-artboard-width-input"
                   value={artboard.width}
                   min={260}
@@ -2355,7 +2546,7 @@ export function FrameInspectorPanel({
                   }}
                 />
                 <ScrubNumberInput
-                  label="Height (px)"
+                  label="Height"
                   testId="frame-artboard-height-input"
                   value={artboard.height}
                   min={260}
@@ -2365,41 +2556,97 @@ export function FrameInspectorPanel({
                   }
                 />
               </div>
-
-              <div className="flex items-center justify-between pt-1">
-                <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
-                  Scrollable Artboard
-                </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  data-testid="frame-orientation-toggle"
+                  onClick={() => onRotateArtboard?.(artboard.id)}
+                  className="calque-btn-secondary flex-1 !h-7 !text-[11px]"
+                >
+                  {isLandscape ? 'To Portrait' : 'To Landscape'}
+                </button>
                 <button
                   type="button"
                   data-testid="frame-artboard-scrollable-toggle"
                   onClick={() =>
                     onUpdateArtboard(artboard.id, { scrollable: !artboard.scrollable })
                   }
-                  className={`h-6 px-2.5 rounded-[6px] text-[11px] cursor-pointer ${
+                  className={`h-7 px-2 rounded-[6px] text-[11px] cursor-pointer ${
                     artboard.scrollable || artboard.height > 852
                       ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] font-semibold'
-                      : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                      : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
                   }`}
                 >
-                  {artboard.scrollable || artboard.height > 852 ? 'Vertical Scroll On' : 'Fixed'}
+                  {artboard.scrollable || artboard.height > 852 ? 'Scroll on' : 'Fixed'}
                 </button>
               </div>
-            </div>
+            </CollapsibleSection>
 
-            {/* Persistent Artboard Asset Slicing Export */}
-            <div
-              data-testid="frame-asset-slicing"
-              className="rounded-[8px] bg-[var(--velum-surface-muted)]/60 p-2.5 space-y-2"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
-                  Asset Slicing Export
-                </span>
-                <span className="text-[11px] text-[var(--velum-ink-muted)] tabular-nums">
-                  {artboardSlices.length} selected
-                </span>
+            <CollapsibleSection title="Layout" meta={artboard.layoutMode} defaultOpen>
+              <div className="grid grid-cols-2 gap-1">
+                {(
+                  [
+                    { id: 'free', label: 'Freeform', tid: 'frame-layout-free' },
+                    { id: 'auto-vertical', label: 'Flex Col', tid: 'frame-auto-layout-btn' },
+                    { id: 'auto-horizontal', label: 'Flex Row', tid: 'frame-layout-row-btn' },
+                    { id: 'css-grid', label: 'CSS Grid', tid: 'frame-layout-grid-btn' },
+                  ] as const
+                ).map((mode) => (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    data-testid={mode.tid}
+                    onClick={() =>
+                      onApplyLayoutMode(artboard.id, mode.id, artboard.gridColumns || 2)
+                    }
+                    className={`h-7 rounded-[5px] text-[11px] font-medium cursor-pointer ${
+                      artboard.layoutMode === mode.id
+                        ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] font-semibold'
+                        : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
+                    }`}
+                  >
+                    {mode.label}
+                  </button>
+                ))}
               </div>
+              {artboard.layoutMode === 'css-grid' && (
+                <div className="grid grid-cols-3 gap-1">
+                  {([2, 3, 4] as const).map((cols) => (
+                    <button
+                      key={cols}
+                      type="button"
+                      data-testid={`frame-grid-cols-${cols}`}
+                      onClick={() => onApplyLayoutMode(artboard.id, 'css-grid', cols)}
+                      className={`h-6 rounded-[5px] text-[10.5px] tabular-nums cursor-pointer ${
+                        (artboard.gridColumns || 2) === cols
+                          ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] font-semibold'
+                          : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
+                      }`}
+                    >
+                      {cols} Cols
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="grid grid-cols-2 gap-1.5">
+                <ScrubNumberInput
+                  label="Gap"
+                  value={artboard.gap}
+                  min={0}
+                  max={48}
+                  onChange={(nextGap) => onUpdateArtboard(artboard.id, { gap: nextGap })}
+                />
+                <ScrubNumberInput
+                  label="Padding"
+                  value={artboard.padding}
+                  min={0}
+                  max={64}
+                  onChange={(nextPad) => onUpdateArtboard(artboard.id, { padding: nextPad })}
+                />
+              </div>
+            </CollapsibleSection>
+
+            <CollapsibleSection title="Export" meta={`${artboardSlices.length}`} testId="frame-asset-slicing">
               <div className="grid grid-cols-3 gap-1">
                 {SLICE_OPTIONS.map((sliceOpt) => {
                   const checked = artboardSlices.includes(sliceOpt.id);
@@ -2415,10 +2662,10 @@ export function FrameInspectorPanel({
                             : [...prev, sliceOpt.id]
                         )
                       }
-                      className={`h-7 rounded-[6px] text-[11px] tabular-nums cursor-pointer whitespace-nowrap ${
+                      className={`h-6 rounded-[5px] text-[10.5px] tabular-nums cursor-pointer whitespace-nowrap ${
                         checked
                           ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] font-semibold'
-                          : 'bg-[var(--velum-surface)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                          : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
                       }`}
                     >
                       {sliceOpt.label}
@@ -2436,147 +2683,70 @@ export function FrameInspectorPanel({
                 className="w-full h-7 calque-btn-secondary text-[11px] flex items-center justify-center gap-1.5 disabled:opacity-45 cursor-pointer"
               >
                 <IconDownload size={12} />
-                <span>
-                  Export {artboardSlices.length} Artboard Slice{artboardSlices.length === 1 ? '' : 's'}
-                </span>
+                <span>Export {artboardSlices.length} slice{artboardSlices.length === 1 ? '' : 's'}</span>
               </button>
-            </div>
+            </CollapsibleSection>
 
-            {/* 2D Flexbox & CSS Grid Auto-Layout Engine */}
-            <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
-              <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
-                2D Layout Engine (Flexbox &amp; CSS Grid)
-              </span>
-              <div className="grid grid-cols-2 gap-1.5">
-                {(
-                  [
-                    { id: 'free', label: 'Freeform', tid: 'frame-layout-free' },
-                    { id: 'auto-vertical', label: 'Flex Column', tid: 'frame-auto-layout-btn' },
-                    { id: 'auto-horizontal', label: 'Flex Row', tid: 'frame-layout-row-btn' },
-                    { id: 'css-grid', label: 'CSS Grid', tid: 'frame-layout-grid-btn' },
-                  ] as const
-                ).map((mode) => (
-                  <button
-                    key={mode.id}
-                    type="button"
-                    data-testid={mode.tid}
-                    onClick={() =>
-                      onApplyLayoutMode(artboard.id, mode.id, artboard.gridColumns || 2)
-                    }
-                    className={`h-8 rounded-[6px] text-[11.5px] font-medium cursor-pointer ${
-                      artboard.layoutMode === mode.id
-                        ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] font-semibold'
-                        : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
-                    }`}
-                  >
-                    {mode.label}
-                  </button>
-                ))}
-              </div>
-
-              {artboard.layoutMode === 'css-grid' && (
-                <div className="grid grid-cols-3 gap-1 pt-1">
-                  {([2, 3, 4] as const).map((cols) => (
+            <CollapsibleSection title="QA / A11y">
+              <div className="space-y-2">
+                <span className="text-[11px] font-medium text-[var(--velum-ink-secondary)] block">
+                  Responsive breakpoint copy
+                </span>
+                <div className="grid grid-cols-3 gap-1">
+                  {(['mobile', 'tablet', 'desktop'] as DevicePresetId[]).map((preset) => (
                     <button
-                      key={cols}
+                      key={preset}
                       type="button"
-                      data-testid={`frame-grid-cols-${cols}`}
-                      onClick={() => onApplyLayoutMode(artboard.id, 'css-grid', cols)}
-                      className={`h-7 rounded-[6px] text-[11px] tabular-nums cursor-pointer ${
-                        (artboard.gridColumns || 2) === cols
-                          ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] font-semibold'
-                          : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
-                      }`}
+                      data-testid={`frame-reflow-${preset}`}
+                      onClick={() => onReflowArtboard(artboard.id, preset)}
+                      className="calque-btn-secondary !h-7 !px-1 !text-[10.5px] capitalize"
                     >
-                      {cols} Cols
+                      {preset}
                     </button>
                   ))}
                 </div>
-              )}
-
-              <div className="grid grid-cols-2 gap-2 pt-1">
-                <ScrubNumberInput
-                  label="Gap (px)"
-                  value={artboard.gap}
-                  min={0}
-                  max={48}
-                  onChange={(nextGap) => onUpdateArtboard(artboard.id, { gap: nextGap })}
-                />
-                <ScrubNumberInput
-                  label="Padding (px)"
-                  value={artboard.padding}
-                  min={0}
-                  max={64}
-                  onChange={(nextPad) => onUpdateArtboard(artboard.id, { padding: nextPad })}
-                />
-              </div>
-            </div>
-
-            {/* Responsive Reflow */}
-            <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
-              <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
-                Responsive Reflow (Create Breakpoint Copy)
-              </span>
-              <div className="grid grid-cols-3 gap-1.5">
-                {(['mobile', 'tablet', 'desktop'] as DevicePresetId[]).map((preset) => (
+                <span className="text-[11px] font-medium text-[var(--velum-ink-secondary)] block pt-1">
+                  UX copy &amp; localization test
+                </span>
+                <div className="grid grid-cols-2 gap-1.5">
                   <button
-                    key={preset}
                     type="button"
-                    data-testid={`frame-reflow-${preset}`}
-                    onClick={() => onReflowArtboard(artboard.id, preset)}
-                    className="h-8 calque-btn-secondary text-[11.5px] font-medium capitalize cursor-pointer"
+                    disabled={aiCopyLoading}
+                    onClick={() => onRunAiCopyPolish(artboard.id, 'realistic')}
+                    className="calque-btn-secondary !h-7 !text-[10.5px] disabled:opacity-50"
                   >
-                    {preset}
+                    {aiCopyLoading ? 'Polishing…' : 'Realistic'}
                   </button>
-                ))}
+                  <button
+                    type="button"
+                    disabled={aiCopyLoading}
+                    onClick={() => onRunAiCopyPolish(artboard.id, 'stress-de')}
+                    className="calque-btn-secondary !h-7 !text-[10.5px] disabled:opacity-50"
+                  >
+                    DE length
+                  </button>
+                </div>
+                <div className="pt-2 border-t border-[var(--velum-border)] space-y-1.5">
+                  <button
+                    type="button"
+                    disabled={artboard.isStartScreen}
+                    onClick={() => onSetStartScreen(artboard.id)}
+                    className="w-full calque-btn-secondary !h-7 !text-[11px] disabled:opacity-45"
+                  >
+                    {artboard.isStartScreen ? 'Flow start screen' : 'Set as start screen'}
+                  </button>
+                  {state.artboards.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => onDeleteArtboard(artboard.id)}
+                      className="w-full h-7 rounded-[6px] bg-[var(--velum-danger-soft)] text-[var(--velum-danger)] text-[11px] font-medium hover:opacity-85 cursor-pointer"
+                    >
+                      Delete artboard
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
-
-            {/* AI UX Copy & Localization Stress-Test */}
-            <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
-              <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
-                AI UX Copy &amp; Localization Test
-              </span>
-              <div className="grid grid-cols-2 gap-1.5">
-                <button
-                  type="button"
-                  disabled={aiCopyLoading}
-                  onClick={() => onRunAiCopyPolish(artboard.id, 'realistic')}
-                  className="h-8 calque-btn-secondary text-[11px] font-medium disabled:opacity-50 cursor-pointer"
-                >
-                  {aiCopyLoading ? 'Polishing…' : 'Realistic Copy'}
-                </button>
-                <button
-                  type="button"
-                  disabled={aiCopyLoading}
-                  onClick={() => onRunAiCopyPolish(artboard.id, 'stress-de')}
-                  className="h-8 calque-btn-secondary text-[11px] font-medium disabled:opacity-50 cursor-pointer"
-                >
-                  DE Length Test
-                </button>
-              </div>
-            </div>
-
-            <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
-              <button
-                type="button"
-                disabled={artboard.isStartScreen}
-                onClick={() => onSetStartScreen(artboard.id)}
-                className="w-full h-8 calque-btn-secondary text-[12px] font-medium disabled:opacity-45 cursor-pointer"
-              >
-                {artboard.isStartScreen ? 'Active Flow Start Screen' : 'Set as Flow Start Screen'}
-              </button>
-
-              {state.artboards.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => onDeleteArtboard(artboard.id)}
-                  className="w-full h-8 rounded-[6px] bg-[var(--velum-danger)]/8 text-[var(--velum-danger)] text-[12px] font-medium hover:bg-[var(--velum-danger)]/15 cursor-pointer"
-                >
-                  Delete Artboard
-                </button>
-              )}
-            </div>
+            </CollapsibleSection>
           </>
         )}
       </div>

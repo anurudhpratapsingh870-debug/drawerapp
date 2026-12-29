@@ -19,6 +19,10 @@ interface CanvasShareReviewModalProps {
   onLoadJSON: () => void;
   onPublishShare: () => void;
   onGenerateOfflineShareLink: () => void;
+  onOpenCollabIdentity?: () => void;
+  collabRoomId?: string;
+  collabConnected?: boolean;
+  collabPeerCount?: number;
   onClose: () => void;
 }
 
@@ -39,6 +43,10 @@ export function CanvasShareReviewModal({
   onLoadJSON,
   onPublishShare,
   onGenerateOfflineShareLink,
+  onOpenCollabIdentity,
+  collabRoomId,
+  collabConnected,
+  collabPeerCount = 0,
   onClose,
 }: CanvasShareReviewModalProps) {
   useEffect(() => {
@@ -80,6 +88,36 @@ export function CanvasShareReviewModal({
             <IconClose className="w-4 h-4" />
           </button>
         </div>
+
+        {onOpenCollabIdentity && (
+          <div className="p-3.5 rounded-[14px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface-muted)] flex items-center justify-between gap-3">
+            <div className="space-y-0.5 min-w-0">
+              <div className="text-[13px] font-semibold text-[var(--velum-ink)] flex items-center gap-2">
+                <span
+                  className={`inline-block w-2 h-2 rounded-full ${
+                    collabConnected ? 'bg-[var(--velum-pine)]' : 'bg-[var(--velum-brass)]'
+                  }`}
+                  aria-hidden="true"
+                />
+                <span className="truncate">Live Multiplayer Room</span>
+              </div>
+              <p className="text-[11.5px] text-[var(--velum-ink-secondary)] font-mono tabular-nums truncate">
+                {collabRoomId ? `Room ${collabRoomId}` : 'Local room'} · {collabPeerCount + 1} online
+              </p>
+            </div>
+            <button
+              type="button"
+              data-testid="share-open-collab-btn"
+              onClick={() => {
+                onClose();
+                onOpenCollabIdentity();
+              }}
+              className="px-3.5 h-8.5 rounded-full bg-[var(--velum-ink)] text-[var(--velum-surface)] text-[12px] font-semibold whitespace-nowrap shrink-0 cursor-pointer hover:opacity-90 transition-opacity"
+            >
+              Invite / Sign In
+            </button>
+          </div>
+        )}
 
         <div className="p-3.5 rounded-[14px] border border-[var(--velum-accent)]/30 bg-[var(--velum-accent-soft)]/35 flex items-center justify-between gap-3">
           <div className="space-y-0.5">

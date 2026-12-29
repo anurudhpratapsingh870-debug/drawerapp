@@ -1,3 +1,4 @@
+import { PublicProductHero } from './PublicLandingHero';
 import React, { useEffect, useState } from 'react';
 import { SubAppId } from '../../types/excalidraw';
 import { ActiveAppView } from '../MarketingChrome';
@@ -7,17 +8,10 @@ import { CATALOG_APP_SPECS, CatalogAppId } from '../../data/catalogAppSpecs';
 import {
   IconArrowRight,
   IconCheck,
-  IconLayers,
+
   VelumStudioEmblem,
 } from '../icons/VelumIcons';
 import { CalqueGlareCard, CalqueGlidingTabs } from '../ui/VelumPrimitives';
-import { HdStudioBadge } from '../icons/HdUiIcons';
-import {
-  FloatingCollaboratorPill,
-  ProductWindowFrame,
-  REAL_STUDIO_SCREENSHOTS,
-  RevealSection,
-} from './MotionShowcase';
 import { playTactileSound } from '../../utils/tactileSound';
 
 interface CatalogAppLandingViewProps {
@@ -484,89 +478,15 @@ export function CatalogAppLandingView({
       data-testid={`catalog-landing-${app}`}
       className="bg-[var(--velum-bg)] text-[var(--velum-ink)]"
     >
-      {/* -------------------------------------------------------------------
-       * 1. HERO + REAL STUDIO PRODUCT SHOWCASE
-       * ------------------------------------------------------------------- */}
-      <section className="pt-12 pb-16 lg:pt-16 lg:pb-20">
-        <div className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-12 space-y-12">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-            <div className="lg:col-span-5 space-y-5">
-              <div className="inline-flex items-center gap-2.5">
-                <HdStudioBadge appType={app} size={28} />
-                <p className="text-[12.5px] font-medium text-[var(--velum-ink-secondary)]">
-                  {spec.eyebrow}
-                </p>
-              </div>
-
-              <h1 className="text-[clamp(2.2rem,3.6vw,3.25rem)] font-bold leading-[1.07] tracking-[-0.035em] text-[var(--velum-ink)] [text-wrap:balance]">
-                {spec.headline}
-              </h1>
-
-              <p className="text-[16px] sm:text-[17px] font-normal leading-[1.55] text-[var(--velum-ink-secondary)] max-w-[46ch]">
-                {spec.subheadline}
-              </p>
-
-              <div className="flex flex-wrap items-center gap-3 pt-1">
-                <button
-                  type="button"
-                  data-testid={`catalog-hero-launch-${app}`}
-                  onClick={() => {
-                    playTactileSound('pop');
-                    onLaunchApp(app);
-                  }}
-                  className="oc-btn-push h-[44px] px-5 rounded-[10px] bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-50 dark:hover:bg-zinc-200 text-white dark:text-zinc-900 text-[14px] font-medium inline-flex items-center gap-2 whitespace-nowrap cursor-pointer shadow-[0_2px_8px_rgba(16,24,40,0.12)]"
-                >
-                  <span>{spec.ctaLabel}</span>
-                  <IconArrowRight size={15} />
-                </button>
-                <button
-                  type="button"
-                  data-testid={`catalog-hero-workspace-${app}`}
-                  onClick={() => {
-                    playTactileSound('click');
-                    onNavigate('workspace', { workspaceLens: app });
-                  }}
-                  className="t-raise h-[44px] px-5 rounded-[10px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-subtle)] text-[var(--velum-ink)] text-[14px] font-medium inline-flex items-center gap-2 whitespace-nowrap cursor-pointer"
-                >
-                  <IconLayers size={15} />
-                  <span>{spec.workspaceLabel}</span>
-                </button>
-              </div>
-
-              <div className="pt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-[var(--velum-ink-muted)]">
-                {spec.metaStrip.map((item, idx) => (
-                  <React.Fragment key={item}>
-                    {idx > 0 && <span aria-hidden="true">·</span>}
-                    <span className="whitespace-nowrap">{item}</span>
-                  </React.Fragment>
-                ))}
-              </div>
-            </div>
-
-            <div className="lg:col-span-7">
-              <RevealSection>
-                <ProductWindowFrame
-                  previewKey={app}
-                  alt={REAL_STUDIO_SCREENSHOTS[app].alt}
-                  title={REAL_STUDIO_SCREENSHOTS[app].title}
-                  studioIcon={app}
-                  aura={REAL_STUDIO_SCREENSHOTS[app].aura}
-                  badgeLabel="Live Studio"
-                  floatingSlot={
-                    <FloatingCollaboratorPill
-                      label="Live Sync"
-                      colorVar="var(--badge-emerald)"
-                      className="hidden sm:inline-flex absolute bottom-9 right-8 z-[2]"
-                      driftX={-10}
-                      driftY={-6}
-                      duration={6.2}
-                    />
-                  }
-                />
-              </RevealSection>
-            </div>
-          </div>
-
+      <PublicProductHero
+        studio={app}
+        headline={spec.headline}
+        description={spec.subheadline}
+        primary={{ label: spec.ctaLabel, testId: `catalog-hero-launch-${app}`, action: () => onLaunchApp(app) }}
+        secondary={{ label: spec.workspaceLabel, testId: `catalog-hero-workspace-${app}`, action: () => onNavigate('workspace', { workspaceLens: app }) }}
+      />
+      <section className="public-product-playground">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-8">
           {/* Interactive Dedicated Navbar & Mode Stage */}
           <div
             id={`${app}-playground`}
@@ -591,7 +511,7 @@ export function CatalogAppLandingView({
               />
 
               <span className="tabular-nums text-[11px] uppercase tracking-[0.06em] opacity-65">
-                Live Interactive Preview · Synced to Workspace
+                Example project
               </span>
             </div>
 
@@ -664,37 +584,22 @@ export function CatalogAppLandingView({
       {/* -------------------------------------------------------------------
        * 3. SIGNATURE SUB-FEATURES GRID
        * ------------------------------------------------------------------- */}
-      <section
-        id={`${app}-features`}
-        className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-12 pb-20 lg:pb-24 space-y-10"
-      >
-        <div className="max-w-3xl space-y-3">
-          <p className="figma-eyebrow">Dedicated {spec.name} Capabilities</p>
-          <h2 className="figma-display-lg text-[var(--velum-ink)]">
-            Purpose-built tools—zero compromised menus.
-          </h2>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {spec.subFeatures.map((feat) => (
-            <CalqueGlareCard
-              key={feat.code}
-              className="rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-7 space-y-3"
-            >
-              <div className="tabular-nums text-[11px] uppercase tracking-[0.06em] opacity-65">
-                {feat.code}
-              </div>
-              <h3 className="font-sans text-[20px] font-semibold tracking-[-0.015em]">
-                {feat.title}
-              </h3>
-              <p className="text-[15px] font-normal leading-[1.5] opacity-85">{feat.description}</p>
-              <div className="pt-2 border-t border-[var(--velum-border)] tabular-nums text-[11px] uppercase tracking-[0.05em] opacity-70 flex items-center gap-2">
-                <IconCheck size={13} className="shrink-0" />
-                <span>{feat.detailLine}</span>
-              </div>
-            </CalqueGlareCard>
+      <section id={`${app}-features`} className="public-capabilities" aria-labelledby={`${app}-capabilities-title`}>
+        <header>
+          <VelumStudioEmblem app={app} size={40} />
+          <h2 id={`${app}-capabilities-title`}>What you can do in {spec.name}</h2>
+        </header>
+        <dl>
+          {spec.subFeatures.map((feature) => (
+            <div key={feature.code}>
+              <dt>{feature.title}</dt>
+              <dd>
+                <p>{feature.description}</p>
+                <p className="public-capability-detail"><IconCheck size={15} aria-hidden="true" />{feature.detailLine}</p>
+              </dd>
+            </div>
           ))}
-        </div>
+        </dl>
       </section>
 
       {/* -------------------------------------------------------------------

@@ -260,7 +260,7 @@ export function FlowSopView({
                 <button
                   type="button"
                   onClick={handleStartNewRun}
-                  className="calque-btn-primary shrink-0"
+                  className="calque-btn-secondary shrink-0 !font-semibold"
                 >
                   Launch Checklist Run
                 </button>
@@ -441,7 +441,7 @@ export function FlowSopView({
                 type="button"
                 data-testid="flow-sop-start-run-btn"
                 onClick={handleStartNewRun}
-                className="calque-btn-primary !h-9 !px-4 shrink-0"
+                className="calque-btn-secondary !h-9 !px-4 shrink-0 !bg-[var(--velum-ink)] !text-[var(--velum-surface)] !border-transparent hover:opacity-90"
               >
                 <IconPlay size={13} />
                 <span>Start SOP Run</span>

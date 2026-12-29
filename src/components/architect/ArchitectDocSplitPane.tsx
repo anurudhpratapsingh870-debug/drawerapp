@@ -4,6 +4,7 @@ import {
   CheckSquare,
   ChevronDown,
   Code2,
+  EyeOff,
   Info,
   Link2,
   List,
@@ -11,8 +12,18 @@ import {
   Plus,
   Quote,
   Sparkles,
+  Trash2,
   Type,
+  X,
 } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  emitCalqueToast,
+} from '../ui';
 import { ExcalidrawElement, ScenePage } from '../../types/excalidraw';
 import { generateArchitectDesignDoc } from '../../utils/architectMapEngine';
 import {
@@ -37,6 +48,12 @@ import {
   IconSpark,
 } from '../icons/VelumIcons';
 
+export interface ArchitectDocCollaborator {
+  id: string;
+  name: string;
+  role?: string;
+}
+
 export interface ArchitectDocSplitPaneProps {
   sceneId?: string;
   boardTitle: string;
@@ -45,11 +62,15 @@ export interface ArchitectDocSplitPaneProps {
   activePageId: string;
   allPageElements: ExcalidrawElement[];
   theme: 'light' | 'dark';
+  collaborators?: ArchitectDocCollaborator[];
   onChangeMarkdown: (next: string) => void;
   onSelectPage: (pageId: string) => void;
   onFocusElement?: (elementId: string) => void;
   onOpenAiDocAssist?: () => void;
   onCompileDslSnippet?: (dslCode: string) => void;
+  onClosePane?: () => void;
+  onHidePane?: () => void;
+  onDeleteDocument?: () => void;
 }
 
 const CALLOUT_STYLES: Record<
@@ -117,36 +138,75 @@ const CODE_BLOCK_LANGUAGES = [
   { id: 'hcl', label: 'HCL' },
 ] as const;
 
-const WRITE_INSERT_BLOCKS: Array<{ id: string; label: string; snippet: string }> = [
-  { id: 'h2', label: '+ Section', snippet: '\n## New Architecture Section\nDescribe design rationale and trade-offs.\n' },
+const SLASH_COMMANDS: Array<{
+  id: string;
+  label: string;
+  hint: string;
+  keywords: string;
+  snippet: string;
+}> = [
   {
-    id: 'callout',
-    label: '+ Callout',
-    snippet: '\n> [!NOTE] Design Constraint\n> Document latency budgets, failover RTO/RPO, or compliance boundaries.\n',
+    id: 'heading',
+    label: 'Heading',
+    hint: 'H2 section',
+    keywords: 'h2 section heading title',
+    snippet: '## New Section\n',
   },
   {
     id: 'checklist',
-    label: '+ Checklist',
-    snippet: '\n- [ ] Security threat model reviewed\n- [ ] Load test verified at 2x peak RPS\n',
+    label: 'Checklist',
+    hint: 'Task list',
+    keywords: 'todo check task list',
+    snippet: '- [ ] Review item\n- [ ] Follow-up item\n',
+  },
+  {
+    id: 'callout',
+    label: 'Callout',
+    hint: 'Constraint note',
+    keywords: 'note info callout decision warning',
+    snippet: '> [!NOTE] Design Constraint\n> Document key rationale, SLO targets, or trade-offs.\n',
   },
   {
     id: 'code',
-    label: '+ Code',
-    snippet: '\n```sql\nCREATE INDEX idx_ledger_org_created ON ledger_entries (org_id, created_at DESC);\n```\n',
+    label: 'Code Block',
+    hint: 'Syntax block',
+    keywords: 'code sql ts json snippet',
+    snippet: '```sql\nCREATE INDEX idx_org_created ON records (org_id, created_at DESC);\n```\n',
   },
   {
-    id: 'eraser',
-    label: '+ DSL Block',
-    snippet:
-      '\n```eraser\ntitle Embedded Service Flow\nClient [icon: browser] > API [icon: gateway] > DB [icon: postgres]\n```\n',
+    id: 'dsl',
+    label: 'DSL Diagram',
+    hint: 'Embedded Schema',
+    keywords: 'diagram eraser dsl schema flow',
+    snippet: '```eraser\ntitle Service Flow\nClient [icon: browser] > API [icon: gateway] > DB [icon: postgres]\n```\n',
+  },
+  {
+    id: 'table',
+    label: 'Table',
+    hint: '3-column grid',
+    keywords: 'table grid columns matrix',
+    snippet: '| Service | SLO | Owner |\n| --- | --- | --- |\n| API | 99.9% | TBD |\n',
+  },
+  {
+    id: 'divider',
+    label: 'Divider',
+    hint: 'Horizontal rule',
+    keywords: 'hr line rule divider separator',
+    snippet: '---\n',
   },
   {
     id: 'adr',
-    label: '+ ADR',
+    label: 'ADR Block',
+    hint: 'Decision record',
+    keywords: 'adr rfc decision architecture record',
     snippet:
-      '\n## ADR: Architecture Decision Record\n- **Status:** Proposed\n- **Context:** Summarize technical drivers and constraints.\n- **Decision:** State the selected architecture and alternatives rejected.\n- **Consequences:** List operational benefits and risks.\n',
+      '## ADR: Architecture Decision Record\n- **Status:** Proposed\n- **Context:** Summarize drivers and constraints.\n- **Decision:** State the selected option and rejected alternatives.\n- **Consequences:** List operational benefits and risks.\n',
   },
 ];
+
+function sanitizeGeneratedSchemaDoc(raw: string): string {
+  return raw.replace(/Calque Architect/g, 'Schema');
+}
 
 export function ArchitectDocSplitPane({
   sceneId,
@@ -156,17 +216,22 @@ export function ArchitectDocSplitPane({
   activePageId,
   allPageElements,
   theme,
+  collaborators,
   onChangeMarkdown,
   onSelectPage,
   onFocusElement,
   onOpenAiDocAssist,
   onCompileDslSnippet,
+  onClosePane,
+  onHidePane,
+  onDeleteDocument,
 }: ArchitectDocSplitPaneProps) {
   const [docMode, setDocMode] = useState<'write' | 'preview'>('preview');
   const [showOutline, setShowOutline] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [quickPopover, setQuickPopover] = useState<'wikilink' | 'mention' | 'insert' | 'text' | 'code' | null>(null);
+  const [slashState, setSlashState] = useState<{ start: number; query: string; activeIndex: number } | null>(null);
   const [hasSelection, setHasSelection] = useState(false);
   const [lightboxImg, setLightboxImg] = useState<{ src: string; caption: string } | null>(null);
   const [editingCaptionLine, setEditingCaptionLine] = useState<number | null>(null);
@@ -178,26 +243,42 @@ export function ArchitectDocSplitPane({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (lightboxImg) setLightboxImg(null);
+        else if (slashState) setSlashState(null);
         else if (quickPopover) setQuickPopover(null);
-        else if (moreMenuOpen) setMoreMenuOpen(false);
         else if (editingCaptionLine !== null) setEditingCaptionLine(null);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [lightboxImg, quickPopover, moreMenuOpen, editingCaptionLine]);
+  }, [lightboxImg, slashState, quickPopover, editingCaptionLine]);
 
   const mentionOptions = useMemo(() => {
-    const roles = [
-      { id: 'platform', label: 'platform', meta: 'Platform Team' },
-      { id: 'security', label: 'security', meta: 'Security Review' },
-      { id: 'sre', label: 'sre', meta: 'Site Reliability' },
-      { id: 'data', label: 'data', meta: 'Data Engineering' },
-      { id: 'product', label: 'product', meta: 'Product Owner' },
-      { id: 'oncall', label: 'oncall', meta: 'On-Call Rotation' },
-    ];
-    return roles;
-  }, []);
+    if (!collaborators || collaborators.length === 0) return [];
+    return collaborators
+      .filter((c) => c && c.name && c.name.trim())
+      .map((c) => ({
+        id: c.id,
+        label: c.name
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '') || 'member',
+        displayName: c.name.trim(),
+        meta: c.role || 'Collaborator',
+      }));
+  }, [collaborators]);
+
+  const filteredSlashCommands = useMemo(() => {
+    if (!slashState) return [];
+    const q = slashState.query.trim().toLowerCase();
+    if (!q) return SLASH_COMMANDS;
+    return SLASH_COMMANDS.filter(
+      (cmd) =>
+        cmd.label.toLowerCase().includes(q) ||
+        cmd.hint.toLowerCase().includes(q) ||
+        cmd.keywords.toLowerCase().includes(q)
+    );
+  }, [slashState]);
 
   const wikilinkOptions = useMemo(() => {
     const pageLinks = pages.map((p) => ({
@@ -246,10 +327,9 @@ export function ArchitectDocSplitPane({
 
   const activePage = pages.find((p) => p.id === activePageId) || pages[0];
 
-  const effectiveMarkdown = useMemo(() => {
-    if (markdown && markdown.trim().length > 0) return markdown;
-    return generateArchitectDesignDoc(boardTitle, allPageElements, activePage?.id, activePage?.name);
-  }, [markdown, boardTitle, allPageElements, activePage?.id, activePage?.name]);
+  // Never silently auto-regenerate RFC walls when user clears or deletes the document.
+  const effectiveMarkdown = markdown || '';
+  const isDocEmpty = effectiveMarkdown.trim().length === 0;
 
   const headings = useMemo(() => extractDocHeadings(effectiveMarkdown), [effectiveMarkdown]);
   const parsedBlocks = useMemo(() => parseArchitectMarkdownDoc(effectiveMarkdown), [effectiveMarkdown]);
@@ -263,19 +343,97 @@ export function ArchitectDocSplitPane({
   const handleInsertDiagramEmbed = () => {
     const pageId = activePage?.id || 'page_1';
     const caption = activePage?.name || boardTitle || 'Architecture Diagram';
-    const token = `\n[[diagram:${pageId}|${caption}]]\n`;
-    onChangeMarkdown(`${effectiveMarkdown.trimEnd()}\n${token}`);
+    const token = `[[diagram:${pageId}|${caption}]]\n`;
+    const base = effectiveMarkdown.trimEnd();
+    onChangeMarkdown(base ? `${base}\n\n${token}` : token);
   };
 
   const handleGenerateFromCanvas = () => {
-    const generated = generateArchitectDesignDoc(
-      boardTitle,
-      allPageElements,
-      activePage?.id,
-      activePage?.name
+    const generated = sanitizeGeneratedSchemaDoc(
+      generateArchitectDesignDoc(
+        boardTitle,
+        allPageElements,
+        activePage?.id,
+        activePage?.name
+      )
     );
     onChangeMarkdown(generated);
     setDocMode('preview');
+    emitCalqueToast({ title: 'Spec synced from canvas', tone: 'success' });
+  };
+
+  const handleClearDocument = () => {
+    const previous = effectiveMarkdown;
+    onChangeMarkdown('');
+    setSlashState(null);
+    setQuickPopover(null);
+    setMoreMenuOpen(false);
+    emitCalqueToast({
+      title: 'Document cleared',
+      tone: 'info',
+      action: previous.trim()
+        ? {
+            label: 'Undo',
+            onClick: () => onChangeMarkdown(previous),
+          }
+        : undefined,
+    });
+  };
+
+  const handleHidePanel = () => {
+    setMoreMenuOpen(false);
+    if (onHidePane) onHidePane();
+    else if (onClosePane) onClosePane();
+  };
+
+  const handleDeleteDocumentAction = () => {
+    const previous = effectiveMarkdown;
+    setSlashState(null);
+    setQuickPopover(null);
+    setMoreMenuOpen(false);
+    if (onDeleteDocument) {
+      onDeleteDocument();
+    } else {
+      onChangeMarkdown('');
+      if (onClosePane) onClosePane();
+      else if (onHidePane) onHidePane();
+    }
+    emitCalqueToast({
+      title: 'Document deleted',
+      tone: 'info',
+      action: previous.trim()
+        ? {
+            label: 'Undo',
+            onClick: () => onChangeMarkdown(previous),
+          }
+        : undefined,
+    });
+  };
+
+  const applySlashCommand = (snippet: string) => {
+    const ta = textareaRef.current;
+    if (!slashState) {
+      insertAtCursor(snippet);
+      return;
+    }
+    const end = ta ? ta.selectionStart ?? slashState.start + 1 + slashState.query.length : slashState.start + 1 + slashState.query.length;
+    const before = effectiveMarkdown.slice(0, slashState.start);
+    const after = effectiveMarkdown.slice(end);
+    const next = `${before}${snippet}${after}`;
+    onChangeMarkdown(next);
+    const nextPos = before.length + snippet.length;
+    setSlashState(null);
+    window.setTimeout(() => {
+      if (textareaRef.current) {
+        textareaRef.current.focus();
+        textareaRef.current.setSelectionRange(nextPos, nextPos);
+      }
+    }, 0);
+  };
+
+  const handleStartWriting = () => {
+    setDocMode('write');
+    window.setTimeout(() => textareaRef.current?.focus(), 20);
   };
 
   const handleCopyText = async (text: string, id: string) => {
@@ -376,74 +534,95 @@ export function ArchitectDocSplitPane({
             <IconSpark className="w-3.5 h-3.5 text-[var(--accent-blue)]" />
             <span className="hidden lg:inline">Sync</span>
           </button>
-          <button
-            type="button"
-            data-testid="architect-doc-more-btn"
-            title="More Doc actions"
-            aria-label="More Doc actions"
-            aria-expanded={moreMenuOpen}
-            onClick={() => setMoreMenuOpen((v) => !v)}
-            className="w-8 h-8 rounded-[6px] hover:bg-[var(--bg-hover)] text-[var(--text-variant)] hover:text-[var(--text-primary)] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
-          >
-            <span aria-hidden="true" className="text-[14px] leading-none font-bold">⋯</span>
-          </button>
-          {moreMenuOpen && (
-            <div
+          <DropdownMenu open={moreMenuOpen} onOpenChange={setMoreMenuOpen}>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                data-testid="architect-doc-more-btn"
+                title="More Doc actions"
+                aria-label="More Doc actions"
+                className="w-8 h-8 rounded-[6px] hover:bg-[var(--bg-hover)] text-[var(--text-variant)] hover:text-[var(--text-primary)] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+              >
+                <span aria-hidden="true" className="text-[14px] leading-none font-bold">⋯</span>
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="end"
+              sideOffset={6}
               data-testid="architect-doc-more-menu"
-              className="oc-popover-panel absolute right-0 top-9 z-40 w-52 rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-[var(--shadow-popover)] p-1.5 text-[13px]"
+              className={`${theme === 'dark' ? 'schema-eraser-studio dark' : 'schema-eraser-studio'} w-56 !rounded-[10px] !border-[var(--border-hairline)] !bg-[var(--bg-surface)] !text-[var(--text-primary)] !shadow-[var(--shadow-popover)] p-1.5`}
             >
-              <button
-                type="button"
+              <DropdownMenuItem
                 data-testid="architect-doc-embed-btn"
-                onClick={() => {
-                  handleInsertDiagramEmbed();
-                  setMoreMenuOpen(false);
-                }}
-                className="w-full h-8 px-2.5 rounded-[6px] text-left text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer transition-colors"
+                onSelect={() => handleInsertDiagramEmbed()}
+                className="text-[13px] !text-[var(--text-primary)] hover:!bg-[var(--bg-subtle)]"
               >
-                + Embed Diagram
-              </button>
+                <Plus className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                <span>Embed Diagram</span>
+              </DropdownMenuItem>
               {onOpenAiDocAssist && (
-                <button
-                  type="button"
+                <DropdownMenuItem
                   data-testid="architect-doc-ai-btn"
-                  onClick={() => {
-                    onOpenAiDocAssist();
-                    setMoreMenuOpen(false);
-                  }}
-                  className="w-full h-8 px-2.5 rounded-[6px] text-left text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer transition-colors flex items-center gap-1.5"
+                  onSelect={() => onOpenAiDocAssist()}
+                  className="text-[13px] !text-[var(--text-primary)] hover:!bg-[var(--bg-subtle)]"
                 >
-                  <IconSpark className="w-3 h-3 text-[var(--accent-blue)]" />
+                  <IconSpark className="w-3.5 h-3.5 text-[var(--accent-blue)]" />
                   <span>Ask AI to Write</span>
-                </button>
+                </DropdownMenuItem>
               )}
-              <div className="h-px bg-[var(--border-hairline)] my-1" />
-              <button
-                type="button"
+              <DropdownMenuSeparator className="!bg-[var(--border-hairline)]" />
+              <DropdownMenuItem
                 data-testid="architect-doc-copy-btn"
-                onClick={() => {
-                  void handleCopyText(effectiveMarkdown, 'doc_all');
-                  setMoreMenuOpen(false);
-                }}
-                className="w-full h-8 px-2.5 rounded-[6px] text-left text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer transition-colors flex items-center gap-1.5"
+                disabled={isDocEmpty}
+                onSelect={() => void handleCopyText(effectiveMarkdown, 'doc_all')}
+                className="text-[13px] !text-[var(--text-primary)] hover:!bg-[var(--bg-subtle)]"
               >
-                {copiedId === 'doc_all' ? <IconCheck className="w-3.5 h-3.5 text-emerald-500" /> : <IconCopy className="w-3.5 h-3.5 text-[var(--text-muted)]" />}
+                {copiedId === 'doc_all' ? (
+                  <IconCheck className="w-3.5 h-3.5 text-emerald-500" />
+                ) : (
+                  <IconCopy className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                )}
                 <span>Copy Markdown</span>
-              </button>
-              <button
-                type="button"
+              </DropdownMenuItem>
+              <DropdownMenuItem
                 data-testid="architect-doc-export-md-btn"
-                onClick={() => {
-                  handleDownloadMarkdown();
-                  setMoreMenuOpen(false);
-                }}
-                className="w-full h-8 px-2.5 rounded-[6px] text-left text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer transition-colors flex items-center gap-1.5"
+                disabled={isDocEmpty}
+                onSelect={() => handleDownloadMarkdown()}
+                className="text-[13px] !text-[var(--text-primary)] hover:!bg-[var(--bg-subtle)]"
               >
                 <IconDownload className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                 <span>Export .md</span>
-              </button>
-            </div>
-          )}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator className="!bg-[var(--border-hairline)]" />
+              <DropdownMenuItem
+                data-testid="architect-doc-clear-btn"
+                disabled={isDocEmpty}
+                onSelect={() => handleClearDocument()}
+                className="text-[13px] !text-[var(--text-primary)] hover:!bg-[var(--bg-subtle)]"
+              >
+                <X className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                <span>Clear document</span>
+              </DropdownMenuItem>
+              {(onHidePane || onClosePane) && (
+                <DropdownMenuItem
+                  data-testid="architect-doc-hide-btn"
+                  onSelect={() => handleHidePanel()}
+                  className="text-[13px] !text-[var(--text-primary)] hover:!bg-[var(--bg-subtle)]"
+                >
+                  <EyeOff className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                  <span>Hide panel (Canvas only)</span>
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem
+                data-testid="architect-doc-delete-btn"
+                onSelect={() => handleDeleteDocumentAction()}
+                className="text-[13px] !text-[var(--accent-red)] focus:!bg-[var(--accent-red)]/10 data-[highlighted]:!bg-[var(--accent-red)]/10"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Delete document</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
 
@@ -481,53 +660,119 @@ export function ArchitectDocSplitPane({
         </nav>
       )}
 
-      {/* Write Mode Quick Block Insert Bar */}
-      {docMode === 'write' && (
-        <div
-          data-testid="architect-doc-insert-toolbar"
-          className="px-3.5 pt-2.5 pb-2 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/35 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0"
-        >
-          {WRITE_INSERT_BLOCKS.map((blk) => (
-            <button
-              key={blk.id}
-              type="button"
-              data-testid={`architect-doc-insert-${blk.id}`}
-              onClick={() => onChangeMarkdown(`${effectiveMarkdown.trimEnd()}\n${blk.snippet.trimStart()}`)}
-              className="h-6 px-2.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[12px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] whitespace-nowrap cursor-pointer transition-colors"
-            >
-              {blk.label}
-            </button>
-          ))}
-        </div>
-      )}
-
       {/* Editor or Rich Formatted Live Preview */}
       {docMode === 'write' ? (
         <div className="flex-1 min-h-0 flex flex-col relative">
           <textarea
             ref={textareaRef}
             data-testid="architect-doc-textarea"
-            aria-label="Architecture Design Document Markdown"
+            aria-label="Schema Specification Markdown"
             value={effectiveMarkdown}
             onChange={(e) => {
               const nextVal = e.target.value;
               onChangeMarkdown(nextVal);
               const pos = e.target.selectionStart ?? nextVal.length;
               const charBefore = pos > 0 ? nextVal[pos - 1] : '';
-              const charTwoBefore = pos > 1 ? nextVal[pos - 2] : ' ';
+              const charTwoBefore = pos > 1 ? nextVal[pos - 2] : '\n';
+
+              // Detect active / slash command query on blank line or after whitespace
+              const lineStart = nextVal.lastIndexOf('\n', Math.max(0, pos - 1)) + 1;
+              const beforeCursorOnLine = nextVal.slice(lineStart, pos);
+              const slashMatch = beforeCursorOnLine.match(/(^|\s)\/([a-zA-Z0-9-]*)$/);
+              if (slashMatch) {
+                const start = lineStart + beforeCursorOnLine.lastIndexOf('/');
+                setSlashState({ start, query: slashMatch[2] || '', activeIndex: 0 });
+                setQuickPopover(null);
+                return;
+              }
+              if (slashState) setSlashState(null);
+
               if (charBefore === '@' && /\s/.test(charTwoBefore)) {
                 setQuickPopover('mention');
               } else if (charBefore === '+' && /\s/.test(charTwoBefore)) {
                 setQuickPopover('wikilink');
               }
             }}
+            onKeyDown={(e) => {
+              if (slashState && filteredSlashCommands.length > 0) {
+                if (e.key === 'ArrowDown') {
+                  e.preventDefault();
+                  setSlashState((prev) =>
+                    prev ? { ...prev, activeIndex: (prev.activeIndex + 1) % filteredSlashCommands.length } : null
+                  );
+                } else if (e.key === 'ArrowUp') {
+                  e.preventDefault();
+                  setSlashState((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          activeIndex: (prev.activeIndex - 1 + filteredSlashCommands.length) % filteredSlashCommands.length,
+                        }
+                      : null
+                  );
+                } else if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  const cmd = filteredSlashCommands[Math.min(slashState.activeIndex, filteredSlashCommands.length - 1)];
+                  if (cmd) applySlashCommand(cmd.snippet);
+                } else if (e.key === 'Escape') {
+                  e.preventDefault();
+                  setSlashState(null);
+                }
+              }
+            }}
             onSelect={(e) => {
               const ta = e.currentTarget;
               setHasSelection(ta.selectionEnd > ta.selectionStart);
             }}
-            placeholder="Type your notes or architecture spec — use markdown, @mention, or +link…"
+            placeholder="Start writing… Type / for commands, @ to mention, or + to link a diagram."
             className="flex-1 w-full resize-none px-5 sm:px-6 pt-5 pb-16 bg-[var(--bg-surface)] font-mono text-[13px] leading-[1.7] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none velum-thin-scroll"
           />
+
+          {/* Slash Command Menu (/) */}
+          {slashState && (
+            <div
+              role="listbox"
+              aria-label="Insert block commands"
+              data-testid="architect-doc-slash-menu"
+              className="oc-popover-panel absolute left-4 bottom-4 z-30 w-64 max-h-64 overflow-y-auto rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 shadow-[var(--shadow-popover)] velum-thin-scroll"
+            >
+              <div className="px-2 py-1 flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.05em] text-[var(--text-subtle)]">
+                <span>Insert block</span>
+                <span className="font-mono normal-case">↑↓ ↵</span>
+              </div>
+              {filteredSlashCommands.length === 0 ? (
+                <div className="px-2.5 py-3 text-[12px] text-[var(--text-muted)]">
+                  No matching commands for &ldquo;/{slashState.query}&rdquo;
+                </div>
+              ) : (
+                filteredSlashCommands.map((cmd, idx) => {
+                  const selected = idx === Math.min(slashState.activeIndex, filteredSlashCommands.length - 1);
+                  return (
+                    <button
+                      key={cmd.id}
+                      type="button"
+                      role="option"
+                      aria-selected={selected}
+                      data-testid={`slash-cmd-${cmd.id}`}
+                      onMouseEnter={() => setSlashState((prev) => (prev ? { ...prev, activeIndex: idx } : null))}
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        applySlashCommand(cmd.snippet);
+                      }}
+                      className={`w-full px-2.5 py-1.5 rounded-[6px] text-left flex items-center justify-between gap-2 text-[13px] cursor-pointer transition-colors ${
+                        selected
+                          ? 'bg-[var(--accent-blue-soft)] text-[var(--accent-blue)] font-medium'
+                          : 'text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]'
+                      }`}
+                    >
+                      <span className="truncate">{cmd.label}</span>
+                      <span className="text-[12px] text-[var(--text-muted)] shrink-0">{cmd.hint}</span>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          )}
 
           {/* Selection Quick Action Pill (Eraser margin Comment/AI/Copy) */}
           {hasSelection && (
@@ -580,7 +825,7 @@ export function ArchitectDocSplitPane({
               className="oc-popover-panel absolute left-3 bottom-14 z-30 w-64 max-h-56 overflow-y-auto rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 shadow-[var(--shadow-popover)] velum-thin-scroll"
             >
               <div className="px-2 py-1 flex items-center justify-between text-[12px] font-semibold uppercase tracking-[0.05em] text-[var(--text-subtle)]">
-                <span>{quickPopover === 'wikilink' ? 'Link Page or Node' : 'Mention Team'}</span>
+                <span>{quickPopover === 'wikilink' ? 'Link Page or Node' : 'Mention Collaborator'}</span>
                 <button
                   type="button"
                   onClick={() => setQuickPopover(null)}
@@ -590,7 +835,11 @@ export function ArchitectDocSplitPane({
                 </button>
               </div>
               {quickPopover === 'wikilink'
-                ? wikilinkOptions.map((opt) => (
+                ? wikilinkOptions.length === 0 ? (
+                    <div className="px-2 py-2.5 text-[12px] text-[var(--text-muted)]">
+                      No pages or nodes to link yet.
+                    </div>
+                  ) : wikilinkOptions.map((opt) => (
                     <button
                       key={opt.id}
                       type="button"
@@ -606,7 +855,11 @@ export function ArchitectDocSplitPane({
                       <span className="text-[12px] text-[var(--text-muted)] shrink-0">{opt.meta}</span>
                     </button>
                   ))
-                : mentionOptions.map((opt) => (
+                : mentionOptions.length === 0 ? (
+                    <div className="px-2 py-2.5 text-[12px] leading-relaxed text-[var(--text-muted)]">
+                      No collaborators yet. Invite teammates from Share to @mention them.
+                    </div>
+                  ) : mentionOptions.map((opt) => (
                     <button
                       key={opt.id}
                       type="button"
@@ -618,7 +871,7 @@ export function ArchitectDocSplitPane({
                       }}
                       className="w-full px-2 py-1.5 rounded-[6px] text-left flex items-center justify-between gap-2 text-[12px] hover:bg-[var(--bg-subtle)] cursor-pointer"
                     >
-                      <span className="font-medium text-[var(--accent-blue)]">@{opt.label}</span>
+                      <span className="font-medium text-[var(--accent-blue)] truncate">@{opt.displayName}</span>
                       <span className="text-[12px] text-[var(--text-muted)] shrink-0">{opt.meta}</span>
                     </button>
                   ))}
@@ -632,29 +885,38 @@ export function ArchitectDocSplitPane({
           className="flex-1 overflow-y-auto px-5 sm:px-7 pt-6 pb-10 velum-thin-scroll"
         >
           <div className="max-w-2xl mx-auto space-y-2">
-            {effectiveMarkdown.trim().length === 0 && (
+            {isDocEmpty && (
               <div
                 data-testid="doc-empty-generate-cta"
-                className="py-20 flex flex-col items-center justify-center gap-3 text-center"
+                className="py-20 px-4 flex flex-col items-center justify-center gap-4 text-center"
               >
-                <p className="text-[13px] text-[var(--text-subtle)]">
-                  Type your notes or architecture spec — or generate a structured RFC from your canvas.
-                </p>
-                <button
-                  type="button"
-                  data-testid="doc-generate-document-btn"
-                  onClick={() => {
-                    if (onOpenAiDocAssist) onOpenAiDocAssist();
-                    else handleGenerateFromCanvas();
-                  }}
-                  className="h-9 px-4 rounded-[8px] border border-[var(--border-default)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] shadow-[var(--shadow-float)] text-[13px] font-medium text-[var(--text-primary)] inline-flex items-center gap-2 cursor-pointer transition-colors"
-                >
-                  <IconSpark className="w-3.5 h-3.5 text-[var(--accent-blue)]" />
-                  <span>Generate document</span>
-                  <kbd className="text-[12px] font-mono text-[var(--text-subtle)] border border-[var(--border-hairline)] rounded-[3px] px-1">
-                    Ctrl J
-                  </kbd>
-                </button>
+                <div className="space-y-1.5 max-w-sm">
+                  <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
+                    Blank specification
+                  </h2>
+                  <p className="text-[13px] leading-relaxed text-[var(--text-muted)]">
+                    Start writing notes or architecture decisions, or generate a spec draft from your canvas.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    data-testid="doc-generate-document-btn"
+                    onClick={handleGenerateFromCanvas}
+                    className="h-9 px-4 rounded-[8px] border border-[var(--border-default)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] shadow-[var(--shadow-float)] text-[13px] font-medium text-[var(--text-primary)] inline-flex items-center gap-2 cursor-pointer transition-colors"
+                  >
+                    <IconSpark className="w-3.5 h-3.5 text-[var(--accent-blue)]" />
+                    <span>Generate spec from canvas</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="doc-start-writing-btn"
+                    onClick={handleStartWriting}
+                    className="h-9 px-3.5 rounded-[8px] text-[13px] font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer transition-colors"
+                  >
+                    Start writing...
+                  </button>
+                </div>
               </div>
             )}
             {parsedBlocks.map((block, idx) => {
@@ -1206,13 +1468,16 @@ export function ArchitectDocSplitPane({
 
         {/* `+` Insert Menu */}
         {quickPopover === 'insert' && (
-          <div className="pointer-events-auto absolute bottom-full mb-2 left-0 z-30 w-52 rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-[var(--shadow-popover)] p-1 text-[12px]">
+          <div className="pointer-events-auto absolute bottom-full mb-2 left-2 z-30 w-56 rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-[var(--shadow-popover)] p-1 text-[12.5px]">
             {[
-              { label: 'Table', kbd: 'Ctrl Alt T', run: () => insertFromAnyMode('\n| Service | SLO | Owner |\n| --- | --- | --- |\n| API | 99.9% | @platform |\n') },
-              { label: 'Image', kbd: 'Ctrl I', run: () => insertFromAnyMode('\n![Architecture snapshot|width=l|align=center](', ')\n', 'https://example.com/diagram.png') },
+              { label: 'Section Heading', kbd: '##', run: () => insertFromAnyMode('\n## ', '\n', 'New Section') },
+              { label: 'Callout', kbd: 'NOTE', run: () => insertFromAnyMode('\n> [!NOTE] Design Constraint\n> ', '\n', 'Document constraints or SLO targets.') },
+              { label: 'Checklist', kbd: '[ ]', run: () => insertFromAnyMode('\n- [ ] ', '\n', 'Review item') },
+              { label: 'Table', kbd: 'Grid', run: () => insertFromAnyMode('\n| Service | SLO | Owner |\n| --- | --- | --- |\n| API | 99.9% | TBD |\n') },
+              { label: 'Image', kbd: 'URL', run: () => insertFromAnyMode('\n![Architecture snapshot|width=l|align=center](', ')\n', 'https://example.com/diagram.png') },
               { label: 'Divider Line', kbd: '---', run: () => insertFromAnyMode('\n---\n') },
               { label: 'DSL Diagram', kbd: 'eraser', run: () => insertFromAnyMode('\n```eraser\ntitle Service Flow\nClient [icon: browser] > API [icon: gateway] > DB [icon: postgres]\n```\n') },
-              { label: 'ADR Block', kbd: 'RFC', run: () => insertFromAnyMode('\n## ADR: Decision Record\n- **Status:** Proposed\n- **Context:** \n- **Decision:** \n') },
+              { label: 'ADR Block', kbd: 'RFC', run: () => insertFromAnyMode('\n## ADR: Decision Record\n- **Status:** Proposed\n- **Context:** \n- **Decision:** \n- **Consequences:** \n') },
             ].map((item) => (
               <button
                 key={item.label}

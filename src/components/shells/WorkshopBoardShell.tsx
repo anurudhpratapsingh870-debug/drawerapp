@@ -1,3 +1,5 @@
+import { Instrument } from '../icons/Instrument';
+import { ToolFold } from '../ui/ToolFold';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   LayoutGrid,
@@ -334,7 +336,7 @@ export function WorkshopBoardShell({
   const [bulkStickyModalOpen, setBulkStickyModalOpen] = useState(false);
   const [magicSortPopoverOpen, setMagicSortPopoverOpen] = useState(false);
   const [framesSidebarOpen, setFramesSidebarOpen] = useState(false);
-  const [dockTooltip, setDockTooltip] = useState<{ label: string; shortcut?: string; topPx: number } | null>(null);
+  const [dockTooltip, setDockTooltip] = useState<{ label: string; shortcut?: string; topPx: number; leftPx: number } | null>(null);
   const dockTooltipTimerRef = React.useRef<number | null>(null);
   const [shapeCategory, setShapeCategory] = useState<WorkshopShapeCategory>('Basic');
   const [shapeSearch, setShapeSearch] = useState('');
@@ -361,7 +363,7 @@ export function WorkshopBoardShell({
     const btnRect = el.getBoundingClientRect();
     const topPx = shellRect ? Math.round(btnRect.top - shellRect.top + btnRect.height / 2) : 240;
     dockTooltipTimerRef.current = window.setTimeout(() => {
-      setDockTooltip({ label, shortcut, topPx });
+      setDockTooltip({ label, shortcut, topPx, leftPx: btnRect.left - (shellRect?.left ?? 0) + btnRect.width / 2 });
     }, 350);
   };
 
@@ -473,7 +475,7 @@ export function WorkshopBoardShell({
       <div className="relative w-full h-full overflow-hidden">
         {children}
 
-        {/* FLOATING LEFT VERTICAL CREATION DOCK (Atelier 48px, 12px radius, tactile SVG tools) */}
+        {/* The dock moves to the bottom when the board has room for all tools. */}
         {!zenMode && (
           <div
             role="toolbar"
@@ -483,6 +485,7 @@ export function WorkshopBoardShell({
             onPointerDown={(e) => e.stopPropagation()}
             className="at-island hidden sm:flex absolute left-3 top-1/2 -translate-y-1/2 z-30 w-[48px] max-h-[calc(100dvh-136px)] overflow-y-auto no-scrollbar p-1.5 flex-col items-center gap-0.5 select-none"
           >
+            <ToolFold label="Huddle tools" onFold={()=>{setActiveFlyout(null);hideDockTooltip()}}/>
             {/* 1. Select (V) */}
             <button
               type="button"
@@ -500,7 +503,7 @@ export function WorkshopBoardShell({
               }}
               className="at-btn-tool at-focus-ring relative w-9 h-9 shrink-0 flex items-center justify-center cursor-pointer"
             >
-              <AtIconSelect className="w-6 h-6" />
+              <Instrument name="selection" fallback={<AtIconSelect className="w-6 h-6" />} />
             </button>
 
             {/* 2. Text (T) */}
@@ -540,7 +543,7 @@ export function WorkshopBoardShell({
               }}
               className="at-btn-tool at-focus-ring relative w-9 h-9 shrink-0 flex items-center justify-center cursor-pointer"
             >
-              <AtIconSticky className="w-6 h-6" />
+              <Instrument name="sticky" fallback={<AtIconSticky className="w-6 h-6" />} />
             </button>
 
             {/* 4. Shapes (R) */}
@@ -555,7 +558,7 @@ export function WorkshopBoardShell({
               onClick={() => toggleFlyout('shapes')}
               className="at-btn-tool at-focus-ring w-9 h-9 shrink-0 flex items-center justify-center cursor-pointer"
             >
-              <AtIconShape className="w-6 h-6" />
+              <Instrument name="shapes" fallback={<AtIconShape className="w-6 h-6" />} />
             </button>
 
             {/* 5. Connector (A) */}
@@ -574,7 +577,7 @@ export function WorkshopBoardShell({
               }}
               className="at-btn-tool at-focus-ring w-9 h-9 shrink-0 flex items-center justify-center cursor-pointer"
             >
-              <AtIconArrow className="w-6 h-6" />
+              <Instrument name="arrow" fallback={<AtIconArrow className="w-6 h-6" />} />
             </button>
 
             {/* 6. Pen / Draw (P) */}
@@ -600,7 +603,7 @@ export function WorkshopBoardShell({
               ) : tool === 'laser' ? (
                 <IconLaser className="w-[18px] h-[18px] text-[var(--at-danger)]" />
               ) : (
-                <AtIconPen className="w-6 h-6" />
+                <Instrument name="freedraw" fallback={<AtIconPen className="w-6 h-6" />} />
               )}
             </button>
 
@@ -738,7 +741,7 @@ export function WorkshopBoardShell({
         {!zenMode && dockTooltip && !activeFlyout && (
           <div
             data-testid="workshop-dock-tooltip"
-            style={{ top: `${dockTooltip.topPx}px`, borderRadius: 'var(--at-r-sm)' }}
+            style={{ top: dockTooltip.topPx, '--huddle-tool-x': `${dockTooltip.leftPx}px`, borderRadius: 'var(--at-r-sm)' } as React.CSSProperties}
             className="pointer-events-none fixed sm:absolute left-[68px] -translate-y-1/2 z-40 px-2.5 py-1 bg-[var(--at-ink)] text-[var(--at-on-ink)] text-[12px] font-medium shadow-lg inline-flex items-center gap-1.5 whitespace-nowrap"
           >
             <span>{dockTooltip.label}</span>
@@ -1679,6 +1682,47 @@ export function WorkshopBoardShell({
                 </button>
               )}
             </div>
+
+            {/* 1-Click Live Reaction & Cursor Chat Capsule (FigJam / Miro / ClickUp live energy) */}
+            {(onTriggerEmoteBurst || onToggleCursorChat) && (
+              <div
+                data-testid="workshop-quick-reactions-bar"
+                className="at-island h-[38px] px-1 hidden lg:flex items-center gap-0.5"
+              >
+                {onTriggerEmoteBurst &&
+                  (['🔥', '💡', '❤️', '👍', '🎉'] as const).map((emoji) => (
+                    <button
+                      key={`bar-emote-${emoji}`}
+                      type="button"
+                      data-testid={`workshop-bar-emote-${emoji}`}
+                      aria-label={`Send ${emoji} live reaction`}
+                      title={`Send ${emoji} reaction burst`}
+                      onClick={() => onTriggerEmoteBurst(emoji)}
+                      className="w-7.5 h-7.5 rounded-[8px] flex items-center justify-center text-[15px] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-transform duration-150 ease-out hover:scale-110 active:scale-90"
+                    >
+                      {emoji}
+                    </button>
+                  ))}
+                {onTriggerEmoteBurst && onToggleCursorChat && (
+                  <div className="w-px h-4 bg-[var(--at-border)] mx-0.5" aria-hidden="true" />
+                )}
+                {onToggleCursorChat && (
+                  <button
+                    type="button"
+                    data-testid="workshop-bar-cursor-chat-btn"
+                    aria-label="Live cursor chat (/)"
+                    title="Live cursor chat (/)"
+                    onClick={onToggleCursorChat}
+                    className={`at-btn-tool at-focus-ring h-7.5 px-2 inline-flex items-center gap-1 text-[12px] font-medium cursor-pointer ${
+                      cursorChatActive ? 'text-[var(--velum-accent-brand)] bg-[var(--velum-accent-brand-soft)]' : ''
+                    }`}
+                  >
+                    <MessageSquare className="w-3.5 h-3.5" strokeWidth={1.8} />
+                    <span>Chat</span>
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -1690,10 +1734,11 @@ export function WorkshopBoardShell({
             className="hidden sm:flex absolute bottom-3.5 right-3.5 z-30 items-center gap-1.5 select-none"
           >
             {/* Pages / Dividers Popover */}
-            <div className="relative">
+            <div className="relative huddle-page-switcher">
               <button
                 type="button"
                 data-testid="workshop-pages-popover-btn"
+                aria-expanded={activeFlyout === 'pages'}
                 data-workshop-flyout-zone="true"
                 onClick={() => toggleFlyout('pages')}
                 className={`oc-floating-paper h-9 px-3.5 rounded-[6px] text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
@@ -1704,6 +1749,7 @@ export function WorkshopBoardShell({
               >
                 <IconLayers className="w-3.5 h-3.5 text-[var(--velum-ink-muted)]" />
                 <span className="max-w-[88px] 2xl:max-w-[120px] truncate">{activePage?.name || 'Page 1'}</span>
+                <IconChevronDown className="w-3.5 h-3.5" />
               </button>
               {activeFlyout === 'pages' && (
                 <div

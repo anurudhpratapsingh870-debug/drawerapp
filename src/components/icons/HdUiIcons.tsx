@@ -1,3 +1,4 @@
+import { StudioSymbol } from './StudioSymbol';
 import React from 'react';
 import type { SubAppId } from '../../types/excalidraw';
 
@@ -133,16 +134,7 @@ export function HdNavBadge({
   );
 }
 
-const STUDIO_BADGE_BG: Record<SubAppId, string> = {
-  sketch: 'var(--badge-amber)',
-  workshop: 'var(--badge-rose)',
-  architect: 'var(--badge-cobalt)',
-  plan: 'var(--badge-emerald)',
-  frame: 'var(--badge-violet)',
-  flow: 'var(--badge-cyan)',
-  atlas: 'var(--badge-orange)',
-  deck: 'var(--badge-pink)',
-};
+const studios = new Set(['sketch', 'workshop', 'architect', 'plan', 'frame', 'flow', 'atlas', 'deck']);
 
 export function HdStudioBadge({
   appType,
@@ -153,83 +145,8 @@ export function HdStudioBadge({
   size?: number;
   className?: string;
 }) {
-  const id: SubAppId =
-    appType && appType in STUDIO_BADGE_BG ? (appType as SubAppId) : 'architect';
-  const bg = STUDIO_BADGE_BG[id];
-
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 18 18"
-      fill="none"
-      aria-hidden="true"
-      shapeRendering="geometricPrecision"
-      className={`shrink-0 ${className}`}
-    >
-      <rect x="0" y="0" width="18" height="18" rx="4.5" fill={bg} />
-      {id === 'sketch' && (
-        <path
-          d="M12.4 4.1L13.9 5.6L7.6 11.9L4.5 13.5L6.1 10.4L12.4 4.1Z"
-          fill="#FFFFFF"
-        />
-      )}
-      {id === 'workshop' && (
-        <>
-          <circle cx="6.8" cy="7.2" r="2.1" fill="#FFFFFF" />
-          <path d="M3.4 13.4C3.4 11.2 4.9 9.8 6.8 9.8C8.7 9.8 10.2 11.2 10.2 13.4H3.4Z" fill="#FFFFFF" />
-          <circle cx="11.6" cy="7.7" r="1.7" fill="#FFFFFF" fillOpacity="0.88" />
-          <path d="M10.8 13.4C10.8 11.8 11.5 10.5 12.8 10.2C14 10.2 14.8 11.5 14.8 13.4H10.8Z" fill="#FFFFFF" fillOpacity="0.88" />
-        </>
-      )}
-      {id === 'architect' && (
-        <>
-          <path d="M9 3.6L14.4 6.4L9 9.2L3.6 6.4L9 3.6Z" fill="#FFFFFF" />
-          <path d="M4.2 9.2L9 11.7L13.8 9.2L14.4 10.4L9 13.2L3.6 10.4L4.2 9.2Z" fill="#FFFFFF" fillOpacity="0.88" />
-          <path d="M4.2 11.9L9 14.4L13.8 11.9L14.4 13L9 15.6L3.6 13L4.2 11.9Z" fill="#FFFFFF" fillOpacity="0.72" />
-        </>
-      )}
-      {id === 'plan' && (
-        <>
-          <rect x="3.5" y="4.5" width="7.2" height="2.4" rx="1.2" fill="#FFFFFF" />
-          <rect x="6.5" y="7.8" width="8" height="2.4" rx="1.2" fill="#FFFFFF" />
-          <rect x="3.5" y="11.1" width="5.4" height="2.4" rx="1.2" fill="#FFFFFF" />
-        </>
-      )}
-      {id === 'frame' && (
-        <>
-          <rect x="3.5" y="3.8" width="5.2" height="10.4" rx="1.2" fill="#FFFFFF" />
-          <rect x="9.7" y="3.8" width="4.8" height="4.6" rx="1.2" fill="#FFFFFF" />
-          <rect x="9.7" y="9.6" width="4.8" height="4.6" rx="1.2" fill="#FFFFFF" />
-        </>
-      )}
-      {id === 'flow' && (
-        <>
-          <circle cx="5.2" cy="5.2" r="1.8" fill="#FFFFFF" />
-          <circle cx="5.2" cy="12.8" r="1.8" fill="#FFFFFF" />
-          <circle cx="12.8" cy="9" r="1.8" fill="#FFFFFF" />
-          <path d="M5.2 7V11M7 5.2H9.5C10.9 5.2 12 6.3 12 7.7V9" stroke="#FFFFFF" strokeWidth="1.7" strokeLinecap="round" />
-        </>
-      )}
-      {id === 'atlas' && (
-        <>
-          <path d="M9 9L5.2 5.2M9 9L12.8 5.2M9 9L5.2 12.8M9 9L12.8 12.8" stroke="#FFFFFF" strokeWidth="1.5" strokeLinecap="round" />
-          <circle cx="9" cy="9" r="2.2" fill="#FFFFFF" />
-          <circle cx="5" cy="5" r="1.4" fill="#FFFFFF" />
-          <circle cx="13" cy="5" r="1.4" fill="#FFFFFF" />
-          <circle cx="5" cy="13" r="1.4" fill="#FFFFFF" />
-          <circle cx="13" cy="13" r="1.4" fill="#FFFFFF" />
-        </>
-      )}
-      {id === 'deck' && (
-        <>
-          <rect x="3.2" y="4.2" width="11.6" height="8.2" rx="1.6" fill="#FFFFFF" />
-          <path d="M7.6 6.4L11.2 8.3L7.6 10.2V6.4Z" fill={bg} />
-          <rect x="6" y="13.4" width="6" height="1.4" rx="0.7" fill="#FFFFFF" />
-        </>
-      )}
-    </svg>
-  );
+  const studio = appType && studios.has(appType) ? appType as SubAppId : 'architect';
+  return <StudioSymbol studio={studio} size={size} className={className} />;
 }
 
 export function HdFolderGlyph({

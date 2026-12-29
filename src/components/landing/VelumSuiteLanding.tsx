@@ -1,4 +1,4 @@
-import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { SceneDocument, SubAppId } from '../../types/excalidraw';
 import { ActiveAppView } from '../MarketingChrome';
 import { WorkspaceProductLens, subAppToProductView } from '../../utils/suiteRouting';
@@ -25,15 +25,16 @@ import {
   TrustCredentialId,
 } from '../icons/TrustEcosystemIcons';
 import { CalqueGlareCard, CalqueGlidingTabs } from '../ui/VelumPrimitives';
-import { HdStudioBadge } from '../icons/HdUiIcons';
 import {
-  HeroProductSwitcher,
   ProductWindowFrame,
   REAL_STUDIO_SCREENSHOTS,
   RevealSection,
 } from './MotionShowcase';
-import { computeIndicatorMetrics, computePointerGlare, IndicatorMetrics } from '../../utils/uiMotionEngine';
+import { computePointerGlare } from '../../utils/uiMotionEngine';
 import { playTactileSound } from '../../utils/tactileSound';
+import { PublicSuiteHero } from './PublicLandingHero';
+import { StudioSymbol } from '../icons/StudioSymbol';
+import '../../styles/public-suite.css';
 
 interface VelumSuiteLandingProps {
   scenes: SceneDocument[];
@@ -199,573 +200,12 @@ const VERIFIED_TRUST_CREDENTIALS: {
   },
 ];
 
-function SuiteHeroPreviewStage({
-  activeApp,
-  onSelectApp,
-  onNavigate,
-  onLaunchSubApp,
-}: {
-  activeApp: SubAppId;
-  onSelectApp: (app: SubAppId) => void;
-  onNavigate: (view: ActiveAppView, options?: { workspaceLens?: WorkspaceProductLens }) => void;
-  onLaunchSubApp: (app: SubAppId) => void;
-}) {
-  const tabTrackRef = useRef<HTMLDivElement | null>(null);
-  const tabBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const [indicator, setIndicator] = useState<IndicatorMetrics>({
-    left: 0,
-    top: 0,
-    width: 0,
-    height: 0,
-    visible: false,
-  });
-
-  const measureHeroTabs = useCallback(() => {
-    const track = tabTrackRef.current;
-    const btn = tabBtnRefs.current[activeApp];
-    if (!track || !btn) return;
-    setIndicator(
-      computeIndicatorMetrics(track.getBoundingClientRect(), btn.getBoundingClientRect(), {
-        left: track.scrollLeft,
-        top: track.scrollTop,
-      })
-    );
-  }, [activeApp]);
-
-  useLayoutEffect(() => {
-    measureHeroTabs();
-    const el = tabTrackRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => measureHeroTabs());
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [measureHeroTabs]);
-
-  return (
-    <div
-      data-testid="suite-hero-stage"
-      className="rounded-[20px] border border-[rgba(16,24,40,0.07)] bg-[var(--velum-surface)] shadow-[0_20px_54px_-16px_rgba(16,24,40,0.12),0_2px_6px_rgba(16,24,40,0.04)] overflow-hidden flex flex-col"
-    >
-      {/* Clean Segmented 8-Studio Switcher Header */}
-      <div className="px-4 sm:px-5 pt-4 pb-3 border-b border-[var(--velum-border)] bg-[var(--velum-surface)] space-y-3">
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-[12.5px] font-medium text-[var(--velum-ink-muted)] tabular-nums">
-            {SUB_APP_DEFINITIONS[activeApp].number} of 08 · <span className="text-[var(--velum-ink)] font-semibold">{SUB_APP_DEFINITIONS[activeApp].fullName}</span>
-          </span>
-          <button
-            type="button"
-            data-testid="suite-hero-stage-launch"
-            onClick={() => {
-              playTactileSound('click');
-              onLaunchSubApp(activeApp);
-            }}
-            className="text-[13px] font-medium text-[var(--velum-accent-brand)] hover:opacity-80 inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-opacity"
-          >
-            <span>Open {SUB_APP_DEFINITIONS[activeApp].name}</span>
-            <IconArrowRight size={13} />
-          </button>
-        </div>
-
-        <div
-          ref={tabTrackRef}
-          role="tablist"
-          aria-label="Preview all 8 Calque Studio Apps"
-          className="oc-sliding-tabs grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 rounded-[10px] bg-[var(--velum-surface-muted)]"
-        >
-          {indicator.visible && (
-            <span
-              aria-hidden="true"
-              data-slot="tabs-indicator"
-              className="!rounded-[7px]"
-              style={{
-                width: `${indicator.width}px`,
-                height: `${indicator.height}px`,
-                transform: `translate3d(${indicator.left}px, ${indicator.top}px, 0)`,
-              }}
-            />
-          )}
-          {SUB_APP_ORDER.map((appId) => {
-            const def = SUB_APP_DEFINITIONS[appId];
-            const selected = activeApp === appId;
-            return (
-              <button
-                key={appId}
-                ref={(node) => {
-                  tabBtnRefs.current[appId] = node;
-                }}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                data-active={selected ? 'true' : 'false'}
-                data-testid={`suite-hero-tab-${appId}`}
-                onClick={() => {
-                  if (!selected) playTactileSound('nav');
-                  onSelectApp(appId);
-                }}
-                className={`relative z-[1] h-[32px] px-2 rounded-[7px] text-[12.5px] tracking-[-0.01em] inline-flex items-center justify-center gap-1.5 transition-colors duration-150 whitespace-nowrap cursor-pointer ${
-                  selected
-                    ? `${
-                        indicator.visible
-                          ? 'bg-transparent'
-                          : 'bg-[var(--velum-surface)] shadow-[0_1px_3px_rgba(16,24,40,0.08)]'
-                      } text-[var(--velum-ink)] font-semibold`
-                    : 'text-[var(--velum-ink-muted)] font-medium hover:text-[var(--velum-ink)]'
-                }`}
-              >
-                <VelumStudioEmblem app={appId} size={13} />
-                <span className="truncate">{def.name}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Live Visual Stage */}
-      <div className="relative h-[300px] sm:h-[336px] overflow-hidden bg-[var(--velum-surface)]">
-        {activeApp === 'sketch' && (
-          <div
-            data-testid="suite-preview-sketch"
-            className="h-full w-full p-4 sm:p-5 flex flex-col justify-between relative overflow-hidden"
-          >
-            {/* Mini floating pill toolbar */}
-            <div className="mx-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] border border-[var(--velum-border)] bg-white dark:bg-zinc-900">
-              <span className="w-6 h-6 rounded-full bg-[var(--velum-ink)] text-[var(--velum-bg)] flex items-center justify-center text-[11px] tabular-nums font-medium">
-                1
-              </span>
-              {['2', '3', '4', '5'].map((n) => (
-                <span
-                  key={n}
-                  className="w-6 h-6 rounded-full bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] flex items-center justify-center text-[11px] tabular-nums"
-                >
-                  {n}
-                </span>
-              ))}
-            </div>
-
-            {/* Hand-drawn SVG flow preview */}
-            <svg viewBox="0 0 640 220" className="w-full h-[215px]" aria-label="Calque Trace canvas preview">
-              <defs>
-                <pattern id="suiteHachure" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(42)">
-                  <line x1="0" y1="0" x2="0" y2="8" stroke="#000000" strokeWidth="1.2" strokeOpacity="0.18" />
-                </pattern>
-              </defs>
-              {/* Rough rounded card 1 */}
-              <path
-                d="M42 52 Q122 48 196 52 Q204 54 202 104 Q198 148 192 152 Q115 156 44 150 Q36 146 38 100 Q38 56 42 52 Z"
-                fill="#c5b0f4"
-                fillOpacity="0.45"
-                stroke="#000000"
-                strokeWidth="2"
-                strokeLinecap="round"
-              />
-              <text x="120" y="96" textAnchor="middle" className="fill-[#000000] dark:fill-[#ffffff] text-[18px]" style={{ fontFamily: 'Caveat, cursive', fontWeight: 700 }}>
-                Mobile Flow
-              </text>
-              <text x="120" y="120" textAnchor="middle" className="fill-[#000000] dark:fill-[#ffffff] opacity-75 text-[13px]" style={{ fontFamily: 'Caveat, cursive' }}>
-                rough wireframe
-              </text>
-
-              {/* Hand-drawn arrow 1 */}
-              <path d="M210 102 Q245 96 276 102" fill="none" stroke="#000000" className="dark:stroke-[#ffffff]" strokeWidth="1.8" strokeLinecap="round" />
-              <path d="M268 95 L278 102 L267 109" fill="none" stroke="#000000" className="dark:stroke-[#ffffff]" strokeWidth="1.8" strokeLinecap="round" />
-
-              {/* Rough diamond */}
-              <path
-                d="M352 38 L428 102 L352 166 L278 102 Z"
-                fill="#f4ecd6"
-                stroke="#000000"
-                strokeWidth="2"
-                strokeLinejoin="round"
-              />
-              <text x="352" y="106" textAnchor="middle" className="fill-[#000000] text-[17px]" style={{ fontFamily: 'Caveat, cursive', fontWeight: 700 }}>
-                Team Review
-              </text>
-
-              {/* Hand-drawn arrow 2 */}
-              <path d="M434 102 Q466 106 492 100" fill="none" stroke="#000000" className="dark:stroke-[#ffffff]" strokeWidth="1.8" strokeLinecap="round" />
-              <path d="M483 93 L494 100 L484 108" fill="none" stroke="#000000" className="dark:stroke-[#ffffff]" strokeWidth="1.8" strokeLinecap="round" />
-
-              {/* Output card */}
-              <path
-                d="M502 58 Q562 54 606 58 Q610 104 606 146 Q558 150 502 146 Q498 102 502 58 Z"
-                fill="#dceeb1"
-                stroke="#000000"
-                strokeWidth="2"
-              />
-              <text x="554" y="106" textAnchor="middle" className="fill-[#000000] text-[17px]" style={{ fontFamily: 'Caveat, cursive', fontWeight: 700 }}>
-                Ship It
-              </text>
-            </svg>
-
-            <div className="flex items-center justify-between text-[12px] text-[var(--velum-ink)] border-t border-[var(--velum-border)] pt-2.5">
-              <span className="tabular-nums text-[11px] uppercase tracking-[0.05em] opacity-75">
-                Rough-ink engine · Hachure fills · Comments
-              </span>
-              <button
-                type="button"
-                onClick={() => onNavigate('product-sketch')}
-                className="font-medium underline underline-offset-4 cursor-pointer whitespace-nowrap"
-              >
-                Explore Trace →
-              </button>
-            </div>
-          </div>
-        )}
-
-        {activeApp === 'workshop' && (
-          <div
-            data-testid="suite-preview-workshop"
-            className="h-full w-full p-4 sm:p-5 flex flex-col justify-between"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div className="text-[14px] font-semibold text-[var(--velum-ink)]">
-                Q4 Sprint Retrospective
-              </div>
-              <div className="tabular-nums text-[11px] uppercase tracking-[0.06em] px-2.5 py-1 rounded-[6px] bg-[var(--velum-ink)] text-[var(--velum-bg)]">
-                04:53 Timer
-              </div>
-            </div>
-
-            <div className="grid grid-cols-3 gap-3 my-3 flex-1 items-center">
-              <div className="rounded-[6px] bg-[#f4ecd6] text-zinc-950 p-3.5 -rotate-1">
-                <div className="text-[13px] font-medium leading-snug">
-                  Ship instant onboarding checklist
-                </div>
-                <div className="mt-3 tabular-nums text-[11px] uppercase tracking-[0.05em] opacity-75">
-                  6 votes · Maya
-                </div>
-              </div>
-              <div className="rounded-[6px] bg-[#c5b0f4] text-zinc-950 p-3.5 rotate-1 translate-y-2">
-                <div className="text-[13px] font-medium leading-snug">
-                  Automate async design handoffs
-                </div>
-                <div className="mt-3 tabular-nums text-[11px] uppercase tracking-[0.05em] opacity-75">
-                  9 votes · Dev
-                </div>
-              </div>
-              <div className="rounded-[6px] bg-[#c8e6cd] text-zinc-950 p-3.5 -rotate-1">
-                <div className="text-[13px] font-medium leading-snug">
-                  Trim CI wait times under 4 min
-                </div>
-                <div className="mt-3 tabular-nums text-[11px] uppercase tracking-[0.05em] opacity-75">
-                  4 votes · Priya
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between text-[12px] text-[var(--velum-ink)] border-t border-[var(--velum-border)] pt-2.5">
-              <span className="tabular-nums text-[11px] uppercase tracking-[0.05em] opacity-75">
-                Stickies · Dot voting · Timer · AI clustering
-              </span>
-              <button
-                type="button"
-                onClick={() => onNavigate('product-workshop')}
-                className="font-medium underline underline-offset-4 cursor-pointer whitespace-nowrap"
-              >
-                Explore Huddle →
-              </button>
-            </div>
-          </div>
-        )}
-
-        {activeApp === 'architect' && (
-          <div
-            data-testid="suite-preview-architect"
-            className="h-full w-full p-4 sm:p-5 flex flex-col justify-between"
-          >
-            <div className="flex items-center justify-between text-[12px]">
-              <span className="tabular-nums text-[11.5px] uppercase tracking-[0.05em] font-medium text-[var(--velum-ink)]">
-                us-east-1 · Payments VPC Topology
-              </span>
-              <span className="tabular-nums text-[11px] uppercase tracking-[0.05em] opacity-70">
-                Mermaid + SQL Sync
-              </span>
-            </div>
-
-            <div className="grid grid-cols-12 gap-3 my-3 flex-1 items-center">
-              <div className="col-span-3 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-3">
-                <div className="tabular-nums text-[11px] uppercase tracking-[0.05em] opacity-70">
-                  Edge Ingress
-                </div>
-                <div className="text-[13px] font-semibold mt-1">
-                  CloudFront + WAF
-                </div>
-              </div>
-              <div className="col-span-1 flex items-center justify-center tabular-nums text-[14px]">
-                →
-              </div>
-              <div className="col-span-4 rounded-[8px] border border-[var(--velum-ink)] bg-[#f3c9b6] text-zinc-950 p-3">
-                <div className="tabular-nums text-[11px] uppercase tracking-[0.05em] opacity-80">
-                  Private Subnet · 10.20.0.0/16
-                </div>
-                <div className="text-[13px] font-semibold mt-1">
-                  Payments API + Workers
-                </div>
-                <div className="text-[11.5px] font-normal mt-1">
-                  gRPC · Idempotent ledger queue
-                </div>
-              </div>
-              <div className="col-span-1 flex items-center justify-center tabular-nums text-[14px]">
-                →
-              </div>
-              <div className="col-span-3 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-3">
-                <div className="tabular-nums text-[11px] uppercase tracking-[0.05em] opacity-70">
-                  Primary Store
-                </div>
-                <div className="text-[13px] font-semibold mt-1">
-                  PostgreSQL 16
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between text-[12px] text-[var(--velum-ink)] border-t border-[var(--velum-border)] pt-2.5">
-              <span className="tabular-nums text-[11px] uppercase tracking-[0.05em] opacity-75">
-                Snap-to-port routing · SQL ERDs · AI Audit
-              </span>
-              <button
-                type="button"
-                onClick={() => onNavigate('product-architect')}
-                className="font-medium underline underline-offset-4 cursor-pointer whitespace-nowrap"
-              >
-                Explore Schema →
-              </button>
-            </div>
-          </div>
-        )}
-
-        {activeApp === 'plan' && (
-          <div
-            data-testid="suite-preview-plan"
-            className="h-full w-full p-4 sm:p-5 flex flex-col justify-between"
-          >
-            <div className="flex items-center justify-between text-[12px]">
-              <span className="tabular-nums text-[11.5px] uppercase tracking-[0.05em] font-medium">
-                Q3 Launch · Gantt &amp; Critical Path
-              </span>
-              <span className="tabular-nums text-[11px] uppercase tracking-[0.05em] opacity-70">
-                Roadmap · Kanban · PI Grid
-              </span>
-            </div>
-            <div className="space-y-2.5 my-2">
-              <div className="grid grid-cols-12 gap-2 items-center">
-                <span className="col-span-3 text-[12px] font-medium">Platform</span>
-                <div className="col-start-4 col-span-5 rounded-[8px] bg-[#c8e6cd] text-zinc-950 px-3 py-2 text-[12px] font-medium truncate">
-                  Auth &amp; RBAC v2 · 8 pts
-                </div>
-              </div>
-              <div className="grid grid-cols-12 gap-2 items-center">
-                <span className="col-span-3 text-[12px] font-medium">Product</span>
-                <div className="col-start-6 col-span-6 rounded-[8px] bg-[#dceeb1] text-zinc-950 px-3 py-2 text-[12px] font-medium truncate">
-                  8-App Catalog &amp; Switcher · 8 pts
-                </div>
-              </div>
-              <div className="grid grid-cols-12 gap-2 items-center">
-                <span className="col-span-3 text-[12px] font-medium">Blocker</span>
-                <div className="col-start-5 col-span-4 rounded-[8px] bg-[#f3c9b6] text-zinc-950 border border-zinc-950 px-3 py-2 text-[12px] font-semibold truncate">
-                  Billing Webhook SLA → GA
-                </div>
-              </div>
-            </div>
-            <div className="flex items-center justify-between text-[12px] border-t border-[var(--velum-border)] pt-2.5">
-              <span className="tabular-nums text-[11px] uppercase tracking-[0.05em] opacity-75">
-                WIP Limits · Critical Path · Table Sync
-              </span>
-              <button
-                type="button"
-                onClick={() => onNavigate('product-plan')}
-                className="font-medium underline underline-offset-4 cursor-pointer whitespace-nowrap"
-              >
-                Explore Plan →
-              </button>
-            </div>
-          </div>
-        )}
-
-        {activeApp === 'frame' && (
-          <div
-            data-testid="suite-preview-frame"
-            className="h-full w-full p-4 sm:p-5 flex flex-col justify-between"
-          >
-            <div className="flex items-center justify-between text-[12px]">
-              <span className="tabular-nums text-[11.5px] uppercase tracking-[0.05em] font-medium">
-                Checkout Flow · 3 Responsive Artboards
-              </span>
-              <span className="tabular-nums text-[11px] uppercase tracking-[0.05em] opacity-70">
-                Design · Prototype · Inspect
-              </span>
-            </div>
-            <div className="grid grid-cols-3 gap-3 my-2 flex-1 items-center">
-              {[
-                { label: '01 · Cart', bg: '#e4dcf7', meta: '393×852' },
-                { label: '02 · Pay', bg: '#d8e6f8', meta: 'onClick →' },
-                { label: '03 · Done', bg: '#c8e6cd', meta: 'Tailwind JSX' },
-              ].map((s) => (
-                <div
-                  key={s.label}
-                  className="rounded-[16px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-3 space-y-2.5"
-                >
-                  <div className="flex items-center justify-between text-[11.5px] font-semibold">
-                    <span>{s.label}</span>
-                    <span className="tabular-nums text-[11px] opacity-65">{s.meta}</span>
-                  </div>
-                  <div className="h-14 rounded-[8px]" style={{ backgroundColor: s.bg }} />
-                  <div className="h-6 rounded-[6px] bg-zinc-950 dark:bg-white" />
-                </div>
-              ))}
-            </div>
-            <div className="flex items-center justify-between text-[12px] border-t border-[var(--velum-border)] pt-2.5">
-              <span className="tabular-nums text-[11px] uppercase tracking-[0.05em] opacity-75">
-                Device Artboards · Clickable Play · Dev Inspect
-              </span>
-              <button
-                type="button"
-                onClick={() => onNavigate('product-frame')}
-                className="font-medium underline underline-offset-4 cursor-pointer whitespace-nowrap"
-              >
-                Explore Frame →
-              </button>
-            </div>
-          </div>
-        )}
-
-        {activeApp === 'flow' && (
-          <div
-            data-testid="suite-preview-flow"
-            className="h-full w-full p-4 sm:p-5 flex flex-col justify-between"
-          >
-            <div className="flex items-center justify-between text-[12px]">
-              <span className="tabular-nums text-[11.5px] uppercase tracking-[0.05em] font-medium">
-                Order-to-Cash · BPMN 2.0 Swimlanes
-              </span>
-              <span className="tabular-nums text-[11px] uppercase tracking-[0.05em] opacity-70">
-                Lint: 0 Errors · 52m Cycle
-              </span>
-            </div>
-            <div className="space-y-2.5 my-2">
-              <div className="rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] p-2.5 flex items-center gap-2 text-[11.5px] overflow-x-auto">
-                <span className="tabular-nums text-[11px] uppercase opacity-65 w-16 shrink-0">Billing</span>
-                <span className="px-2.5 py-1 rounded-full bg-[#c8e6cd] text-zinc-950 font-medium shrink-0">Start</span>
-                <span>→</span>
-                <span className="px-2.5 py-1 rounded-[6px] bg-[#d8e6f8] text-zinc-950 font-medium shrink-0">Validate (2m)</span>
-                <span>→</span>
-                <span className="px-2.5 py-1 rounded-[6px] bg-[#f4ecd6] text-zinc-950 font-medium shrink-0">XOR &gt;$10k?</span>
-              </div>
-              <div className="rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] p-2.5 flex items-center gap-2 text-[11.5px] overflow-x-auto">
-                <span className="tabular-nums text-[11px] uppercase opacity-65 w-16 shrink-0">Risk Ops</span>
-                <span className="px-2.5 py-1 rounded-[6px] bg-[#f3c9b6] text-zinc-950 font-semibold shrink-0">Risk Sign-off (45m)</span>
-                <span>→</span>
-                <span className="px-2.5 py-1 rounded-[6px] bg-[#dceeb1] text-zinc-950 font-medium shrink-0">Dispatch (5m)</span>
-                <span>→</span>
-                <span className="px-2.5 py-1 rounded-full bg-zinc-950 text-white font-medium shrink-0">End</span>
-              </div>
-            </div>
-            <div className="flex items-center justify-between text-[12px] border-t border-[var(--velum-border)] pt-2.5">
-              <span className="tabular-nums text-[11px] uppercase tracking-[0.05em] opacity-75">
-                Swimlanes · Linter · Simulation · Auto-SOP
-              </span>
-              <button
-                type="button"
-                onClick={() => onNavigate('product-flow')}
-                className="font-medium underline underline-offset-4 cursor-pointer whitespace-nowrap"
-              >
-                Explore Flow →
-              </button>
-            </div>
-          </div>
-        )}
-
-        {activeApp === 'atlas' && (
-          <div
-            data-testid="suite-preview-atlas"
-            className="h-full w-full p-4 sm:p-5 flex flex-col justify-between"
-          >
-            <div className="flex items-center justify-between text-[12px]">
-              <span className="tabular-nums text-[11.5px] uppercase tracking-[0.05em] font-medium">
-                2026 Strategy · Radial Map ↔ Outline
-              </span>
-              <span className="tabular-nums text-[11px] uppercase tracking-[0.05em] opacity-70">
-                Tab Child · Enter Sibling
-              </span>
-            </div>
-            <div className="grid grid-cols-3 gap-3 items-center my-2 flex-1">
-              <div className="space-y-2">
-                <div className="rounded-[8px] bg-[#dceeb1] text-zinc-950 p-2.5 text-[12px] font-medium">01 · Core Depth</div>
-                <div className="rounded-[8px] bg-[#f4ecd6] text-zinc-950 p-2.5 text-[12px] font-medium">02 · Offline Vault</div>
-              </div>
-              <div className="rounded-[16px] bg-[var(--velum-ink)] text-[var(--velum-bg)] p-3.5 text-center">
-                <div className="tabular-nums text-[11px] uppercase opacity-70">Root Node</div>
-                <div className="text-[13px] font-semibold mt-0.5">Product Strategy</div>
-              </div>
-              <div className="space-y-2">
-                <div className="rounded-[8px] bg-[#e4dcf7] text-zinc-950 p-2.5 text-[12px] font-medium">03 · Live Graph</div>
-                <div className="rounded-[8px] bg-[#d8e6f8] text-zinc-950 p-2.5 text-[12px] font-medium">04 · Decision Score</div>
-              </div>
-            </div>
-            <div className="flex items-center justify-between text-[12px] border-t border-[var(--velum-border)] pt-2.5">
-              <span className="tabular-nums text-[11px] uppercase tracking-[0.05em] opacity-75">
-                Mind Map · Org Tree · Markdown · Decision Matrix
-              </span>
-              <button
-                type="button"
-                onClick={() => onNavigate('product-atlas')}
-                className="font-medium underline underline-offset-4 cursor-pointer whitespace-nowrap"
-              >
-                Explore Atlas →
-              </button>
-            </div>
-          </div>
-        )}
-
-        {activeApp === 'deck' && (
-          <div
-            data-testid="suite-preview-deck"
-            className="h-full w-full p-4 sm:p-5 flex flex-col justify-between"
-          >
-            <div className="flex items-center justify-between text-[12px]">
-              <span className="tabular-nums text-[11.5px] uppercase tracking-[0.05em] font-medium">
-                Slide 02 / 06 · Executive Review Deck
-              </span>
-              <span className="tabular-nums text-[11px] uppercase tracking-[0.05em] opacity-70">
-                Live Portal · Zero Screenshots
-              </span>
-            </div>
-            <div className="grid grid-cols-12 gap-3 my-2 flex-1 items-stretch">
-              <div className="col-span-8 rounded-[8px] bg-[#d8e6f8] text-zinc-950 p-3.5 flex flex-col justify-between">
-                <span className="tabular-nums text-[11px] uppercase opacity-75">Embedded Live Schema Board</span>
-                <div className="text-[14px] font-semibold">Payments VPC Failover Architecture</div>
-                <div className="text-[11.5px] font-normal">Interactive zoom &amp; pan enabled inside slide</div>
-              </div>
-              <div className="col-span-4 rounded-[8px] bg-[#f3c9b6] text-zinc-950 p-3 flex flex-col justify-between">
-                <span className="tabular-nums text-[11px] uppercase opacity-75">Speaker Cue</span>
-                <div className="text-[11.5px] font-medium leading-snug">Highlight 99.98% SLA &amp; Aug 12 GA milestone.</div>
-              </div>
-            </div>
-            <div className="flex items-center justify-between text-[12px] border-t border-[var(--velum-border)] pt-2.5">
-              <span className="tabular-nums text-[11px] uppercase tracking-[0.05em] opacity-75">
-                Live Portals · Laser Pointer · Async Walkthroughs
-              </span>
-              <button
-                type="button"
-                onClick={() => onNavigate('product-deck')}
-                className="font-medium underline underline-offset-4 cursor-pointer whitespace-nowrap"
-              >
-                Explore Deck →
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
 export function VelumSuiteLanding({
   scenes,
   onNavigate,
   onLaunchSubApp,
   onCreateSubAppScene,
 }: VelumSuiteLandingProps) {
-  const [heroApp, setHeroApp] = useState<SubAppId>('sketch');
   const [catalogCategory, setCatalogCategory] = useState<'all' | SubAppCategory>('all');
   const [workspacePreviewLens, setWorkspacePreviewLens] = useState<WorkspaceProductLens>('all');
 
@@ -803,68 +243,12 @@ export function VelumSuiteLanding({
   }, [activeScenes, workspacePreviewLens]);
 
   return (
-    <main className="bg-[var(--velum-bg)] text-[var(--velum-ink)]">
-      {/* ---------------------------------------------------------------------
-       * 1. HERO SECTION (Monochrome Editorial White Canvas + Interactive Stage)
-       * --------------------------------------------------------------------- */}
-      <section className="bg-[var(--velum-surface)] pt-8 sm:pt-10 lg:pt-12 pb-8 lg:pb-10 border-b border-[var(--velum-border)]">
-        <div className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-10 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
-          <div className="lg:col-span-5 space-y-6">
-            <p className="text-[13px] font-medium text-[var(--velum-accent-brand)]">
-              Eight dedicated visual studios in one workspace
-            </p>
-            <h1 className="text-[clamp(2.35rem,3.8vw,3.45rem)] font-bold leading-[1.06] tracking-[-0.035em] text-[var(--velum-ink)] [text-wrap:balance]">
-              One visual suite for every stage{' '}
-              <span className="text-slate-400 dark:text-slate-500">of your work.</span>
-            </h1>
-            <p className="text-[16px] sm:text-[17px] font-normal leading-[1.6] text-[var(--velum-ink-secondary)] max-w-[44ch]">
-              Move smoothly from freehand ideas in Trace and Huddle to architecture in Schema, roadmaps in Plan, prototypes in Frame, workflows in Flow, strategy in Atlas, and live decks.
-            </p>
-
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <button
-                type="button"
-                data-testid="suite-hero-cta-workspace"
-                onClick={() => {
-                  playTactileSound('click');
-                  onNavigate('workspace', { workspaceLens: 'all' });
-                }}
-                className="oc-btn-push h-[44px] px-5 rounded-[10px] bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-50 dark:hover:bg-zinc-200 text-white dark:text-zinc-900 text-[14px] font-medium inline-flex items-center gap-2 whitespace-nowrap cursor-pointer shadow-[0_2px_8px_rgba(16,24,40,0.12)]"
-              >
-                <span>Enter Workspace</span>
-                <IconArrowRight size={15} />
-              </button>
-              <button
-                type="button"
-                data-testid="suite-hero-cta-explore"
-                onClick={() => {
-                  playTactileSound('click');
-                  document.getElementById('suite-catalog')?.scrollIntoView({ behavior: 'smooth' });
-                }}
-                className="t-raise h-[44px] px-5 rounded-[10px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-subtle)] text-[var(--velum-ink)] text-[14px] font-medium inline-flex items-center whitespace-nowrap cursor-pointer"
-              >
-                Explore All 8 Apps
-              </button>
-            </div>
-
-            <div className="pt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-[var(--velum-ink-muted)]">
-              <span className="whitespace-nowrap">8 dedicated studios</span>
-              <span aria-hidden="true">·</span>
-              <span className="whitespace-nowrap">Local + cloud sync</span>
-              <span aria-hidden="true">·</span>
-              <span className="whitespace-nowrap">Zero-lock-in exports</span>
-            </div>
-          </div>
-
-          <div className="lg:col-span-7">
-            <HeroProductSwitcher
-              activeApp={heroApp}
-              onSelectApp={setHeroApp}
-              onLaunchSubApp={onLaunchSubApp}
-            />
-          </div>
-        </div>
-      </section>
+    <main className="public-suite">
+      <PublicSuiteHero
+        onOpenWorkspace={() => onNavigate('workspace', { workspaceLens: 'all' })}
+        onExplore={(studio) => onNavigate(subAppToProductView(studio))}
+        onLaunch={onLaunchSubApp}
+      />
 
       {/* ---------------------------------------------------------------------
        * 1B. REAL ECOSYSTEM STRIP (Static Responsive Ribbon + Real App Icons)
@@ -946,7 +330,7 @@ export function VelumSuiteLanding({
               >
                 <div className="space-y-3.5">
                   <div className="flex items-center justify-between gap-2">
-                    <HdStudioBadge appType={appId} size={30} />
+                    <StudioSymbol studio={appId} size={26} />
                     <span className="text-[11.5px] font-medium text-[var(--velum-ink-muted)] tabular-nums">
                       {def.number} · {def.categoryLabel}
                     </span>
@@ -997,21 +381,11 @@ export function VelumSuiteLanding({
        * 2. FEATURED CORE STUDIOS — Oversized Pastel & Navy Color Blocks
        *    (White canvas returns between every color block; full-bleed <=768px)
        * --------------------------------------------------------------------- */}
-      <section id="suite-products" className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-12 py-20 lg:py-24 space-y-20">
-        <div className="max-w-3xl space-y-4">
-          <h2 className="figma-display-lg text-[var(--velum-ink)]">
-            Deep applications. Zero compromised toolbars.
-          </h2>
-          <p className="text-[18px] sm:text-[20px] font-normal leading-[1.45] tracking-[-0.14px] text-[var(--velum-ink)]">
-            Independent by design: instead of squeezing every feature onto one cluttered screen, each Calque studio has its own canvas mechanics, templates, inspector, and dedicated home.
-          </p>
-        </div>
-
-        <EditorialShowcaseMedia
-          variant="suite"
-          captionLeft="CALQUE STUDIO SUITE · HAND-DRAWN INK & FLAT PASTEL SYSTEM"
-          captionRight="TRACE · HUDDLE · SCHEMA"
-        />
+      <section id="suite-products" className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-12 py-20 lg:py-24 space-y-12">
+        <header className="public-showcase-heading">
+          <h2>From the first sketch to the system diagram.</h2>
+          <p>Sketch ideas in Trace, run a workshop in Huddle and map systems in Schema. Each studio has its own canvas and tools, with files together in your workspace.</p>
+        </header>
 
         <div className="space-y-20 lg:space-y-24">
           {SUITE_PRODUCTS.map((product, index) => {
@@ -1025,10 +399,9 @@ export function VelumSuiteLanding({
                 className={`figma-color-block figma-color-block-bleed ${product.blockClass} grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center`}
               >
                 <div className={`lg:col-span-6 space-y-5 ${reversed ? 'lg:order-2' : ''}`}>
-                  <div className="tabular-nums text-[12px] uppercase tracking-[0.60px] opacity-80">
-                    <span>{product.number} · {product.name}</span>
-                    <span className="mx-2" aria-hidden="true">/</span>
-                    <span>{product.eyebrow}</span>
+                  <div className="flex items-center gap-2 text-sm font-medium">
+                    <StudioSymbol studio={product.id} size={22} />
+                    <span>{product.name}</span>
                   </div>
 
                   <h3 className="font-sans font-semibold text-[clamp(1.75rem,3vw,2.5rem)] leading-[1.12] tracking-[-0.025em]">

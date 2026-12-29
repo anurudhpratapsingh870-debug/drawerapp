@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Calque Studio — Eight studios, one workspace</title>
+    <meta
+      name="description"
+      content="Explore Calque’s eight connected studios for sketching, planning, prototyping, mapping systems and presenting your work."
+    />
+    <link rel="icon" href="assets/calque.svg" />
+    <link rel="preload" href="assets/poppy.webp" as="image" />
+    <link rel="stylesheet" href="symbols.css" />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="motion.js" data-standalone defer></script>
+  </head>
+  <body id="top">
+    <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" class="symbols">
+      <symbol id="mark" viewBox="0 0 24 24">
+        <path d="M2 6.5 13 1l9 4.5L8 12v7l-6-3z" />
+        <path opacity=".62" d="M8 12 22 5.5l-2 6L8 17z" />
+        <path d="m2 16 6 3 10-4.8 4 2L10 23l-8-4z" />
+      </symbol>
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7" /></symbol>
+      <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5" /></symbol>
+      <symbol id="play" viewBox="0 0 24 24"><path d="M6 4q0-2 2-1l13 8q1.5 1 0 2L8 21q-2 1-2-1z" /></symbol>
+      <symbol id="icon-trace" viewBox="0 0 24 24">
+        <mask id="ink-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+          <path fill="white" d="M0 0h24v24H0Z" />
+          <path fill="black" d="m2 21 7.5-7.5 1 1L3 22Z" />
+          <circle cx="10" cy="14" r="1.55" fill="#000" />
+        </mask>
+        <g mask="url(#ink-cut)">
+          <path fill="var(--symbol-sketch-a)" d="M3 21 6 10l8-6 6 6-6 8Z" />
+          <path fill="var(--symbol-sketch-b)" d="M3 21 6 10l8-6 3 3Z" />
+        </g>
+        <path fill="var(--symbol-sketch-b)" d="m15.5 2.5 6 6L23 7l-6-6Z" />
+      </symbol>
+      <symbol id="icon-huddle" viewBox="0 0 24 24">
+        <path fill="var(--symbol-workshop-a)" d="M8 3h10l4 4v10h-4v4l-4-4H8Z" />
+        <path fill="var(--symbol-workshop-b)" d="M2 7h10l4 4v7H8l-4 4v-4H2Z" />
+        <path fill="var(--symbol-workshop-a)" d="M5.5 11.5H12V14H5.5Z" />
+      </symbol>
+      <symbol id="icon-schema" viewBox="0 0 24 24">
+        <path
+          fill="var(--symbol-architect-a)"
+          fill-rule="evenodd"
+          d="m15 6 8 8-8 8-8-8Zm0 4.5L11.5 14l3.5 3.5 3.5-3.5Z"
+        />
+        <path
+          fill="var(--symbol-architect-b)"
+          fill-rule="evenodd"
+          d="m9 2 8 8-8 8-8-8Zm0 4.5L5.5 10 9 13.5l3.5-3.5Z"
+        />
+      </symbol>
+      <symbol id="icon-plan" viewBox="0 0 24 24">
+        <path fill="var(--symbol-plan-a)" d="M2 4h14l-3 4H2Zm5 6h15l-3 4H7Zm4 6h11l-3 4h-8Z" />
+        <path fill="var(--symbol-plan-b)" d="M10 4h6l-3 4H7Zm6 6h6l-3 4h-6Zm0 6h6l-3 4h-6Z" />
+      </symbol>
+      <symbol id="icon-frame" viewBox="0 0 24 24">
+        <path fill="var(--symbol-frame-a)" d="M3 3h12l-4 4H7v5l-4 4Zm18 18H9l4-4h4v-5l4-4Z" />
+        <path fill="var(--symbol-frame-b)" d="M3 3h12l-4 4H7Zm18 18H9l4-4h4Z" />
+      </symbol>
+      <symbol id="icon-flow" viewBox="0 0 24 24">
+        <path fill="var(--symbol-flow-a)" d="M8 10.5h3l4.5 5.5H18v3h-4l-4.5-5.5H8ZM17 14h5v7h-7v-5Z" />
+        <path
+          fill="var(--symbol-flow-b)"
+          d="M8 10.5h2.5L15 5h3v3h-1.5L12 13.5H8ZM17 3h5v7h-7V5ZM2 9h5l2 2v2l-2 2H2Z"
+        />
+      </symbol>
+      <symbol id="icon-atlas" viewBox="0 0 24 24">
+        <path
+          fill="var(--symbol-atlas-a)"
+          d="m10 14-4-5H3V4h5v3l4 5Zm2-1V6h3v7Zm-1 2-4 4H3v-5h4v2l2-2ZM12 2h5v5h-5Z"
+        />
+        <path fill="var(--symbol-atlas-b)" d="M9 15.5 15.5 9H17V6h5v5h-4.5L13 15.5V22H9Z" />
+      </symbol>
+      <symbol id="icon-deck" viewBox="0 0 24 24">
+        <path fill="var(--symbol-deck-a)" d="M7 17h15l-3 4H7Z" />
+        <path fill="var(--symbol-deck-b)" d="M5 14h17l-3 4H5Z" />
+        <path fill="var(--symbol-deck-a)" d="M2 3h15l3 3v8H2Z" />
+        <path fill="var(--symbol-deck-b)" d="M2 3h15l3 3v1H2Z" />
+      </symbol>
+    </svg>
+    <a class="skip" href="#studios">Skip to studios</a>
+    <header>
+      <a class="wordmark" href="#top" aria-label="Calque home"
+        ><svg aria-hidden="true"><use href="#mark" /></svg>Calque</a
+      >
+      <nav aria-label="Page">
+        <button popovertarget="directory" aria-controls="directory">
+          Studios<svg class="stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+        </button>
+        <a href="#workspace">Workspace</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <button class="pill preview-open" data-open="home">
+        View demo <svg class="stroke ne" aria-hidden="true"><use href="#arrow" /></svg>
+      </button>
+      <button class="hamburger" popovertarget="directory" aria-label="Menu" aria-controls="directory">
+        <svg class="stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8h20M2 16h20" /></svg>
+      </button>
+      <div popover id="directory" aria-label="Explore Calque">
+        <a href="#studios" data-studio="trace"
+          ><svg aria-hidden="true"><use href="#icon-trace" /></svg>Trace</a
+        >
+        <a href="#studios" data-studio="huddle"
+          ><svg aria-hidden="true"><use href="#icon-huddle" /></svg>Huddle</a
+        >
+        <a href="#studios" data-studio="schema"
+          ><svg aria-hidden="true"><use href="#icon-schema" /></svg>Schema</a
+        >
+        <a href="#studios" data-studio="plan"
+          ><svg aria-hidden="true"><use href="#icon-plan" /></svg>Plan</a
+        >
+        <a href="#studios" data-studio="frame"
+          ><svg aria-hidden="true"><use href="#icon-frame" /></svg>Frame</a
+        >
+        <a href="#studios" data-studio="flow"
+          ><svg aria-hidden="true"><use href="#icon-flow" /></svg>Flow</a
+        >
+        <a href="#studios" data-studio="atlas"
+          ><svg aria-hidden="true"><use href="#icon-atlas" /></svg>Atlas</a
+        >
+        <a href="#studios" data-studio="deck"
+          ><svg aria-hidden="true"><use href="#icon-deck" /></svg>Deck</a
+        >
+
+        <a href="#workspace">Workspace</a><a href="#faq">FAQ</a>
+      </div>
+    </header>
+    <main>
+      <section class="hero" aria-labelledby="title">
+        <div class="stage">
+          <div class="headline">
+            <h1 id="title"><span>Calque</span> <em>Studio</em></h1>
+            <p>Eight studios in one workspace for sketching, designing, planning, and presenting.</p>
+            <div class="actions">
+              <a class="pill" href="#studios"
+                >Explore studios <svg class="stroke down" aria-hidden="true"><use href="#arrow" /></svg
+              ></a>
+              <button class="watch">
+                <span
+                  ><svg aria-hidden="true"><use href="#play" /></svg></span
+                >Watch film
+              </button>
+            </div>
+          </div>
+          <div class="bloom" aria-hidden="true">
+            <img src="assets/poppy.webp" width="1266" height="1242" alt="" fetchpriority="high" />
+          </div>
+          <img class="butterfly" src="assets/swallowtail.webp" width="440" height="402" alt="" />
+          <img class="petal" src="assets/petal.webp" width="580" height="290" alt="" />
+        </div>
+      </section>
+
+      <section id="studios" aria-label="Explore the eight studios">
+        <div role="tablist" aria-label="Studios">
+          <button
+            type="button"
+            role="tab"
+            aria-selected="false"
+            tabindex="-1"
+            id="tab-trace"
+            aria-controls="preview"
+            data-studio="trace"
+          >
+            <svg aria-hidden="true"><use href="#icon-trace" /></svg>Trace
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected="false"
+            tabindex="-1"
+            id="tab-huddle"
+            aria-controls="preview"
+            data-studio="huddle"
+          >
+            <svg aria-hidden="true"><use href="#icon-huddle" /></svg>Huddle
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected="false"
+            tabindex="-1"
+            id="tab-schema"
+            aria-controls="preview"
+            data-studio="schema"
+          >
+            <svg aria-hidden="true"><use href="#icon-schema" /></svg>Schema
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected="false"
+            tabindex="-1"
+            id="tab-plan"
+            aria-controls="preview"
+            data-studio="plan"
+          >
+            <svg aria-hidden="true"><use href="#icon-plan" /></svg>Plan
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected="true"
+            tabindex="0"
+            id="tab-frame"
+            aria-controls="preview"
+            data-studio="frame"
+          >
+            <svg aria-hidden="true"><use href="#icon-frame" /></svg>Frame
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected="false"
+            tabindex="-1"
+            id="tab-flow"
+            aria-controls="preview"
+            data-studio="flow"
+          >
+            <svg aria-hidden="true"><use href="#icon-flow" /></svg>Flow
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected="false"
+            tabindex="-1"
+            id="tab-atlas"
+            aria-controls="preview"
+            data-studio="atlas"
+          >
+            <svg aria-hidden="true"><use href="#icon-atlas" /></svg>Atlas
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected="false"
+            tabindex="-1"
+            id="tab-deck"
+            aria-controls="preview"
+            data-studio="deck"
+          >
+            <svg aria-hidden="true"><use href="#icon-deck" /></svg>Deck
+          </button>
+        </div>
+        <div id="preview" role="tabpanel" aria-labelledby="tab-frame">
+          <div class="caption">
+            <h2>Frame</h2>
+            <p role="status">
+              Design responsive screens, link them into a prototype, and inspect the code behind each
+              component.
+            </p>
+          </div>
+          <div class="canvas">
+            <button data-open="frame" aria-label="Enlarge Frame preview">
+              <img
+                width="2160"
+                height="1350"
+                src="assets/studio-frame.jpg"
+                alt="Frame design concept for a botanical brand"
+              /><span class="enlarge"
+                ><svg class="stroke ne" aria-hidden="true"><use href="#arrow" /></svg
+              ></span>
+            </button>
+            <div class="failure" role="alert" hidden>
+              <p></p>
+              <button class="pill">Retry</button>
+            </div>
+          </div>
+        </div>
+        <small>Interface concept</small>
+      </section>
+
+      <section class="story" aria-label="Deck presentation">
+        <div class="cinema">
+          <div class="filmbar">
+            <span><svg aria-hidden="true"><use href="#icon-deck" /></svg>Deck</span>
+            <button class="text-link" data-open="deck">View in Deck <svg class="stroke ne" aria-hidden="true"><use href="#arrow" /></svg></button>
+          </div>
+          <div class="slides">
+            <article><h2>Living<br><em>color.</em></h2><img src="assets/poppy.webp" alt="" /></article>
+            <article><h2>Delicate<br><em>balance.</em></h2><img src="assets/petal.webp" alt="" /></article>
+            <article><h2>Form in<br><em>motion.</em></h2><img src="assets/swallowtail.webp" alt="" /></article>
+          </div>
+          <div class="filmbar">
+            <span>Flora <i></i> Botanical studies</span>
+            <div class="transport">
+              <button aria-label="Previous slide"><svg class="stroke" aria-hidden="true"><use href="#arrow" /></svg></button>
+              <span role="status">01 / 03</span>
+              <button aria-label="Next slide"><svg class="stroke" aria-hidden="true"><use href="#arrow" /></svg></button>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section id="workspace" aria-labelledby="workspace-title">
+        <div class="workspace-copy">
+          <h2 id="workspace-title">
+            One place for<br />
+            the <em>whole project.</em>
+          </h2>
+          <p>
+            Keep sketches, roadmaps, and presentations together. Open any file with <kbd>Ctrl K</kbd>, even
+            when you’re offline.
+          </p>
+          <button class="text-link" data-open="home">
+            See the workspace <svg class="stroke ne" aria-hidden="true"><use href="#arrow" /></svg>
+          </button>
+        </div>
+        <div class="workspace-art">
+          <button data-open="home" aria-label="Enlarge workspace preview">
+            <img
+              width="2160"
+              height="1350"
+              loading="lazy"
+              src="assets/workspace-home.jpg"
+              alt="Calque workspace showing recent files from different studios"
+            />
+          </button>
+        </div>
+      </section>
+
+      <section id="faq" aria-labelledby="faq-title">
+        <div class="faq-heading"><h2 id="faq-title">Questions</h2><img alt="" src="assets/swallowtail.webp"></div>
+        <div>
+          <details>
+            <summary>Where should I start?</summary>
+            <p>
+              For a rough sketch, try Trace. If you’re working with a group, start in Huddle and vote on
+              ideas together. Use Plan to turn the ones you choose into a roadmap.
+            </p>
+          </details>
+          <details>
+            <summary>Can I work offline?</summary>
+            <p>
+              Yes. Calque saves your work locally in the browser. You can export a backup of your vault
+              before clearing browser data or changing devices.
+            </p>
+          </details>
+          <details>
+            <summary>How do I share a project?</summary>
+            <p>
+              Share a read-only link, invite collaborators into a live room, or use Deck to present a board
+              your audience can explore.
+            </p>
+          </details>
+          <details>
+            <summary>How can AI help with a diagram?</summary>
+            <p>
+              Describe the system you want to map. Calque can draft a diagram using your project context and
+              show a preview for you to review before applying it.
+            </p>
+            <button class="text-link" data-open="ai">
+              Preview AI workspace <svg class="stroke ne" aria-hidden="true"><use href="#arrow" /></svg>
+            </button>
+          </details>
+        </div>
+      </section>
+    </main>
+    <aside class="finale" aria-label="Explore Calque">
+      <img src="assets/poppy.webp" alt="">
+      <div><h2>Start with <em>a sketch.</em></h2>
+      <a href="#studios" class="pill" id="sketch">Explore Trace <svg class="stroke up" aria-hidden="true"><use href="#arrow" /></svg></a></div>
+    </aside>
+    <footer>
+      <a class="wordmark" href="#top"
+        ><svg aria-hidden="true"><use href="#mark" /></svg>Calque</a
+      >
+      <a href="#top"
+        >Back to top <svg class="stroke up" aria-hidden="true"><use href="#arrow" /></svg
+      ></a>
+    </footer>
+    <dialog id="viewer" aria-labelledby="viewer-title">
+      <div class="bar">
+        <small>Interface concept</small>
+        <h2 id="viewer-title">Workspace</h2>
+        <button class="dismiss" aria-label="Close preview" autofocus>
+          <svg class="stroke" aria-hidden="true"><use href="#close" /></svg>
+        </button>
+      </div>
+      <div class="screen">
+        <div class="frame"></div>
+        <div class="intertitle" hidden><span></span><em></em></div>
+        <div class="failure" role="alert" hidden>
+          <p></p>
+          <button class="pill">Retry</button>
+        </div>
+      </div>
+      <div class="controls">
+        <button class="toggle">Pause</button>
+        <button class="prev" aria-label="Previous scene">
+          <svg class="stroke" aria-hidden="true"><use href="#arrow" /></svg>
+        </button>
+        <input type="range" aria-label="Scene" min="0" value="0" max="9" />
+        <button class="next" aria-label="Next scene">
+          <svg class="stroke" aria-hidden="true"><use href="#arrow" /></svg>
+        </button>
+        <button class="zoom">Zoom in</button>
+      </div>
+    </dialog>
+  </body>
+</html>
+

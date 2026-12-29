@@ -85,10 +85,26 @@ async function fetchFreshGuestToken(actorName = 'Workspace Guest'): Promise<stri
   if (guestTokenPromise) return guestTokenPromise;
   guestTokenPromise = (async () => {
     try {
+      let resolvedName = actorName;
+      let collaboratorId: string | undefined;
+      try {
+        const stored = localStorage.getItem('calque_collab_identity_v1');
+        if (stored) {
+          const parsed = JSON.parse(stored) as { displayName?: string; uniqueId?: string };
+          if (typeof parsed.displayName === 'string' && parsed.displayName.trim()) {
+            resolvedName = parsed.displayName.trim().slice(0, 60);
+          }
+          if (typeof parsed.uniqueId === 'string' && parsed.uniqueId.trim()) {
+            collaboratorId = parsed.uniqueId.trim().slice(0, 32);
+          }
+        }
+      } catch {
+        // ignore storage errors
+      }
       const resp = await fetch('/api/auth/guest', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ name: actorName }),
+        body: JSON.stringify({ name: resolvedName, collaboratorId }),
       });
       if (resp.status === 429) {
         const retryAfterSec = Number(resp.headers.get('Retry-After'));

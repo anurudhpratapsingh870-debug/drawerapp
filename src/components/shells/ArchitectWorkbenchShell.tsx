@@ -1,3 +1,5 @@
+import { Instrument } from '../icons/Instrument';
+import { ToolFold } from '../ui/ToolFold';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArchitectAdrItem,
@@ -204,6 +206,11 @@ export interface ArchitectWorkbenchShellProps {
   drillBreadcrumbs: Array<{ id: string; name: string }>;
   onNavigateBreadcrumb: (pageId: string) => void;
   onStepUpDrill?: () => void;
+  onOpenCollabIdentity?: () => void;
+  collabRoomId?: string;
+  collabConnected?: boolean;
+  collabPeerCount?: number;
+  collaborators?: Array<{ id: string; name: string; role?: string }>;
   // Stencils, Pages & Outline
   pages: ScenePage[];
   activePageId: string;
@@ -379,6 +386,11 @@ export function ArchitectWorkbenchShell({
   drillBreadcrumbs,
   onNavigateBreadcrumb,
   onStepUpDrill,
+  onOpenCollabIdentity,
+  collabRoomId,
+  collabConnected,
+  collabPeerCount = 0,
+  collaborators,
   pages,
   activePageId,
   onSelectPage,
@@ -478,6 +490,21 @@ export function ArchitectWorkbenchShell({
   const [customIconsError, setCustomIconsError] = useState<string | null>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const dragStateRef = useRef<{ startX: number; startW: number } | null>(null);
+  const splitContainerRef = useRef<HTMLDivElement | null>(null);
+  const docDragRef = useRef<{ startX: number; startW: number; containerW: number } | null>(null);
+  const [isDocDragging, setIsDocDragging] = useState(false);
+  const [docPaneWidthPx, setDocPaneWidthPx] = useState<number | null>(() => {
+    try {
+      const saved = window.localStorage.getItem('calque_schema_doc_width_v1');
+      if (!saved) return null;
+      const parsed = Number(saved);
+      return Number.isFinite(parsed) && parsed >= 300 ? Math.round(parsed) : null;
+    } catch {
+      return null;
+    }
+  });
+  const docPaneWidthLatestRef = useRef<number | null>(docPaneWidthPx);
+  docPaneWidthLatestRef.current = docPaneWidthPx;
   const overrideCount = Object.keys(dslOverrides || {}).length;
   const filtersActive = hasActiveMapFilters(mapFilters);
 
@@ -693,19 +720,42 @@ export function ArchitectWorkbenchShell({
 
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
-      if (!dragStateRef.current) return;
-      const dx = dragStateRef.current.startX - e.clientX;
-      const next = Math.max(260, Math.min(560, dragStateRef.current.startW + dx));
-      onChangeRightWidth(next);
+      if (dragStateRef.current) {
+        const dx = dragStateRef.current.startX - e.clientX;
+        const next = Math.max(260, Math.min(560, dragStateRef.current.startW + dx));
+        onChangeRightWidth(next);
+      }
+      if (docDragRef.current) {
+        const { startX, startW, containerW } = docDragRef.current;
+        const maxW = Math.max(300, Math.floor(containerW * 0.65));
+        const next = Math.max(300, Math.min(maxW, Math.round(startW + (e.clientX - startX))));
+        setDocPaneWidthPx(next);
+      }
     };
     const onUp = () => {
       dragStateRef.current = null;
+      if (docDragRef.current) {
+        docDragRef.current = null;
+        setIsDocDragging(false);
+        document.body.style.cursor = '';
+        document.body.style.userSelect = '';
+        const finalW = docPaneWidthLatestRef.current;
+        if (finalW !== null) {
+          try {
+            window.localStorage.setItem('calque_schema_doc_width_v1', String(finalW));
+          } catch {
+            // ignore storage restrictions
+          }
+        }
+      }
     };
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
     return () => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
     };
   }, [onChangeRightWidth]);
 
@@ -819,12 +869,21 @@ export function ArchitectWorkbenchShell({
     onInsertElement(subnet, 'Insert Subnet Zone');
   };
 
+  const isMobileDocActive =
+    layoutMode === 'doc' || (layoutMode === 'split' && mobileSplitPane === 'doc');
+
   return (
     <div
       data-testid="architect-workbench-shell"
       data-studio="architect"
-      className="schema-eraser-studio relative flex-1 min-h-0 w-full flex flex-col overflow-hidden bg-[var(--bg-page)]"
+      className={`schema-eraser-studio relative flex-1 min-h-0 w-full flex flex-col overflow-hidden bg-[var(--bg-page)] ${
+        !zenMode && !presentMode && layoutMode !== 'canvas' ? 'pt-[56px] sm:pt-0' : ''
+      }`}
     >
+      {/* Hide MobileStudioChrome bottom drawing dock when viewing Document mode on mobile (< 768px) */}
+      {isMobileDocActive && (
+        <style>{`@media (max-width: 767px) { [data-testid="mobile-studio-dock"] { display: none !important; } }`}</style>
+      )}
       <WatercolorFilterBank instanceId={scene.id || 'schema'} />
       <input
         ref={imageInputRef}
@@ -834,7 +893,42 @@ export function ArchitectWorkbenchShell({
         className="hidden"
         onChange={handleImageFilePicked}
       />
-      <div className="flex-1 min-h-0 w-full flex overflow-hidden">
+      {/* MOBILE (< sm) NORMAL-FLOW SINGLE-PANE SWITCHER — never overlaps Document H1 */}
+      {(layoutMode === 'split' || layoutMode === 'doc') && !zenMode && !presentMode && (
+        <div
+          data-testid="architect-mobile-split-toggle"
+          onPointerDown={(e) => e.stopPropagation()}
+          className="sm:hidden shrink-0 px-3 py-1.5 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] flex items-center justify-center"
+        >
+          <div className="inline-flex items-center rounded-[7px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-0.5 text-[12.5px]">
+            {(['doc', 'canvas'] as const).map((pane) => {
+              const active = layoutMode === 'doc' ? pane === 'doc' : mobileSplitPane === pane;
+              return (
+                <button
+                  key={pane}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    if (layoutMode === 'doc' && pane === 'canvas') {
+                      onChangeLayoutMode('canvas');
+                    } else {
+                      setMobileSplitPane(pane);
+                    }
+                  }}
+                  className={`h-7 px-3.5 rounded-[5px] font-medium cursor-pointer transition-colors ${
+                    active
+                      ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold shadow-xs'
+                      : 'text-[var(--text-muted)]'
+                  }`}
+                >
+                  {pane === 'doc' ? 'Document' : 'Canvas'}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      <div ref={splitContainerRef} className="flex-1 min-h-0 w-full flex overflow-hidden">
       {/* LEFT FLUSH ERASER.IO EXPLORER SIDEBAR (244px, #FDFDFD/#131418, hairline underline tabs) */}
       {!zenMode && !presentMode && layoutMode === 'canvas' && leftOpen && (
         <aside
@@ -1357,39 +1451,21 @@ export function ArchitectWorkbenchShell({
         </aside>
       )}
 
-      {/* MOBILE (< sm) FULL-WIDTH SINGLE-PANE SWITCHER FOR SPLIT MODE */}
-      {layoutMode === 'split' && !zenMode && !presentMode && (
-        <div
-          data-testid="architect-mobile-split-toggle"
-          onPointerDown={(e) => e.stopPropagation()}
-          className="sm:hidden fixed top-[58px] left-1/2 -translate-x-1/2 z-40 inline-flex items-center rounded-[6px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-[var(--shadow-float)] p-0.5 text-[12px]"
-        >
-          {(['doc', 'canvas'] as const).map((pane) => (
-            <button
-              key={pane}
-              type="button"
-              onClick={() => setMobileSplitPane(pane)}
-              className={`h-6.5 px-3 rounded-[4px] font-medium cursor-pointer transition-colors ${
-                mobileSplitPane === pane
-                  ? 'bg-[var(--bg-subtle)] text-[var(--text-primary)] font-semibold'
-                  : 'text-[var(--text-muted)]'
-              }`}
-            >
-              {pane === 'doc' ? 'Document' : 'Canvas'}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* COLLAPSIBLE SPLIT DOC + CANVAS RFC PANE */}
+      {/* COLLAPSIBLE & DRAGGABLE SPLIT DOC + CANVAS PANE */}
       {layoutMode !== 'canvas' && (
         <div
+          data-testid="architect-doc-pane-wrapper"
+          style={
+            layoutMode === 'split' && docPaneWidthPx !== null
+              ? ({ '--doc-split-w': `${docPaneWidthPx}px` } as React.CSSProperties)
+              : undefined
+          }
           className={
             layoutMode === 'doc'
               ? 'flex-1 min-w-0 h-full overflow-hidden'
               : `${
                   mobileSplitPane === 'doc' ? 'flex-1 w-full' : 'hidden'
-                } sm:block sm:flex-none sm:w-[40%] lg:w-[38%] sm:min-w-[300px] xl:min-w-[360px] sm:max-w-[480px] shrink-0 h-full overflow-hidden`
+                } sm:block sm:flex-none sm:w-[var(--doc-split-w,38%)] sm:min-w-[300px] sm:max-w-[65%] shrink-0 h-full overflow-hidden`
           }
         >
           <ArchitectDocSplitPane
@@ -1400,6 +1476,7 @@ export function ArchitectWorkbenchShell({
             activePageId={activePageId}
             allPageElements={allPageElements}
             theme={theme}
+            collaborators={collaborators}
             onChangeMarkdown={onChangeProposalMarkdown}
             onSelectPage={(pageId) => {
               onSelectPage(pageId);
@@ -1427,6 +1504,51 @@ export function ArchitectWorkbenchShell({
                 if (layoutMode === 'doc') onChangeLayoutMode('split');
               }
             }}
+            onHidePane={() => onChangeLayoutMode('canvas')}
+            onDeleteDocument={() => {
+              onChangeProposalMarkdown('');
+              onChangeLayoutMode('canvas');
+            }}
+          />
+        </div>
+      )}
+
+      {/* Draggable Document / Canvas Split Divider */}
+      {layoutMode === 'split' && !zenMode && !presentMode && (
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize Document and Canvas Split"
+          data-testid="architect-doc-split-resizer"
+          title="Drag to resize · Double-click to reset"
+          onDoubleClick={() => {
+            setDocPaneWidthPx(null);
+            try {
+              window.localStorage.removeItem('calque_schema_doc_width_v1');
+            } catch {
+              // ignore storage errors
+            }
+          }}
+          onPointerDown={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const container = splitContainerRef.current;
+            const docEl = container?.querySelector('[data-testid="architect-doc-pane-wrapper"]') as HTMLElement | null;
+            const containerW = container ? container.getBoundingClientRect().width : window.innerWidth;
+            const startW = docEl ? docEl.getBoundingClientRect().width : docPaneWidthPx ?? Math.round(containerW * 0.38);
+            docDragRef.current = { startX: e.clientX, startW, containerW };
+            setIsDocDragging(true);
+            document.body.style.cursor = 'col-resize';
+            document.body.style.userSelect = 'none';
+          }}
+          className={`hidden sm:flex relative w-2 -mx-1 shrink-0 h-full cursor-col-resize z-30 items-center justify-center group/resizer select-none`}
+        >
+          <span
+            className={`w-[2px] h-full transition-colors ${
+              isDocDragging
+                ? 'bg-[var(--accent-blue)]'
+                : 'bg-transparent group-hover/resizer:bg-[var(--accent-blue)]/55'
+            }`}
           />
         </div>
       )}
@@ -1445,15 +1567,16 @@ export function ArchitectWorkbenchShell({
         />
         {children}
 
-        {/* EXACT ERASER 4 SEPARATE FLOATING MONOCHROME LEFT TOOLBAR CARDS */}
+        {/* MINIMAL UNIFIED FLOATING PILL TOOL RAIL (Eraser.io x Trace & Huddle calm craft) */}
         {!zenMode && !presentMode && (
           <div
             data-testid="architect-left-tool-rail"
             onPointerDown={(e) => e.stopPropagation()}
-            className="hidden sm:flex flex-col items-center gap-2 absolute left-3 top-12 z-30 select-none"
+            className="hidden sm:flex flex-col items-center gap-1 p-1.5 absolute left-3 top-12 z-30 select-none bg-[var(--bg-surface)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] rounded-[12px]"
           >
-            {/* Card 1: Insert (/) — crisp single icon, shortcut in tooltip */}
-            <div className="relative p-1 bg-[var(--bg-surface)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] rounded-[8px]">
+            <ToolFold label="Schema tools" onFold={()=>{setInsertMenuOpen(false);setIconPickerOpen(false)}}/>
+            {/* Insert (/) — single crisp icon, shortcut in tooltip */}
+            <div className="relative">
               <button
                 type="button"
                 data-testid="rail-insert-btn"
@@ -1464,7 +1587,7 @@ export function ArchitectWorkbenchShell({
                   setIconPickerOpen(false);
                   setZoomMoreOpen(false);
                 }}
-                className={`w-8 h-8 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
+                className={`w-8 h-8 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors ${
                   insertMenuOpen
                     ? 'bg-[var(--bg-inverse)] text-[var(--text-on-inverse)]'
                     : 'text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
@@ -1473,7 +1596,7 @@ export function ArchitectWorkbenchShell({
                 <IconPlus className="w-4 h-4" />
               </button>
               {insertMenuOpen && (
-                <div className="absolute left-full ml-2 top-0 z-50">
+                <div className="absolute left-full ml-3 top-0 z-50">
                   <SchemaInsertMenu
                     open={insertMenuOpen}
                     onClose={() => setInsertMenuOpen(false)}
@@ -1491,29 +1614,29 @@ export function ArchitectWorkbenchShell({
               )}
             </div>
 
-            {/* Card 2: AI Diagram Agent (Ctrl+J) */}
-            <div className="p-1 bg-[var(--bg-surface)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] rounded-[8px]">
-              <button
-                type="button"
-                data-testid="schema-ai-trigger"
-                title="AI Diagram Agent (Ctrl+J)"
-                aria-label="AI Diagram Agent (Ctrl+J)"
-                onClick={() => {
-                  onChangeRightTab('studio');
-                  if (!rightOpen) onToggleRight();
-                }}
-                className={`w-8 h-8 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
-                  rightOpen && rightTab === 'studio'
-                    ? 'bg-[var(--bg-subtle)] text-[var(--text-primary)] ring-1 ring-[var(--border-default)]'
-                    : 'text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                <IconSpark className="w-4 h-4" />
-              </button>
-            </div>
+            {/* AI Diagram Agent (Ctrl+J) */}
+            <button
+              type="button"
+              data-testid="schema-ai-trigger"
+              title="AI Diagram Agent (Ctrl+J)"
+              aria-label="AI Diagram Agent (Ctrl+J)"
+              onClick={() => {
+                onChangeRightTab('studio');
+                if (!rightOpen) onToggleRight();
+              }}
+              className={`w-8 h-8 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors ${
+                rightOpen && rightTab === 'studio'
+                  ? 'bg-[var(--accent-blue-soft)] text-[var(--accent-blue)]'
+                  : 'text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <Instrument name="ai" fallback={<IconSpark className="w-4 h-4" />} />
+            </button>
 
-            {/* Card 3: Core Drawing & Icon Tools (crisp centered 16px icons; shortcuts in tooltip) */}
-            <div className="relative flex flex-col items-center gap-0.5 p-1 bg-[var(--bg-surface)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] rounded-[8px]">
+            <div className="w-5 h-px bg-[var(--border-hairline)] my-0.5" aria-hidden="true" />
+
+            {/* Core Drawing & Icon Tools */}
+            <div className="relative flex flex-col items-center gap-0.5">
               {(
                 [
                   { id: 'selection' as ElementType, testId: 'arch-tool-selection', label: 'Select (V)', icon: IconSelect },
@@ -1533,15 +1656,16 @@ export function ArchitectWorkbenchShell({
                     type="button"
                     data-testid={item.testId}
                     title={item.label}
+                    aria-pressed={active}
                     aria-label={item.label}
                     onClick={() => onSelectTool(item.id)}
-                    className={`w-8 h-8 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
+                    className={`w-8 h-8 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors ${
                       active
-                        ? 'bg-[var(--bg-subtle)] text-[var(--text-primary)] ring-1 ring-[var(--border-default)]'
+                        ? 'bg-[var(--accent-blue-soft)] text-[var(--accent-blue)]'
                         : 'text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
                     }`}
                   >
-                    <IconComp className="w-4 h-4" />
+                    <Instrument name={item.id} fallback={<IconComp className="w-4 h-4" />} />
                   </button>
                 );
               })}
@@ -1556,9 +1680,9 @@ export function ArchitectWorkbenchShell({
                   setInsertMenuOpen(false);
                   setZoomMoreOpen(false);
                 }}
-                className={`w-8 h-8 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
+                className={`w-8 h-8 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors ${
                   iconPickerOpen
-                    ? 'bg-[var(--bg-subtle)] text-[var(--text-primary)] ring-1 ring-[var(--border-default)]'
+                    ? 'bg-[var(--accent-blue-soft)] text-[var(--accent-blue)]'
                     : 'text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -1566,7 +1690,7 @@ export function ArchitectWorkbenchShell({
               </button>
 
               {iconPickerOpen && (
-                <div className="absolute left-full ml-2 bottom-0 z-50">
+                <div className="absolute left-full ml-3 bottom-0 z-50">
                   <IconPicker
                     open={iconPickerOpen}
                     theme={theme}
@@ -1583,8 +1707,10 @@ export function ArchitectWorkbenchShell({
               )}
             </div>
 
-            {/* Card 4: Figure (F), Comment (C), ERD Table (E) */}
-            <div className="flex flex-col items-center gap-0.5 p-1 bg-[var(--bg-surface)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] rounded-[8px]">
+            <div className="w-5 h-px bg-[var(--border-hairline)] my-0.5" aria-hidden="true" />
+
+            {/* Structure: Figure (F), Comment (C), ERD Table (E) */}
+            <div className="flex flex-col items-center gap-0.5">
               <button
                 type="button"
                 data-testid="rail-insert-figure-btn"
@@ -1597,9 +1723,9 @@ export function ArchitectWorkbenchShell({
                   });
                   onInsertElement(fig, 'Insert Figure Container');
                 }}
-                className="w-8 h-8 rounded-[6px] flex items-center justify-center text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+                className="w-8 h-8 rounded-[8px] flex items-center justify-center text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
               >
-                <IconFrame className="w-4 h-4" />
+                <Instrument name="frame" fallback={<IconFrame className="w-4 h-4" />} />
               </button>
 
               <button
@@ -1608,13 +1734,13 @@ export function ArchitectWorkbenchShell({
                 title="Comment (C)"
                 aria-label="Comment (C)"
                 onClick={() => onSelectTool('comment')}
-                className={`w-8 h-8 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
+                className={`w-8 h-8 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors ${
                   tool === 'comment'
-                    ? 'bg-[var(--bg-subtle)] text-[var(--text-primary)] ring-1 ring-[var(--border-default)]'
+                    ? 'bg-[var(--accent-blue-soft)] text-[var(--accent-blue)]'
                     : 'text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                <IconComment className="w-4 h-4" />
+                <Instrument name="comment" fallback={<IconComment className="w-4 h-4" />} />
               </button>
 
               <button
@@ -1625,9 +1751,9 @@ export function ArchitectWorkbenchShell({
                 onClick={() =>
                   onInsertElement(createErdTableElement(viewportCenter, theme, 'orders'), 'Insert ERD Table')
                 }
-                className="w-8 h-8 rounded-[6px] flex items-center justify-center text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+                className="w-8 h-8 rounded-[8px] flex items-center justify-center text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
               >
-                <IconDatabase className="w-4 h-4" />
+                <Instrument name="database" fallback={<IconDatabase className="w-4 h-4" />} />
               </button>
             </div>
           </div>
@@ -1635,7 +1761,7 @@ export function ArchitectWorkbenchShell({
 
         {!zenMode && (
           <div className="pointer-events-none absolute top-3 left-3 right-3 z-30 flex items-center justify-between gap-2 select-none">
-            {/* Top-left Canvas HUD: quiet Library toggle only (Doc/Split/Canvas lives in top bar) */}
+            {/* Top-left Canvas HUD: quiet Library & Add Document buttons */}
             <div
               onPointerDown={(e) => e.stopPropagation()}
               className="pointer-events-auto flex items-center gap-1.5 min-w-0"
@@ -1649,6 +1775,17 @@ export function ArchitectWorkbenchShell({
                 >
                   <IconLayers className="w-3.5 h-3.5" />
                   <span>Library</span>
+                </button>
+              )}
+              {!presentMode && layoutMode === 'canvas' && (
+                <button
+                  type="button"
+                  data-testid="architect-add-document-btn"
+                  onClick={() => onChangeLayoutMode('split')}
+                  className="oc-floating-paper hidden sm:flex h-8 px-2.5 !rounded-[10px] text-[12px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <IconPlus className="w-3.5 h-3.5" />
+                  <span>{scene.proposalMarkdown?.trim() ? 'Open Document' : 'Add Document'}</span>
                 </button>
               )}
             </div>
@@ -1706,10 +1843,10 @@ export function ArchitectWorkbenchShell({
               ) : null}
             </div>
 
-            {/* Top-right Canvas HUD: Exact Eraser bare `100% ▾` Zoom + Inspect Dropdown */}
+            {/* Top-right Canvas HUD: Bare `100% ▾` Zoom + Inspect Dropdown (offset below live-room-island) */}
             <div
               onPointerDown={(e) => e.stopPropagation()}
-              className="pointer-events-auto hidden sm:flex items-center gap-1 shrink-0"
+              className="pointer-events-auto hidden sm:flex items-center gap-1 shrink-0 mt-[52px]"
             >
               <StudioPopover
                 open={zoomMoreOpen}
@@ -1848,6 +1985,17 @@ export function ArchitectWorkbenchShell({
                     >
                       <span>Generate Legend</span>
                     </button>
+                    {overrideCount > 0 && (
+                      <button
+                        type="button"
+                        data-testid="architect-menu-reset-layout-btn"
+                        onClick={() => { onResetDslOverrides(); setZoomMoreOpen(false); }}
+                        className="w-full h-7.5 px-2.5 rounded-[6px] flex items-center justify-between text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 cursor-pointer"
+                      >
+                        <span>Reset Manual Layout</span>
+                        <span className="tabular-nums text-[12px]">{overrideCount}</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       data-testid="architect-toggle-map-btn"
@@ -2451,6 +2599,7 @@ export function ArchitectWorkbenchShell({
                 dslCode={dslCode}
                 manualOverrides={dslOverrides}
                 liveElements={allPageElements}
+                theme={theme}
                 onChangeDslCode={onChangeDslCode}
                 onCompileToCanvas={onCompileDslToCanvas}
                 onResetLayoutOverrides={onResetDslOverrides}
@@ -3227,6 +3376,10 @@ export function ArchitectWorkbenchShell({
         open={shareModalOpen}
         fileId={scene.id}
         boardTitle={scene.title}
+        onOpenCollabIdentity={onOpenCollabIdentity}
+        collabRoomId={collabRoomId}
+        collabConnected={collabConnected}
+        collabPeerCount={collabPeerCount}
         onClose={() => setShareModalOpen(false)}
       />
       <SchemaCustomStyleModal

@@ -30,6 +30,7 @@ export type SuiteAppView =
   | 'app-integrations'
   | 'app-settings'
   | 'app-schema'
+  | 'app-deck'
   | 'schema-page';
 
 export type WorkspaceProductLens = 'all' | SubAppId;
@@ -139,7 +140,8 @@ export function isAppWorkspaceView(view: SuiteAppView): boolean {
     view === 'app-styles' ||
     view === 'app-integrations' ||
     view === 'app-settings' ||
-    view === 'app-schema'
+    view === 'app-schema' ||
+    view === 'app-deck'
   );
 }
 
@@ -250,6 +252,32 @@ export function resolveRouteFromLocation(
   }
   if (cleanPath === '/app/integrations') {
     return withHashMeta({ view: 'app-integrations', workspaceLens: 'all' });
+  }
+  if (cleanPath === '/app/deck' || cleanPath.startsWith('/app/deck/')) {
+    const rest = rawTrimmed.slice('/app/deck'.length).replace(/^\/+/, '');
+    const parts = rest.split('/').filter(Boolean);
+    const sub = (parts[0] || 'files').toLowerCase();
+
+    if (sub === 'files' && parts[1]) {
+      const fileId = decodeURIComponent(parts[1]);
+      return withHashMeta({
+        view: 'editor',
+        workspaceLens: 'deck',
+        subApp: 'deck',
+        sceneId: fileId,
+        resourceId: fileId,
+      });
+    }
+
+    const validTab = ['files', 'templates', 'rooms', 'archive'].includes(sub)
+      ? sub
+      : 'files';
+    return withHashMeta({
+      view: 'app-deck',
+      workspaceLens: 'deck',
+      subApp: 'deck',
+      resourceId: validTab,
+    });
   }
   if (cleanPath === '/app/schema' || cleanPath.startsWith('/app/schema/')) {
     const rest = rawTrimmed.slice('/app/schema'.length).replace(/^\/+/, '');
@@ -488,6 +516,9 @@ export function buildUrlForRoute(
     }
     case 'editor': {
       const app = options?.subApp || 'sketch';
+      if (app === 'deck' && options?.sceneId) {
+        return `/app/deck/files/${encodeURIComponent(options.sceneId)}${hashSuffix}`;
+      }
       if (app === 'architect' && options?.sceneId) {
         const suffix =
           options.editorMode === 'document'
@@ -548,6 +579,11 @@ export function buildUrlForRoute(
       return `/app/styles${hashSuffix}`;
     case 'app-integrations':
       return `/app/integrations${hashSuffix}`;
+    case 'app-deck': {
+      const tab = options?.resourceId;
+      const suffix = tab && tab !== 'files' ? `/${encodeURIComponent(tab)}` : '';
+      return `/app/deck${suffix}${hashSuffix}`;
+    }
     case 'app-schema': {
       const tab = options?.resourceId;
       const suffix = tab && tab !== 'files' ? `/${encodeURIComponent(tab)}` : '';

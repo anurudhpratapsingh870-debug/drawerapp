@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   filterAtlasCommands,
+  getSafeNodeImageUrl,
+  hasExplicitCloudProviders,
+  isCloudInfrastructureBoard,
   nodeHasSreMetadata,
   resolveInlineTitleCommit,
   shouldAutoExpandSreSection,
@@ -50,4 +53,32 @@ test('resolveInlineTitleCommit trims and skips empty or unchanged values', () =>
   assert.equal(resolveInlineTitleCommit('Old', 'Old'), null);
   assert.equal(resolveInlineTitleCommit('  Old  ', 'Old'), null);
   assert.equal(resolveInlineTitleCommit('  New Title  ', 'Old'), 'New Title');
+});
+
+test('isCloudInfrastructureBoard and hasExplicitCloudProviders separate strategy maps from SRE catalogs', () => {
+  const strategyNodes = [
+    { title: 'Q4 Strategy', tags: ['roadmap', 'growth'] },
+    { title: 'Exhibition', tags: ['marketing'] },
+  ];
+  assert.equal(isCloudInfrastructureBoard({ title: 'Q4 Strategy', nodes: strategyNodes }), false);
+  assert.equal(hasExplicitCloudProviders(strategyNodes), false);
+
+  const cloudNodes = [
+    { title: 'Billing API', cloudProvider: 'aws' as const, serviceTier: 'Tier-1' as const },
+  ];
+  assert.equal(isCloudInfrastructureBoard({ title: 'Core Services', nodes: cloudNodes }), true);
+  assert.equal(hasExplicitCloudProviders(cloudNodes), true);
+
+  assert.equal(
+    isCloudInfrastructureBoard({ title: 'Microservice Topology', nodes: strategyNodes }),
+    true
+  );
+  assert.equal(hasExplicitCloudProviders(strategyNodes), false);
+});
+
+test('getSafeNodeImageUrl allows http(s) and raster data URIs while blocking unsafe schemes', () => {
+  assert.equal(getSafeNodeImageUrl({ imageUrl: 'https://example.com/a.png' }), 'https://example.com/a.png');
+  assert.equal(getSafeNodeImageUrl({ imageUrl: 'data:image/png;base64,abc123' }), 'data:image/png;base64,abc123');
+  assert.equal(getSafeNodeImageUrl({ imageUrl: 'javascript:alert(1)' }), null);
+  assert.equal(getSafeNodeImageUrl({ imageUrl: 'data:image/svg+xml;base64,abc' }), null);
 });

@@ -257,10 +257,10 @@
 
 /* Reusable Atelier Surface Primitives */
 .at-island {
-  background-color: var(--at-surface);
-  color: var(--at-ink);
-  border-radius: var(--at-r-lg);
-  box-shadow: var(--at-sh-island);
+  background-color: var(--at-surface, var(--velum-surface));
+  color: var(--at-ink, var(--velum-ink));
+  border-radius: var(--at-r-lg, 12px);
+  box-shadow: var(--at-sh-island, var(--shadow-l2));
 }
 
 .at-card {
@@ -278,11 +278,11 @@
 }
 
 .at-popover {
-  background-color: var(--at-surface);
-  color: var(--at-ink);
-  border-radius: var(--at-r-lg);
-  box-shadow: var(--at-sh-popover);
-  animation: at-popover-enter var(--at-dur-norm) var(--at-ease);
+  background-color: var(--at-surface, var(--velum-surface));
+  color: var(--at-ink, var(--velum-ink));
+  border-radius: var(--at-r-lg, 12px);
+  box-shadow: var(--at-sh-popover, var(--shadow-l2));
+  animation: at-popover-enter var(--at-dur-norm, 180ms) var(--at-ease, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .at-ai-popover-active {

@@ -12,6 +12,7 @@ interface SceneThumbnailSVGProps {
   theme?: 'light' | 'dark';
   className?: string;
   staticPreview?: boolean;
+  inset?: number;
 }
 
 /**
@@ -21,6 +22,7 @@ interface SceneThumbnailSVGProps {
  */
 export function SceneThumbnailSVG({
   elements,
+  inset = 24,
   backgroundColor = '#fafbfe',
   theme = 'light',
   className = 'w-full h-full',
@@ -58,7 +60,7 @@ export function SceneThumbnailSVG({
     maxY = Math.max(maxY, b.maxY);
   }
 
-  const pad = 24;
+  const pad = inset;
   const vx = Math.floor(minX - pad);
   const vy = Math.floor(minY - pad);
   const vw = Math.max(320, Math.ceil(maxX - minX + pad * 2));

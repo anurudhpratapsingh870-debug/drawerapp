@@ -103,7 +103,19 @@ import {
   rotatePoint,
 } from '../utils/excalidrawGeometry';
 import { GeometryInspectorSection } from './GeometryInspectorSection';
-import { CollabRoomClient } from '../services/collabClient';
+import { CollabRoomClient, type CollabConnectionStatus } from '../services/collabClient';
+import {
+  buildLiveRoomInviteUrl,
+  loadOrCreateCollabIdentity,
+  readRoomIdFromLocation,
+  sanitizeRoomCode,
+  saveCollabIdentity,
+  type CollabIdentity,
+} from '../utils/collabIdentity';
+import { captureCanvasThumbnail } from '../utils/sceneSnapshotCache';
+import { CollabIdentityModal } from './collab/CollabIdentityModal';
+import { StudioDiscussSidebar, type DiscussSidebarTab } from './collab/StudioDiscussSidebar';
+import type { RoomChatMessage } from '../types/excalidraw';
 import { authorizedFetch } from '../services/clientAuth';
 import { uploadBlobToServer } from '../services/workspaceApi';
 import { CanvasSpatialIndex } from '../utils/spatialIndex';
@@ -717,6 +729,9 @@ interface WhiteboardEditorProps {
   onSaveCloudComment?: (sceneId: string, comment: CommentThread, isCreate: boolean) => Promise<void>;
   onDeleteCloudComment?: (sceneId: string, commentId: string) => Promise<void>;
   currentUserName?: string;
+  googleUser?: { displayName: string; email?: string | null } | null;
+  onSignInGoogle?: () => Promise<void>;
+  onSignOutGoogle?: () => Promise<void>;
   cloudSyncStatus?: 'guest' | 'saving' | 'synced';
   initialAIMode?: 'default' | 'ai-diagram' | 'wireframe-code' | 'mermaid' | 'present';
   appTheme?: 'light' | 'dark';
@@ -839,6 +854,9 @@ export function WhiteboardEditor({
   onSaveCloudComment,
   onDeleteCloudComment,
   currentUserName = 'Guest Creator',
+  googleUser = null,
+  onSignInGoogle,
+  onSignOutGoogle,
   cloudSyncStatus = 'guest',
   initialAIMode = 'default',
   appTheme,
@@ -1257,9 +1275,25 @@ export function WhiteboardEditor({
   // Laser trail
   const [laserTrail, setLaserTrail] = useState<Point[]>([]);
 
-  // Real-time WebSocket peers
+  // Real-time WebSocket peers, live room code (?room=...) & persistent collaborator identity
   const [remotePeers, setRemotePeers] = useState<RemoteCollaborator[]>([]);
   const [wsConnected, setWsConnected] = useState(false);
+  const [collabStatus, setCollabStatus] = useState<CollabConnectionStatus>('connecting');
+  const [collabIdentity, setCollabIdentity] = useState<CollabIdentity>(() => loadOrCreateCollabIdentity());
+  const [collabRoomId, setCollabRoomId] = useState<string>(() => readRoomIdFromLocation() || propScene.id);
+  const [showCollabModal, setShowCollabModal] = useState(false);
+  const effectiveUserName =
+    googleUser?.displayName ||
+    (currentUserName && currentUserName !== 'You' && currentUserName !== 'Guest Creator'
+      ? currentUserName
+      : collabIdentity.displayName);
+
+  useEffect(() => {
+    const fromUrl = readRoomIdFromLocation();
+    if (!fromUrl) {
+      setCollabRoomId(propScene.id);
+    }
+  }, [propScene.id]);
 
   // Focus & Workshop Countdown Timer + Stopwatch + Spatial Radar Minimap + Table/List Generator
   const [workshopTimerPresetMin, setWorkshopTimerPresetMin] = useState(5);
@@ -1275,6 +1309,81 @@ export function WhiteboardEditor({
   const [showMinimap, setShowMinimap] = useState<boolean>(false);
   const [showThemeGridPopover, setShowThemeGridPopover] = useState<boolean>(false);
   const [showCommentsDrawer, setShowCommentsDrawer] = useState<boolean>(false);
+  const [discussTab, setDiscussTab] = useState<DiscussSidebarTab>('comments');
+  const [roomChatMessages, setRoomChatMessages] = useState<RoomChatMessage[]>(() => {
+    try {
+      const cached = localStorage.getItem(`calque_room_chat_v1:${readRoomIdFromLocation() || propScene.id}`);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return propScene.roomChatMessages || [];
+  });
+  const [unreadChatCount, setUnreadChatCount] = useState<number>(0);
+  const [typingPeersMap, setTypingPeersMap] = useState<Record<string, { name: string; expiresAt: number }>>({});
+  const showCommentsDrawerRef = useRef(false);
+  const discussTabRef = useRef<DiscussSidebarTab>('comments');
+  showCommentsDrawerRef.current = showCommentsDrawer;
+  discussTabRef.current = discussTab;
+
+  useEffect(() => {
+    try {
+      const cached = localStorage.getItem(`calque_room_chat_v1:${collabRoomId}`);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed)) {
+          setRoomChatMessages(parsed);
+          return;
+        }
+      }
+    } catch {
+      // ignore
+    }
+    setRoomChatMessages(sceneRef.current.roomChatMessages || []);
+  }, [collabRoomId]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        `calque_room_chat_v1:${collabRoomId}`,
+        JSON.stringify(roomChatMessages.slice(-200))
+      );
+    } catch {
+      // ignore quota errors
+    }
+  }, [collabRoomId, roomChatMessages]);
+
+  useEffect(() => {
+    const entries = Object.entries(typingPeersMap);
+    if (entries.length === 0) return;
+    const timer = window.setInterval(() => {
+      const now = Date.now();
+      setTypingPeersMap((prev) => {
+        let changed = false;
+        const next: Record<string, { name: string; expiresAt: number }> = {};
+        for (const [k, v] of Object.entries(prev)) {
+          if (v.expiresAt > now) next[k] = v;
+          else changed = true;
+        }
+        return changed ? next : prev;
+      });
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [typingPeersMap]);
+
+  useEffect(() => {
+    const onToggleDiscussComments = () => {
+      setDiscussTab('comments');
+      setShowCommentsDrawer((prev) =>
+        prev && discussTabRef.current === 'comments' ? false : true
+      );
+    };
+    window.addEventListener('velum-toggle-sketch-comments', onToggleDiscussComments);
+    return () => window.removeEventListener('velum-toggle-sketch-comments', onToggleDiscussComments);
+  }, []);
   const [commentsFilter, setCommentsFilter] = useState<'all' | 'open' | 'resolved' | 'inbox'>('all');
   const [drawerReplyDrafts, setDrawerReplyDrafts] = useState<Record<string, string>>({});
   const [readNotificationIds, setReadNotificationIds] = useState<string[]>([]);
@@ -2028,10 +2137,20 @@ export function WhiteboardEditor({
       };
     }
 
-    const client = new CollabRoomClient(scene.id, currentUserName, {
-      onPeersChange: (peers) => setRemotePeers(peers),
-      onConnectionChange: (connected) => setWsConnected(connected),
-      onRemoteElements: (remoteEls) => {
+    const client = new CollabRoomClient(
+      collabRoomId,
+      effectiveUserName,
+      {
+        onPeersChange: (peers) => setRemotePeers(peers),
+        onConnectionChange: (connected) => setWsConnected(connected),
+        onStatusChange: (status) => setCollabStatus(status),
+        onPeerJoined: (peer) => {
+          setToastMsg(`${peer.name} joined room ${collabRoomId}`);
+        },
+        onPeerLeft: (_id, name) => {
+          if (name) setToastMsg(`${name} left the room`);
+        },
+        onRemoteElements: (remoteEls) => {
         if (
           interactionRef.current.type !== 'idle' ||
           editingElementIdRef.current !== null ||
@@ -2127,10 +2246,36 @@ export function WhiteboardEditor({
           }));
         }
       },
+      onChatSync: (incoming) => {
+        setRoomChatMessages((prev) => {
+          const prevIds = new Set(prev.map((m) => m.id));
+          const addedRemote = incoming.filter(
+            (m) => !prevIds.has(m.id) && m.clientId !== client.getClientId()
+          );
+          if (
+            addedRemote.length > 0 &&
+            !(showCommentsDrawerRef.current && discussTabRef.current === 'chat')
+          ) {
+            setUnreadChatCount((c) => c + addedRemote.length);
+          }
+          return incoming;
+        });
+      },
+      onChatTyping: ({ clientId: senderId, name, typing }) => {
+        if (senderId === client.getClientId()) return;
+        setTypingPeersMap((prev) => {
+          const next = { ...prev };
+          if (typing) next[senderId] = { name, expiresAt: Date.now() + 3500 };
+          else delete next[senderId];
+          return next;
+        });
+      },
       onRtcSignal: (signal) => {
         handleIncomingRtcSignalRef.current(signal);
       },
-    });
+    },
+    { uniqueId: collabIdentity.uniqueId, color: collabIdentity.color }
+    );
     collabRef.current = client;
     return () => {
       rtcConnectionsRef.current.forEach((pc) => pc.close());
@@ -2144,7 +2289,7 @@ export function WhiteboardEditor({
       client.disconnect();
       collabRef.current = null;
     };
-  }, [scene.id, currentUserName]);
+  }, [collabRoomId, effectiveUserName, collabIdentity.uniqueId, collabIdentity.color]);
 
   // Fade laser trail cleanly
   useEffect(() => {
@@ -5228,11 +5373,12 @@ export function WhiteboardEditor({
       setStrokeColor(el.strokeColor);
       setBackgroundColor(el.backgroundColor);
       setFillStyle(el.fillStyle);
+      setSketchFillSoftWash(el.fillStyle === 'solid' && (el.fillOpacity ?? 100) < 75);
       setStrokeWidth(el.strokeWidth);
       setStrokeStyle(el.strokeStyle);
       setRoughness(el.roughness);
-      setRoundness(el.roundness);
-      setOpacity(el.opacity);
+      setRoundness(el.roundness !== false && (el.borderRadius ?? 1) > 0);
+      setOpacity(el.opacity ?? 100);
       if (el.fontFamily) setFontFamily(el.fontFamily);
       if (el.fontSize) setFontSize(el.fontSize);
       if (el.textAlign) setTextAlign(el.textAlign);
@@ -5334,17 +5480,33 @@ export function WhiteboardEditor({
     (patch: Partial<ExcalidrawElement>) => {
       if (selectedIds.length === 0) return;
 
-      // Sync default tool properties when font/align changes
+      // Sync default tool properties when style changes so the next drawn shape matches
       if (patch.fontFamily) setFontFamily(patch.fontFamily);
       if (patch.fontSize) setFontSize(patch.fontSize);
       if (patch.textAlign) setTextAlign(patch.textAlign);
+      if (patch.fillStyle) {
+        setFillStyle(patch.fillStyle);
+        if (patch.fillStyle !== 'gradient') {
+          setSketchFillSoftWash(Boolean(patch.fillOpacity !== undefined && patch.fillOpacity < 75));
+        }
+      }
+      if (patch.strokeWidth !== undefined) setStrokeWidth(patch.strokeWidth);
+      if (patch.strokeStyle !== undefined) setStrokeStyle(patch.strokeStyle);
+      if (patch.roughness !== undefined) setRoughness(patch.roughness);
+      if (patch.roundness !== undefined) setRoundness(patch.roundness);
+      if (patch.opacity !== undefined) setOpacity(patch.opacity);
+
+      const normalizedPatch: Partial<ExcalidrawElement> =
+        patch.fillStyle && patch.fillStyle !== 'gradient'
+          ? { ...patch, gradientConfig: undefined, gradientEndColor: undefined }
+          : patch;
 
       const changedIds = new Set<string>();
-      const sourceEls = editingElementId ? sceneRef.current.elements : scene.elements;
+      const sourceEls = sceneRef.current.elements;
       const next = sourceEls.map((el) => {
         if (!selectedIds.includes(el.id) || el.locked) return el;
         changedIds.add(el.id);
-        const merged: ExcalidrawElement = { ...el, ...patch, version: el.version + 1 };
+        const merged: ExcalidrawElement = { ...el, ...normalizedPatch, version: el.version + 1 };
         const txt = el.id === editingElementId && editingTextSlot === 'main' ? editingText : merged.text || '';
         if (
           (merged.type === 'text' ||
@@ -8633,6 +8795,10 @@ export function WhiteboardEditor({
         ctx.shadowOffsetY = 4;
       }
 
+      const hasPatternTexture =
+        el.fillStyle === 'hachure' ||
+        el.fillStyle === 'cross-hatch' ||
+        el.fillStyle === 'zigzag';
       const isPartialFillAlpha = el.fillOpacity !== undefined && el.fillOpacity < 95;
       const roughOpts = {
         seed: el.seed,
@@ -8640,10 +8806,10 @@ export function WhiteboardEditor({
         bowing: el.bowing ?? bowing,
         stroke,
         strokeWidth: el.strokeWidth,
-        fill: isGradientFill || isPartialFillAlpha ? undefined : fill,
+        fill: isGradientFill || (isPartialFillAlpha && !hasPatternTexture) ? undefined : fill,
         fillStyle: el.fillStyle === 'gradient' ? 'solid' : el.fillStyle,
-        fillWeight: Math.max(0.5, el.strokeWidth / 2),
-        hachureGap: Math.max(4, (scene.appState.hachureGap || 5) + el.strokeWidth * 0.5),
+        fillWeight: Math.max(1, el.strokeWidth * 0.6),
+        hachureGap: Math.max(5, (scene.appState.hachureGap || 6) + el.strokeWidth * 0.5),
         strokeLineDash:
           el.strokeStyle === 'dashed'
             ? [10, 6]
@@ -9047,11 +9213,44 @@ export function WhiteboardEditor({
           const spec = getSpecializedShapeSVGPath(el.shapeVariant, b.minX, b.minY, b.width, b.height);
           const mainPath2D = path2DCacheRef.current.get(spec.mainPath);
           ctx.save();
-          if (fill) {
-            ctx.globalAlpha = fillAlpha;
-            ctx.fillStyle = isGradientFill ? makeGradientFill() : fill;
-            ctx.fill(mainPath2D);
-            ctx.globalAlpha = elemOpacity;
+          if (hasPatternTexture && fill && !isGradientFill) {
+            const variantKey = buildRoughDrawableKey([
+              'variant',
+              el.id,
+              el.seed,
+              el.shapeVariant,
+              Math.round(b.minX),
+              Math.round(b.minY),
+              Math.round(b.width),
+              Math.round(b.height),
+              stroke,
+              roughOpts.fill,
+              roughOpts.fillStyle,
+              el.strokeWidth,
+              el.strokeStyle,
+              el.roughness,
+              roughOpts.bowing,
+              roughOpts.hachureGap,
+              roughOpts.fillWeight,
+            ]);
+            const variantDrawable = roughCacheRef.current.getOrCreate(variantKey, () =>
+              roughGenRef.current.path(spec.mainPath, roughOpts)
+            );
+            rc.draw(variantDrawable);
+          } else {
+            if (fill) {
+              ctx.globalAlpha = fillAlpha;
+              ctx.fillStyle = isGradientFill ? makeGradientFill() : fill;
+              ctx.fill(mainPath2D);
+              ctx.globalAlpha = elemOpacity;
+            }
+            ctx.strokeStyle = stroke;
+            ctx.lineWidth = el.strokeWidth;
+            ctx.lineJoin = 'round';
+            ctx.lineCap = 'round';
+            if (el.strokeStyle === 'dashed') ctx.setLineDash([10, 6]);
+            else if (el.strokeStyle === 'dotted') ctx.setLineDash([3, 6]);
+            ctx.stroke(mainPath2D);
           }
           ctx.strokeStyle = stroke;
           ctx.lineWidth = el.strokeWidth;
@@ -9059,7 +9258,6 @@ export function WhiteboardEditor({
           ctx.lineCap = 'round';
           if (el.strokeStyle === 'dashed') ctx.setLineDash([10, 6]);
           else if (el.strokeStyle === 'dotted') ctx.setLineDash([3, 6]);
-          ctx.stroke(mainPath2D);
           for (const dp of spec.detailPaths) {
             ctx.stroke(path2DCacheRef.current.get(dp));
           }
@@ -9147,13 +9345,16 @@ export function WhiteboardEditor({
               Math.round(b.height),
               stroke,
               fill,
+              roughOpts.fillStyle,
               el.strokeWidth,
+              roughOpts.hachureGap,
+              roughOpts.fillWeight,
             ]);
             const stickyDrawable = roughCacheRef.current.getOrCreate(stickyKey, () =>
               roughGenRef.current.rectangle(b.minX, b.minY, b.width, b.height, {
                 ...roughOpts,
                 fill,
-                fillStyle: 'solid',
+                fillStyle: hasPatternTexture ? roughOpts.fillStyle : 'solid',
                 roughness: 0.65,
               })
             );
@@ -9161,7 +9362,7 @@ export function WhiteboardEditor({
           }
           ctx.restore();
         } else {
-          if (fill && (isGradientFill || isPartialFillAlpha)) {
+          if (fill && (isGradientFill || (isPartialFillAlpha && !hasPatternTexture))) {
             ctx.save();
             ctx.globalAlpha = fillAlpha;
             ctx.fillStyle = isGradientFill ? makeGradientFill() : fill;
@@ -9170,10 +9371,6 @@ export function WhiteboardEditor({
             ctx.fill();
             ctx.restore();
           }
-          const hasPatternTexture =
-            el.fillStyle === 'hachure' ||
-            el.fillStyle === 'cross-hatch' ||
-            el.fillStyle === 'zigzag';
           if (el.roughness === 0 && !hasPatternTexture) {
             ctx.save();
             if (fill && !isGradientFill && !isPartialFillAlpha) {
@@ -9208,6 +9405,7 @@ export function WhiteboardEditor({
               el.roughness,
               roughOpts.bowing,
               roughOpts.hachureGap,
+              roughOpts.fillWeight,
             ]);
             const roundRectDrawable = roughCacheRef.current.getOrCreate(roundRectKey, () => {
               const pathStr = buildAdaptiveRoundedRectPath(b.minX, b.minY, b.width, b.height, cornerRad);
@@ -9234,6 +9432,7 @@ export function WhiteboardEditor({
               el.roughness,
               roughOpts.bowing,
               roughOpts.hachureGap,
+              roughOpts.fillWeight,
             ]);
             const rectDrawable = roughCacheRef.current.getOrCreate(rectKey, () =>
               roughGenRef.current.rectangle(b.minX, b.minY, b.width, b.height, roughOpts)
@@ -9242,7 +9441,7 @@ export function WhiteboardEditor({
           }
         }
       } else if (el.type === 'ellipse') {
-        if (fill && (isGradientFill || el.fillOpacity !== undefined)) {
+        if (fill && (isGradientFill || (isPartialFillAlpha && !hasPatternTexture))) {
           ctx.save();
           ctx.globalAlpha = fillAlpha;
           ctx.fillStyle = isGradientFill ? makeGradientFill() : fill;
@@ -9266,13 +9465,15 @@ export function WhiteboardEditor({
           el.strokeStyle,
           el.roughness,
           roughOpts.bowing,
+          roughOpts.hachureGap,
+          roughOpts.fillWeight,
         ]);
         const ellDrawable = roughCacheRef.current.getOrCreate(ellKey, () =>
           roughGenRef.current.ellipse(b.centerX, b.centerY, b.width, b.height, roughOpts)
         );
         rc.draw(ellDrawable);
       } else if (el.type === 'diamond') {
-        if (fill && (isGradientFill || el.fillOpacity !== undefined)) {
+        if (fill && (isGradientFill || (isPartialFillAlpha && !hasPatternTexture))) {
           ctx.save();
           ctx.globalAlpha = fillAlpha;
           ctx.fillStyle = isGradientFill ? makeGradientFill() : fill;
@@ -9300,6 +9501,8 @@ export function WhiteboardEditor({
           el.strokeStyle,
           el.roughness,
           roughOpts.bowing,
+          roughOpts.hachureGap,
+          roughOpts.fillWeight,
         ]);
         const diaDrawable = roughCacheRef.current.getOrCreate(diaKey, () =>
           roughGenRef.current.polygon(
@@ -10219,10 +10422,20 @@ export function WhiteboardEditor({
       (!customerReviewMode && hoveredElementId ? hoveredElementId : null);
     if (portHostId && !scene.appState.viewModeEnabled) {
       const bindEl = visibleElements.find((e) => e.id === portHostId);
-      if (bindEl && bindEl.type !== 'arrow' && bindEl.type !== 'line' && bindEl.type !== 'freedraw' && bindEl.type !== 'frame') {
+      if (
+        bindEl &&
+        bindEl.type !== 'arrow' &&
+        bindEl.type !== 'line' &&
+        bindEl.type !== 'freedraw' &&
+        bindEl.type !== 'frame' &&
+        bindEl.shapeVariant !== 'vpc-boundary' &&
+        bindEl.shapeVariant !== 'swimlane' &&
+        bindEl.shapeVariant !== 'figure-container'
+      ) {
         const offsetPx = 10 / Math.max(scene.appState.zoom, 0.35);
         ctx.save();
         for (const port of getElementPorts(bindEl)) {
+          if (port.side === 'center') continue;
           const isSnapped =
             hoveredPort &&
             hoveredPort.elementId === bindEl.id &&
@@ -10791,6 +11004,18 @@ export function WhiteboardEditor({
     liveGraphVariables,
   ]);
 
+  // Capture lightweight live WebP thumbnail for Home Continue Working previews on idle
+  useEffect(() => {
+    if (!scene?.id) return;
+    const timer = window.setTimeout(() => {
+      const bg =
+        scene.appState?.viewBackgroundColor ||
+        (document.documentElement.classList.contains('dark') ? '#16171b' : '#faf9f6');
+      captureCanvasThumbnail(scene.id, canvasRef.current, bg);
+    }, 1800);
+    return () => window.clearTimeout(timer);
+  }, [scene?.id, scene?.updatedAt, scene?.appState?.viewBackgroundColor, workspaceMode]);
+
   renderStudioCanvasRef.current = renderStudioCanvas;
 
   useEffect(() => {
@@ -11069,7 +11294,8 @@ export function WhiteboardEditor({
               { x: draftElement.x + endPt.x, y: draftElement.y + endPt.y },
               visibleElements,
               new Set(draftElement.startBinding?.elementId ? [draftElement.startBinding.elementId] : []),
-              12 / Math.max(scene.appState.zoom, 0.4)
+              28 / Math.max(scene.appState.zoom, 0.35),
+              { x: draftElement.x, y: draftElement.y }
             )
           : null;
         const finalized = {
@@ -12120,16 +12346,17 @@ export function WhiteboardEditor({
       }
 
       if ((tool === 'arrow' || tool === 'line') && !e.altKey && snapToPort) {
+        const hoverSnapRadius = 28 / Math.max(scene.appState.zoom, 0.35);
         const mag = findNearestMagneticPort(
           worldPt,
           visibleElements,
           new Set(),
-          12 / Math.max(scene.appState.zoom, 0.4)
+          hoverSnapRadius
         );
         setHoveredPort(mag);
         const target = mag
           ? visibleElements.find((el) => el.id === mag.elementId) || null
-          : findNearestBindableShape(worldPt, visibleElements, [], 8);
+          : findNearestBindableShape(worldPt, visibleElements, [], hoverSnapRadius);
         setHoveredBindTargetId(target?.id || null);
       } else {
         if (hoveredBindTargetId) setHoveredBindTargetId(null);
@@ -12507,24 +12734,26 @@ export function WhiteboardEditor({
       const ignoreIds = new Set<string>([init.id]);
       if (oppositeBindId) ignoreIds.add(oppositeBindId);
 
+      const endpointSnapRadius = 28 / Math.max(scene.appState.zoom, 0.35);
       const magPort = !e.altKey && snapToPort
         ? findNearestMagneticPort(
             candidatePt,
             visibleElements,
             ignoreIds,
-            12 / Math.max(scene.appState.zoom, 0.4)
+            endpointSnapRadius,
+            fixedPt
           )
         : null;
       setHoveredPort(magPort);
 
       const fallbackBind =
-        magPort || e.altKey
+        magPort || e.altKey || !snapToPort
           ? null
           : findNearestBindableShape(
               candidatePt,
               visibleElements,
               Array.from(ignoreIds),
-              8
+              endpointSnapRadius
             );
       setHoveredBindTargetId(magPort?.elementId || fallbackBind?.id || null);
 
@@ -12534,7 +12763,7 @@ export function WhiteboardEditor({
       const newBinding = magPort
         ? { elementId: magPort.elementId, focus: 0, gap: 4, port: magPort.side }
         : fallbackBind
-        ? { elementId: fallbackBind.id, focus: 0, gap: 6 }
+        ? { elementId: fallbackBind.id, focus: 0, gap: 4 }
         : null;
 
       let nextControlPoint = init.controlPoint ?? null;
@@ -12551,7 +12780,7 @@ export function WhiteboardEditor({
           init.points && init.points.length > 2
             ? init.points.slice(1, -1).map((p) => ({ x: p.x + shiftDx, y: p.y + shiftDy }))
             : [];
-        return {
+        const updated: ExcalidrawElement = {
           ...el,
           x: nextStart.x,
           y: nextStart.y,
@@ -12567,6 +12796,14 @@ export function WhiteboardEditor({
           endBinding: interaction.endpoint === 'end' ? newBinding : init.endBinding ?? null,
           version: el.version + 1,
         };
+        if (updated.arrowRouting === 'elbow') {
+          const geom = computeConnectorGeometry(updated, visibleElements);
+          return {
+            ...updated,
+            points: geom.elbowPoints.map((p) => ({ x: p.x - nextStart.x, y: p.y - nextStart.y })),
+          };
+        }
+        return updated;
       });
       applyLiveScenePatch({ elements: next });
       return;
@@ -12775,74 +13012,142 @@ export function WhiteboardEditor({
           }, 600);
         }
       } else if (draftElement.type === 'arrow' || draftElement.type === 'line') {
-        const rawDx = worldPt.x - interaction.startWorld.x;
-        const rawDy = worldPt.y - interaction.startWorld.y;
-        const snapped = e.shiftKey ? snapLineEndpointAngle(rawDx, rawDy) : { x: rawDx, y: rawDy };
-        const candidateEnd = {
-          x: interaction.startWorld.x + snapped.x,
-          y: interaction.startWorld.y + snapped.y,
-        };
+        const originX = draftElement.x;
+        const originY = draftElement.y;
         const snapRadius = 28 / Math.max(scene.appState.zoom, 0.35);
         const startId = draftElement.startBinding?.elementId;
+        const startHost = startId ? visibleElements.find((el) => el.id === startId) : undefined;
+
+        const rawStartDx = worldPt.x - originX;
+        const rawStartDy = worldPt.y - originY;
+        const snapped = e.shiftKey
+          ? snapLineEndpointAngle(rawStartDx, rawStartDy)
+          : { x: rawStartDx, y: rawStartDy };
+        const candidateEnd = {
+          x: originX + snapped.x,
+          y: originY + snapped.y,
+        };
+
+        // Dynamically orient the start port toward the drag target so arrows never loop around the start box
+        let nextStartX = originX;
+        let nextStartY = originY;
+        let nextStartBinding = draftElement.startBinding ?? null;
+        if (startHost && !e.altKey && snapToPort) {
+          const sb = getNormalizedBounds(startHost);
+          const sdx = candidateEnd.x - sb.centerX;
+          const sdy = candidateEnd.y - sb.centerY;
+          if (Math.hypot(sdx, sdy) > 12) {
+            const facingSide: 'top' | 'right' | 'bottom' | 'left' =
+              Math.abs(sdx) >= Math.abs(sdy)
+                ? sdx >= 0
+                  ? 'right'
+                  : 'left'
+                : sdy >= 0
+                ? 'bottom'
+                : 'top';
+            const facingGap = nextStartBinding?.gap ?? 4;
+            nextStartX =
+              facingSide === 'left'
+                ? sb.minX - facingGap
+                : facingSide === 'right'
+                ? sb.maxX + facingGap
+                : sb.centerX;
+            nextStartY =
+              facingSide === 'top'
+                ? sb.minY - facingGap
+                : facingSide === 'bottom'
+                ? sb.maxY + facingGap
+                : sb.centerY;
+            nextStartBinding = {
+              elementId: startHost.id,
+              focus: 0,
+              gap: facingGap,
+              port: facingSide,
+            };
+          }
+        }
+
         const magPort = !e.altKey && snapToPort
           ? findNearestMagneticPort(
               candidateEnd,
               visibleElements,
               new Set(startId ? [startId] : []),
               snapRadius,
-              interaction.startWorld
+              { x: nextStartX, y: nextStartY }
             )
           : null;
         setHoveredPort(magPort);
 
-        const dx = magPort ? magPort.point.x - interaction.startWorld.x : snapped.x;
-        const dy = magPort ? magPort.point.y - interaction.startWorld.y : snapped.y;
-
         const endBind =
-          magPort || e.altKey
+          magPort || e.altKey || !snapToPort
             ? null
             : findNearestBindableShape(
-                { x: interaction.startWorld.x + dx, y: interaction.startWorld.y + dy },
+                candidateEnd,
                 visibleElements,
-                [startId || ''],
+                startId ? [startId] : [],
                 snapRadius
               );
         setHoveredBindTargetId(magPort?.elementId || endBind?.id || null);
+
+        const endGap = magPort ? 4 : endBind ? 4 : 0;
+        const targetEndPt = magPort
+          ? {
+              x:
+                magPort.side === 'left'
+                  ? magPort.point.x - endGap
+                  : magPort.side === 'right'
+                  ? magPort.point.x + endGap
+                  : magPort.point.x,
+              y:
+                magPort.side === 'top'
+                  ? magPort.point.y - endGap
+                  : magPort.side === 'bottom'
+                  ? magPort.point.y + endGap
+                  : magPort.point.y,
+            }
+          : candidateEnd;
+
+        const dx = targetEndPt.x - nextStartX;
+        const dy = targetEndPt.y - nextStartY;
 
         let previewPoints: Point[] = [
           { x: 0, y: 0 },
           { x: dx, y: dy },
         ];
 
+        const nextEndBinding = magPort
+          ? { elementId: magPort.elementId, focus: 0, gap: 4, port: magPort.side }
+          : endBind
+          ? { elementId: endBind.id, focus: 0, gap: 4 }
+          : null;
+
         if (draftElement.arrowRouting === 'elbow') {
           const tempEl: ExcalidrawElement = {
             ...draftElement,
+            x: nextStartX,
+            y: nextStartY,
             width: dx,
             height: dy,
             points: previewPoints,
-            endBinding: magPort
-              ? { elementId: magPort.elementId, focus: 0, gap: 4, port: magPort.side }
-              : endBind
-              ? { elementId: endBind.id, focus: 0, gap: 6 }
-              : null,
+            startBinding: nextStartBinding,
+            endBinding: nextEndBinding,
           };
           const geom = computeConnectorGeometry(tempEl, visibleElements);
           previewPoints = geom.elbowPoints.map((p) => ({
-            x: p.x - interaction.startWorld.x,
-            y: p.y - interaction.startWorld.y,
+            x: p.x - nextStartX,
+            y: p.y - nextStartY,
           }));
         }
 
         setDraftElement({
           ...draftElement,
+          x: nextStartX,
+          y: nextStartY,
           width: dx,
           height: dy,
           points: previewPoints,
-          endBinding: magPort
-            ? { elementId: magPort.elementId, focus: 0, gap: 4, port: magPort.side }
-            : endBind
-            ? { elementId: endBind.id, focus: 0, gap: 6 }
-            : null,
+          startBinding: nextStartBinding,
+          endBinding: nextEndBinding,
         });
       } else {
         let w = worldPt.x - interaction.startWorld.x;
@@ -13240,6 +13545,15 @@ export function WhiteboardEditor({
             });
             actionLabel = 'Auto-Tidy Layout';
           }
+        }
+
+        if (interaction.type === 'dragging-endpoint') {
+          const targetId = interaction.elementId;
+          finalElements = finalElements.map((el) =>
+            el.id === targetId && (el.type === 'arrow' || el.type === 'line')
+              ? reconcileNewArrowBinding(el, finalElements)
+              : el
+          );
         }
 
         if (interaction.type === 'dragging') {
@@ -15901,7 +16215,7 @@ export function WhiteboardEditor({
           );
         })}
 
-      {/* Real WebSocket Remote Collaborator Cursors (strictly filtering local/stray artifacts) */}
+      {/* Real WebSocket Remote Collaborator Cursors (FigJam / ClickUp tactile pill + live chat bubble) */}
       {remotePeers
         .filter(
           (peer) =>
@@ -15912,33 +16226,49 @@ export function WhiteboardEditor({
         )
         .map((peer) => {
         const pos = worldToScreen({ x: peer.x, y: peer.y });
+        const chatEntry = remoteCursorChats[peer.clientId];
+        const hasLiveChat = Boolean(chatEntry?.text && Date.now() < chatEntry.expiresAt);
         return (
           <div
             key={peer.clientId}
             style={{ transform: `translate(${pos.x}px, ${pos.y}px)` }}
-            className="absolute top-0 left-0 z-20 pointer-events-none transition-transform duration-75"
+            className="absolute top-0 left-0 z-20 pointer-events-none transition-transform duration-75 ease-out will-change-transform"
           >
-            <svg width="16" height="16" viewBox="0 0 18 18" fill="none">
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 18 18"
+              fill="none"
+              style={{ filter: 'drop-shadow(0 1.5px 2px rgba(15,23,42,0.24))' }}
+            >
               <path
-                d="M1 1L6.5 16L9.5 9.8L16 6.8L1 1Z"
+                d="M1.5 1.5L6.8 15.5L9.4 9.6L15.5 6.8L1.5 1.5Z"
                 fill={peer.color}
                 stroke="#ffffff"
                 strokeWidth="1.5"
+                strokeLinejoin="round"
               />
             </svg>
-            <span
-              style={{ backgroundColor: peer.color }}
-              className="ml-3 -mt-1 inline-block px-2 py-0.5 rounded-md text-[11px] font-semibold text-white shadow-sm whitespace-nowrap"
-            >
-              {peer.name}
-            </span>
-            {remoteCursorChats[peer.clientId]?.text && Date.now() < remoteCursorChats[peer.clientId].expiresAt && (
+            {hasLiveChat ? (
               <div
                 data-testid={`remote-cursor-chat-${peer.clientId}`}
-                className="absolute bottom-6 left-2 w-max max-w-[260px] px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700/80 text-white text-[12px] leading-[1.35] font-medium shadow-lg break-words whitespace-normal pointer-events-none animate-in fade-in zoom-in-95 duration-150"
+                style={{ backgroundColor: peer.color }}
+                className="ml-3.5 -mt-0.5 w-max max-w-[260px] px-3 py-1.5 rounded-[12px] rounded-tl-[4px] text-white shadow-[0_6px_18px_-4px_rgba(15,23,42,0.28)] pointer-events-none animate-in fade-in zoom-in-95 duration-150"
               >
-                {remoteCursorChats[peer.clientId].text}
+                <div className="text-[10.5px] font-semibold leading-tight text-white/85">
+                  {peer.name}
+                </div>
+                <div className="text-[12px] leading-[1.35] font-medium break-words whitespace-normal">
+                  {chatEntry.text}
+                </div>
               </div>
+            ) : (
+              <span
+                style={{ backgroundColor: peer.color }}
+                className="ml-3.5 -mt-0.5 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-white shadow-[0_3px_10px_-2px_rgba(15,23,42,0.28)] ring-1 ring-white/80 whitespace-nowrap"
+              >
+                {peer.name}
+              </span>
             )}
           </div>
         );
@@ -16494,10 +16824,11 @@ export function WhiteboardEditor({
         </div>
       )}
 
-      {/* Ephemeral Local Cursor Chat Speech Bubbles (6s fade-out) */}
+      {/* Ephemeral Local Cursor Chat Speech Bubbles (6s fade-out, peer-colored pill) */}
       {localCursorChatBubbles.map((bubble) => {
         const remaining = Math.max(0, bubble.expiresAt - cursorChatNow);
         const fadeOpacity = remaining < 1000 ? Math.max(0, remaining / 1000) : 1;
+        const bubbleColor = (bubble as { userColor?: string; color?: string }).userColor || (bubble as { color?: string }).color || collabIdentity.color;
         return (
           <div
             key={bubble.id}
@@ -16506,11 +16837,12 @@ export function WhiteboardEditor({
               left: `${Math.max(72, Math.min(viewportSize.width - 260, cursorChatPos.x + 20))}px`,
               top: `${Math.max(20, Math.min(viewportSize.height - 96, cursorChatPos.y - 12))}px`,
               opacity: fadeOpacity,
+              backgroundColor: bubbleColor,
             }}
-            className="pointer-events-none absolute z-40 max-w-[240px] px-3 py-1.5 rounded-[14px] rounded-bl-[4px] bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-[var(--shadow-l2)] border border-[var(--velum-border-strong)] transition-opacity duration-200"
+            className="pointer-events-none absolute z-40 max-w-[260px] px-3 py-1.5 rounded-[12px] rounded-tl-[4px] text-white shadow-[0_6px_18px_-4px_rgba(15,23,42,0.28)] transition-opacity duration-200"
           >
-            <span className="text-[11px] font-bold opacity-85 mr-1.5">{bubble.userName}:</span>
-            <span className="text-[12px] font-medium break-words">{bubble.message}</span>
+            <div className="text-[10.5px] font-semibold leading-tight text-white/85">{bubble.userName}</div>
+            <div className="text-[12px] leading-[1.35] font-medium break-words">{bubble.message}</div>
           </div>
         );
       })}
@@ -16544,9 +16876,10 @@ export function WhiteboardEditor({
           style={{
             left: `${Math.max(72, Math.min(viewportSize.width - 250, cursorChatPos.x + 18))}px`,
             top: `${Math.max(20, Math.min(viewportSize.height - 84, cursorChatPos.y + 18))}px`,
+            backgroundColor: collabIdentity.color,
           }}
           onPointerDown={(e) => e.stopPropagation()}
-          className="absolute z-40 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-900 border border-slate-700/80 text-white shadow-[var(--velum-shadow-lg)]"
+          className="absolute z-40 flex items-center gap-1.5 px-3 py-1.5 rounded-[12px] rounded-tl-[4px] text-white shadow-[0_8px_22px_-6px_rgba(15,23,42,0.34)] ring-1 ring-white/30"
         >
           <span className="text-[11px] font-bold opacity-85 shrink-0">
             {(currentUserName || 'You').slice(0, 12)}:
@@ -16572,7 +16905,7 @@ export function WhiteboardEditor({
               } else if (e.key === 'Enter' && cursorChatText.trim()) {
                 const msgText = cursorChatText.trim();
                 const bubble = createCursorChatBubble(
-                  { id: 'local', name: currentUserName || 'You', color: '#4F46E5' },
+                  { id: 'local', name: currentUserName || 'You', color: collabIdentity.color },
                   msgText,
                   cursorChatPos.x,
                   cursorChatPos.y,
@@ -17938,11 +18271,25 @@ export function WhiteboardEditor({
               if (tex === 'soft-wash') {
                 setSketchFillSoftWash(true);
                 setFillStyle('solid');
-                if (selectedIds.length > 0) applyPropertyToSelected({ fillStyle: 'solid', fillOpacity: 44 });
+                if (selectedIds.length > 0) {
+                  applyPropertyToSelected({
+                    fillStyle: 'solid',
+                    fillOpacity: 44,
+                    gradientConfig: undefined,
+                    gradientEndColor: undefined,
+                  });
+                }
               } else {
                 setSketchFillSoftWash(false);
                 setFillStyle(tex);
-                if (selectedIds.length > 0) applyPropertyToSelected({ fillStyle: tex, fillOpacity: 100 });
+                if (selectedIds.length > 0) {
+                  applyPropertyToSelected({
+                    fillStyle: tex,
+                    fillOpacity: 100,
+                    gradientConfig: undefined,
+                    gradientEndColor: undefined,
+                  });
+                }
               }
             }}
             sketchStrokeWidth={strokeWidth}
@@ -18133,6 +18480,8 @@ export function WhiteboardEditor({
             onBooleanOp={handleBooleanOp}
             isNodeEditing={Boolean(editingBezierId && selectedElements[0]?.id === editingBezierId)}
             onToggleNodeEditing={handleToggleEditBezierNodes}
+            showRulers={showRulers}
+            onToggleRulers={() => setShowRulers((v) => !v)}
             onOpenBrandGraph={() => setShowBrandGraphDrawer(true)}
             onOpenMotionTimeline={() => setShowMotionTimeline((v) => !v)}
             onOpenCommandPalette={() => setShowCommandPalette(true)}
@@ -18298,7 +18647,7 @@ export function WhiteboardEditor({
             }}
             onChangeProposalMarkdown={(md) =>
               onUpdateScene({
-                ...scene,
+                ...sceneRef.current,
                 proposalMarkdown: md,
                 updatedAt: 'Just now',
               })
@@ -18465,6 +18814,10 @@ export function WhiteboardEditor({
               handleSelectPage(targetId);
             }}
             onStepUpDrill={handleStepUpArchDrill}
+            onOpenCollabIdentity={() => setShowCollabModal(true)}
+            collabRoomId={collabRoomId}
+            collabConnected={wsConnected}
+            collabPeerCount={remotePeers.length}
             pages={boardPages}
             activePageId={activePageId}
             onSelectPage={handleSelectPage}
@@ -18706,17 +19059,33 @@ export function WhiteboardEditor({
         )}
       </Suspense>
 
-        {/* Comments Review & Notification Inbox Drawer (Workshop & Architect Maps) */}
-        {showCommentsDrawer && !isPresenting && workspaceMode !== 'sketch' && (
-          <WorkshopCommentsDrawer
+        {/* Unified Solid Right-Docked Comments & Room Chat Sidebar (Trace, Huddle & Schema) */}
+        {!isPresenting && (
+          <StudioDiscussSidebar
+            open={showCommentsDrawer}
+            activeTab={discussTab}
+            onChangeTab={(nextTab) => {
+              setDiscussTab(nextTab);
+              if (nextTab === 'chat') setUnreadChatCount(0);
+            }}
+            onClose={() => setShowCommentsDrawer(false)}
+            studioLabel={workspaceMode === 'sketch' ? 'Trace' : workspaceMode === 'workshop' ? 'Huddle' : 'Schema'}
+            topOffsetPx={workspaceMode === 'pro' ? 44 : 56}
+            currentUserName={effectiveUserName}
+            currentUserColor={collabIdentity.color}
+            currentClientId={collabRef.current?.getClientId()}
+            currentUniqueId={collabIdentity.uniqueId}
+            peers={remotePeers}
             comments={scene.comments}
             visibleElements={visibleElements}
-            currentUserName={currentUserName}
             isCommentToolActive={tool === 'comment'}
             commentsFilter={commentsFilter}
-            onChangeFilter={setCommentsFilter}
+            onChangeCommentsFilter={setCommentsFilter}
             workshopNotifications={workshopNotifications}
-            drawerReplyDrafts={drawerReplyDrafts}
+            onMarkNotificationsRead={(ids) =>
+              setReadNotificationIds((prev) => Array.from(new Set([...prev, ...ids])))
+            }
+            replyDrafts={drawerReplyDrafts}
             onChangeReplyDraft={(commentId, value) =>
               setDrawerReplyDrafts((prev) => ({ ...prev, [commentId]: value }))
             }
@@ -18724,10 +19093,6 @@ export function WhiteboardEditor({
               setTool('comment');
               triggerToast('Click anywhere on the canvas to pin a review comment');
             }}
-            onClose={() => setShowCommentsDrawer(false)}
-            onMarkNotificationsRead={(ids) =>
-              setReadNotificationIds((prev) => Array.from(new Set([...prev, ...ids])))
-            }
             onSelectElementAndFocus={(el) => {
               setSelectedIds([el.id]);
               focusElementInViewport(el);
@@ -18737,6 +19102,96 @@ export function WhiteboardEditor({
             onDeleteComment={handleDeleteComment}
             onToggleCommentReaction={handleToggleCommentReaction}
             onAddReplyToThread={handleAddReplyToThread}
+            chatMessages={roomChatMessages}
+            typingPeers={Object.entries(typingPeersMap).map(([clientId, v]) => ({
+              clientId,
+              name: v.name,
+            }))}
+            unreadChatCount={unreadChatCount}
+            onSendChatMessage={(text, attachment) => {
+              const nextMsg: RoomChatMessage = {
+                id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+                clientId: collabRef.current?.getClientId(),
+                author: effectiveUserName,
+                authorColor: collabIdentity.color,
+                uniqueId: collabIdentity.uniqueId,
+                text,
+                createdAt: Date.now(),
+                reactions: {},
+                attachment,
+              };
+              setRoomChatMessages((prev) => {
+                const updated = [...prev, nextMsg].slice(-200);
+                onUpdateScene({ ...sceneRef.current, roomChatMessages: updated });
+                return updated;
+              });
+              collabRef.current?.sendChatMessage(nextMsg);
+            }}
+            onEditChatMessage={(messageId, text) => {
+              setRoomChatMessages((prev) => {
+                const updated = prev.map((m) =>
+                  m.id === messageId ? { ...m, text, editedAt: Date.now() } : m
+                );
+                onUpdateScene({ ...sceneRef.current, roomChatMessages: updated });
+                return updated;
+              });
+              collabRef.current?.editChatMessage(messageId, text);
+            }}
+            onDeleteChatMessage={(messageId) => {
+              setRoomChatMessages((prev) => {
+                const updated = prev.filter((m) => m.id !== messageId);
+                onUpdateScene({ ...sceneRef.current, roomChatMessages: updated });
+                return updated;
+              });
+              collabRef.current?.deleteChatMessage(messageId);
+            }}
+            onReactChatMessage={(messageId, emoji) => {
+              setRoomChatMessages((prev) => {
+                const updated = prev.map((m) => {
+                  if (m.id !== messageId) return m;
+                  const nextReacts = { ...(m.reactions || {}) };
+                  const list = new Set(nextReacts[emoji] || []);
+                  if (list.has(effectiveUserName)) list.delete(effectiveUserName);
+                  else list.add(effectiveUserName);
+                  if (list.size === 0) delete nextReacts[emoji];
+                  else nextReacts[emoji] = Array.from(list);
+                  return { ...m, reactions: nextReacts };
+                });
+                onUpdateScene({ ...sceneRef.current, roomChatMessages: updated });
+                return updated;
+              });
+              collabRef.current?.reactChatMessage(messageId, emoji);
+            }}
+            onTypingChange={(typing) => collabRef.current?.sendChatTyping(typing)}
+            onPinChatAsComment={(msg) => {
+              const center = {
+                x: Math.round(viewportSize.width / 2),
+                y: Math.round(viewportSize.height / 2),
+              };
+              const worldPos = screenToWorld(center.x, center.y);
+              const newThread: CommentThread = {
+                id: `cmt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                x: worldPos.x,
+                y: worldPos.y,
+                anchoredLabel: `From ${msg.author}`,
+                resolved: false,
+                createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                messages: [
+                  {
+                    id: `m-${Date.now()}`,
+                    author: msg.author,
+                    avatarColor: msg.authorColor || collabIdentity.color,
+                    text: msg.text || (msg.attachment ? `[Image: ${msg.attachment.name}]` : ''),
+                    timestamp: 'Just now',
+                  },
+                ],
+              };
+              const nextComments = [...sceneRef.current.comments, newThread];
+              onUpdateScene({ ...sceneRef.current, comments: nextComments });
+              collabRef.current?.sendCommentsSync(nextComments);
+              setDiscussTab('comments');
+              triggerToast('Pinned chat message as canvas comment');
+            }}
           />
         )}
       </main>
@@ -19393,9 +19848,62 @@ export function WhiteboardEditor({
           onGenerateOfflineShareLink={() => {
             void handleGenerateOfflineShareLink();
           }}
+          onOpenCollabIdentity={() => setShowCollabModal(true)}
+          collabRoomId={collabRoomId}
+          collabConnected={wsConnected}
+          collabPeerCount={remotePeers.length}
           onClose={() => setShowShareModal(false)}
         />
       )}
+
+      {/* UNIFIED LIVE COLLABORATION, GOOGLE SIGN-IN & UNIQUE ID MODAL */}
+      <CollabIdentityModal
+        open={showCollabModal}
+        onOpenChange={setShowCollabModal}
+        roomId={collabRoomId}
+        identity={collabIdentity}
+        googleUser={googleUser}
+        connectionStatus={collabStatus}
+        peers={remotePeers}
+        studioLabel={workspaceMode === 'sketch' ? 'Trace' : workspaceMode === 'workshop' ? 'Huddle' : 'Schema'}
+        displayName={effectiveUserName}
+        showFloatingPill={!isPresenting && !customerReviewMode && !(workspaceMode === 'pro' && (archLayoutMode === 'doc' || archRightOpen))}
+        cursorChatOpen={showCommentsDrawer && discussTab === 'chat'}
+        unreadChatCount={unreadChatCount}
+        onToggleCursorChat={() => {
+          if (showCommentsDrawer && discussTab === 'chat') {
+            setShowCommentsDrawer(false);
+          } else {
+            setDiscussTab('chat');
+            setUnreadChatCount(0);
+            setShowCommentsDrawer(true);
+          }
+        }}
+        onSaveIdentity={(next) => {
+          saveCollabIdentity(next);
+          setCollabIdentity(next);
+          collabRef.current?.updateIdentity({
+            name: googleUser?.displayName || next.displayName,
+            uniqueId: next.uniqueId,
+            color: next.color,
+          });
+        }}
+        onSwitchRoom={(rawNext) => {
+          const clean = sanitizeRoomCode(rawNext);
+          if (!clean) return;
+          setCollabRoomId(clean);
+          try {
+            const nextUrl = buildLiveRoomInviteUrl(clean);
+            window.history.replaceState(null, '', nextUrl);
+          } catch {
+            // ignore history restrictions
+          }
+        }}
+        onReconnect={() => collabRef.current?.reconnectNow()}
+        onSignInGoogle={onSignInGoogle}
+        onSignOutGoogle={onSignOutGoogle}
+        onOpenShareExport={() => setShowShareModal(true)}
+      />
 
       {/* ===================================================================== */}
       {/* SMART EXPORT STUDIO + OFFLINE VAULT BACKUP MODAL                      */}

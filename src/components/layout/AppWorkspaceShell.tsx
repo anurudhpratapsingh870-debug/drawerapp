@@ -1,3 +1,6 @@
+import { StudioSymbol } from '../icons/StudioSymbol';
+import { STUDIO_IDENTITY, STUDIO_ORDER } from '../../utils/studioIdentity';
+import type { SubAppId } from '../../types/excalidraw';
 import React, { useEffect, useMemo, useState } from 'react';
 import type {
   WorkspaceRouterContext,
@@ -6,9 +9,6 @@ import type {
 } from '../pages/workspacePageTypes';
 import { VelumBrandMark } from '../icons/VelumIcons';
 import {
-  HdFolderGlyph,
-  HdNavBadge,
-  HdStudioBadge,
   HdThemeGlyph,
   type HdNavIconId,
 } from '../icons/HdUiIcons';
@@ -282,10 +282,27 @@ export function AppWorkspaceShell({
         : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-subtle)] hover:text-[var(--velum-ink)] font-normal'
     );
 
+  const renderNavOutlineIcon = (id: HdNavIconId) => {
+    const cls = 'w-4 h-4 shrink-0 text-[var(--velum-ink-muted)] group-hover:text-[var(--velum-ink)] transition-colors';
+    switch (id) {
+      case 'home': return <Home className={cls} strokeWidth={1.6} aria-hidden="true" />;
+      case 'ai': return <Wand2 className={cls} strokeWidth={1.6} aria-hidden="true" />;
+      case 'files': return <FileText className={cls} strokeWidth={1.6} aria-hidden="true" />;
+      case 'projects': return <FolderKanban className={cls} strokeWidth={1.6} aria-hidden="true" />;
+      case 'templates': return <LayoutTemplate className={cls} strokeWidth={1.6} aria-hidden="true" />;
+      case 'library': return <Layers className={cls} strokeWidth={1.6} aria-hidden="true" />;
+      case 'styles': return <Palette className={cls} strokeWidth={1.6} aria-hidden="true" />;
+      case 'integrations': return <Plug className={cls} strokeWidth={1.6} aria-hidden="true" />;
+      case 'settings': return <Settings className={cls} strokeWidth={1.6} aria-hidden="true" />;
+      default: return <FileText className={cls} strokeWidth={1.6} aria-hidden="true" />;
+    }
+  };
+
   const renderSidebarNavItem = (
     item: {
       id: HdNavIconId;
       testId: string;
+      studio?: SubAppId;
       label: string;
       meta?: string;
       shortcutHint?: string;
@@ -307,7 +324,7 @@ export function AppWorkspaceShell({
         className={cn('group', navButtonClass(item.active, compact))}
       >
         <span className={cn('inline-flex items-center min-w-0', compact ? '' : 'gap-2.5')}>
-          <HdNavBadge id={item.id} size={18} />
+          {item.studio ? <StudioSymbol studio={item.studio} size={18} /> : renderNavOutlineIcon(item.id)}
           {!compact && <span className="truncate">{item.label}</span>}
         </span>
         {!compact && (item.meta || item.shortcutHint) && (
@@ -360,11 +377,8 @@ export function AppWorkspaceShell({
           <VelumBrandMark size={20} />
           {!compact && (
             <div className="min-w-0">
-              <div className="text-[13px] font-semibold tracking-[-0.01em] truncate leading-tight text-[var(--velum-ink)]">
-                Calque Studio
-              </div>
-              <div className="text-[11px] text-[var(--velum-ink-muted)] truncate leading-tight capitalize">
-                {data.workspacePlan.replace('_', ' ')} workspace
+              <div className="text-[14px] font-semibold tracking-[-0.02em] truncate leading-tight text-[var(--velum-ink)]">
+                Calque
               </div>
             </div>
           )}
@@ -407,6 +421,52 @@ export function AppWorkspaceShell({
         <nav aria-label="Workspace Navigation" className="space-y-0.5">
           {navItems.map((item) => renderSidebarNavItem(item, compact))}
         </nav>
+
+        {!compact && data.projectSpaces.length > 0 && (
+          <nav aria-label="Project shortcuts" className="space-y-1">
+            <div className="px-2.5 text-xs font-medium text-[var(--velum-ink-muted)]">Projects</div>
+            {data.projectSpaces.slice(0, 3).map(project => (
+              <button type="button" key={project.id} className={navButtonClass(false, false)}
+                onClick={() => { router.navigate('app-project-detail', { resourceId: project.id }); setMobileMenuOpen(false); }}>
+                <span className="flex items-center gap-2 min-w-0"><span aria-hidden="true" className="text-[var(--velum-accent-brand)]">◇</span><span className="truncate">{project.name}</span></span>
+              </button>
+            ))}
+          </nav>
+        )}
+        {/* Dedicated Apps Switcher — All 8 studios visible above the fold */}
+        <div className="space-y-1">
+          {!compact && (
+            <div className="px-2.5 text-[11px] font-medium text-[var(--velum-ink-muted)]">
+              Studios
+            </div>
+          )}
+          <nav aria-label="Dedicated studio apps" className="space-y-0.5">
+            {STUDIO_ORDER.map((studio) => renderSidebarNavItem({
+              id: 'files',
+              studio,
+              testId: 'app-' + (studio === 'architect' ? 'schema' : studio),
+              label: STUDIO_IDENTITY[studio].label,
+              active: studio === 'architect' && router.activeView === 'app-schema',
+              onClick: () => {
+                if (studio === 'architect') {
+                  router.navigate('app-schema', { resourceId: 'files' });
+                } else if (studio === 'deck') {
+                  router.navigate('app-deck', { resourceId: 'files' });
+                } else {
+                  const studioScenes = data.scenes
+                    .filter((s) => !s.isTrashed && !s.isArchived && s.appType === studio)
+                    .sort((a, b) => (Date.parse(b.updatedAt || '') || 0) - (Date.parse(a.updatedAt || '') || 0));
+                  if (studioScenes[0]) {
+                    router.navigate('editor', { subApp: studio, sceneId: studioScenes[0].id });
+                  } else {
+                    actions.onCreateSubAppFile(studio);
+                  }
+                }
+                setMobileMenuOpen(false);
+              },
+            }, compact))}
+          </nav>
+        </div>
 
         {/* Folders Hierarchy */}
         {!compact && (
@@ -482,7 +542,11 @@ export function AppWorkspaceShell({
                       )}
                     >
                       <span className="inline-flex items-center gap-2.5 min-w-0">
-                        <HdFolderGlyph colorVar={folderHue} size={16} open={isSelected} />
+                        {isSelected ? (
+                          <FolderOpen className="w-4 h-4 shrink-0 text-[var(--velum-ink)]" strokeWidth={1.6} aria-hidden="true" />
+                        ) : (
+                          <Folder className="w-4 h-4 shrink-0 text-[var(--velum-ink-muted)]" strokeWidth={1.6} aria-hidden="true" />
+                        )}
                         <span className="truncate">{folder.name}</span>
                       </span>
                       <span className="tabular-nums text-[11.5px] font-medium text-[var(--velum-ink-muted)] shrink-0">
@@ -511,7 +575,7 @@ export function AppWorkspaceShell({
                           )}
                         >
                           <span className="inline-flex items-center gap-2 min-w-0">
-                            <HdFolderGlyph colorVar="var(--badge-slate)" size={13} open={subSelected} />
+                            <Folder className="w-3.5 h-3.5 shrink-0 text-[var(--velum-ink-muted)]" strokeWidth={1.6} aria-hidden="true" />
                             <span className="truncate">{sub.name}</span>
                           </span>
                         </button>
@@ -536,30 +600,6 @@ export function AppWorkspaceShell({
           </nav>
         </div>
 
-        {/* Dedicated Apps Switcher (ClickUp HQ -> Native Standalone Workspaces) */}
-        <div className="space-y-1">
-          {!compact && (
-            <div className="px-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-              Dedicated Apps
-            </div>
-          )}
-          <nav aria-label="Dedicated studio apps" className="space-y-0.5">
-            {renderSidebarNavItem(
-              {
-                id: 'files',
-                testId: 'app-schema',
-                label: 'Schema App',
-                shortcutHint: 'S',
-                active: router.activeView === 'app-schema',
-                onClick: () => {
-                  router.navigate('app-schema', { resourceId: 'files' });
-                  setMobileMenuOpen(false);
-                },
-              },
-              compact
-            )}
-          </nav>
-        </div>
       </div>
 
       {/* Footer Links: Integrations, Settings & Cloud Account */}
@@ -617,7 +657,7 @@ export function AppWorkspaceShell({
           className={cn(
             'hidden lg:block shrink-0 h-full border-r border-[var(--velum-border)]',
             'transition-[width] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]',
-            sidebarCollapsed ? 'w-[56px]' : 'w-[228px]'
+            sidebarCollapsed ? 'w-[56px]' : 'w-[220px]'
           )}
         >
           {renderSidebarContent(sidebarCollapsed, false)}
@@ -716,14 +756,14 @@ export function AppWorkspaceShell({
                 <DropdownMenuContent
                   align="end"
                   data-testid="topbar-new-file-menu"
-                  className="w-56"
+                  className="w-64"
                 >
                   <DropdownMenuItem
                     onSelect={() => actions.onCreateDocumentFile()}
                     className="justify-between"
                   >
                     <span className="inline-flex items-center gap-2 min-w-0">
-                      <HdNavBadge id="files" size={16} />
+                      <FileText className="w-4 h-4 shrink-0 text-[var(--velum-ink-muted)]" strokeWidth={1.6} aria-hidden="true" />
                       <span className="truncate">New Technical Doc</span>
                     </span>
                     <span className="text-[11px] text-[var(--velum-ink-muted)] shrink-0">
@@ -735,7 +775,7 @@ export function AppWorkspaceShell({
                     className="justify-between"
                   >
                     <span className="inline-flex items-center gap-2 min-w-0">
-                      <HdStudioBadge appType="architect" size={16} />
+                      <StudioSymbol studio="architect" size={16} />
                       <span className="truncate">New Diagram Canvas</span>
                     </span>
                     <span className="text-[11px] text-[var(--velum-ink-muted)] shrink-0">
@@ -748,7 +788,7 @@ export function AppWorkspaceShell({
                     className="justify-between"
                   >
                     <span className="inline-flex items-center gap-2 min-w-0">
-                      <HdNavBadge id="ai" size={16} />
+                      <Wand2 className="w-4 h-4 shrink-0 text-[var(--velum-ink-muted)]" strokeWidth={1.6} aria-hidden="true" />
                       <span className="truncate">Generate with AI</span>
                     </span>
                     <span className="text-[11px] text-[var(--velum-accent-brand)] font-medium shrink-0">
@@ -760,7 +800,7 @@ export function AppWorkspaceShell({
                     className="justify-between"
                   >
                     <span className="inline-flex items-center gap-2 min-w-0">
-                      <HdNavBadge id="templates" size={16} />
+                      <LayoutTemplate className="w-4 h-4 shrink-0 text-[var(--velum-ink-muted)]" strokeWidth={1.6} aria-hidden="true" />
                       <span className="truncate">From Template…</span>
                     </span>
                     <span className="text-[11px] text-[var(--velum-ink-muted)] shrink-0">

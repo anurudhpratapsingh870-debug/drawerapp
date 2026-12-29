@@ -77,6 +77,16 @@ describe('connectorRoutingEngine', () => {
     assert.ok(pathD.endsWith('L 100.0 50.0'));
   });
 
+  it('keeps nearby and duplicate crossings from drawing backwards', () => {
+    const line = [{ x: 0, y: 0 }, { x: 100, y: 0 }];
+    const crossings = [0.52, 0.5, 0.5].map(t => ({
+      point: { x: t * 100, y: 0 }, segmentIndex: 0, t,
+    }));
+    const path = buildJumpArcPolylineSVGPath(line, crossings, 7);
+    assert.equal((path.match(/ A /g) || []).length, 1);
+    assert.ok(path.endsWith('L 100.0 0.0'));
+  });
+
   it('computes and hit tests elbow segment midpoint handles', () => {
     const elbowPoints = [
       { x: 0, y: 0 },

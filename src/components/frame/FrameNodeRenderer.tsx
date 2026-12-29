@@ -154,6 +154,19 @@ export function FrameNodeRenderer({
         );
 
       case 'hero':
+        if (node.imageUrl) {
+          return (
+            <div className="w-full h-full overflow-hidden flex items-center justify-center rounded-[inherit]">
+              <img
+                src={node.imageUrl}
+                alt={node.label}
+                draggable={false}
+                className="w-full h-full pointer-events-none"
+                style={{ objectFit: node.imageFit || 'contain' }}
+              />
+            </div>
+          );
+        }
         return (
           <div className="w-full h-full p-4 flex flex-col justify-center gap-1.5">
             <div
@@ -397,21 +410,31 @@ export function FrameNodeRenderer({
       case 'avatar':
         return (
           <div className="w-full h-full px-3.5 flex items-center gap-3">
-            <div
-              className="w-9 h-9 rounded-full flex items-center justify-center tabular-nums text-[12px] font-bold shrink-0"
-              style={{
-                backgroundColor: palette.surfaceAlt,
-                color: palette.textPrimary,
-                border: `1px solid ${borderCol}`,
-              }}
-            >
-              {node.label
-                .split(/\s+/)
-                .map((s) => s[0])
-                .join('')
-                .slice(0, 2)
-                .toUpperCase()}
-            </div>
+            {node.imageUrl ? (
+              <img
+                src={node.imageUrl}
+                alt={node.label}
+                draggable={false}
+                className="w-9 h-9 rounded-full object-cover shrink-0 border"
+                style={{ borderColor: borderCol }}
+              />
+            ) : (
+              <div
+                className="w-9 h-9 rounded-full flex items-center justify-center tabular-nums text-[12px] font-bold shrink-0"
+                style={{
+                  backgroundColor: palette.surfaceAlt,
+                  color: palette.textPrimary,
+                  border: `1px solid ${borderCol}`,
+                }}
+              >
+                {node.label
+                  .split(/\s+/)
+                  .map((s) => s[0])
+                  .join('')
+                  .slice(0, 2)
+                  .toUpperCase()}
+              </div>
+            )}
             <div className="min-w-0">
               <div className="text-[13px] font-semibold truncate">{node.label}</div>
               {node.sublabel && (

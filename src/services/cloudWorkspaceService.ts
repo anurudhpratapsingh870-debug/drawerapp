@@ -8,6 +8,7 @@ import {
   deleteDoc,
   onSnapshot,
   query,
+  where,
   limit,
   serverTimestamp,
   Timestamp,
@@ -294,8 +295,8 @@ export async function ensureUserWorkspace(
   let workspaceExisted = false;
   try {
     const wsRef = doc(db, 'workspaces', workspaceId);
-    const wsSnap = await getDoc(wsRef);
-    workspaceExisted = wsSnap.exists();
+    const wsSnap = await getDocs(query(collection(db, 'workspaces'), where('ownerId', '==', user.uid)));
+    workspaceExisted = wsSnap.docs.some((snapshot) => snapshot.id === workspaceId);
     if (!workspaceExisted) {
       await setDoc(wsRef, {
         id: workspaceId,

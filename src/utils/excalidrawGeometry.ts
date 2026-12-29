@@ -722,6 +722,8 @@ export function findNearestBindableShape(
   excludeIds: string[] = [],
   margin = 16
 ): ExcalidrawElement | null {
+  let best: ExcalidrawElement | null = null;
+  let bestArea = Infinity;
   for (let i = elements.length - 1; i >= 0; i--) {
     const el = elements[i];
     if (
@@ -730,7 +732,10 @@ export function findNearestBindableShape(
       el.type === 'arrow' ||
       el.type === 'line' ||
       el.type === 'freedraw' ||
-      el.type === 'frame'
+      el.type === 'frame' ||
+      el.shapeVariant === 'vpc-boundary' ||
+      el.shapeVariant === 'swimlane' ||
+      el.shapeVariant === 'figure-container'
     ) {
       continue;
     }
@@ -741,10 +746,14 @@ export function findNearestBindableShape(
       worldPoint.y >= b.minY - margin &&
       worldPoint.y <= b.maxY + margin
     ) {
-      return el;
+      const area = Math.max(1, b.width * b.height);
+      if (area < bestArea) {
+        bestArea = area;
+        best = el;
+      }
     }
   }
-  return null;
+  return best;
 }
 
 /**

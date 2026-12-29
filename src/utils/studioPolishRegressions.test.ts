@@ -112,7 +112,7 @@ test('Studio Select replacements preserve testId and ariaLabel accessibility con
 
 test('PlanViews and AtlasTopologyCanvas use semantic design tokens for status and card accents', () => {
   const planViews = readRepoFile('src/components/plan/PlanViews.tsx');
-  for (const token of ['--velum-danger', '--velum-brass', '--block-lilac', '--block-coral', '--block-mint']) {
+  for (const token of ['--velum-danger', '--velum-brass', '--studio-frame', '--block-coral', '--block-mint']) {
     assert.ok(planViews.includes(token), `PlanViews must reference ${token}`);
   }
 

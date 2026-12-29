@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ATLAS_STATUS_META,
   AtlasCloudProvider,
   AtlasNode,
+  AtlasNodeStatus,
   AtlasPacketFlowStory,
   AtlasServiceHealth,
   AtlasState,
@@ -23,6 +25,7 @@ import { IconPlus } from '../icons/VelumIcons';
 import { Select } from '../ui';
 import { useIsDarkTheme } from '../../hooks/useIsDarkTheme';
 import { resolveAdaptiveSurface } from '../../utils/adaptiveCardColor';
+import { hasExplicitCloudProviders, isCloudInfrastructureBoard } from './atlasUiUtils';
 
 interface AtlasTopologyCanvasProps {
   state: AtlasState;
@@ -300,22 +303,43 @@ export function AtlasTopologyCanvas({
   }, [activeStory?.id]);
 
   const hasServiceCatalogData = useMemo(
-    () =>
-      state.nodes.some(
-        (n) => Boolean(n.serviceTier || n.language || n.slaMetric || n.vpcBoundary)
-      ),
+    () => isCloudInfrastructureBoard({ nodes: state.nodes }),
     [state.nodes]
   );
 
+  const showCloudFilters = useMemo(
+    () => hasExplicitCloudProviders(state.nodes),
+    [state.nodes]
+  );
+
+  const [statusFilter, setStatusFilter] = useState<'all' | AtlasNodeStatus>('all');
+
+  const statusCounts = useMemo(() => {
+    const counts: Record<'all' | AtlasNodeStatus, number> = {
+      all: 0,
+      exploring: 0,
+      aligned: 0,
+      decided: 0,
+      parked: 0,
+    };
+    for (const n of state.nodes) {
+      if (n.floating) continue;
+      counts.all += 1;
+      if (counts[n.status] !== undefined) counts[n.status] += 1;
+    }
+    return counts;
+  }, [state.nodes]);
+
   const cloudCounts = useMemo(() => {
     const counts = { all: 0, aws: 0, gcp: 0, 'on-prem': 0 };
+    if (!showCloudFilters) return counts;
     for (const n of state.nodes) {
       if (n.floating) continue;
       counts.all += 1;
       counts[inferNodeCloudProvider(n)] += 1;
     }
     return counts;
-  }, [state.nodes]);
+  }, [showCloudFilters, state.nodes]);
 
   const handleZonePointerDown = (label: string, e: React.PointerEvent) => {
     e.stopPropagation();
@@ -442,35 +466,66 @@ export function AtlasTopologyCanvas({
       onPointerUp={handlePointerUp}
       className="flex-1 flex flex-col min-w-0 min-h-0 bg-[var(--velum-canvas-bg)] text-[var(--velum-ink)] relative overflow-hidden"
     >
-      {/* SRE TOPOLOGY CONTROL STRIP */}
-      <div className="shrink-0 px-4 py-2 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/70 flex flex-wrap items-center justify-between gap-2 z-30">
+      {/* TOPOLOGY CONTROL STRIP — shows cloud provider filters ONLY when nodes have cloud metadata */}
+      <div className="shrink-0 px-4 pt-14 pb-2 border-b border-[var(--velum-border)] bg-[var(--velum-surface)] flex flex-wrap items-center justify-between gap-2 z-20">
         <div className="flex flex-wrap items-center gap-1.5">
-          {/* Multi-Cloud Tag Switcher */}
-          <div
-            role="group"
-            aria-label="Multi-cloud filter"
-            className="calque-segment-track"
-          >
-            {(
-              [
-                ['all', `All (${cloudCounts.all})`],
-                ['aws', `AWS (${cloudCounts.aws})`],
-                ['gcp', `GCP (${cloudCounts.gcp})`],
-                ['on-prem', `On-Prem (${cloudCounts['on-prem']})`],
-              ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                data-testid={`atlas-cloud-filter-${key}`}
-                data-active={cloudFilter === key ? 'true' : 'false'}
-                onClick={() => onUpdateAtlasState({ cloudFilter: key })}
-                className="calque-segment-btn !text-[11.5px] font-medium tabular-nums"
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          {showCloudFilters ? (
+            <div
+              role="group"
+              aria-label="Multi-cloud filter"
+              className="calque-segment-track"
+            >
+              {(
+                [
+                  ['all', `All (${cloudCounts.all})`],
+                  ['aws', `AWS (${cloudCounts.aws})`],
+                  ['gcp', `GCP (${cloudCounts.gcp})`],
+                  ['on-prem', `On-Prem (${cloudCounts['on-prem']})`],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  data-testid={`atlas-cloud-filter-${key}`}
+                  data-active={cloudFilter === key ? 'true' : 'false'}
+                  onClick={() => onUpdateAtlasState({ cloudFilter: key })}
+                  className="calque-segment-btn !text-[11.5px] font-medium tabular-nums"
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div
+              role="group"
+              aria-label="Branch status filter"
+              data-testid="atlas-status-filter-strip"
+              className="calque-segment-track"
+            >
+              {(
+                [
+                  ['all', `All (${statusCounts.all})`],
+                  ['exploring', `Exploring (${statusCounts.exploring})`],
+                  ['aligned', `Aligned (${statusCounts.aligned})`],
+                  ['decided', `Decided (${statusCounts.decided})`],
+                  ['parked', `Parked (${statusCounts.parked})`],
+                ] as const
+              )
+                .filter(([key, _]) => key === 'all' || statusCounts[key] > 0)
+                .map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    data-testid={`atlas-status-filter-${key}`}
+                    data-active={statusFilter === key ? 'true' : 'false'}
+                    onClick={() => setStatusFilter(key)}
+                    className="calque-segment-btn !text-[11.5px] font-medium tabular-nums"
+                  >
+                    {label}
+                  </button>
+                ))}
+            </div>
+          )}
 
           {/* Dependency Trace Toggle */}
           <button
@@ -1018,6 +1073,11 @@ export function AtlasTopologyCanvas({
             const tier = node.serviceTier || (rect.depth === 0 ? 'Tier-1' : 'Tier-2');
             const language = node.language || 'Service';
             const nodeEnv = node.environment || 'prod';
+            const branchRole =
+              rect.depth === 0 ? 'Root' : rect.depth === 1 ? 'Pillar' : rect.depth === 2 ? 'Initiative' : 'Detail';
+            const statusMeta = ATLAS_STATUS_META[node.status];
+            const checklistDone = node.checklist.filter((c) => c.done).length;
+            const checklistTotal = node.checklist.length;
             const isBlastImpacted = Boolean(blastResult?.impactedIds.has(node.id));
             const isBlastSource = blastResult?.sourceId === node.id;
             const effectiveHealth: AtlasServiceHealth = isBlastSource
@@ -1034,9 +1094,10 @@ export function AtlasTopologyCanvas({
 
             const isSelected = selectedNodeId === node.id;
             const isFlashed = flashNodeId === node.id;
-            const isCloudHidden = cloudFilter !== 'all' && cloud !== cloudFilter;
-            const isTierHidden = tierFilter !== 'all' && tier !== tierFilter;
-            const isEnvHidden = envFilter !== 'all' && nodeEnv !== envFilter;
+            const isCloudHidden = showCloudFilters && cloudFilter !== 'all' && cloud !== cloudFilter;
+            const isStatusHidden = !showCloudFilters && statusFilter !== 'all' && node.status !== statusFilter;
+            const isTierHidden = hasServiceCatalogData && tierFilter !== 'all' && tier !== tierFilter;
+            const isEnvHidden = hasServiceCatalogData && envFilter !== 'all' && nodeEnv !== envFilter;
             const isFilterDimmed = Boolean(filterMatched && !filterMatched.has(node.id));
             const isTraceDimmed = Boolean(traceResult && !traceResult.connectedIds.has(node.id));
             const isBlastDimmed = Boolean(blastResult && !isBlastImpacted);
@@ -1046,6 +1107,7 @@ export function AtlasTopologyCanvas({
 
             const dimmed =
               isCloudHidden ||
+              isStatusHidden ||
               isTierHidden ||
               isEnvHidden ||
               isFilterDimmed ||
@@ -1082,6 +1144,21 @@ export function AtlasTopologyCanvas({
                 key={node.id}
                 data-testid={`atlas-topo-node-${node.id}`}
                 data-health={effectiveHealth}
+                data-canvas-item="" data-selected={isSelected}
+                role="group" tabIndex={0} aria-label={node.title}
+                onKeyDown={(event) => {
+                  if (event.target !== event.currentTarget) return;
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    event.currentTarget.click();
+                  } else if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) {
+                    event.preventDefault();
+                    const bounds = event.currentTarget.getBoundingClientRect();
+                    onSelectNode(node.id);
+                    setContextMenu({nodeId: node.id, x: bounds.left, y: bounds.bottom});
+                  }
+                }}
                 style={{
                   left: rect.x,
                   top: rect.y,
@@ -1146,99 +1223,140 @@ export function AtlasTopologyCanvas({
                   </span>
                 )}
 
-                {/* Row 1: Tier + Language + Health Aura Status + Readiness + Cloud */}
-                <div className="flex items-center justify-between gap-1 text-[11px] tabular-nums">
-                  <div className="flex items-center gap-1 min-w-0">
-                    <span
-                      className="w-2 h-2 rounded-full shrink-0"
-                      style={{ backgroundColor: healthDotColor }}
-                      title={`Health: ${effectiveHealth}`}
-                    />
-                    <span
-                      className={`px-1.5 py-px rounded-[5px] font-semibold shrink-0 ${
-                        darkCardBg || isDark ? 'bg-white/14' : 'bg-black/[0.07]'
-                      }`}
-                    >
-                      {tier}
-                    </span>
-                    <span className="font-medium truncate opacity-85">{language}</span>
+                {/* Row 1: Honest branch metadata on strategy maps; SRE metadata only on cloud infra boards */}
+                {hasServiceCatalogData ? (
+                  <div className="flex items-center justify-between gap-1 text-[11px] tabular-nums">
+                    <div className="flex items-center gap-1 min-w-0">
+                      <span
+                        className="w-2 h-2 rounded-full shrink-0"
+                        style={{ backgroundColor: healthDotColor }}
+                        title={`Health: ${effectiveHealth}`}
+                      />
+                      <span
+                        className={`px-1.5 py-px rounded-[5px] font-semibold shrink-0 ${
+                          darkCardBg || isDark ? 'bg-white/14' : 'bg-black/[0.07]'
+                        }`}
+                      >
+                        {tier}
+                      </span>
+                      <span className="font-medium truncate opacity-85">{language}</span>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <span
+                        title={`Readiness: ${readiness.scorePct}% (${readiness.tier})`}
+                        className={`px-1.5 rounded-[6px] text-[10.5px] font-semibold tabular-nums ${
+                          readiness.tier === 'Gold'
+                            ? 'bg-[var(--velum-brass-soft)] text-[var(--velum-brass)]'
+                            : readiness.tier === 'Silver'
+                            ? 'bg-[var(--velum-surface-hover)] text-[var(--velum-ink-secondary)]'
+                            : 'bg-[var(--velum-danger-soft)] text-[var(--velum-danger)]'
+                        }`}
+                      >
+                        {readiness.scorePct}%
+                      </span>
+                      {showCloudFilters && (
+                        <span
+                          className={`px-1.5 rounded-[6px] border text-[10.5px] font-semibold shrink-0 ${cMeta.badgeClass}`}
+                        >
+                          {cloud === 'on-prem' ? 'On-Prem' : cMeta.label}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                  <div className="flex items-center gap-1 shrink-0">
-                    <span
-                      title={`Readiness: ${readiness.scorePct}% (${readiness.tier})`}
-                      className={`px-1.5 rounded-[6px] text-[10.5px] font-semibold tabular-nums ${
-                        readiness.tier === 'Gold'
-                          ? 'bg-[var(--velum-brass-soft)] text-[var(--velum-brass)]'
-                          : readiness.tier === 'Silver'
-                          ? 'bg-[var(--velum-surface-hover)] text-[var(--velum-ink-secondary)]'
-                          : 'bg-[var(--velum-danger-soft)] text-[var(--velum-danger)]'
-                      }`}
-                    >
-                      {readiness.scorePct}%
-                    </span>
-                    <span
-                      className={`px-1.5 rounded-[6px] border text-[10.5px] font-semibold shrink-0 ${cMeta.badgeClass}`}
-                    >
-                      {cloud === 'on-prem' ? 'On-Prem' : cMeta.label}
+                ) : (
+                  <div className="flex items-center justify-between gap-1 text-[11px] tabular-nums">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span
+                        className="w-2 h-2 rounded-full shrink-0"
+                        style={{
+                          backgroundColor:
+                            statusMeta.dotColor === '#000000'
+                              ? 'var(--velum-ink)'
+                              : statusMeta.dotColor,
+                        }}
+                      />
+                      <span className="font-medium truncate opacity-80">{branchRole}</span>
+                      {node.priority && (
+                        <span
+                          className={`px-1.5 py-px rounded-[5px] font-semibold shrink-0 ${
+                            darkCardBg || isDark ? 'bg-white/14' : 'bg-black/[0.07]'
+                          }`}
+                        >
+                          {node.priority}
+                        </span>
+                      )}
+                    </div>
+                    <span className="px-1.5 py-px rounded-full bg-[var(--velum-surface)]/75 text-[10.5px] font-medium text-[var(--velum-ink-secondary)] border border-[var(--velum-border)] shrink-0">
+                      {statusMeta.label}
                     </span>
                   </div>
-                </div>
+                )}
 
-                {/* Row 2: Service Name + Team */}
+                {/* Row 2: Name + Owner */}
                 <div className="min-w-0">
-                  <div className="text-[12px] font-semibold leading-tight truncate">{node.title}</div>
+                  <div className="text-[12.5px] font-semibold leading-tight truncate">{node.title}</div>
                   <div className="text-[11px] opacity-75 truncate mt-0.5">
                     {node.owner}
-                    {node.onCall ? ` · ${node.onCall}` : ''}
+                    {hasServiceCatalogData && node.onCall ? ` · ${node.onCall}` : node.timeframe ? ` · ${node.timeframe}` : ''}
                   </div>
                 </div>
 
-                {/* Row 3: Attachable SLA Metric Pill + Quick Trace */}
+                {/* Row 3: SLA pill (infra boards) OR honest checklist progress (strategy boards) + Quick Trace */}
                 <div className="flex items-center justify-between gap-1.5">
-                  {node.slaMetric ? (
-                    <button
-                      type="button"
-                      data-testid={`atlas-sla-pill-${node.id}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onSelectNode(node.id);
-                      }}
-                      title="Inspect or edit SLA metric in sidecar"
-                      className={`px-2 py-0.5 rounded-full border text-[11px] font-semibold tabular-nums flex items-center gap-1.5 truncate cursor-pointer ${
-                        slaBreached
-                          ? 'bg-rose-500/12 border-rose-500/40 text-rose-800 dark:text-rose-200'
-                          : 'bg-emerald-500/12 border-emerald-500/40 text-emerald-800 dark:text-emerald-200'
-                      }`}
-                    >
-                      <span
-                        className="w-1.5 h-1.5 rounded-full shrink-0"
-                        style={{ backgroundColor: slaBreached ? 'var(--velum-danger)' : 'var(--velum-pine)' }}
-                      />
-                      <span className="truncate">{node.slaMetric}</span>
-                    </button>
+                  {hasServiceCatalogData ? (
+                    node.slaMetric ? (
+                      <button
+                        type="button"
+                        data-testid={`atlas-sla-pill-${node.id}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSelectNode(node.id);
+                        }}
+                        title="Inspect or edit SLA metric in sidecar"
+                        className={`px-2 py-0.5 rounded-full border text-[11px] font-semibold tabular-nums flex items-center gap-1.5 truncate cursor-pointer ${
+                          slaBreached
+                            ? 'bg-rose-500/12 border-rose-500/40 text-rose-800 dark:text-rose-200'
+                            : 'bg-emerald-500/12 border-emerald-500/40 text-emerald-800 dark:text-emerald-200'
+                        }`}
+                      >
+                        <span
+                          className="w-1.5 h-1.5 rounded-full shrink-0"
+                          style={{ backgroundColor: slaBreached ? 'var(--velum-danger)' : 'var(--velum-pine)' }}
+                        />
+                        <span className="truncate">{node.slaMetric}</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        data-testid={`atlas-attach-sla-${node.id}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onUpdateNode(node.id, {
+                            observedP99Ms: 42,
+                            targetP99Ms: 100,
+                            availabilityPct: 99.99,
+                            targetUptimePct: 99.9,
+                            slaMetric: 'p99: 42ms / 100ms · 99.99%',
+                            slaBreached: false,
+                            serviceTier: node.serviceTier || 'Tier-1',
+                          });
+                          onSelectNode(node.id);
+                        }}
+                        className={`px-2 py-0.5 rounded-full border border-dashed border-[var(--velum-border-strong)] bg-[var(--velum-surface)]/90 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface)] text-[11px] font-medium cursor-pointer transition-opacity duration-150 ${
+                          isSelected ? 'opacity-100' : 'opacity-0 group-hover/node:opacity-100 group-focus-within/node:opacity-100'
+                        }`}
+                      >
+                        + SLA
+                      </button>
+                    )
+                  ) : checklistTotal > 0 ? (
+                    <span className="text-[11px] font-medium opacity-80 tabular-nums">
+                      {checklistDone}/{checklistTotal} done
+                    </span>
                   ) : (
-                    <button
-                      type="button"
-                      data-testid={`atlas-attach-sla-${node.id}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onUpdateNode(node.id, {
-                          observedP99Ms: 42,
-                          targetP99Ms: 100,
-                          availabilityPct: 99.99,
-                          targetUptimePct: 99.9,
-                          slaMetric: 'p99: 42ms / 100ms · 99.99%',
-                          slaBreached: false,
-                          serviceTier: node.serviceTier || 'Tier-1',
-                        });
-                        onSelectNode(node.id);
-                      }}
-                      className={`px-2 py-0.5 rounded-full border border-dashed border-[var(--velum-border-strong)] bg-[var(--velum-surface)]/90 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface)] text-[11px] font-medium cursor-pointer transition-opacity duration-150 ${
-                        isSelected ? 'opacity-100' : 'opacity-0 group-hover/node:opacity-100 group-focus-within/node:opacity-100'
-                      }`}
-                    >
-                      + SLA
-                    </button>
+                    <span className="text-[11px] opacity-60 truncate">
+                      {node.tags.length > 0 ? `#${node.tags[0]}` : ''}
+                    </span>
                   )}
 
                   <div className="flex items-center gap-1 shrink-0">
@@ -1271,11 +1389,11 @@ export function AtlasTopologyCanvas({
         </div>
         </div>
 
-        {/* BOTTOM-LEFT NATIVE ZOOM / PAN / FIT CONTROLS */}
+        {/* BOTTOM-RIGHT NATIVE ZOOM / PAN / FIT CONTROLS */}
         <div
           data-testid="atlas-topo-zoom-controls"
           onPointerDown={(e) => e.stopPropagation()}
-          className="absolute bottom-[108px] left-3 z-10 inline-flex items-center gap-0.5 h-[30px] p-0.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)]/95 backdrop-blur-md shadow-xs text-[11.5px] font-medium tabular-nums"
+          className="atlas-zoom-pill text-[11.5px] font-medium tabular-nums"
         >
           <button
             type="button"

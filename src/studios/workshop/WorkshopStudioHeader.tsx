@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Hand,
+  Headphones,
   Menu,
   MessageSquare,
   Moon,
@@ -12,6 +14,7 @@ import {
   Undo2,
   Vote,
 } from 'lucide-react';
+import { SessionTimerMusicCard } from '../../components/workshop/SessionTimerMusicCard';
 import type {
   DotVotingSession,
   ExcalidrawElement,
@@ -261,7 +264,7 @@ export function WorkshopStudioHeader(props: WorkshopStudioHeaderProps) {
         zenFadeActive ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
     >
-      {/* Top-Left Floating Island (44px, 12px radius) — Mark · Title · Sync Dot */}
+      {/* Top-Left Floating Island (44px, 12px radius) — Mark · Title · Sync · Timer/Music · Vote */}
       <div className="pointer-events-auto at-island relative flex items-center gap-1 h-[44px] px-2 min-w-0 max-w-full justify-self-start">
         <button
           type="button"
@@ -282,9 +285,69 @@ export function WorkshopStudioHeader(props: WorkshopStudioHeaderProps) {
               title={scene.title}
               value={scene.title}
               onChange={(e) => props.onUpdateScene({ ...scene, title: e.target.value })}
-              className="bg-transparent font-semibold text-[15px] tracking-[-0.02em] text-[var(--at-ink)] w-32 md:w-44 lg:w-56 min-w-0 truncate focus:outline-none focus:ring-2 focus:ring-[var(--at-accent)] hover:bg-[var(--at-surface-hover)] rounded-[6px] px-2 h-8 transition-colors"
+              className="bg-transparent font-semibold text-[15px] tracking-[-0.02em] text-[var(--at-ink)] w-28 md:w-40 lg:w-48 min-w-0 truncate focus:outline-none focus:ring-2 focus:ring-[var(--at-accent)] hover:bg-[var(--at-surface-hover)] rounded-[6px] px-2 h-8 transition-colors"
             />
             <StudioSyncIndicator localSaveStatus={localSaveStatus} cloudSyncStatus={cloudSyncStatus} />
+
+            <div className="w-px h-5 bg-[var(--at-border)] mx-0.5 shrink-0" aria-hidden="true" />
+
+            <button
+              type="button"
+              data-testid="workshop-header-timer-btn"
+              data-active={workshopHeaderPopover === 'timer' || timerRunning || stopwatchRunning || focusSoundMode !== 'off' ? 'true' : 'false'}
+              title="Session Timer & Focus Turntable"
+              aria-label="Timer and Focus Audio"
+              aria-pressed={workshopHeaderPopover === 'timer'}
+              onClick={() => {
+                const next = workshopHeaderPopover === 'timer' ? null : 'timer';
+                setMoreMenuOpen(false);
+                closeAllTransientPopovers();
+                props.onSetWorkshopHeaderPopover(next);
+              }}
+              className={`at-btn-tool at-focus-ring h-8 px-2 inline-flex items-center gap-1.5 text-[12.5px] font-medium cursor-pointer shrink-0 ${
+                timerRunning || stopwatchRunning || focusSoundMode !== 'off'
+                  ? 'text-[var(--velum-accent-brand)] bg-[var(--velum-accent-brand-soft)]'
+                  : 'text-[var(--at-ink-2)]'
+              }`}
+            >
+              <Timer className="w-4 h-4 shrink-0" strokeWidth={1.85} />
+              {(timerRunning || stopwatchRunning) && (
+                <span className="tabular-nums font-semibold">{activeClockReadout}</span>
+              )}
+              {focusSoundMode !== 'off' && (
+                <span
+                  className="w-2 h-2 rounded-full bg-[var(--velum-pine)] motion-safe:animate-pulse shrink-0"
+                  aria-hidden="true"
+                />
+              )}
+            </button>
+
+            <button
+              type="button"
+              data-testid="workshop-header-voting-btn"
+              data-active={workshopHeaderPopover === 'voting' || votingSession.active ? 'true' : 'false'}
+              title="Dot-Voting & Blind Poll"
+              aria-label="Dot-Voting"
+              aria-pressed={workshopHeaderPopover === 'voting'}
+              onClick={() => {
+                const next = workshopHeaderPopover === 'voting' ? null : 'voting';
+                setMoreMenuOpen(false);
+                closeAllTransientPopovers();
+                props.onSetWorkshopHeaderPopover(next);
+              }}
+              className={`at-btn-tool at-focus-ring h-8 px-2 inline-flex items-center gap-1 text-[12.5px] font-medium cursor-pointer shrink-0 ${
+                votingSession.active
+                  ? 'text-[var(--velum-accent-brand)] bg-[var(--velum-accent-brand-soft)]'
+                  : 'text-[var(--at-ink-2)]'
+              }`}
+            >
+              <Vote className="w-4 h-4 shrink-0" strokeWidth={1.85} />
+              {votingSession.active && (
+                <span className="tabular-nums font-semibold">
+                  {Math.max(0, votingSession.budgetPerUser - votingSession.votesUsed)}
+                </span>
+              )}
+            </button>
           </>
         )}
       </div>
@@ -330,271 +393,37 @@ export function WorkshopStudioHeader(props: WorkshopStudioHeaderProps) {
           </div>
 
           <div className="absolute top-0 right-0 pointer-events-auto">
-            {/* Timer Popover Host */}
-            <div className="relative">
-              <button
-                type="button"
-                data-testid="workshop-header-timer-btn"
-                aria-hidden="true"
-                tabIndex={-1}
-                onClick={() => {
-                  const next = workshopHeaderPopover === 'timer' ? null : 'timer';
-                  closeAllTransientPopovers();
-                  props.onSetWorkshopHeaderPopover(next);
-                }}
-                className="sr-only"
-              >
-                Timer
-              </button>
-
-              {workshopHeaderPopover === 'timer' && (
-                <div
-                  data-testid="workshop-header-timer-popover"
-                  onPointerDown={(e) => e.stopPropagation()}
-                  className="oc-floating-paper oc-popover-panel fixed top-[52px] right-[180px] z-50 w-72 !rounded-[12px] p-3.5 space-y-2.5 text-[12px]"
-                >
-                  <div className="flex items-center justify-between pb-1.5 border-b border-[var(--velum-border)]">
-                    <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-                      Workshop Clock
-                    </span>
-                    <button
-                      type="button"
-                      aria-label="Close Timer Popover"
-                      onClick={() => props.onSetWorkshopHeaderPopover(null)}
-                      className="w-6 h-6 rounded-[6px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
-                    >
-                      <IconClose className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-1 p-0.5 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)]">
-                    <button
-                      type="button"
-                      data-testid="workshop-clock-tab-countdown"
-                      onClick={() => props.onSetWorkshopClockMode('countdown')}
-                      className={`h-7 rounded-[5px] text-[12px] font-medium transition-colors cursor-pointer ${
-                        workshopClockMode === 'countdown'
-                          ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] font-semibold shadow-xs'
-                          : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
-                      }`}
-                    >
-                      Countdown
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="workshop-clock-tab-stopwatch"
-                      onClick={() => props.onSetWorkshopClockMode('stopwatch')}
-                      className={`h-7 rounded-[5px] text-[12px] font-medium transition-colors cursor-pointer ${
-                        workshopClockMode === 'stopwatch'
-                          ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] font-semibold shadow-xs'
-                          : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
-                      }`}
-                    >
-                      Stopwatch
-                    </button>
-                  </div>
-
-                  {workshopClockMode === 'countdown' ? (
-                    <>
-                      <div className="flex items-center justify-center gap-2 py-1">
-                        <span className="font-mono-tabular text-[22px] font-semibold text-[var(--velum-ink)]">
-                          {formatClockMMSS(timerSeconds)}
-                        </span>
-                        <button
-                          type="button"
-                          data-testid="workshop-timer-add1m-btn"
-                          onClick={props.onAddOneMinuteTimer}
-                          className="h-6 px-2 rounded-[6px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] text-[12px] font-medium text-[var(--velum-accent)] cursor-pointer"
-                        >
-                          +1m
-                        </button>
-                      </div>
-                      <div className="grid grid-cols-4 gap-1">
-                        {[1, 3, 5, 10].map((min) => (
-                          <button
-                            key={min}
-                            type="button"
-                            data-testid={`workshop-timer-preset-${min}`}
-                            onClick={() => props.onSelectWorkshopTimerPreset(min)}
-                            className={`h-7 rounded-[6px] border text-[12px] font-medium cursor-pointer transition-colors ${
-                              workshopTimerPresetMin === min && !timerRunning
-                                ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
-                                : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
-                            }`}
-                          >
-                            {min}m
-                          </button>
-                        ))}
-                      </div>
-                      <CalqueCheckbox
-                        checked={timerChimeEnabled}
-                        onChange={(next) => {
-                          playTactileSound('tick');
-                          props.onSetTimerChimeEnabled(next);
-                        }}
-                        label="Completion chime"
-                        className="pt-0.5 text-[12px] text-[var(--velum-ink-secondary)]"
-                      />
-                      <div className="space-y-1.5 pt-1.5 border-t border-[var(--velum-border)]">
-                        <div className="flex items-center justify-between text-[12px] text-[var(--velum-ink-secondary)]">
-                          <span className="font-medium">Focus Soundscape</span>
-                          {focusSoundMode !== 'off' && (
-                            <span className="text-[12px] text-[var(--velum-pine)] font-medium">
-                              Active
-                            </span>
-                          )}
-                        </div>
-                        <div className="grid grid-cols-2 gap-1.5">
-                          {(
-                            [
-                              { id: 'off', label: 'Mute Audio' },
-                              { id: 'lofi', label: 'Ambient Lo-Fi' },
-                              { id: 'rain', label: 'Soft Rain' },
-                              { id: 'chimes', label: 'Zen Chimes' },
-                            ] as const
-                          ).map((item) => (
-                            <button
-                              key={item.id}
-                              type="button"
-                              data-testid={`workshop-soundscape-${item.id}`}
-                              onClick={() => {
-                                props.onSetFocusSoundMode(item.id);
-                                if (item.id === 'off') {
-                                  canvasAudio.stopFocusSound();
-                                  props.onSetLofiActive(false);
-                                } else {
-                                  canvasAudio.startFocusSound(item.id);
-                                  props.onSetLofiActive(item.id === 'lofi');
-                                }
-                              }}
-                              className={`h-7 px-2 rounded-[6px] text-[12px] font-medium border cursor-pointer transition-colors ${
-                                focusSoundMode === item.id
-                                  ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border-[var(--velum-accent)]'
-                                  : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] border-[var(--velum-border)] hover:text-[var(--velum-ink)]'
-                              }`}
-                            >
-                              {item.label}
-                            </button>
-                          ))}
-                        </div>
-                        {focusSoundMode !== 'off' && (
-                          <div className="flex items-center gap-2 pt-0.5 text-[12px] text-[var(--velum-ink-muted)]">
-                            <span>Vol</span>
-                            <input
-                              type="range"
-                              min="0.1"
-                              max="1"
-                              step="0.05"
-                              value={focusSoundVolume}
-                              aria-label="Soundscape volume"
-                              data-testid="workshop-soundscape-volume-slider"
-                              onChange={(e) => {
-                                const val = parseFloat(e.target.value);
-                                props.onSetFocusSoundVolume(val);
-                                canvasAudio.setMasterVolume(val);
-                              }}
-                              className="flex-1 h-1 bg-[var(--velum-border)] rounded-[6px] appearance-none cursor-pointer accent-[var(--velum-accent)]"
-                            />
-                            <span className="tabular-nums text-[12px] w-7 text-right">{Math.round(focusSoundVolume * 100)}%</span>
-                          </div>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-1.5 pt-0.5">
-                        <button
-                          type="button"
-                          data-testid="workshop-timer-toggle-btn"
-                          onClick={props.onToggleWorkshopTimer}
-                          className="flex-1 h-8 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[12px] font-medium cursor-pointer"
-                        >
-                          {timerRunning ? 'Pause' : 'Start Timer'}
-                        </button>
-                        <button
-                          type="button"
-                          data-testid="workshop-timer-reset-btn"
-                          onClick={props.onResetWorkshopTimer}
-                          className="h-8 px-3 rounded-[6px] border border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] text-[12px] font-medium cursor-pointer"
-                        >
-                          Reset
-                        </button>
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <div className="flex items-center justify-center py-1.5">
-                        <span
-                          data-testid="workshop-stopwatch-readout"
-                          className="font-mono-tabular text-[26px] font-semibold text-[var(--velum-ink)] tracking-tight"
-                        >
-                          {formatClockMMSS(stopwatchSeconds)}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          data-testid="workshop-stopwatch-toggle-btn"
-                          onClick={() => props.onSetStopwatchRunning((r) => !r)}
-                          className="flex-1 h-8 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[12px] font-medium cursor-pointer"
-                        >
-                          {stopwatchRunning ? 'Pause' : stopwatchSeconds > 0 ? 'Resume' : 'Start'}
-                        </button>
-                        <button
-                          type="button"
-                          data-testid="workshop-stopwatch-lap-btn"
-                          onClick={props.onCaptureStopwatchLap}
-                          className="h-8 px-3 rounded-[6px] border border-[var(--velum-border-strong)] text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] text-[12px] font-medium cursor-pointer"
-                        >
-                          Lap
-                        </button>
-                        <button
-                          type="button"
-                          data-testid="workshop-stopwatch-reset-btn"
-                          onClick={props.onResetStopwatch}
-                          className="h-8 px-3 rounded-[6px] border border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] text-[12px] font-medium cursor-pointer"
-                        >
-                          Reset
-                        </button>
-                      </div>
-                      {stopwatchLaps.length > 0 && (
-                        <div
-                          data-testid="workshop-stopwatch-laps"
-                          className="pt-2 border-t border-[var(--velum-border)] space-y-1 max-h-32 overflow-y-auto velum-thin-scroll"
-                        >
-                          {stopwatchLaps.map((lap) => (
-                            <div
-                              key={lap.id}
-                              className="flex items-center justify-between text-[12px] px-2 py-1 rounded-[6px] bg-[var(--velum-surface-muted)]"
-                            >
-                              <span className="font-medium text-[var(--velum-ink)]">{lap.label}</span>
-                              <span className="font-mono-tabular text-[var(--velum-ink-secondary)]">
-                                +{formatClockMMSS(lap.splitSeconds)} · {formatClockMMSS(lap.elapsedSeconds)}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </>
-                  )}
-                </div>
-              )}
-            </div>
+            {/* Sculpted Floating Timer & Focus Turntable Card */}
+            {workshopHeaderPopover === 'timer' && (
+              <SessionTimerMusicCard
+                clockMode={workshopClockMode}
+                presetMinutes={workshopTimerPresetMin}
+                timerRunning={timerRunning}
+                timerSeconds={timerSeconds}
+                timerChimeEnabled={timerChimeEnabled}
+                stopwatchRunning={stopwatchRunning}
+                stopwatchSeconds={stopwatchSeconds}
+                stopwatchLaps={stopwatchLaps}
+                focusSoundMode={focusSoundMode}
+                focusSoundVolume={focusSoundVolume}
+                onSetClockMode={props.onSetWorkshopClockMode}
+                onAddOneMinute={props.onAddOneMinuteTimer}
+                onToggleTimer={props.onToggleWorkshopTimer}
+                onSelectPreset={props.onSelectWorkshopTimerPreset}
+                onResetTimer={props.onResetWorkshopTimer}
+                onSetChimeEnabled={props.onSetTimerChimeEnabled}
+                onSetStopwatchRunning={props.onSetStopwatchRunning}
+                onCaptureLap={props.onCaptureStopwatchLap}
+                onResetStopwatch={props.onResetStopwatch}
+                onSetFocusSoundMode={props.onSetFocusSoundMode}
+                onSetFocusSoundVolume={props.onSetFocusSoundVolume}
+                onSetLofiActive={props.onSetLofiActive}
+                onClose={() => props.onSetWorkshopHeaderPopover(null)}
+              />
+            )}
 
             {/* Dot-Voting Popover Host */}
             <div className="relative">
-              <button
-                type="button"
-                data-testid="workshop-header-voting-btn"
-                aria-hidden="true"
-                tabIndex={-1}
-                onClick={() => {
-                  const next = workshopHeaderPopover === 'voting' ? null : 'voting';
-                  closeAllTransientPopovers();
-                  props.onSetWorkshopHeaderPopover(next);
-                }}
-                className="sr-only"
-              >
-                Dot-Vote
-              </button>
-
               {workshopHeaderPopover === 'voting' && (
                 <div
                   data-testid="workshop-header-voting-popover"
@@ -1159,16 +988,61 @@ export function WorkshopStudioHeader(props: WorkshopStudioHeaderProps) {
         <div />
       )}
 
-      {/* Top-Right Floating Island (44px, 12px radius) — Avatars · Search · Present · Share · ⋯ */}
+      {/* Top-Right Floating Island (44px, 12px radius) — Audio · Raise Hand · Avatars · Comment · Present · Share · ⋯ */}
       {!scene.appState.zenModeEnabled && (
         <div className="pointer-events-auto at-island relative flex items-center gap-1 h-[44px] px-1.5 shrink-0 justify-self-end">
+          <button
+            type="button"
+            data-testid="workshop-topbar-audio-btn"
+            data-active={showAudioHuddlePopover || localMediaActive ? 'true' : 'false'}
+            title={localMediaActive ? (audioMuted ? 'Audio Huddle (Muted)' : 'Audio Huddle (Live Mic)') : 'Open Audio Huddle'}
+            aria-label="Audio Huddle"
+            onClick={() => {
+              setMoreMenuOpen(false);
+              closeAllTransientPopovers();
+              props.onSetShowAudioHuddlePopover(!showAudioHuddlePopover);
+            }}
+            className={`at-icon-btn at-focus-ring relative ${
+              localMediaActive ? 'text-[var(--velum-pine)] bg-[var(--velum-accent-brand-soft)]' : ''
+            }`}
+          >
+            <Headphones className="w-4 h-4" strokeWidth={1.8} />
+            {localMediaActive && (
+              <span
+                className={`absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full ${
+                  audioMuted ? 'bg-[var(--velum-brass)]' : 'bg-[var(--velum-pine)] motion-safe:animate-pulse'
+                }`}
+                aria-hidden="true"
+              />
+            )}
+          </button>
+
+          <button
+            type="button"
+            data-testid="workshop-topbar-raisehand-btn"
+            data-active={raisedHands.length > 0 ? 'true' : 'false'}
+            title={raisedHands.length > 0 ? `${raisedHands.length} raised hand(s) — click to toggle yours` : 'Raise hand'}
+            aria-label="Raise hand"
+            onClick={props.onToggleRaiseHand}
+            className={`at-icon-btn at-focus-ring relative ${
+              raisedHands.length > 0 ? 'text-[var(--velum-brass)]' : ''
+            }`}
+          >
+            <Hand className="w-4 h-4" strokeWidth={1.8} />
+            {raisedHands.length > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 min-w-[15px] h-[15px] px-1 rounded-full bg-[var(--velum-brass)] text-white text-[9.5px] font-bold tabular-nums flex items-center justify-center">
+                {raisedHands.length}
+              </span>
+            )}
+          </button>
+
           {remotePeers.length > 0 && (
-            <div className="flex items-center -space-x-1.5 pr-1.5 mr-0.5 border-r border-[var(--at-border)] shrink-0">
+            <div className="flex items-center -space-x-1.5 px-1.5 mx-0.5 border-x border-[var(--at-border)] shrink-0">
               {remotePeers.slice(0, 3).map((peer, i) => (
                 <div
                   key={peer.clientId || i}
                   title={peer.name}
-                  className="w-6 h-6 rounded-full ring-2 ring-[var(--at-surface)] flex items-center justify-center text-[12px] font-semibold text-white shrink-0"
+                  className="w-6 h-6 rounded-full ring-2 ring-[var(--at-surface)] flex items-center justify-center text-[11px] font-bold text-white shrink-0"
                   style={{ backgroundColor: peer.color }}
                 >
                   {peer.name.charAt(0).toUpperCase()}
@@ -1176,6 +1050,24 @@ export function WorkshopStudioHeader(props: WorkshopStudioHeaderProps) {
               ))}
             </div>
           )}
+
+          <button
+            type="button"
+            data-testid="workshop-topbar-comment-btn"
+            data-active={tool === 'comment' || showCommentsDrawer ? 'true' : 'false'}
+            title="Comments"
+            aria-label="Comments"
+            onClick={() => {
+              setMoreMenuOpen(false);
+              props.onToggleCommentsDrawer();
+            }}
+            className="at-icon-btn at-focus-ring relative"
+          >
+            <MessageSquare className="w-4 h-4" strokeWidth={1.75} />
+            {openCommentsCount > 0 && (
+              <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[var(--at-accent)]" aria-hidden="true" />
+            )}
+          </button>
 
           <button
             type="button"

@@ -8,7 +8,7 @@ export const buttonVariants = cva(
   [
     'inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0',
     'rounded-[8px] font-medium tracking-[-0.01em] select-none cursor-pointer',
-    'transition-all duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]',
+    'transition-[color,background-color,border-color,box-shadow,scale] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none motion-reduce:active:scale-100',
     'active:scale-[0.985]',
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-brand)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--velum-bg)]',
     'disabled:pointer-events-none disabled:cursor-not-allowed',

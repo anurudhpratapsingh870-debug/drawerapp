@@ -7,6 +7,7 @@ import {
   HuddleCaptionEntry,
   Point,
   RemoteCollaborator,
+  RoomChatMessage,
   ScenePage,
 } from '../types/excalidraw';
 import {
@@ -52,11 +53,18 @@ export interface RemoteSummonPayload {
   pageId?: string;
 }
 
+export type CollabConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'offline';
+
 interface CollabHandlers {
   onPeersChange: (peers: RemoteCollaborator[]) => void;
   onRemoteElements: (elements: ExcalidrawElement[]) => void;
   onRemoteComments?: (comments: CommentThread[]) => void;
+  onChatSync?: (messages: RoomChatMessage[]) => void;
+  onChatTyping?: (payload: { clientId: string; name: string; typing: boolean }) => void;
   onConnectionChange?: (connected: boolean) => void;
+  onStatusChange?: (status: CollabConnectionStatus) => void;
+  onPeerJoined?: (peer: RemoteCollaborator) => void;
+  onPeerLeft?: (clientId: string, name?: string) => void;
   onTimerState?: (state: RemoteTimerState) => void;
   onSpotlightChange?: (
     spotlightPeerId: string | null,
@@ -79,6 +87,7 @@ export class CollabRoomClient {
   private ws: WebSocket | null = null;
   private roomId: string;
   private clientId: string;
+  private uniqueId?: string;
   private userName: string;
   private userColor: string;
   private handlers: CollabHandlers;
@@ -86,6 +95,7 @@ export class CollabRoomClient {
   private closedManually = false;
   private reconnectTimer: number | null = null;
   private reconnectAttempts = 0;
+  private connecting = false;
   private lastCursorEmit = 0;
   private forceTokenRefresh = false;
   private ydoc: Y.Doc;
@@ -93,16 +103,35 @@ export class CollabRoomClient {
   private handleOnline = () => {
     if (this.closedManually) return;
     if (!this.ws || this.ws.readyState === WebSocket.CLOSED) {
+      if (this.reconnectTimer !== null) {
+        window.clearTimeout(this.reconnectTimer);
+        this.reconnectTimer = null;
+      }
       this.reconnectAttempts = 0;
       void this.connect();
     }
   };
+  private handleVisibility = () => {
+    if (this.closedManually || document.visibilityState !== 'visible') return;
+    if (!this.ws || this.ws.readyState === WebSocket.CLOSED) {
+      this.reconnectNow();
+    }
+  };
 
-  constructor(roomId: string, userName: string, handlers: CollabHandlers) {
+  constructor(
+    roomId: string,
+    userName: string,
+    handlers: CollabHandlers,
+    identity?: { uniqueId?: string; color?: string }
+  ) {
     this.roomId = roomId;
+    this.uniqueId = identity?.uniqueId;
     this.clientId = `peer_${Math.random().toString(36).slice(2, 10)}`;
     this.userName = userName || 'Guest';
-    this.userColor = PEER_COLORS[Math.floor(Math.random() * PEER_COLORS.length)];
+    this.userColor =
+      identity?.color && /^#[0-9a-fA-F]{6}$/.test(identity.color)
+        ? identity.color
+        : PEER_COLORS[Math.floor(Math.random() * PEER_COLORS.length)];
     this.handlers = handlers;
     this.ydoc = new Y.Doc();
 
@@ -117,7 +146,9 @@ export class CollabRoomClient {
 
     if (typeof window !== 'undefined') {
       window.addEventListener('online', this.handleOnline);
+      document.addEventListener('visibilitychange', this.handleVisibility);
     }
+    this.handlers.onStatusChange?.('connecting');
     void this.connect();
   }
 
@@ -125,8 +156,41 @@ export class CollabRoomClient {
     return this.clientId;
   }
 
+  public getRoomId(): string {
+    return this.roomId;
+  }
+
+  public getUniqueId(): string | undefined {
+    return this.uniqueId;
+  }
+
+  public updateIdentity(next: { name?: string; uniqueId?: string; color?: string }) {
+    if (next.name?.trim()) this.userName = next.name.trim().slice(0, 60);
+    if (next.uniqueId?.trim()) this.uniqueId = next.uniqueId.trim().slice(0, 32);
+    if (next.color && /^#[0-9a-fA-F]{6}$/.test(next.color)) this.userColor = next.color;
+    this.sendRaw({
+      type: 'room:rename',
+      name: this.userName,
+      uniqueId: this.uniqueId,
+      color: this.userColor,
+    });
+  }
+
+  public reconnectNow() {
+    if (this.closedManually) return;
+    if (this.reconnectTimer !== null) {
+      window.clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    this.reconnectAttempts = 0;
+    this.handlers.onStatusChange?.('reconnecting');
+    void this.connect();
+  }
+
   private async connect() {
-    if (this.closedManually || typeof window === 'undefined') return;
+    if (this.closedManually || this.connecting || typeof window === 'undefined' ||
+        (this.ws && this.ws.readyState < WebSocket.CLOSING)) return;
+    this.connecting = true;
     try {
       const token = await getClientAuthToken(this.forceTokenRefresh);
       this.forceTokenRefresh = false;
@@ -137,16 +201,19 @@ export class CollabRoomClient {
       const url = `${protocol}//${window.location.host}/ws/collab${tokenQuery}`;
       const ws = new WebSocket(url);
       this.ws = ws;
+      this.connecting = false;
 
       ws.onopen = () => {
         this.reconnectAttempts = 0;
         this.hydratedFromRoom = false;
         this.handlers.onConnectionChange?.(true);
+        this.handlers.onStatusChange?.('connected');
         ws.send(
           JSON.stringify({
             type: 'room:join',
             roomId: this.roomId,
             clientId: this.clientId,
+            uniqueId: this.uniqueId,
             name: this.userName,
             color: this.userColor,
           })
@@ -184,6 +251,10 @@ export class CollabRoomClient {
                 applyCommentsToYDoc(this.ydoc, msg.comments, 'remote');
                 this.handlers.onRemoteComments?.(msg.comments);
               }
+            }
+
+            if (Array.isArray(msg.chatMessages)) {
+              this.handlers.onChatSync?.(msg.chatMessages as RoomChatMessage[]);
             }
 
             // Perform Yjs state-vector sync handshake to reconcile any local offline edits
@@ -229,18 +300,38 @@ export class CollabRoomClient {
             if (JSON.stringify(afterComments) !== JSON.stringify(beforeComments)) {
               this.handlers.onRemoteComments?.(afterComments);
             }
+            if (msg.type === 'yjs:sync-step2' && typeof msg.stateVector === 'string') {
+              try {
+                const serverVector = Uint8Array.from(atob(msg.stateVector), (c) => c.charCodeAt(0));
+                this.sendRaw({
+                  type: 'yjs:update',
+                  update: uint8ToBase64(Y.encodeStateAsUpdate(this.ydoc, serverVector)),
+                });
+              } catch {
+                // ignore invalid state vector
+              }
+            }
           } else if (msg.type === 'user:joined' && msg.peer) {
-            this.peers.set(msg.peer.clientId, { ...msg.peer, lastSeen: Date.now() });
+            const peerObj = { ...msg.peer, lastSeen: Date.now() };
+            this.peers.set(msg.peer.clientId, peerObj);
+            this.emitPeers();
+            this.handlers.onPeerJoined?.(peerObj);
+          } else if (msg.type === 'user:updated' && msg.peer) {
+            const prev = this.peers.get(msg.peer.clientId);
+            this.peers.set(msg.peer.clientId, { ...prev, ...msg.peer, lastSeen: Date.now() });
             this.emitPeers();
           } else if (msg.type === 'user:left' && msg.clientId) {
+            const leaving = this.peers.get(msg.clientId);
             this.peers.delete(msg.clientId);
             this.emitPeers();
+            this.handlers.onPeerLeft?.(msg.clientId, leaving?.name);
             if (Array.isArray(msg.raisedHands)) {
               this.handlers.onRaisedHandsChange?.(msg.raisedHands);
             }
           } else if (msg.type === 'cursor:moved' && msg.clientId) {
             this.peers.set(msg.clientId, {
               clientId: msg.clientId,
+              uniqueId: msg.uniqueId,
               name: msg.name || 'Collaborator',
               color: msg.color || '#6965db',
               x: Number(msg.x) || 0,
@@ -295,6 +386,14 @@ export class CollabRoomClient {
               name: msg.name || 'Collaborator',
               text: String(msg.text),
             });
+          } else if (msg.type === 'chat:sync' && Array.isArray(msg.chatMessages)) {
+            this.handlers.onChatSync?.(msg.chatMessages as RoomChatMessage[]);
+          } else if (msg.type === 'chat:typing' && msg.clientId) {
+            this.handlers.onChatTyping?.({
+              clientId: msg.clientId,
+              name: msg.name || 'Collaborator',
+              typing: Boolean(msg.typing),
+            });
           } else if (
             typeof msg.type === 'string' &&
             msg.type.startsWith('rtc:') &&
@@ -309,17 +408,24 @@ export class CollabRoomClient {
       };
 
       ws.onclose = (ev) => {
+        if (this.ws !== ws) return;
+        this.ws = null;
         this.handlers.onConnectionChange?.(false);
         if (ev.code === 4401) {
           this.forceTokenRefresh = true;
         }
         if (!this.closedManually) {
+          if (this.reconnectAttempts >= 5) this.handlers.onStatusChange?.('offline');
           if (this.reconnectAttempts >= 5) return;
+          this.handlers.onStatusChange?.('reconnecting');
           const delayMs = Math.min(2500 * Math.pow(2, this.reconnectAttempts), 30_000);
-          this.reconnectAttempts += 1;
+          this.reconnectAttempts = Math.min(this.reconnectAttempts + 1, 5);
           this.reconnectTimer = window.setTimeout(() => {
+            this.reconnectTimer = null;
             void this.connect();
           }, delayMs);
+        } else {
+          this.handlers.onStatusChange?.('offline');
         }
       };
 
@@ -327,7 +433,17 @@ export class CollabRoomClient {
         ws.close();
       };
     } catch {
-      // gracefully degrade if WS unavailable
+      this.connecting = false;
+      this.handlers.onConnectionChange?.(false);
+      if (!this.closedManually && this.reconnectTimer === null) {
+        this.handlers.onStatusChange?.('reconnecting');
+        const delayMs = Math.min(2500 * Math.pow(2, this.reconnectAttempts), 30_000);
+        this.reconnectAttempts = Math.min(this.reconnectAttempts + 1, 5);
+        this.reconnectTimer = window.setTimeout(() => {
+          this.reconnectTimer = null;
+          void this.connect();
+        }, delayMs);
+      }
     }
   }
 
@@ -443,6 +559,43 @@ export class CollabRoomClient {
     });
   }
 
+  public sendChatMessage(message: RoomChatMessage) {
+    this.sendRaw({
+      type: 'chat:send',
+      message,
+    });
+  }
+
+  public editChatMessage(messageId: string, text: string) {
+    this.sendRaw({
+      type: 'chat:edit',
+      messageId,
+      text: text.slice(0, 2000),
+    });
+  }
+
+  public deleteChatMessage(messageId: string) {
+    this.sendRaw({
+      type: 'chat:delete',
+      messageId,
+    });
+  }
+
+  public reactChatMessage(messageId: string, emoji: string) {
+    this.sendRaw({
+      type: 'chat:react',
+      messageId,
+      emoji,
+    });
+  }
+
+  public sendChatTyping(typing: boolean) {
+    this.sendRaw({
+      type: 'chat:typing',
+      typing,
+    });
+  }
+
   public sendRtcSignal(signal: Omit<RemoteRtcSignal, 'fromClientId' | 'fromName'>) {
     this.sendRaw({
       ...signal,
@@ -458,6 +611,7 @@ export class CollabRoomClient {
     }
     if (typeof window !== 'undefined') {
       window.removeEventListener('online', this.handleOnline);
+      document.removeEventListener('visibilitychange', this.handleVisibility);
     }
     this.ws?.close();
     this.ws = null;

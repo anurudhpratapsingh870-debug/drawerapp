@@ -47,8 +47,6 @@ interface PlanItemInspectorProps {
   onOpenLinkedScene: (sceneId: string) => void;
 }
 
-const DEFAULT_TEAM_OWNERS = ['Maya R.', 'Leo K.', 'Priya N.', 'Sam T.', 'Jordan L.'];
-
 export function PlanItemInspector({
   item,
   state,
@@ -74,10 +72,9 @@ export function PlanItemInspector({
   const [mdCopied, setMdCopied] = useState(false);
 
   const ownerOptions = useMemo(() => {
-    if (!item) return DEFAULT_TEAM_OWNERS;
+    if (!item) return [];
     return Array.from(
       new Set([
-        ...DEFAULT_TEAM_OWNERS,
         ...state.items.map((i) => i.owner).filter((o) => Boolean(o && o !== 'Unassigned')),
         ...(item.owner && item.owner !== 'Unassigned' ? [item.owner] : []),
       ])
@@ -190,6 +187,8 @@ export function PlanItemInspector({
       onClose={onClose}
       testId="plan-item-inspector"
       ariaLabel="Work Item Inspector"
+      className="plan-item-inspector"
+      widthClass="w-full sm:w-[376px]"
       breadcrumb={
         <>
           <span className="font-semibold text-[var(--velum-ink)]">{item.key}</span>
@@ -251,7 +250,7 @@ export function PlanItemInspector({
             data-testid="inspector-item-title"
             value={item.title}
             onChange={(e) => onUpdate({ title: e.target.value })}
-            className="w-full bg-transparent border border-transparent hover:border-[var(--velum-border)] focus:border-[var(--velum-accent-brand)] focus:bg-[var(--velum-surface-muted)]/60 rounded-[6px] px-1.5 py-1 -mx-1.5 text-[19px] font-semibold tracking-[-0.02em] leading-snug text-[var(--velum-ink)] focus:outline-none transition-colors"
+            className="w-full bg-transparent border border-transparent hover:border-[var(--velum-border)] focus:border-[var(--velum-accent-brand)] focus:bg-[var(--velum-surface-muted)]/60 rounded-[6px] px-1.5 py-1 -mx-1.5 text-[22px] font-semibold tracking-[-0.02em] leading-snug text-[var(--velum-ink)] transition-colors"
           />
 
           <textarea
@@ -329,6 +328,7 @@ export function PlanItemInspector({
                 <input
                   type="text"
                   data-testid="inspector-owner-input"
+                  aria-label="Assignee name"
                   value={item.owner}
                   onChange={(e) => onUpdate({ owner: e.target.value })}
                   placeholder="Assignee name…"
@@ -612,6 +612,7 @@ export function PlanItemInspector({
             <input
               type="text"
               data-testid="inspector-subtask-input"
+              aria-label="Subtask title"
               value={newSubtaskTitle}
               onChange={(e) => setNewSubtaskTitle(e.target.value)}
               placeholder="Add sub-task checklist item…"
@@ -663,6 +664,7 @@ export function PlanItemInspector({
               <input
                 type="text"
                 data-testid="inspector-customer-account"
+                  aria-label="Account name"
                 value={newAccountName}
                 onChange={(e) => setNewAccountName(e.target.value)}
                 placeholder="Account name"
@@ -670,6 +672,7 @@ export function PlanItemInspector({
               />
               <input
                 type="number"
+                  aria-label="Annual recurring revenue in US dollars"
                 value={newAccountArr}
                 onChange={(e) => setNewAccountArr(e.target.value)}
                 placeholder="ARR $"
@@ -679,6 +682,7 @@ export function PlanItemInspector({
             <div className="flex items-center gap-1.5">
               <input
                 type="text"
+                  aria-label="Customer quote or deal blocker"
                 value={newAccountQuote}
                 onChange={(e) => setNewAccountQuote(e.target.value)}
                 placeholder="Customer quote or deal blocker..."
@@ -719,6 +723,7 @@ export function PlanItemInspector({
           <StudioPropertyRow label="Release">
             <input
               type="text"
+              aria-label="Release version"
               placeholder="v2.4.0"
               value={item.releaseVersion || ''}
               onChange={(e) => onUpdate({ releaseVersion: e.target.value || undefined })}
@@ -745,6 +750,7 @@ export function PlanItemInspector({
           <StudioPropertyRow label="Git PR URL">
             <input
               type="url"
+              aria-label="Pull request URL"
               placeholder="https://github.com/org/repo/pull/..."
               value={item.prUrl || ''}
               onChange={(e) => onUpdate({ prUrl: e.target.value || undefined })}
@@ -777,6 +783,7 @@ export function PlanItemInspector({
                 ) : (
                   <input
                     type={cf.type === 'number' ? 'number' : 'text'}
+                      aria-label={cf.name}
                     value={String(item.customFields?.[cf.id] ?? '')}
                     onChange={(e) =>
                       onUpdate({
@@ -861,6 +868,7 @@ export function PlanItemInspector({
                 {eligibleBlockers.length > 6 && (
                   <input
                     type="text"
+                      aria-label="Filter upstream blockers"
                     value={blockerSearch}
                     onChange={(e) => setBlockerSearch(e.target.value)}
                     placeholder="Filter blockers by key or title…"
@@ -945,6 +953,7 @@ export function PlanItemInspector({
                   {eligibleDownstreamTargets.length > 6 && (
                     <input
                       type="text"
+                        aria-label="Filter downstream tasks"
                       value={downstreamSearch}
                       onChange={(e) => setDownstreamSearch(e.target.value)}
                       placeholder="Filter downstream items by key or title…"

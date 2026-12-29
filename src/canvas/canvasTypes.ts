@@ -29,6 +29,9 @@ export interface CanvasEditorProps {
   onSaveCloudComment?: (sceneId: string, comment: CommentThread, isCreate: boolean) => Promise<void>;
   onDeleteCloudComment?: (sceneId: string, commentId: string) => Promise<void>;
   currentUserName?: string;
+  googleUser?: { displayName: string; email?: string | null } | null;
+  onSignInGoogle?: () => Promise<void>;
+  onSignOutGoogle?: () => Promise<void>;
   cloudSyncStatus?: 'guest' | 'saving' | 'synced';
   initialAIMode?: 'default' | 'ai-diagram' | 'wireframe-code' | 'mermaid' | 'present';
   appTheme?: 'light' | 'dark';

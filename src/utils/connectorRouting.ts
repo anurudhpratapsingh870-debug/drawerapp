@@ -97,10 +97,29 @@ export function getElementPorts(el: ExcalidrawElement): MagneticPort[] {
   ];
 }
 
+const NON_BINDABLE_VARIANTS = new Set(['vpc-boundary', 'swimlane', 'figure-container']);
+
+export function isBindableShape(el: ExcalidrawElement): boolean {
+  if (
+    el.isDeleted ||
+    el.type === 'arrow' ||
+    el.type === 'line' ||
+    el.type === 'freedraw' ||
+    el.type === 'frame'
+  ) {
+    return false;
+  }
+  if (el.shapeVariant && NON_BINDABLE_VARIANTS.has(el.shapeVariant)) {
+    return false;
+  }
+  return true;
+}
+
 /**
  * Enhanced Magnetic Port Finder:
- * 1. Interior Check: If pointer is inside a shape, immediately selects the port facing target or nearest edge.
- * 2. Generous Snap: Uses zoom-normalized snap radius (default 28px) for perimeter proximity.
+ * 1. Excludes background container boundaries (`vpc-boundary`, `swimlane`, `figure-container`).
+ * 2. Interior Check: Prefers smallest-area containing shape and resolves to the port facing target or nearest edge.
+ * 3. Perimeter Snap: Never lets `'center'` steal an edge port snap.
  */
 export function findNearestMagneticPort(
   worldPoint: Point,
@@ -110,6 +129,7 @@ export function findNearestMagneticPort(
   preferFacingPoint?: Point | null
 ): MagneticPort | null {
   let bestInside: MagneticPort | null = null;
+  let bestInsideArea = Infinity;
   let bestInsideDist = Infinity;
 
   let bestPort: MagneticPort | null = null;
@@ -117,53 +137,55 @@ export function findNearestMagneticPort(
 
   for (let i = elements.length - 1; i >= 0; i--) {
     const el = elements[i];
-    if (
-      el.isDeleted ||
-      excludeIds.has(el.id) ||
-      el.type === 'arrow' ||
-      el.type === 'line' ||
-      el.type === 'freedraw' ||
-      el.type === 'frame'
-    ) {
+    if (excludeIds.has(el.id) || !isBindableShape(el)) {
       continue;
     }
 
     const b = getNormalizedBounds(el);
+    const area = Math.max(1, b.width * b.height);
     const isInside =
       worldPoint.x >= b.minX - 4 &&
       worldPoint.x <= b.maxX + 4 &&
       worldPoint.y >= b.minY - 4 &&
       worldPoint.y <= b.maxY + 4;
 
-    const ports = getElementPorts(el);
+    const ports = getElementPorts(el).filter((p) => p.side !== 'center');
 
-    if (isInside) {
-      // Determine optimal port for interior click
+    if (isInside && area <= bestInsideArea) {
+      let chosen: MagneticPort | null = null;
+      let chosenDist = Infinity;
+
       if (preferFacingPoint) {
         const dx = preferFacingPoint.x - b.centerX;
         const dy = preferFacingPoint.y - b.centerY;
-        let chosenSide: PortSide = 'right';
-        if (Math.abs(dx) > Math.abs(dy)) {
-          chosenSide = dx > 0 ? 'right' : 'left';
-        } else {
-          chosenSide = dy > 0 ? 'bottom' : 'top';
+        const chosenSide: PortSide =
+          Math.abs(dx) > Math.abs(dy)
+            ? dx > 0
+              ? 'right'
+              : 'left'
+            : dy > 0
+            ? 'bottom'
+            : 'top';
+        chosen = ports.find((p) => p.side === chosenSide) || ports[0];
+        chosenDist = Math.hypot(worldPoint.x - chosen.point.x, worldPoint.y - chosen.point.y);
+      } else {
+        for (const p of ports) {
+          const d = Math.hypot(worldPoint.x - p.point.x, worldPoint.y - p.point.y);
+          if (d < chosenDist) {
+            chosenDist = d;
+            chosen = p;
+          }
         }
-        const port = ports.find((p) => p.side === chosenSide) || ports[0];
-        return { ...port, isInterior: true };
       }
 
-      // Fallback: pick port closest to worldPoint
-      for (const p of ports) {
-        if (p.side === 'center') continue;
-        const d = Math.hypot(worldPoint.x - p.point.x, worldPoint.y - p.point.y);
-        if (d < bestInsideDist) {
-          bestInsideDist = d;
-          bestInside = { ...p, isInterior: true };
-        }
+      if (chosen && (area < bestInsideArea || chosenDist < bestInsideDist)) {
+        bestInsideArea = area;
+        bestInsideDist = chosenDist;
+        bestInside = { ...chosen, isInterior: true };
       }
     }
 
-    // Perimeter proximity check
+    // Perimeter proximity check (edge ports only so center never steals edge snaps)
     for (const port of ports) {
       const dist = Math.hypot(worldPoint.x - port.point.x, worldPoint.y - port.point.y);
       if (dist < bestDist) {
@@ -559,7 +581,7 @@ export function reconcileNewArrowBinding(
   if (startTarget && !startTarget.isDeleted) {
     const endB = endTarget ? getNormalizedBounds(endTarget) : null;
     const targetAnchor = endB ? { x: endB.centerX, y: endB.centerY } : endPt;
-    const gap = draft.startBinding?.gap ?? 6;
+    const gap = draft.startBinding?.gap ?? 4;
     if (draft.startBinding?.port && draft.startBinding.port !== 'center') {
       const b = getNormalizedBounds(startTarget);
       switch (draft.startBinding.port) {
@@ -583,7 +605,7 @@ export function reconcileNewArrowBinding(
 
   if (endTarget && !endTarget.isDeleted) {
     const sourceAnchor = startPt;
-    const gap = draft.endBinding?.gap ?? 6;
+    const gap = draft.endBinding?.gap ?? 4;
     if (draft.endBinding?.port && draft.endBinding.port !== 'center') {
       const b = getNormalizedBounds(endTarget);
       switch (draft.endBinding.port) {

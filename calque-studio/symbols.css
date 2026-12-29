@@ -1,0 +1,19 @@
+/* Studio symbol palette from Calque */
+:root {
+  --symbol-sketch-a: #a65c06;
+  --symbol-sketch-b: #ecaf3d;
+  --symbol-workshop-a: #f38c78;
+  --symbol-workshop-b: #bf493f;
+  --symbol-architect-a: #7198fa;
+  --symbol-architect-b: #244bc2;
+  --symbol-plan-a: #168362;
+  --symbol-plan-b: #59c6a0;
+  --symbol-frame-a: #633eb7;
+  --symbol-frame-b: #a994eb;
+  --symbol-flow-a: #57bfd2;
+  --symbol-flow-b: #087d95;
+  --symbol-atlas-a: #f4a05a;
+  --symbol-atlas-b: #c25722;
+  --symbol-deck-a: #9e316b;
+  --symbol-deck-b: #e88fbd;
+}

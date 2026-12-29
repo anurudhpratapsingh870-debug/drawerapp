@@ -1,0 +1,154 @@
+/* Common materials, individual tool layouts */
+:root {
+  --instrument-gold: #ffd359;
+  --instrument-pink: #ff9caa;
+  --instrument-blue: #85c7ff;
+  --instrument-lilac: #b6a4ff;
+  --instrument-rail: #26233d;
+  --instrument-ink: #f4f1ff;
+  --instrument-ease: cubic-bezier(.23,1,.32,1);
+  --instrument-lift: 0 1px 2px rgb(28 24 51 / 6%),0 6px 18px -5px rgb(28 24 51 / 16%);
+}
+:is(.plan-studio, .studio-topbar, .calque-atelier, .deck-workbench-tools, .frame-tool-dock, [data-testid=architect-left-tool-rail]) {
+  font-family: "DM Sans",var(--sans);
+  font-variant-numeric:tabular-nums;
+}
+.calque-instrument {
+  display:block; color:var(--velum-ink);
+  transition:transform 185ms var(--instrument-ease), filter 185ms var(--instrument-ease);
+}
+.studio-fullscreen {display:flex;align-items:center;position:relative;flex:none}
+.studio-fullscreen-error {position:fixed;top:54px;right:16px;background:var(--velum-surface);color:var(--velum-ink);padding:12px;border-radius:8px;box-shadow:var(--instrument-lift)}
+.plan-studio .plan-bar-caption {
+  position:absolute;inset:0 9px;display:flex;align-items:center;gap:6px;justify-content:space-between;
+  font-size:11px;font-weight:600;line-height:1.1;color:var(--velum-ink);pointer-events:none;
+}
+.plan-bar-caption span {min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.plan-bar-caption strong {font-weight:500;font-variant-numeric:tabular-nums}
+.plan-gantt-bar:is(:hover,:focus-within):has(.plan-gantt-assignees) .plan-bar-caption {right:76px}
+.plan-gantt-bar:is(:hover,:focus-within) .plan-bar-caption strong {display:none}
+.plan-studio .plan-gantt-progress {background:color-mix(in srgb,var(--plan-bar-color) 40%,var(--velum-surface));border-bottom:3px solid var(--plan-bar-color);transition:width 180ms var(--instrument-ease)}
+.plan-studio .plan-gantt-bar {border-inline-start:3px solid var(--plan-bar-color)}
+.plan-studio .plan-gantt-bar[data-conflict] {border-inline-start-color:var(--velum-danger)}
+.studio-topbar .suite-modes {padding:3px;border-radius:9px;background:var(--velum-surface-muted)}
+.studio-topbar .suite-modes button:is([aria-selected=true],[aria-pressed=true]) {background:var(--velum-surface);box-shadow:var(--shadow-l1);color:var(--velum-ink)}
+.studio-topbar .suite-actions {font-size:13px}
+.frame-tool-dock .calque-instrument {width:21px}
+.tool-fold {display:flex;align-items:center;justify-content:center;gap:2px;min-height:25px;width:34px;flex:none;background:var(--velum-surface);color:var(--velum-ink-secondary);border-radius:7px;cursor:pointer}
+.tool-fold:hover {color:var(--velum-ink);background:var(--velum-surface-muted)}
+.tool-fold[aria-expanded=false]~* {display:none!important}
+[data-testid=architect-left-tool-rail] .tool-fold {box-shadow:var(--instrument-lift);border:1px solid var(--velum-border);width:42px}
+[data-testid=flow-floating-dock] .tool-fold {height:32px}
+[data-testid=flow-floating-dock] .tool-fold[aria-expanded=true] svg {transform:rotate(90deg)}
+.deck-filmstrip .deck-density {margin-left:auto}
+.atlas-studio-precision .atlas-navigator .atlas-nav-toggle {display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
+.atlas-studio-precision .atlas-navigator .atlas-nav-toggle .tabular-nums {margin-left:auto;font-size:11px;font-weight:500;color:var(--velum-ink-secondary)}
+@media(min-width:1024px){
+  .atlas-studio-precision .atlas-navigator {resize:horizontal;overflow:auto;min-width:240px;max-width:42vw;flex-basis:auto}
+  .deck-workbench-main .deck-filmstrip[data-compact=true] {flex-basis:148px}
+  .deck-workbench-main .deck-filmstrip[data-compact=true] .deck-filmstrip-list {gap:2px;padding:4px}
+  .deck-workbench-main .deck-filmstrip[data-compact=true] .deck-filmstrip-heading {padding-inline:5px}
+  .deck-workbench-main .deck-filmstrip[data-compact=true] .deck-filmstrip-heading h2 span {display:none}
+}
+@media(max-width:1023px){.deck-filmstrip .deck-density {display:none}}
+@media(min-width:1280px) and (max-width:1399px) and (min-height:650px){
+  [data-testid=sketch-design-shell] .trace-instruments[data-tools-bottom=true] {bottom:48px}
+}
+.deck-workbench-tools .deck-editing-tools {gap:5px}
+.deck-workbench-tools .deck-editing-tools .deck-wide-tool {font-size:13px;gap:7px}
+.deck-workbench-main .deck-filmstrip [aria-current=true] {outline:2px solid var(--symbol-deck-a);outline-offset:2px}
+[data-testid=flow-floating-dock] button:is(:hover,:focus-visible) svg {transform:scale(1.12);transition:transform 180ms var(--instrument-ease)}
+@media(max-width:1023px){.studio-fullscreen {display:none}}
+button:hover>.calque-instrument {transform:translateY(-2.5px) scale(1.06) rotate(-3deg);filter:drop-shadow(0 3px 5px rgb(15 23 42 / 14%))}
+button:active>.calque-instrument {transform:scale(.93)}
+:is([data-testid=sketch-excalidraw-toolbar],[data-testid=workshop-left-dock],[data-testid=architect-left-tool-rail],[data-testid=flow-floating-dock],.frame-tool-dock,.deck-editing-tools) button:focus-visible {
+  outline:2px solid var(--velum-accent-brand);outline-offset:1px
+}
+:is(.calque-atelier [data-testid=sketch-excalidraw-toolbar],.calque-atelier [data-testid=workshop-left-dock],[data-testid=architect-left-tool-rail],[data-testid=flow-floating-dock],.frame-tool-dock) {
+  background:color-mix(in srgb,var(--velum-surface) 94%,transparent);
+  backdrop-filter:blur(12px);
+  border:1px solid var(--velum-border-strong);
+  box-shadow:0 1px 2px rgb(15 23 42 / 5%),0 12px 30px -10px rgb(15 23 42 / 18%),0 0 0 1px color-mix(in srgb,var(--velum-surface) 60%,transparent) inset;
+  border-radius:16px;
+}
+:is([data-testid=sketch-excalidraw-toolbar],[data-testid=workshop-left-dock],[data-testid=architect-left-tool-rail]) button:is([data-active=true],[aria-pressed=true]) {
+  background:color-mix(in srgb,var(--velum-accent-brand) 12%,var(--velum-surface));
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--velum-accent-brand) 38%,transparent),0 1px 2px rgb(15 23 42 / 6%);
+}
+.trace-instruments .instrument-position {display:none}
+@media(min-width:1280px) and (min-height:650px) {
+  .trace-instruments .instrument-position {display:grid;place-items:center;width:28px;height:34px}
+  .trace-instruments[data-tools-bottom=true] {
+    position:absolute;bottom:0;left:50%;transform:translateX(-50%);grid-column:1/-1;justify-self:auto;
+  }
+  [data-testid=sketch-design-shell]:has(.trace-instruments[data-tools-bottom=true]) > div > div:has(>.trace-instruments) {
+    grid-template-columns:minmax(0,1fr) auto;bottom:16px;align-content:start;
+  }
+  .trace-instruments[data-tools-bottom=true] .oc-popover-panel {top:auto;bottom:68px;max-height:calc(100dvh - 172px);overflow-y:auto}
+  .trace-instruments[data-tools-bottom=true] [data-testid=sketch-excalidraw-toolbar] {
+    height:64px;gap:5px;padding-inline:12px;border-radius:18px;
+  }
+  .trace-instruments[data-tools-bottom=true] [data-keycap] {position:relative;height:48px;width:44px;padding-bottom:9px;border-radius:12px}
+  .trace-instruments[data-tools-bottom=true] [data-keycap] .calque-instrument {width:28px;height:28px}
+  .trace-instruments[data-tools-bottom=true] [data-keycap]::after {
+    content:attr(data-keycap);position:absolute;bottom:2px;right:6px;font:600 9px/1 var(--mono);color:var(--velum-ink-muted);
+  }
+}
+[data-testid=workshop-board-shell] [data-testid=workshop-left-dock] {width:54px;gap:6px;padding-block:10px;border-radius:16px}
+[data-testid=workshop-left-dock] button {width:40px;height:40px;border-radius:11px}
+[data-testid=workshop-left-dock] [data-testid=workshop-tool-sticky] .calque-instrument {transform:rotate(-6deg)}
+[data-testid=workshop-left-dock] [data-testid=workshop-tool-sticky]:hover .calque-instrument {transform:rotate(2deg) scale(1.09)}
+[data-testid=architect-left-tool-rail] .calque-instrument {width:22px;height:22px}
+[data-testid=architect-left-tool-rail] {border-radius:14px}
+[data-testid=architect-left-tool-rail] button[aria-pressed=true] {position:relative}
+[data-testid=architect-left-tool-rail] button[aria-pressed=true]::after {content:"";width:3px;height:16px;border-radius:3px;position:absolute;left:-6px;background:var(--velum-accent-brand)}
+.plan-studio .plan-project-actions,.plan-studio .plan-squad-strip,.plan-tree-heading,.plan-project-search {display:flex;align-items:center;gap:8px;min-width:0}
+.plan-project-actions {flex:none}
+.plan-studio .plan-squad-strip {margin:0 var(--space-lg) 8px;overflow-x:auto;scrollbar-width:thin;flex:none;padding-block:3px}
+.plan-studio .plan-squad-strip button {flex:none;border-radius:7px;gap:7px;font-size:12px;font-weight:500;height:30px}
+.plan-studio .plan-squad-strip span,.plan-tree-heading span {
+  font-size:11px;font-variant-numeric:tabular-nums;color:var(--velum-ink-secondary);padding:0 5px;border-radius:4px;background:var(--velum-surface-muted)
+}
+.plan-studio .plan-squad-strip button[aria-pressed=true] {background:color-mix(in srgb,var(--symbol-plan-a) 13%,var(--velum-surface));color:var(--velum-ink)}
+.plan-studio .plan-squad-strip button:not(:first-child)::before {content:"";width:8px;height:8px;background:var(--symbol-plan-a);border-radius:2px}
+.plan-studio .plan-squad-strip button:nth-child(3n)::before {background:var(--instrument-lilac)}
+.plan-studio .plan-squad-strip button:nth-child(3n+1)::before {background:var(--instrument-pink)}
+.plan-groups-toggle[aria-expanded=false] svg,.plan-tree-heading button[aria-expanded=false] svg {transform:rotate(-90deg)}
+.plan-navigation .plan-tree-heading {justify-content:space-between;margin-top:8px}
+.plan-tree-heading button:first-child {padding-inline:4px;font-size:12px;gap:6px}
+.plan-project-search {padding:6px 8px;border:1px solid var(--velum-border);background:var(--velum-surface);border-radius:7px}
+.plan-project-search input {width:100%;min-width:0;font-size:13px;background:transparent}
+.plan-navigation .plan-nav-row[aria-current=location] {background:color-mix(in srgb,var(--symbol-plan-a) 12%,var(--velum-surface));font-weight:600}
+@media(min-width:1024px){
+  .plan-studio[data-nav-expanded=true]:not([data-focus-layout=true]) {--plan-sidebar-width:clamp(262px,21vw,314px)}
+  .plan-studio .plan-sidebar {position:relative}
+  .plan-studio[data-nav-expanded=true] .plan-sidebar .plan-navigation {padding:12px 12px 12px 72px;gap:8px}
+  .plan-studio .plan-sidebar .plan-nav-studios {
+    position:absolute;inset:0 auto 0 0;display:flex;flex-direction:column;align-items:center;
+    width:56px;overflow-y:auto;scrollbar-width:none;background:linear-gradient(170deg,var(--instrument-rail),color-mix(in srgb,var(--instrument-rail) 80%,var(--instrument-lilac)));
+    padding:12px 4px;gap:6px
+  }
+  .plan-studio .plan-sidebar .plan-nav-studios .plan-nav-heading {display:none}
+  .plan-studio .plan-sidebar .plan-nav-studios .plan-nav-row {
+    flex:none;flex-direction:column;justify-content:center;gap:4px;height:54px;padding:0;
+    color:var(--instrument-ink);border-radius:9px
+  }
+  .plan-studio .plan-sidebar .plan-nav-studios .plan-nav-label {display:block;font-size:10px;line-height:1.2;letter-spacing:0}
+  .plan-studio .plan-sidebar .plan-nav-studios .plan-nav-row:hover {background:color-mix(in srgb,var(--instrument-ink) 14%,transparent)}
+  .plan-studio .plan-sidebar .plan-nav-studios .plan-nav-row[aria-current=page] {background:var(--instrument-ink);color:var(--instrument-rail)}
+  .plan-studio[data-nav-expanded=false] .plan-sidebar .plan-nav-studios {position:static;overflow:visible;flex:none}
+  .plan-studio[data-nav-expanded=false] .plan-sidebar .plan-navigation {padding-inline:0;align-items:center}
+  .plan-studio[data-nav-expanded=false] .plan-sidebar .plan-nav-row:not(.plan-nav-studios *) {width:42px;flex:none}
+  .plan-studio .plan-sidebar .plan-nav-recent {display:flex;flex-direction:column}
+  .plan-studio[data-nav-expanded=false] .plan-sidebar .plan-nav-recent {display:none}
+  .plan-studio .plan-sidebar .plan-nav-row {font-size:13px;gap:8px;min-height:34px}
+}
+@media(max-width:640px){
+  .plan-studio .plan-squad-strip {margin-inline:var(--space-sm)}
+  .plan-studio .plan-groups-toggle {font-size:0;gap:0;width:30px;padding:0}
+  .plan-studio .plan-project-actions {gap:3px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .plan-squad-strip,.plan-tree-heading~.plan-nav-row,.trace-instruments,.studio-topbar .suite-modes {animation:instruments-arrive 190ms var(--instrument-ease)}
+  @keyframes instruments-arrive {from{opacity:.4;translate:0 4px}}
+}

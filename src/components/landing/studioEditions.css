@@ -1,0 +1,57 @@
+[data-edition] .hero { overflow:clip; background:radial-gradient(ellipse at 75% 55%, var(--wash), transparent 56%),var(--velum-bg) }
+[data-edition=trace]{--wash:#c78b3122}
+[data-edition=huddle]{--wash:#eb608227}
+[data-edition=schema]{--wash:#4379da20}
+[data-edition=plan]{--wash:#58b99324}
+[data-edition=frame]{--wash:#9372f329}
+[data-edition=flow]{--wash:#39bfd02b}
+[data-edition=atlas]{--wash:#ea85272a}
+[data-edition=deck]{--wash:#ec52892b}
+[data-edition] .butterfly,[data-edition] .petal{display:none}
+[data-edition] .bloom{top:10%;left:49%;width:min(50vw,89cqh,900px);max-width:none}
+[data-edition] .bloom img{height:auto}
+[data-edition] h1 em{margin-left:.28em;font-size:1.04em}
+[data-edition=schema] h1 em,[data-edition=huddle] h1 em{font-size:.98em}
+[data-edition] .canvas img{transform:scale(var(--zoom,1))}
+[data-edition] .slides h2{font-size:min(10.2vw,20svh);max-width:42%}
+[data-edition] .slides h2 em{padding-left:0}
+[data-edition] .detail-shot{position:absolute;width:48%;height:88%;right:4%;top:6%;overflow:hidden;border-radius:18px;box-shadow:var(--shadow-l2);background:var(--velum-surface)}
+[data-edition] .slides article .detail-shot img{inset:0;width:100%;height:100%;object-fit:cover;rotate:0deg;translate:none;transform:scale(1.46)}
+[data-edition] .detail-shot img{object-position:var(--focus)}
+[data-edition] .more-tools{display:flex;justify-content:flex-start}
+[data-edition] .finale img{max-height:95%;object-fit:contain;width:50%;right:2%;top:4%;rotate:0deg}
+[data-edition] .finale h2{font-size:min(9vw,172px)}
+[data-edition] .faq-heading img{width:40%}
+[data-edition] #faq h2{font-size:clamp(42px,5vw,96px)}
+@media(max-width:760px){
+  [data-edition] .bloom{inset:auto;width:min(90vw,510px);margin:24px auto 14px}
+  [data-edition] .detail-shot{top:41%;height:57%;width:92%}
+  [data-edition] .slides h2{font-size:min(16vw,11svh);max-width:none}
+  [data-edition] .finale img{width:74%;top:46%;height:52%;right:-2%}
+  [data-edition] .finale h2{font-size:16vw}
+  [data-edition] .faq-heading img{width:17%}
+  [data-edition] .actions{gap:16px}
+  [data-edition] .headline p{min-height:3.9em}
+}
+
+[data-edition=frame] #workspace {
+  isolation: isolate;
+  background: #0b1020;
+  --velum-ink: #fdfdfc;
+  --velum-ink-secondary: #e9e3ff;
+  --velum-border: rgb(233 227 255 / 32%);
+  color: var(--velum-ink);
+}
+.blocky {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  z-index:-1;
+  pointer-events:none;
+  image-rendering:pixelated;
+  mask-image:linear-gradient(90deg, rgb(0 0 0 / 5%) 12%,rgb(0 0 0 / 12%) 35%,black 65%);
+}
+@media(max-width:760px) {
+  .blocky {mask-image:linear-gradient(rgb(0 0 0 / 6%) 32%,black 70%)}
+}

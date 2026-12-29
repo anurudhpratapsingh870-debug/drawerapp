@@ -1,5 +1,9 @@
 # Calque (`velumpro`) Design System (`DESIGN.md`)
 
+## Approved suite direction
+
+Use [direction 02](docs/design/calque-concepts/v2/README.md) for the public site and suite. Keep typography compact and confident. Use the folded Calque mark, two-tone studio symbols and monochrome utility icons. Bring color into product previews, studio identifiers, selected objects and meaningful status. Give each editor a layout suited to its primary task.
+
 > Unified Design System for the entire Calque SaaS product (App Shell, Workspace Pages, Core UI Kit, Marketing/Public Routes, and all 8 Studios).
 > **Precedence**: `DESIGN.md` and `AGENTS.md` are the authoritative source of tokens, elevation, spacing, typography, motion, and component contracts.
 
@@ -85,14 +89,11 @@ Structure comes from spacing and `1px` hairline borders first — **never stack 
 - **Font Families**:
   - UI, Headings & Prose (`--sans` & `--font-display`): `"IBM Plex Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif` — **single crisp grotesque** across all workspace UI chrome (never quirky display fonts on dense SaaS headings).
   - Mono (`--mono`): `"JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace` — **reserved strictly for code, SQL, DSL, API routes, and keyboard keycaps (`⌘K`)**, never ordinary counts, dates, or labels.
-- **Iconography & Restraint (Locked User Preference)**:
-  - **Keep the crisp pixel-snapped solid HD colored icon badges (`src/components/icons/HdUiIcons.tsx`: `HdNavBadge`, `HdStudioBadge`, `HdFolderGlyph`, `HdProjectBadge`, `HdWorkflowIcon`, `HdIntegrationBadge`, `HdStyleBadge`)** across the sidebar nav, studio tabs, folder chips, file table rows, AI workflows, and command palette — **do NOT revert these to monochrome thin Lucide outlines**.
-  - **Never** repeat generic `Sparkles` icons or place giant pastel icon boxes next to page titles.
-  - **3-Tier Icon Split (Mandatory)**:
-    1. **Identity & Nav (`src/components/icons/HdUiIcons.tsx`)** — solid pixel-snapped HD studio badges, folder glyphs, AI workflows, and integration marks.
-    2. **Canvas Tools (`src/components/studio/TactileCanvasDock.tsx`)** — tactile SVG drawing/engineering dock glyphs shared across Architect, Huddle, and Sketch.
-    3. **Standard UI Actions (`lucide-react`)** — crisp `16px` / `strokeWidth={1.75}` outline glyphs for generic actions, menus, chevrons, close buttons, and status rows (do not introduce new icons in `VelumIcons.tsx`).
-  - Pair the vibrant solid HD icons with calm neutral surfaces (`#f6f7f9` canvas, `#f2f4f7` soft tinted thumbnail wells, single-row toolbars, and crisp `1px` hairlines) so the workspace reads sharply like ClickUp HD × Figma × Claude.
+- **Iconography & Restraint (Updated North-Star Direction 02 Split)**:
+  - **1. Utility Navigation & Precision Studio Controls (`lucide-react`, `16px`, `strokeWidth={1.6}`)** — pure crisp monochrome outline icons across the `Home` / `Projects` sidebar (`Home`, `All files`, `Projects`, `Templates`, `Reference Library`, `Visual Styles`, `Folders`, `Settings`), unified `48px` studio headers, collapsible inspectors, and precision studio docks (`Frame`, `Deck`, `Flow`, `Atlas`, `Plan`). Retire legacy filled HD square badges on `Home` and `Projects`.
+  - **2. Studio Identity (`src/components/icons/StudioSymbol.tsx` / `marks.svg`)** — two-tone geometric studio marks (`Trace`, `Huddle`, `Schema`, `Plan`, `Frame`, `Flow`, `Atlas`, `Deck`) consistently across sidebars, studio headers, `Home` cards, and file tables.
+  - **3. Expressive Canvas Tool Docks (`src/components/icons/Instrument.tsx`)** — bespoke sculptural 3D-lit SVG drawing instruments reserved for **Trace** and **Huddle** floating docks (and Schema's colorful vertical rail).
+  - Pair calm warm-white neutral surfaces (`#f7f7f6` sidebar, `#fdfdfc` canvas panels, single-row `48px` headers, crisp `1px` hairlines) with editorial canvas typography (**`DM Sans`** UI + **`Instrument Serif`** display option inside **Frame** & **Deck** canvases only + **`JetBrains Mono`** code/keycaps).
 - **Type Scale**:
   - `11px` / `16px` (`--text-label`, `500–600`, uppercase tracking `+0.06em`): section micro-labels & keycaps
   - `12px` / `16px` (`400–500`): captions, table metadata, secondary badges

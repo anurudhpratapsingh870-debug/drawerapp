@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, CircleDashed, Diamond, Ellipsis, Plus } from 'lucide-react';
 import {
   PLAN_PRIORITY_LABELS,
   PLAN_STATUS_LABELS,
@@ -18,7 +19,6 @@ import {
   computeTotalCustomerArr,
   evaluateMilestoneCountdown,
   formatUsdCompact,
-  formatWeekCalendarDate,
   formatWeekLabel,
   getWeekStartDate,
   wouldCreateDependencyCycle,
@@ -35,10 +35,183 @@ import {
 } from '../../utils/planRoadmapEnhancements';
 import { IconArrowRight, IconCheck, IconPlus, IconSpark } from '../icons/VelumIcons';
 import { CalqueCheckbox } from '../ui/VelumPrimitives';
-import { Select } from '../ui';
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Popover, PopoverContent, PopoverTrigger, Select, Switch } from '../ui';
 import { playTactileSound } from '../../utils/tactileSound';
 import { useIsDarkTheme } from '../../hooks/useIsDarkTheme';
 import { resolveAdaptiveSurface } from '../../utils/adaptiveCardColor';
+
+function pluralize(count: number, singular: string, plural = `${singular}s`): string {
+  return count === 1 ? singular : plural;
+}
+
+const LANE_TONES = ['mint', 'lilac', 'blue', 'peach'] as const;
+type LaneTone = (typeof LANE_TONES)[number];
+
+function getNextToggledStatus(status: PlanStatus): PlanStatus {
+  if (status === 'shipped') return 'planned';
+  if (status === 'in_progress' || status === 'review') return 'shipped';
+  return 'in_progress';
+}
+
+function renderPlanStatusGlyph(status: PlanStatus) {
+  if (status === 'shipped') {
+    return <Check size={11} strokeWidth={2.75} aria-hidden="true" />;
+  }
+  if (status === 'in_progress') {
+    return (
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+        <circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" strokeWidth="1.6" />
+        <path d="M 8 1.75 A 6.25 6.25 0 0 0 8 14.25 Z" fill="currentColor" />
+      </svg>
+    );
+  }
+  if (status === 'review') {
+    return (
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+        <circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" strokeWidth="1.75" />
+      </svg>
+    );
+  }
+  return <CircleDashed size={16} strokeWidth={1.6} aria-hidden="true" />;
+}
+
+interface BarRect { x: number; y: number; w: number; h: number; }
+
+function buildRoundedOrthogonalPath(rawPoints: Array<[number, number]>, radius = 6): string {
+  const points: Array<[number, number]> = [];
+  for (const pt of rawPoints) {
+    const prev = points[points.length - 1];
+    if (!prev || Math.abs(prev[0] - pt[0]) > 0.5 || Math.abs(prev[1] - pt[1]) > 0.5) {
+      points.push(pt);
+    }
+  }
+  if (points.length < 2) return '';
+  let d = `M ${points[0][0]} ${points[0][1]}`;
+  for (let i = 1; i < points.length - 1; i++) {
+    const prev = points[i - 1];
+    const curr = points[i];
+    const next = points[i + 1];
+    const dx1 = curr[0] - prev[0];
+    const dy1 = curr[1] - prev[1];
+    const dx2 = next[0] - curr[0];
+    const dy2 = next[1] - curr[1];
+    const len1 = Math.hypot(dx1, dy1);
+    const len2 = Math.hypot(dx2, dy2);
+    if (len1 < 0.5 || len2 < 0.5) continue;
+    const r = Math.min(radius, len1 / 2, len2 / 2);
+    const p1x = curr[0] - (dx1 / len1) * r;
+    const p1y = curr[1] - (dy1 / len1) * r;
+    const p2x = curr[0] + (dx2 / len2) * r;
+    const p2y = curr[1] + (dy2 / len2) * r;
+    d += ` L ${p1x} ${p1y} Q ${curr[0]} ${curr[1]} ${p2x} ${p2y}`;
+  }
+  const last = points[points.length - 1];
+  d += ` L ${last[0]} ${last[1]}`;
+  return d;
+}
+
+function buildOrthogonalConnectorPath(from: BarRect, to: BarRect, maxX: number): string {
+  const fromRight = from.x + from.w;
+  const fromBottom = from.y + from.h;
+  const fromTop = from.y;
+  const fromCy = from.y + from.h / 2;
+  const toCy = to.y + to.h / 2;
+  const goingDown = to.y > from.y;
+  const clampX = (x: number) => Math.max(4, Math.min(maxX - 4, x));
+
+  // Same horizontal band
+  if (Math.abs(fromCy - toCy) < 4) {
+    if (to.x > fromRight + 2) {
+      return buildRoundedOrthogonalPath([[fromRight, fromCy], [to.x - 1, toCy]], 0);
+    }
+    const dropY = fromBottom + 10;
+    return buildRoundedOrthogonalPath([
+      [clampX(fromRight - 10), fromBottom],
+      [clampX(fromRight - 10), dropY],
+      [clampX(to.x - 10), dropY],
+      [clampX(to.x - 10), toCy],
+      [to.x - 1, toCy],
+    ]);
+  }
+
+  // Straight vertical drop/rise when target shares horizontal overlap with predecessor (Plan.png QA pass -> Publish)
+  const overlapStart = Math.max(from.x + 12, to.x + 12);
+  const overlapEnd = Math.min(fromRight - 12, to.x + to.w - 12);
+  const targetStartsNearRightEdge = to.x >= from.x + 18 && to.x <= fromRight + 14;
+  if (goingDown) {
+    if (to.x >= fromRight + 16) {
+      const stepX = clampX(fromRight + 4);
+      return buildRoundedOrthogonalPath([
+        [fromRight, fromCy],
+        [stepX, fromCy],
+        [stepX, toCy],
+        [to.x - 1, toCy],
+      ]);
+    }
+    if (targetStartsNearRightEdge && to.x - from.x >= 26) {
+      // Plan.png signature rounded L-elbow: exits bottom of predecessor, curves right into left edge of target
+      const exitX = clampX(Math.min(fromRight - 10, Math.max(from.x + 10, to.x - 12)));
+      return buildRoundedOrthogonalPath([
+        [exitX, fromBottom],
+        [exitX, toCy],
+        [to.x - 1, toCy],
+      ]);
+    }
+    if (overlapEnd >= overlapStart) {
+      const vx = Math.round((overlapStart + overlapEnd) / 2);
+      return buildRoundedOrthogonalPath([
+        [vx, fromBottom],
+        [vx, to.y - 1],
+      ], 0);
+    }
+    const exitX = clampX(from.x + Math.min(18, from.w / 2));
+    const midY = fromBottom + 10;
+    const entryX = clampX(to.x - 12);
+    return buildRoundedOrthogonalPath([
+      [exitX, fromBottom],
+      [exitX, midY],
+      [entryX, midY],
+      [entryX, toCy],
+      [to.x - 1, toCy],
+    ]);
+  }
+
+  // Going upward across lanes
+  if (to.x >= fromRight + 16) {
+    const stepX = clampX(fromRight + 4);
+    return buildRoundedOrthogonalPath([
+      [fromRight, fromCy],
+      [stepX, fromCy],
+      [stepX, toCy],
+      [to.x - 1, toCy],
+    ]);
+  }
+  if (targetStartsNearRightEdge && to.x - from.x >= 26) {
+    const exitX = clampX(Math.min(fromRight - 10, Math.max(from.x + 10, to.x - 12)));
+    return buildRoundedOrthogonalPath([
+      [exitX, fromTop],
+      [exitX, toCy],
+      [to.x - 1, toCy],
+    ]);
+  }
+  if (overlapEnd >= overlapStart) {
+    const vx = Math.round((overlapStart + overlapEnd) / 2);
+    return buildRoundedOrthogonalPath([
+      [vx, fromTop],
+      [vx, to.y + to.h + 1],
+    ], 0);
+  }
+  const exitX = clampX(from.x + Math.min(18, from.w / 2));
+  const midY = fromTop - 10;
+  const entryX = clampX(to.x - 12);
+  return buildRoundedOrthogonalPath([
+    [exitX, fromTop],
+    [exitX, midY],
+    [entryX, midY],
+    [entryX, toCy],
+    [to.x - 1, toCy],
+  ]);
+}
 
 function formatSprintMonthLabel(
   startWeek: number,
@@ -70,12 +243,22 @@ interface PlanRoadmapViewProps {
   onSelectItem: (id: string) => void;
   onUpdateItem: (id: string, patch: Partial<PlanItem>) => void;
   onUpdateState?: (next: PlanState) => void;
+  onToggleCriticalPath?: () => void;
   onQuickAdd: (squadId: string, startWeek: number) => void;
 }
 
-const SQUAD_RAIL_PX = 200;
-const ROW_H_PX = 48;
-const LANE_HEADER_PX = 34;
+const LANE_HEADER_PX = 32;
+const BAR_H_PX = 24;
+const DAY_MS = 86_400_000;
+const WEEK_LABEL = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const MONTH_LABEL = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+const ROADMAP_ZOOMS = [
+  { id: 's', label: 'Compact', weeks: 7 },
+  { id: 'm', label: 'Weeks', weeks: 4.1 },
+  { id: 'l', label: 'Wide', weeks: 2.5 },
+] as const;
+type RoadmapZoom = (typeof ROADMAP_ZOOMS)[number];
 
 export function PlanRoadmapView({
   state,
@@ -87,34 +270,47 @@ export function PlanRoadmapView({
   onSelectItem,
   onUpdateItem,
   onUpdateState,
+  onToggleCriticalPath,
   onQuickAdd,
 }: PlanRoadmapViewProps) {
-  const isDark = useIsDarkTheme();
-  const [weekColPx, setWeekColPx] = useState<number>(72);
+  const [zoom, setZoom] = useState<RoadmapZoom>(ROADMAP_ZOOMS[1]);
   const [showBaseline, setShowBaseline] = useState<boolean>(true);
-  const [showHeatmap, setShowHeatmap] = useState<boolean>(true);
+  const [showHeatmap, setShowHeatmap] = useState<boolean>(false);
+  const [collapsedSquads, setCollapsedSquads] = useState<Set<string>>(() => new Set());
   const [holidaysOpen, setHolidaysOpen] = useState<boolean>(false);
   const [holidayLabel, setHolidayLabel] = useState<string>('');
   const [holidayStartWeek, setHolidayStartWeek] = useState<number>(4);
   const [holidayDuration, setHolidayDuration] = useState<number>(1);
   const [holidayKind, setHolidayKind] = useState<PlanHoliday['kind']>('holiday');
   const [scrollTop, setScrollTop] = useState<number>(0);
-  const [viewportH, setViewportH] = useState<number>(720);
-  const [squadRailPx, setSquadRailPx] = useState<number>(() =>
-    typeof window !== 'undefined' && window.innerWidth < 640 ? 148 : SQUAD_RAIL_PX
-  );
-  useEffect(() => {
-    const onResize = () => {
-      setSquadRailPx(window.innerWidth < 640 ? 148 : SQUAD_RAIL_PX);
-      if (scrollContainerRef.current) {
-        setViewportH(scrollContainerRef.current.clientHeight || 720);
-      }
-    };
-    window.addEventListener('resize', onResize);
-    onResize();
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
+  const [scrollLeft, setScrollLeft] = useState(0);
+  const [viewport, setViewport] = useState({ width: 1000, height: 720 });
+  const [compact, setCompact] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 639px)').matches);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    const media = window.matchMedia('(max-width: 639px)');
+    const measure = () => {
+      setViewport({ width: container.clientWidth, height: container.clientHeight });
+      setCompact(media.matches);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(container);
+    media.addEventListener('change', measure);
+    measure();
+    return () => {
+      observer.disconnect();
+      media.removeEventListener('change', measure);
+    };
+  }, []);
+  const squadRailPx = compact ? 168 : Math.min(416, Math.max(216, Math.round(viewport.width * 0.31)));
+  const showEndDate = squadRailPx >= 320;
+  const rowHeight = compact ? 44 : 40;
+  const weekColPx = compact
+    ? Math.max(76, Math.round((viewport.width - squadRailPx) / (zoom.id === 's' ? 3.5 : zoom.id === 'm' ? 2.4 : 1.6)))
+    : Math.max(62, Math.round((viewport.width - squadRailPx) / zoom.weeks));
+  const hasDailyLabels = weekColPx >= 119;
   const totalWeeks = Math.max(
     state.totalWeeks,
     items.reduce((m, i) => Math.max(m, i.startWeek + i.durationWeeks + 1), 12)
@@ -220,7 +416,8 @@ export function PlanRoadmapView({
       squad: PlanSquad;
       yTop: number;
       height: number;
-      rows: { item: PlanItem; y: number }[];
+      rows: { item: PlanItem; y: number; endWeek: number }[];
+      span: { left: number; width: number } | null;
     }[] = [];
     const itemRects = new Map<string, { x: number; y: number; w: number; h: number }>();
 
@@ -229,28 +426,34 @@ export function PlanRoadmapView({
       const squadItems = items
         .filter((i) => i.squadId === squad.id && i.status !== 'triage')
         .sort((a, b) => a.startWeek - b.startWeek || a.key.localeCompare(b.key));
-      const rows = squadItems.map((item, idx) => {
+      const isCollapsed = collapsedSquads.has(squad.id);
+      const headerHeight = (compact ? 44 : LANE_HEADER_PX) + (showHeatmap && !isCollapsed ? 24 : 0);
+      const rows = (isCollapsed ? [] : squadItems).map((item, idx) => {
         const effectiveStart =
           dragPreview && dragPreview.itemId === item.id ? dragPreview.startWeek : item.startWeek;
         const effectiveDur =
           dragPreview && dragPreview.itemId === item.id ? dragPreview.durationWeeks : item.durationWeeks;
-        const y = cursorY + LANE_HEADER_PX + idx * ROW_H_PX + 6;
+        const rowTop = cursorY + headerHeight + idx * rowHeight;
+        const y = rowTop + (rowHeight - BAR_H_PX) / 2;
         const x = effectiveStart * weekColPx + 4;
-        const w =
-          item.kind === 'milestone'
-            ? Math.max(220, effectiveDur * weekColPx - 8)
-            : Math.max(weekColPx - 8, effectiveDur * weekColPx - 8);
-        itemRects.set(item.id, { x, y, w, h: ROW_H_PX - 12 });
-        return { item, y };
+        const w = Math.max(weekColPx - 8, effectiveDur * weekColPx - 8);
+        itemRects.set(item.id, { x, y, w, h: BAR_H_PX });
+        return { item, y: rowTop, endWeek: effectiveStart + effectiveDur };
       });
-      const minLaneH = showHeatmap ? 116 : LANE_HEADER_PX + ROW_H_PX + 10;
-      const height = Math.max(minLaneH, LANE_HEADER_PX + rows.length * ROW_H_PX + (showHeatmap ? 22 : 14));
-      lanes.push({ squad, yTop: cursorY, height, rows });
+      const height = headerHeight + rows.length * rowHeight;
+      let start = Infinity, end = 0;
+      for (const task of squadItems) {
+        const rect = itemRects.get(task.id);
+        start = Math.min(start, rect?.x ?? task.startWeek * weekColPx + 4);
+        end = Math.max(end, rect ? rect.x + rect.w : (task.startWeek + task.durationWeeks) * weekColPx - 4);
+      }
+      const span = end > start ? { left: start, width: end - start } : null;
+      lanes.push({ squad, yTop: cursorY, height, rows, span });
       cursorY += height;
     }
 
     return { lanes, itemRects, totalHeight: Math.max(320, cursorY) };
-  }, [state.squads, items, dragPreview, weekColPx, showHeatmap]);
+  }, [state.squads, items, dragPreview, weekColPx, rowHeight, compact, showHeatmap, collapsedSquads]);
 
   const handleBarPointerDown = (
     e: React.PointerEvent,
@@ -401,93 +604,108 @@ export function PlanRoadmapView({
     setWireDrag(null);
   };
 
-  const overflowWeeks = Math.max(0, totalWeeks - 12);
-
-  const totalActiveBars = useMemo(
-    () => layout.lanes.reduce((sum, l) => sum + l.rows.length, 0),
-    [layout.lanes]
+  const totalActiveBars = layout.itemRects.size;
+  const firstVisibleWeek = Math.floor(scrollLeft / weekColPx);
+  const visibleWeeks = Math.max(1, Math.floor((viewport.width - squadRailPx) / weekColPx));
+  const visibleDate = getWeekStartDate(firstVisibleWeek, state.quarterStartIso);
+  const weekStarts = useMemo(
+    () => Array.from({ length: totalWeeks }, (_, week) => getWeekStartDate(week, state.quarterStartIso)),
+    [state.quarterStartIso, totalWeeks]
   );
-  const useGanttVirtual = totalActiveBars > 60;
+  const today = new Date().toISOString().slice(0, 10);
+  const scrollToWeek = (week: number) => {
+    scrollContainerRef.current?.scrollTo({
+      left: Math.max(0, week * weekColPx),
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    });
+  };
+  const handleZoom = (option: RoadmapZoom) => {
+    const targetColumnWidth = compact
+      ? Math.max(76, Math.round((viewport.width - squadRailPx) / (option.id === 's' ? 3.5 : option.id === 'm' ? 2.4 : 1.6)))
+      : Math.max(62, Math.round((viewport.width - squadRailPx) / option.weeks));
+    setZoom(option);
+    requestAnimationFrame(() => scrollContainerRef.current?.scrollTo({
+      left: firstVisibleWeek * targetColumnWidth,
+      behavior: 'instant',
+    }));
+  };
 
   return (
-    <div
-      ref={scrollContainerRef}
-      onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
-      data-testid="plan-roadmap-view"
-      className="flex-1 overflow-auto bg-[var(--velum-canvas-bg)] text-[var(--velum-ink)]"
-    >
-      {/* Slim Gantt Depth Controls Bar (Baseline Slip, Squad Heatmap, Holidays / OOO) */}
-      <div className="sticky left-0 top-0 z-40 h-9 px-3 bg-[var(--velum-surface)] border-b border-[var(--velum-border)] flex items-center justify-between gap-2 text-[11.5px]">
-        <div className="flex items-center gap-1.5 min-w-0 overflow-x-auto">
-          {onUpdateState && (
-            <button
-              type="button"
-              data-testid="roadmap-baseline-btn"
-              onClick={handleLockBaseline}
-              className="h-6 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] font-medium whitespace-nowrap cursor-pointer transition-colors"
-              title="Snapshot current schedule as baseline to highlight slip"
-            >
-              {hasBaseline ? 'Update baseline' : 'Lock baseline'}
-            </button>
-          )}
-          {hasBaseline && (
-            <>
-              <button
-                type="button"
-                data-testid="roadmap-baseline-toggle"
-                onClick={() => setShowBaseline((v) => !v)}
-                className={`h-6 px-2 rounded-[6px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
-                  showBaseline
-                    ? 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
-                    : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
-                }`}
-              >
-                {showBaseline ? 'Slip bars on' : 'Slip bars off'}
-              </button>
-              {onUpdateState && (
-                <button
-                  type="button"
-                  data-testid="roadmap-baseline-clear-btn"
-                  onClick={handleClearBaseline}
-                  className="h-6 px-1.5 rounded-[6px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-danger)] whitespace-nowrap cursor-pointer transition-colors"
-                >
-                  Clear
-                </button>
-              )}
-            </>
-          )}
-          <span className="w-px h-3.5 bg-[var(--velum-border)] mx-0.5 shrink-0" />
-          <button
-            type="button"
-            data-testid="roadmap-heatmap-btn"
-            onClick={() => setShowHeatmap((v) => !v)}
-            className={`h-6 px-2 rounded-[6px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
-              showHeatmap
-                ? 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
-                : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
-            }`}
+    <section className="plan-roadmap" data-testid="plan-roadmap-view" aria-label="Roadmap timeline">
+      <div className="plan-roadmap-controls">
+        <div className="plan-calendar-controls">
+          <Button
+            size="sm"
+            data-testid="roadmap-jump-today-btn"
+            disabled={todayOffsetWeeks === null}
+            title={todayOffsetWeeks === null ? 'Today is outside this board’s timeline' : 'Jump to today'}
+            onClick={() => todayOffsetWeeks !== null && scrollToWeek(Math.floor(todayOffsetWeeks) - 1)}
           >
-            Heatmap
-          </button>
+            Today
+          </Button>
+          <Button size="icon" onClick={() => scrollToWeek(firstVisibleWeek - visibleWeeks)} disabled={scrollLeft < 1} aria-label="Previous weeks">
+            <ChevronLeft size={16} aria-hidden="true" />
+          </Button>
+          <Button
+            size="icon"
+            onClick={() => scrollToWeek(firstVisibleWeek + visibleWeeks)}
+            disabled={scrollLeft + viewport.width >= squadRailPx + timelineWidth - 2}
+            aria-label="Next weeks"
+          >
+            <ChevronRight size={16} aria-hidden="true" />
+          </Button>
+          <span className="plan-calendar-month tabular-nums">{MONTH_LABEL.format(visibleDate)}</span>
+        </div>
+
+        <div className="plan-calendar-controls plan-calendar-tools">
+          {onToggleCriticalPath && (
+            <div className="plan-critical-path">
+              <label htmlFor="plan-critical-path">Critical path</label>
+              <Switch id="plan-critical-path" data-testid="plan-critical-path-toggle" checked={state.showCriticalPath} onCheckedChange={onToggleCriticalPath} />
+            </div>
+          )}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button size="sm" className="plan-roadmap-scale" aria-label={`Timeline zoom: ${zoom.label}`}>
+                {zoom.label} <ChevronDown size={14} aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {ROADMAP_ZOOMS.map((option) => (
+                <DropdownMenuItem key={option.id} data-testid={`roadmap-zoom-${option.id}`} onSelect={() => handleZoom(option)}>
+                  {option.label}
+                  {zoom.id === option.id && <Check size={14} className="ml-auto" aria-hidden="true" />}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" aria-label="Timeline options" title="Timeline options">
+                <Ellipsis size={18} aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {onUpdateState && <DropdownMenuItem data-testid="roadmap-baseline-btn" onSelect={handleLockBaseline}>{hasBaseline ? 'Update baseline' : 'Lock baseline'}</DropdownMenuItem>}
+              {hasBaseline && (
+                <DropdownMenuItem data-testid="roadmap-baseline-toggle" onSelect={() => setShowBaseline((value) => !value)}>
+                  {showBaseline ? 'Hide baseline' : 'Show baseline'}
+                </DropdownMenuItem>
+              )}
+              {hasBaseline && onUpdateState && <DropdownMenuItem data-testid="roadmap-baseline-clear-btn" onSelect={handleClearBaseline}>Clear baseline</DropdownMenuItem>}
+              <DropdownMenuItem data-testid="roadmap-heatmap-btn" onSelect={() => setShowHeatmap((value) => !value)}>
+                {showHeatmap ? 'Hide capacity heatmap' : 'Show capacity heatmap'}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           {onUpdateState && (
-            <div className="relative">
-              <button
-                type="button"
-                data-testid="roadmap-holidays-btn"
-                onClick={() => setHolidaysOpen((v) => !v)}
-                className={`h-6 px-2 rounded-[6px] font-medium whitespace-nowrap cursor-pointer transition-colors tabular-nums ${
-                  holidaysOpen || holidays.length > 0
-                    ? 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
-                    : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
-                }`}
-              >
-                Holidays / OOO{holidays.length > 0 ? ` (${holidays.length})` : ''}
-              </button>
-              {holidaysOpen && (
-                <div
-                  data-testid="roadmap-holidays-popover"
-                  className="absolute left-0 top-7 z-50 w-[290px] rounded-[10px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] shadow-[var(--shadow-l3)] p-3 space-y-2.5 text-[11.5px]"
-                >
+            <Popover open={holidaysOpen} onOpenChange={setHolidaysOpen}>
+              <PopoverTrigger asChild>
+                <Button variant="ghost" size="icon" data-testid="roadmap-holidays-btn" aria-label="Holidays and out of office" title="Holidays and out of office">
+                  <CalendarDays size={17} strokeWidth={1.75} aria-hidden="true" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="end" data-testid="roadmap-holidays-popover" className="space-y-2.5 text-[12px]">
                   <div className="flex items-center justify-between">
                     <span className="font-semibold text-[var(--velum-ink)]">Holidays & Freezes</span>
                     <button
@@ -501,6 +719,7 @@ export function PlanRoadmapView({
                   <div className="space-y-1.5">
                     <input
                       type="text"
+                      aria-label="Calendar block label"
                       data-testid="holiday-label-input"
                       value={holidayLabel}
                       onChange={(e) => setHolidayLabel(e.target.value)}
@@ -580,737 +799,425 @@ export function PlanRoadmapView({
                       ))}
                     </div>
                   )}
-                </div>
-              )}
-            </div>
+
+              </PopoverContent>
+            </Popover>
           )}
         </div>
-        <span className="hidden md:inline text-[11px] text-[var(--velum-ink-muted)] whitespace-nowrap tabular-nums">
-          Drag bar vertically to move squads{useGanttVirtual ? ' · Virtualized' : ''}
-        </span>
       </div>
 
       <div
-        className="min-w-max relative"
-        style={{ width: squadRailPx + timelineWidth }}
+        ref={scrollContainerRef}
+        className="plan-roadmap-scroll plan-thin-scroll"
+        tabIndex={0}
+        aria-label="Scrollable timeline"
+        onScroll={(event) => {
+          setScrollTop(event.currentTarget.scrollTop);
+          setScrollLeft(event.currentTarget.scrollLeft);
+        }}
       >
-        {/* Sticky Sprint & Week Timeline Header */}
-        <div className="sticky top-9 z-30 flex border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]">
-          <div
-            style={{ width: squadRailPx }}
-            className="shrink-0 sticky left-0 z-40 bg-[var(--velum-surface-muted)] border-r border-[var(--velum-border)] px-2 sm:px-3 py-2 flex flex-col justify-between gap-1 overflow-hidden"
-          >
-            <span className="text-[11px] font-medium text-[var(--velum-ink-muted)] truncate">
-              Squads · {state.quarterLabel}
-            </span>
-            <div className="flex items-center justify-between gap-1 min-w-0">
-              <div className="inline-flex items-center rounded-[8px] bg-[var(--velum-surface-muted)] p-0.5 shrink-0">
-                {[
-                  { px: 52, label: 'S' },
-                  { px: 72, label: 'M' },
-                  { px: 112, label: 'L' },
-                ].map((opt) => (
-                  <button
-                    key={opt.px}
-                    type="button"
-                    data-testid={`roadmap-zoom-${opt.label.toLowerCase()}`}
-                    onClick={() => setWeekColPx(opt.px)}
-                    title={`Timeline zoom: ${opt.label === 'S' ? 'Compact' : opt.label === 'M' ? 'Default' : 'Wide'}`}
-                    className={`h-7 min-w-[24px] sm:min-w-[28px] px-1.5 sm:px-2 rounded-[6px] text-[11.5px] leading-none cursor-pointer transition-all ${
-                      weekColPx === opt.px
-                        ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] font-semibold shadow-[0_1px_2px_rgba(16,24,40,0.08)]'
-                        : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] font-medium'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-              {todayOffsetWeeks !== null && (
-                <button
-                  type="button"
-                  data-testid="roadmap-jump-today-btn"
-                  onClick={() => {
-                    const targetX = Math.max(0, todayOffsetWeeks * weekColPx - 220);
-                    scrollContainerRef.current?.scrollTo({ left: targetX, behavior: 'smooth' });
-                  }}
-                  className="h-7 text-[11.5px] font-medium px-2 sm:px-2.5 rounded-[8px] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] border border-[var(--velum-border)] cursor-pointer shrink-0 transition-colors"
-                >
-                  Today
-                </button>
-              )}
+        <div className="plan-roadmap-grid" style={{ width: squadRailPx + timelineWidth }}>
+          <div className="plan-roadmap-head">
+            <div className="plan-roadmap-task-heading" style={{ width: squadRailPx }} title={state.quarterLabel}>
+              Task name
+              {showEndDate && <span className="plan-end-date">End date</span>}
             </div>
-          </div>
-
-          <div className="flex flex-col relative" style={{ width: timelineWidth }}>
-            {/* Sprint Band */}
-            <div className="flex border-b border-[var(--velum-border)]">
-              {state.sprints.map((sp) => {
-                const dynamicMonth = formatSprintMonthLabel(
-                  sp.startWeek,
-                  sp.endWeek,
-                  state.quarterStartIso,
-                  sp.monthLabel
-                );
+            <div className="plan-roadmap-dates" style={{ width: timelineWidth }}>
+              {weekStarts.map((date, week) => {
+                const endDate = new Date(date.getTime() + 6 * DAY_MS);
+                const weekContainsToday = todayOffsetWeeks !== null && Math.floor(todayOffsetWeeks) === week;
+                const range = date.getUTCMonth() === endDate.getUTCMonth()
+                  ? `${WEEK_LABEL.format(date)}–${endDate.getUTCDate()}`
+                  : `${WEEK_LABEL.format(date)}–${WEEK_LABEL.format(endDate)}`;
                 return (
-                  <div
-                    key={sp.id}
-                    style={{ width: (sp.endWeek - sp.startWeek) * weekColPx }}
-                    className="px-3 py-1.5 border-r border-[var(--velum-border)] flex items-center justify-between text-[11.5px] font-medium whitespace-nowrap overflow-hidden"
-                  >
-                    <span className="truncate text-[var(--velum-ink)] font-semibold">{sp.name}</span>
-                    <span className="text-[11px] font-medium text-[var(--velum-ink-muted)] shrink-0">
-                      {dynamicMonth}
-                    </span>
-                  </div>
-                );
-              })}
-              {overflowWeeks > 0 && (
-                <div
-                  style={{ width: overflowWeeks * weekColPx }}
-                  title="Overflow / Next Quarter"
-                  className="px-2 py-1.5 text-[11px] font-medium text-[var(--velum-ink-muted)] truncate whitespace-nowrap"
-                >
-                  {overflowWeeks < 3 ? 'Next Qtr' : 'Overflow / Next Quarter'}
-                </div>
-              )}
-            </div>
-
-            {/* Week Columns with Real Calendar Dates */}
-            <div className="flex relative">
-              {Array.from({ length: totalWeeks }).map((_, wIdx) => (
-                <div
-                  key={wIdx}
-                  style={{ width: weekColPx }}
-                  className="px-1.5 pt-5 pb-1.5 border-r border-[var(--velum-border)] text-center"
-                >
-                  <div className="text-[10.5px] font-semibold uppercase tracking-[0.04em] text-[var(--velum-ink-secondary)] leading-tight tabular-nums">
-                    {formatWeekLabel(wIdx, state.quarterStartIso)}
-                  </div>
-                  <div className="text-[11px] text-[var(--velum-ink-muted)] leading-tight tabular-nums">
-                    {formatWeekCalendarDate(wIdx, state.quarterStartIso)}
-                  </div>
-                </div>
-              ))}
-              {todayOffsetWeeks !== null && (
-                <div
-                  data-testid="roadmap-today-badge"
-                  style={{ left: todayOffsetWeeks * weekColPx }}
-                  className="absolute top-0.5 -translate-x-1/2 px-2 h-[18px] leading-[18px] rounded-[5px] bg-[var(--velum-ink)] text-[var(--velum-surface)] tabular-nums text-[10.5px] font-medium pointer-events-none z-10 whitespace-nowrap"
-                >
-                  Today
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Squad Swimlanes + Gantt Bars + Dependency SVG Overlay */}
-        <div className="relative flex" style={{ height: layout.totalHeight }}>
-          {/* Left Sticky Squad Rail (z-30 strictly masks horizontal scrolling bars) */}
-          <div
-            style={{ width: squadRailPx }}
-            className="shrink-0 sticky left-0 z-30 bg-[var(--velum-surface)] border-r border-[var(--velum-border)]"
-          >
-            {layout.lanes.map((lane) => {
-              const isDropTarget =
-                Boolean(dragPreview) &&
-                dragStateRef.current?.mode === 'move' &&
-                dragPreview?.targetSquadId === lane.squad.id &&
-                dragStateRef.current?.origSquadId !== lane.squad.id;
-              const heatCells = heatmapBySquad.get(lane.squad.id) || [];
-              return (
-                <div
-                  key={lane.squad.id}
-                  data-testid={`roadmap-squad-lane-${lane.squad.id}`}
-                  style={{ height: lane.height }}
-                  className={`border-b border-[var(--velum-border)] px-2.5 py-2 flex flex-col justify-between overflow-hidden transition-colors ${
-                    isDropTarget
-                      ? 'bg-[var(--velum-accent-brand)]/10 ring-1 ring-inset ring-[var(--velum-accent-brand)]'
-                      : 'bg-[var(--velum-surface)]'
-                  }`}
-                >
-                  <div className="space-y-1 min-w-0">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className="w-2.5 h-2.5 rounded-full shrink-0 ring-2 ring-black/5"
-                        style={{ backgroundColor: lane.squad.color }}
-                      />
-                      <span className="text-[12.5px] font-semibold text-[var(--velum-ink)] truncate">
-                        {lane.squad.name}
-                      </span>
-                    </div>
-                    <div className="text-[11px] text-[var(--velum-ink-muted)] tabular-nums truncate">
-                      {lane.rows.length} {lane.rows.length === 1 ? 'item' : 'items'} · Cap {lane.squad.capacityPerSprint}p
-                    </div>
-                    {showHeatmap && heatCells.length > 0 && (
-                      <div
-                        data-testid={`roadmap-heatmap-${lane.squad.id}`}
-                        className="grid grid-cols-6 gap-0.5 pt-0.5"
-                      >
-                        {heatCells.slice(0, 6).map((cell) => {
-                          const tone =
-                            cell.severity === 'overloaded'
-                              ? 'bg-[var(--velum-danger)]/20 text-[var(--velum-danger)] font-semibold'
-                              : cell.severity === 'high'
-                              ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300 font-medium'
-                              : cell.severity === 'healthy'
-                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                              : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)]';
-                          return (
-                            <span
-                              key={cell.sprintId}
-                              title={`${cell.sprintLabel}: ${cell.allocatedPoints}/${cell.capacity} pts (${cell.utilizationPct}%)`}
-                              className={`text-center py-px rounded-[3px] text-[8.5px] leading-tight tabular-nums truncate ${tone}`}
-                            >
-                              {cell.sprintLabel}
-                            </span>
-                          );
+                  <div key={week} className="plan-roadmap-week" style={{ width: weekColPx }}>
+                    <div className="plan-week-name" title={formatWeekLabel(week, state.quarterStartIso)}>{hasDailyLabels ? range : WEEK_LABEL.format(date)}</div>
+                    {hasDailyLabels ? (
+                      <div className="plan-week-days">
+                        {Array.from({ length: 7 }, (_, day) => {
+                          const value = new Date(date.getTime() + day * DAY_MS);
+                          const isToday = value.toISOString().slice(0, 10) === today;
+                          return <span key={day} data-testid={isToday ? 'roadmap-today-badge' : undefined} data-today={isToday || undefined} aria-current={isToday ? 'date' : undefined}>{value.getUTCDate()}</span>;
                         })}
+                      </div>
+                    ) : (
+                      <div className="plan-week-number" data-today={weekContainsToday || undefined} data-testid={weekContainsToday ? 'roadmap-today-badge' : undefined}>
+                        {weekContainsToday ? 'Today' : `Week ${week + 1}`}
                       </div>
                     )}
                   </div>
-                  <button
-                    type="button"
-                    data-testid={`roadmap-quick-add-${lane.squad.id}`}
-                    onClick={() => onQuickAdd(lane.squad.id, 1)}
-                    className="self-start h-7 px-1.5 -ml-1.5 rounded-[5px] inline-flex items-center gap-1 text-[11px] font-medium text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors shrink-0"
-                  >
-                    <IconPlus size={11} />
-                    <span>Add item</span>
-                  </button>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
 
-          {/* Right Timeline Canvas (overflow-hidden clips bars cleanly at the left rail edge) */}
-          <div
-            ref={canvasRef}
-            className="relative overflow-hidden z-0"
-            style={{ width: timelineWidth, height: layout.totalHeight }}
-          >
-            {/* Background Vertical Week Gridlines + Holiday/OOO/Freeze Bands */}
-            <div className="absolute inset-0 flex pointer-events-none">
-              {Array.from({ length: totalWeeks }).map((_, wIdx) => {
-                const weekHolidays = holidayWeeksMap.get(wIdx);
-                const topHoliday = weekHolidays?.[0];
-                const holidayBg = topHoliday
-                  ? topHoliday.kind === 'freeze'
-                    ? 'bg-rose-500/10'
-                    : topHoliday.kind === 'ooo'
-                    ? 'bg-slate-500/10'
-                    : 'bg-amber-500/10'
-                  : wIdx % 4 >= 2
-                  ? 'bg-[var(--velum-surface-muted)]/45'
-                  : '';
+          <div className="plan-roadmap-body">
+            <div className="plan-roadmap-task-rail" style={{ width: squadRailPx }}>
+              {layout.lanes.map((lane) => {
+                const collapsed = collapsedSquads.has(lane.squad.id);
+                const dropTarget = dragStateRef.current?.mode === 'move' && dragPreview?.targetSquadId === lane.squad.id && dragStateRef.current.origSquadId !== lane.squad.id;
                 return (
-                  <div
-                    key={wIdx}
-                    style={{
-                      width: weekColPx,
-                      backgroundImage: topHoliday
-                        ? 'repeating-linear-gradient(-45deg, transparent, transparent 6px, rgba(120,120,120,0.08) 6px, rgba(120,120,120,0.08) 12px)'
-                        : undefined,
-                    }}
-                    className={`h-full border-r border-[var(--velum-border)]/60 relative ${holidayBg}`}
-                  >
-                    {topHoliday && topHoliday.startWeek === wIdx && (
-                      <span
-                        data-testid={`roadmap-holiday-band-${topHoliday.id}`}
-                        className="absolute top-1 left-1 px-1 py-px rounded-[3px] bg-[var(--velum-surface)]/90 text-[9.5px] font-medium text-[var(--velum-ink-secondary)] whitespace-nowrap z-10 border border-[var(--velum-border)]"
+                  <div key={lane.squad.id} data-testid={`roadmap-squad-lane-${lane.squad.id}`} className="plan-roadmap-lane" data-drop-target={dropTarget || undefined} style={{ height: lane.height }}>
+                    <div className="plan-lane-heading">
+                      <button
+                        type="button"
+                        className="plan-lane-toggle"
+                        title={`${lane.squad.name} · ${lane.squad.capacityPerSprint} ${pluralize(lane.squad.capacityPerSprint, 'point')} per sprint`}
+                        aria-expanded={!collapsed}
+                        aria-controls={`plan-lane-rows-${lane.squad.id}`}
+                        onClick={() => setCollapsedSquads((previous) => {
+                          const next = new Set(previous);
+                          if (next.has(lane.squad.id)) next.delete(lane.squad.id);
+                          else next.add(lane.squad.id);
+                          return next;
+                        })}
                       >
-                        {topHoliday.label}
-                      </span>
-                    )}
+                        <ChevronDown size={15} strokeWidth={1.75} aria-hidden="true" />
+                        <span className="truncate">{lane.squad.name}</span>
+                      </button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="plan-lane-add"
+                        data-testid={`roadmap-quick-add-${lane.squad.id}`}
+                        aria-label={`Add task in ${lane.squad.name}`}
+                        onClick={() => onQuickAdd(lane.squad.id, firstVisibleWeek)}
+                      >
+                        <Plus size={14} aria-hidden="true" />
+                      </Button>
+                    </div>
+                    <div id={`plan-lane-rows-${lane.squad.id}`} hidden={collapsed}>
+                      {showHeatmap && (
+                        <div data-testid={`roadmap-heatmap-${lane.squad.id}`} className="plan-lane-heatmap" aria-label={`Capacity per sprint: ${lane.squad.capacityPerSprint} ${pluralize(lane.squad.capacityPerSprint, 'point')}`}>
+                          {(heatmapBySquad.get(lane.squad.id) || []).map((cell) => (
+                            <span key={cell.sprintId} data-severity={cell.severity} title={`${cell.sprintLabel}: ${cell.allocatedPoints}/${cell.capacity} ${pluralize(cell.capacity, 'point')} (${cell.utilizationPct}%)`}>{cell.sprintLabel}</span>
+                          ))}
+                        </div>
+                      )}
+                      {lane.rows.map(({ item, endWeek }) => {
+                        const matched = !dimNonMatching || matchedItemIds?.has(item.id);
+                        const status = PLAN_STATUS_LABELS[item.status];
+                        const nextStatus = getNextToggledStatus(item.status);
+                        return (
+                          <div
+                            key={item.id}
+                            className="plan-task-row"
+                            style={{ height: rowHeight }}
+                            data-selected={selectedItemId === item.id || undefined}
+                            data-dimmed={!matched || undefined}
+                            onMouseEnter={() => setHoveredItemId(item.id)}
+                            onMouseLeave={() => setHoveredItemId(null)}
+                          >
+                            <button
+                              type="button"
+                              className="plan-task-status-btn"
+                              data-status={item.status}
+                              data-testid={`roadmap-status-toggle-${item.id}`}
+                              aria-label={`Mark ${item.key} ${item.title} as ${PLAN_STATUS_LABELS[nextStatus]} (currently ${status})`}
+                              title={`${status} — click to mark ${PLAN_STATUS_LABELS[nextStatus]}`}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                playTactileSound('tick');
+                                onUpdateItem(item.id, { status: nextStatus });
+                              }}
+                            >
+                              <span className="plan-task-status-dot">
+                                {renderPlanStatusGlyph(item.status)}
+                              </span>
+                            </button>
+                            <button
+                              type="button"
+                              className="plan-task-open-btn"
+                              aria-current={selectedItemId === item.id ? 'true' : undefined}
+                              onClick={() => onSelectItem(item.id)}
+                              title={`${item.key} · ${item.title} · ${status}`}
+                            >
+                              <span className={showEndDate ? 'sr-only' : 'plan-task-key tabular-nums'}>{item.key}</span>
+                              <span className="plan-task-name truncate">{item.title}</span>
+                              {showEndDate && (
+                                <span className="plan-end-date">
+                                  {WEEK_LABEL.format(getWeekStartDate(endWeek, state.quarterStartIso).getTime() - DAY_MS)}
+                                </span>
+                              )}
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                 );
               })}
             </div>
 
-            {/* Vertical Today Line */}
-            {todayOffsetWeeks !== null && (
-              <div
-                data-testid="roadmap-today-line"
-                style={{ left: todayOffsetWeeks * weekColPx }}
-                className="absolute top-0 bottom-0 w-[1.5px] bg-[var(--velum-accent-brand)]/65 pointer-events-none z-10"
-              />
-            )}
-
-            {/* Horizontal Lane Dividers + Drag-Between-Squads Drop Highlight */}
-            {layout.lanes.map((lane) => {
-              const isDropTarget =
-                Boolean(dragPreview) &&
-                dragStateRef.current?.mode === 'move' &&
-                dragPreview?.targetSquadId === lane.squad.id &&
-                dragStateRef.current?.origSquadId !== lane.squad.id;
-              return (
-                <div
-                  key={lane.squad.id}
-                  style={{ top: lane.yTop, height: lane.height }}
-                  className={`absolute inset-x-0 border-b border-[var(--velum-border)] pointer-events-none transition-colors ${
-                    isDropTarget ? 'bg-[var(--velum-accent-brand)]/6' : ''
-                  }`}
-                >
-                  <div className="h-[34px] pointer-events-none" />
-                </div>
-              );
-            })}
-
-            {/* Live Finish-to-Start Dependency Connector SVG Layer */}
-            <svg
-              width={timelineWidth}
-              height={layout.totalHeight}
-              className="absolute inset-0 pointer-events-none z-10 overflow-visible"
-              aria-hidden="true"
+            <div
+              ref={canvasRef}
+              className="plan-roadmap-canvas"
+              style={{ width: timelineWidth, height: layout.totalHeight, '--plan-day-width': `${weekColPx / 7}px` } as React.CSSProperties}
             >
-              <defs>
-                <marker id="planArrowOk" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-                  <path d="M 0 1 L 8 5 L 0 9 z" fill="currentColor" className="text-[var(--velum-ink-muted)]" />
-                </marker>
-                <marker id="planArrowCrit" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-                  <path d="M 0 1 L 8 5 L 0 9 z" fill="var(--velum-ink)" />
-                </marker>
-                <marker id="planArrowConflict" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-                  <path d="M 0 1 L 8 5 L 0 9 z" fill="var(--velum-danger)" />
-                </marker>
-              </defs>
-              {analysis.edges.map((edge) => {
-                const from = layout.itemRects.get(edge.fromId);
-                const to = layout.itemRects.get(edge.toId);
-                if (!from || !to) return null;
-                const x1 = from.x + from.w;
-                const y1 = from.y + from.h / 2;
-                const x2 = to.x;
-                const y2 = to.y + to.h / 2;
-                const midX = x2 > x1 + 18 ? (x1 + x2) / 2 : x1 + 20;
-                const d =
-                  x2 > x1 + 14
-                    ? `M ${x1} ${y1} C ${midX} ${y1}, ${midX} ${y2}, ${x2} ${y2}`
-                    : `M ${x1} ${y1} L ${x1 + 14} ${y1} L ${x1 + 14} ${(y1 + y2) / 2} L ${x2 - 14} ${(y1 + y2) / 2} L ${x2 - 14} ${y2} L ${x2} ${y2}`;
+              <div className="plan-roadmap-gridlines" aria-hidden="true">
+                {weekStarts.map((date, week) => {
+                  const holiday = holidayWeeksMap.get(week)?.[0];
+                  return (
+                    <div key={date.getTime()} className="plan-roadmap-week-grid" style={{ width: weekColPx }} data-block={holiday?.kind}>
+                      {holiday?.startWeek === week && (
+                        <span data-testid={`roadmap-holiday-band-${holiday.id}`} className="plan-holiday-label">{holiday.label}</span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
 
-                const isCrit =
-                  state.showCriticalPath &&
-                  analysis.criticalItemIds.has(edge.fromId) &&
-                  analysis.criticalItemIds.has(edge.toId);
-                const isConnectedToActive =
-                  (selectedItemId && (edge.fromId === selectedItemId || edge.toId === selectedItemId)) ||
-                  (hoveredItemId && (edge.fromId === hoveredItemId || edge.toId === hoveredItemId));
-                const isEdgeDimmed =
-                  dimNonMatching &&
-                  matchedItemIds &&
-                  !matchedItemIds.has(edge.fromId) &&
-                  !matchedItemIds.has(edge.toId);
-                const stroke = edge.isConflict
-                  ? 'var(--velum-danger)'
-                  : isCrit || isConnectedToActive
-                  ? 'var(--velum-ink)'
-                  : 'var(--velum-ink-muted)';
-                const marker = edge.isConflict
-                  ? 'url(#planArrowConflict)'
-                  : isCrit || isConnectedToActive
-                  ? 'url(#planArrowCrit)'
-                  : 'url(#planArrowOk)';
-                const edgeOpacity = isEdgeDimmed
-                  ? 0.12
-                  : isConnectedToActive || edge.isConflict || isCrit
-                  ? 0.85
-                  : 0.22;
+              {layout.lanes.map((lane) => (
+                <React.Fragment key={lane.squad.id}>
+                  <div className="plan-roadmap-lane-band" style={{ top: lane.yTop, height: (compact ? 44 : LANE_HEADER_PX) + (showHeatmap && !collapsedSquads.has(lane.squad.id) ? 24 : 0) }}>
+                    {lane.span && <span aria-hidden="true" className="plan-group-range" style={{ ...lane.span, backgroundColor: lane.squad.color || 'var(--velum-accent-brand)' }} />}
+                  </div>
+                  {lane.rows.map(({ item, y }) => (
+                    <div key={item.id} className="plan-roadmap-row-band" data-selected={item.id === selectedItemId || undefined} data-hovered={item.id === hoveredItemId || undefined} style={{ top: y, height: rowHeight }} />
+                  ))}
+                </React.Fragment>
+              ))}
 
-                return (
-                  <path
-                    key={`${edge.fromId}-${edge.toId}`}
-                    d={d}
-                    fill="none"
-                    stroke={stroke}
-                    strokeOpacity={edgeOpacity}
-                    strokeWidth={edge.isConflict ? 2.1 : isCrit || isConnectedToActive ? 1.8 : 1.25}
-                    strokeDasharray={edge.isConflict ? '5 3' : undefined}
-                    markerEnd={marker}
-                  />
-                );
-              })}
-              {wireDrag && (
-                <path
-                  d={`M ${wireDrag.fromX} ${wireDrag.fromY} C ${(wireDrag.fromX + wireDrag.currX) / 2} ${wireDrag.fromY}, ${(wireDrag.fromX + wireDrag.currX) / 2} ${wireDrag.currY}, ${wireDrag.currX} ${wireDrag.currY}`}
-                  fill="none"
-                  stroke={wireDrag.isCycleValid ? 'var(--velum-pine)' : 'var(--velum-danger)'}
-                  strokeWidth={2.2}
-                  strokeDasharray="6 4"
-                  markerEnd={wireDrag.isCycleValid ? 'url(#planArrowCrit)' : 'url(#planArrowConflict)'}
-                />
+              {todayOffsetWeeks !== null && (
+                <div className="plan-roadmap-today" data-testid="roadmap-today-line" style={{ left: (Math.floor(todayOffsetWeeks * 7) + 0.5) * weekColPx / 7 }} aria-hidden="true" />
               )}
-            </svg>
 
-            {/* Interactive Gantt Bars, Baseline Ghosts & Milestones */}
-            {layout.lanes.flatMap((lane) => {
-              if (
-                useGanttVirtual &&
-                (lane.yTop + lane.height < scrollTop - 240 ||
-                  lane.yTop > scrollTop + viewportH + 240)
-              ) {
-                return [];
-              }
-              return lane.rows.map(({ item, y: rowY }) => {
-                if (
-                  useGanttVirtual &&
-                  (rowY + ROW_H_PX < scrollTop - 160 || rowY > scrollTop + viewportH + 160)
-                ) {
-                  return null;
-                }
+              <svg
+                width={timelineWidth}
+                height={layout.totalHeight}
+                className="absolute inset-0 pointer-events-none z-10 overflow-visible"
+                aria-hidden="true"
+              >
+                <defs>
+                  <marker id="planArrowOk" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5.5" markerHeight="5.5" orient="auto">
+                    <path d="M 0.5 1 L 7 4 L 0.5 7 z" fill="var(--velum-ink-muted)" />
+                  </marker>
+                  <marker id="planArrowCrit" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5.5" markerHeight="5.5" orient="auto">
+                    <path d="M 0.5 1 L 7 4 L 0.5 7 z" fill="var(--velum-ink-secondary)" />
+                  </marker>
+                  <marker id="planArrowConflict" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5.5" markerHeight="5.5" orient="auto">
+                    <path d="M 0.5 1 L 7 4 L 0.5 7 z" fill="var(--velum-danger)" />
+                  </marker>
+                </defs>
+                {analysis.edges.map((edge) => {
+                  const from = layout.itemRects.get(edge.fromId);
+                  const to = layout.itemRects.get(edge.toId);
+                  if (!from || !to) return null;
+                  const d = buildOrthogonalConnectorPath(from, to, timelineWidth);
+
+                  const isCrit =
+                    state.showCriticalPath &&
+                    analysis.criticalItemIds.has(edge.fromId) &&
+                    analysis.criticalItemIds.has(edge.toId);
+                  const isConnectedToActive =
+                    (selectedItemId && (edge.fromId === selectedItemId || edge.toId === selectedItemId)) ||
+                    (hoveredItemId && (edge.fromId === hoveredItemId || edge.toId === hoveredItemId));
+                  const isEdgeDimmed =
+                    dimNonMatching &&
+                    matchedItemIds &&
+                    !matchedItemIds.has(edge.fromId) &&
+                    !matchedItemIds.has(edge.toId);
+                  const stroke = edge.isConflict
+                    ? 'var(--velum-danger)'
+                    : isCrit || isConnectedToActive
+                    ? 'var(--velum-ink-secondary)'
+                    : 'var(--velum-ink-muted)';
+                  const marker = edge.isConflict
+                    ? 'url(#planArrowConflict)'
+                    : isCrit || isConnectedToActive
+                    ? 'url(#planArrowCrit)'
+                    : 'url(#planArrowOk)';
+                  const edgeOpacity = isEdgeDimmed
+                    ? 0.12
+                    : isConnectedToActive
+                    ? 0.92
+                    : edge.isConflict
+                    ? 0.78
+                    : isCrit
+                    ? 0.72
+                    : 0.58;
+
+                  return (
+                    <path
+                      key={`${edge.fromId}-${edge.toId}`}
+                      d={d}
+                      fill="none"
+                      stroke={stroke}
+                      strokeOpacity={edgeOpacity}
+                      strokeWidth={edge.isConflict ? 1.3 : isCrit || isConnectedToActive ? 1.3 : 1.15}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeDasharray={edge.isConflict ? '4 3' : undefined}
+                      markerEnd={marker}
+                    />
+                  );
+                })}
+                {wireDrag && (
+                  <path
+                    d={buildRoundedOrthogonalPath([
+                      [wireDrag.fromX, wireDrag.fromY],
+                      [wireDrag.fromX + (wireDrag.currX - wireDrag.fromX) / 2, wireDrag.fromY],
+                      [wireDrag.fromX + (wireDrag.currX - wireDrag.fromX) / 2, wireDrag.currY],
+                      [wireDrag.currX, wireDrag.currY],
+                    ])}
+                    fill="none"
+                    stroke={wireDrag.isCycleValid ? 'var(--velum-pine)' : 'var(--velum-danger)'}
+                    strokeWidth={1.6}
+                    strokeDasharray="5 3"
+                    markerEnd={wireDrag.isCycleValid ? 'url(#planArrowCrit)' : 'url(#planArrowConflict)'}
+                  />
+                )}
+              </svg>
+
+              {layout.lanes.flatMap((lane, laneIdx) => lane.rows.map(({ item, y }) => {
+                if (totalActiveBars > 60 && (y + rowHeight < scrollTop - 160 || y > scrollTop + viewport.height + 160)) return null;
                 const rect = layout.itemRects.get(item.id);
                 if (!rect) return null;
-                const squad = squadMap.get(item.squadId);
-                const isSelected = selectedItemId === item.id;
-                const isConflict = analysis.conflictItemIds.has(item.id);
-                const isCritical = state.showCriticalPath && analysis.criticalItemIds.has(item.id);
-                const isDragging = dragPreview?.itemId === item.id;
-                const isDimmed = Boolean(dimNonMatching && matchedItemIds && !matchedItemIds.has(item.id));
-                const isWireTarget = wireDrag?.hoverTargetId === item.id;
-                const isCompactBar =
-                  item.kind === 'milestone' ? rect.w < 300 : rect.w < 175;
-                const milestoneEval =
-                  item.kind === 'milestone'
-                    ? evaluateMilestoneCountdown(item, state.items, state.quarterStartIso)
-                    : null;
-                const slipEval = showBaseline && hasBaseline ? computeBaselineSlip(item) : null;
-                const subProg = computeSubtaskProgress(item);
-                const avatarStack = computeGanttAvatarStack(item, 2);
-                const movedSquad =
-                  isDragging && dragPreview?.targetSquadId && dragPreview.targetSquadId !== item.squadId
-                    ? squadMap.get(dragPreview.targetSquadId)
-                    : null;
+                const selected = selectedItemId === item.id;
+                const conflict = analysis.conflictItemIds.has(item.id);
+                const critical = state.showCriticalPath && analysis.criticalItemIds.has(item.id);
+                const dimmed = dimNonMatching && !matchedItemIds?.has(item.id);
+                const dragging = dragPreview?.itemId === item.id;
+                const milestone = item.kind === 'milestone'
+                  ? evaluateMilestoneCountdown(item, state.items, state.quarterStartIso)
+                  : null;
+                const slip = showBaseline && hasBaseline ? computeBaselineSlip(item) : null;
+                const subtaskProgress = computeSubtaskProgress(item);
+                const assignees = computeGanttAvatarStack(item, 2);
+                const progress = item.status === 'shipped' ? 100 : milestone?.readinessPct ?? subtaskProgress.pct;
+                const movedSquad = dragging && dragPreview.targetSquadId !== item.squadId ? squadMap.get(dragPreview.targetSquadId) : null;
+                const tone: LaneTone | 'rose' = conflict ? 'rose' : LANE_TONES[laneIdx % LANE_TONES.length];
+                const durationLabel = `${item.durationWeeks} ${pluralize(item.durationWeeks, 'week')}`;
+                const pointsLabel = `${item.points} ${pluralize(item.points, 'point')}`;
+                const detail = `${item.key} · ${item.title}
+${item.owner || 'Unassigned'} · ${pointsLabel} · ${PLAN_STATUS_LABELS[item.status]} · ${formatWeekLabel(item.startWeek, state.quarterStartIso)} (${durationLabel})${slip?.hasBaseline ? ` · Baseline: ${slip.label}` : ''}
+←/→ move week · Shift+←/→ resize · Drag vertically to change squad`;
 
                 return (
                   <React.Fragment key={item.id}>
-                    {/* Dashed Baseline Ghost Bar When Item Has Shifted/Slipped */}
-                    {slipEval &&
-                      slipEval.hasBaseline &&
-                      (slipEval.startSlipWeeks !== 0 || slipEval.endSlipWeeks !== 0) && (
-                        <div
-                          data-testid={`roadmap-baseline-ghost-${item.id}`}
-                          aria-hidden="true"
-                          style={{
-                            left: slipEval.baselineStartWeek * weekColPx + 4,
-                            top: rect.y + rect.h - 4,
-                            width: Math.max(weekColPx - 8, slipEval.baselineDurationWeeks * weekColPx - 8),
-                            height: 6,
-                          }}
-                          className="absolute z-10 rounded-[3px] border border-dashed border-[var(--velum-ink-muted)] bg-[var(--velum-ink)]/8 pointer-events-none"
-                        />
-                      )}
-
-                    {(() => {
-                      const barBaseColor =
-                        item.kind === 'milestone'
-                          ? 'var(--block-lilac)'
-                          : isConflict
-                          ? 'var(--block-coral)'
-                          : squad?.color || 'var(--block-mint)';
-                      const barSurface = resolveAdaptiveSurface(barBaseColor, isDark, {
-                        tintPct: 24,
-                        borderTintPct: 42,
-                        isEmphasized: isCritical,
-                      });
-                      return (
-                    <div
-                      data-testid={`roadmap-bar-${item.id}`}
-                      tabIndex={0}
-                      title={`${item.key} · ${item.title}\n${item.owner} · ${item.points} pts · ${PLAN_STATUS_LABELS[item.status]} · ${formatWeekLabel(item.startWeek, state.quarterStartIso)} (${item.durationWeeks}w)${slipEval?.hasBaseline ? ` · Baseline: ${slipEval.label}` : ''}\nTip: ←/→ move week · Shift+←/→ resize · Drag vertically to change squad`}
-                      style={{
-                        left: rect.x,
-                        top: rect.y,
-                        width: rect.w,
-                        height: rect.h,
-                        backgroundColor: barSurface.backgroundColor,
-                        borderColor: isConflict
-                          ? 'var(--velum-danger)'
-                          : barSurface.borderColor,
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          const dir = e.key === 'ArrowRight' ? 1 : -1;
-                          if (e.shiftKey && item.kind !== 'milestone') {
-                            onUpdateItem(item.id, {
-                              durationWeeks: Math.max(1, Math.min(16, item.durationWeeks + dir)),
-                            });
-                          } else {
-                            onUpdateItem(item.id, {
-                              startWeek: Math.max(0, Math.min(totalWeeks - 1, item.startWeek + dir)),
-                            });
-                          }
-                        }
-                      }}
-                      onMouseEnter={() => setHoveredItemId(item.id)}
-                      onMouseLeave={() => setHoveredItemId((curr) => (curr === item.id ? null : curr))}
-                      onPointerDown={(e) => {
-                        const target = e.target as HTMLElement | null;
-                        if (target && target.closest('[data-testid*="resize"]')) {
-                          return;
-                        }
-                        handleBarPointerDown(e, item, 'move');
-                      }}
-                      onPointerMove={handleBarPointerMove}
-                      onPointerUp={handleBarPointerUp}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (suppressNextClickRef.current) {
-                          suppressNextClickRef.current = false;
-                          return;
-                        }
-                        onSelectItem(item.id);
-                      }}
-                      className={`group absolute z-20 rounded-[8px] pl-3.5 pr-2 overflow-hidden flex items-center justify-between gap-1.5 text-[var(--velum-ink)] select-none cursor-grab active:cursor-grabbing shadow-[0_1px_2px_rgba(16,24,40,0.05),0_2px_8px_-3px_rgba(16,24,40,0.09)] hover:shadow-[0_6px_16px_-4px_rgba(16,24,40,0.16)] transition-shadow duration-150 ${
-                        isWireTarget
-                          ? wireDrag?.isCycleValid
-                            ? 'ring-2 ring-[var(--velum-pine)] shadow-[var(--shadow-l2)]'
-                            : 'ring-2 ring-[var(--velum-danger)] shadow-[var(--shadow-l2)]'
-                          : isSelected
-                          ? 'ring-2 ring-[var(--velum-selection-halo)] shadow-[var(--shadow-l2)]'
-                          : isConflict
-                          ? 'border'
-                          : isCritical
-                          ? 'border-[1.5px]'
-                          : 'border'
-                      } ${isDragging ? 'opacity-92 shadow-[var(--shadow-l3)]' : isDimmed ? 'opacity-25' : ''}`}
-                    >
-                      {/* Left Accent Strip */}
-                      <span
+                    {slip?.hasBaseline && (slip.startSlipWeeks !== 0 || slip.endSlipWeeks !== 0) && (
+                      <div
+                        data-testid={`roadmap-baseline-ghost-${item.id}`}
+                        className="plan-baseline-ghost"
+                        style={{
+                          left: slip.baselineStartWeek * weekColPx + 4,
+                          top: rect.y + rect.h + 1,
+                          width: Math.max(weekColPx - 8, slip.baselineDurationWeeks * weekColPx - 8),
+                        }}
                         aria-hidden="true"
-                        className={`absolute left-0 top-0 bottom-0 w-[3px] pointer-events-none ${
-                          isConflict
-                            ? 'bg-[var(--velum-danger)]'
-                            : isCritical
-                            ? 'bg-[var(--velum-ink)]/75'
-                            : 'bg-[var(--velum-ink)]/22'
-                        }`}
                       />
-
-                      {/* Live Duration & Squad Reassign Tooltip Pill While Dragging */}
-                      {isDragging && dragPreview && dragPreview.itemId === item.id && (
-                        <div
-                          data-testid={`roadmap-duration-pill-${item.id}`}
-                          className="absolute -top-7 left-1/2 -translate-x-1/2 z-50 bg-[var(--velum-ink)] text-[var(--velum-surface)] text-[11px] tabular-nums font-semibold px-2 py-0.5 rounded-full shadow-[var(--shadow-l2)] pointer-events-none whitespace-nowrap"
-                        >
-                          W{dragPreview.startWeek + 1} → W{dragPreview.startWeek + dragPreview.durationWeeks} · {dragPreview.durationWeeks}w{movedSquad ? ` · → ${movedSquad.name}` : ''}
-                        </div>
+                    )}
+                    <div
+                      className="plan-gantt-bar"
+                      data-tone={tone}
+                      data-selected={selected || undefined}
+                      data-dimmed={dimmed || undefined}
+                      data-dragging={dragging || undefined}
+                      data-critical={critical || undefined}
+                      data-conflict={conflict || undefined}
+                      data-wire-target={wireDrag?.hoverTargetId === item.id ? (wireDrag.isCycleValid ? 'valid' : 'invalid') : undefined}
+                      style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}
+                      onMouseEnter={() => setHoveredItemId(item.id)}
+                      onMouseLeave={() => setHoveredItemId(null)}
+                    >
+                      <button
+                        type="button"
+                        data-testid={`roadmap-bar-${item.id}`}
+                        className="plan-gantt-bar-button"
+                        title={detail}
+                        aria-label={`${item.key} ${item.title}, ${PLAN_STATUS_LABELS[item.status]}, ${durationLabel}`}
+                        onPointerDown={(event) => handleBarPointerDown(event, item, 'move')}
+                        onPointerMove={handleBarPointerMove}
+                        onPointerUp={handleBarPointerUp}
+                        onPointerCancel={() => {
+                          dragStateRef.current = null;
+                          suppressNextClickRef.current = false;
+                          setDragPreview(null);
+                        }}
+                        onClick={(event) => {
+                          if (suppressNextClickRef.current) {
+                            suppressNextClickRef.current = false;
+                            return;
+                          }
+                          event.currentTarget.focus({ preventScroll: true });
+                          onSelectItem(item.id);
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+                          event.preventDefault();
+                          event.stopPropagation();
+                          const direction = event.key === 'ArrowRight' ? 1 : -1;
+                          if (event.shiftKey && item.kind !== 'milestone') {
+                            onUpdateItem(item.id, { durationWeeks: Math.max(1, Math.min(16, item.durationWeeks + direction)) });
+                          } else {
+                            onUpdateItem(item.id, { startWeek: Math.max(0, Math.min(totalWeeks - 1, item.startWeek + direction)) });
+                          }
+                        }}
+                      >
+                        {progress > 0 && (
+                          <span className="plan-gantt-progress" style={{ width: `${progress}%` }} aria-hidden="true" />
+                        )}
+                        {!milestone && assignees.badges.length > 0 && (
+                          <span className="plan-gantt-assignees" aria-label={`Assigned to ${assignees.badges.map((assignee) => assignee.name).join(', ')}`}>
+                            {assignees.badges.map((assignee) => (
+                              <span key={assignee.name} title={assignee.name} className="plan-gantt-assignee" style={{ backgroundColor: assignee.color }}>{assignee.initials}</span>
+                            ))}
+                            {assignees.overflowCount > 0 && <span className="plan-gantt-assignee tabular-nums">+{assignees.overflowCount}</span>}
+                          </span>
+                        )}
+                        {milestone && (
+                          <span className="plan-milestone-label tabular-nums" data-testid={`roadmap-milestone-countdown-${item.id}`} title={`Milestone readiness: ${milestone.readinessPct}%`}>
+                            <Diamond size={10} fill="currentColor" aria-hidden="true" />
+                            {milestone.countdownLabel}
+                          </span>
+                        )}
+                        {slip?.hasBaseline && slip.endSlipWeeks !== 0 && (
+                          <span data-testid={`roadmap-slip-badge-${item.id}`} className="plan-slip-badge tabular-nums" data-slipped={slip.status === 'slipped' || undefined}>{slip.label}</span>
+                        )}
+                      </button>
+                      {dragging && (
+                        <span className="plan-gantt-drag-label tabular-nums" data-testid={`roadmap-duration-pill-${item.id}`}>
+                          W{dragPreview.startWeek + 1}–{dragPreview.startWeek + dragPreview.durationWeeks} · {dragPreview.durationWeeks}w{movedSquad ? ` · ${movedSquad.name}` : ''}
+                        </span>
                       )}
-
-                      {/* Left Edge Resize Handle (Trim Start Week) */}
-                      {item.kind !== 'milestone' && (
+                      {item.kind !== 'milestone' && (['resize-left', 'resize'] as const).map((mode) => (
                         <div
-                          data-testid={`roadmap-bar-resize-left-${item.id}`}
-                          title="Drag left edge to adjust start week"
-                          onPointerDown={(e) => {
-                            e.stopPropagation();
-                            e.preventDefault();
-                            handleBarPointerDown(e, item, 'resize-left');
-                          }}
+                          key={mode}
+                          data-testid={`roadmap-bar-${mode}-${item.id}`}
+                          data-edge={mode}
+                          className="plan-gantt-resize"
+                          title={mode === 'resize-left' ? 'Drag to adjust start week' : 'Drag to adjust duration'}
+                          onPointerDown={(event) => handleBarPointerDown(event, item, mode)}
                           onPointerMove={handleBarPointerMove}
                           onPointerUp={handleBarPointerUp}
-                          className="absolute left-0 top-0 bottom-0 w-2.5 hover:bg-[var(--velum-ink)]/15 cursor-ew-resize z-30 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
-                        >
-                          <div className="w-0.5 h-3.5 rounded-full bg-[var(--velum-ink)]/45" />
-                        </div>
-                      )}
-
-                      <div className="flex items-center gap-1.5 min-w-0 overflow-hidden">
-                        {item.kind === 'milestone' && (
-                          <span className="text-[11px] font-bold shrink-0" aria-label="Milestone">
-                            ◆
-                          </span>
-                        )}
-                        {(!isCompactBar || rect.w >= 76) && (
-                          <span className="text-[11px] font-medium tabular-nums opacity-78 shrink-0 whitespace-nowrap">
-                            {item.key}
-                          </span>
-                        )}
-                        {!isCompactBar && (
-                          <>
-                            <span className="text-[10px] font-semibold uppercase tracking-[0.03em] px-1.5 py-px rounded-full bg-[var(--velum-ink)]/[0.08] shrink-0">
-                              {item.priority.toUpperCase()}
-                            </span>
-                            <span className="text-[12px] font-semibold truncate">{item.title}</span>
-                          </>
-                        )}
-                      </div>
-
-                      {item.kind === 'milestone' && milestoneEval ? (
-                        <div className="flex items-center gap-1.5 shrink-0 pr-2">
-                          <span
-                            data-testid={`roadmap-milestone-countdown-${item.id}`}
-                            className={`text-[11px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap tabular-nums ${
-                              milestoneEval.status === 'overdue'
-                                ? 'bg-[var(--velum-danger)] text-white'
-                                : milestoneEval.status === 'soon'
-                                ? 'bg-[var(--velum-brass)] text-white'
-                                : 'bg-[var(--velum-ink)]/[0.08] text-[var(--velum-ink)]'
-                            }`}
-                          >
-                            {milestoneEval.countdownLabel}
-                          </span>
-                        </div>
-                      ) : (
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          {rect.w >= 210 && slipEval && slipEval.hasBaseline && slipEval.endSlipWeeks !== 0 && (
-                            <span
-                              data-testid={`roadmap-slip-badge-${item.id}`}
-                              className={`text-[9.5px] font-semibold px-1.5 py-px rounded-full tabular-nums whitespace-nowrap ${
-                                slipEval.status === 'slipped'
-                                  ? 'bg-[var(--velum-danger)] text-white'
-                                  : 'bg-emerald-700 text-white'
-                              }`}
-                            >
-                              {slipEval.label}
-                            </span>
-                          )}
-                          {rect.w >= 210 && avatarStack.badges.length > 0 && (
-                            <div className="flex items-center -space-x-1.5 shrink-0" aria-label={`Assigned to ${item.owner}`}>
-                              {avatarStack.badges.map((av) => (
-                                <span
-                                  key={av.name}
-                                  title={av.name}
-                                  style={{ backgroundColor: av.color }}
-                                  className="w-5 h-5 rounded-full text-[9px] font-semibold text-white inline-flex items-center justify-center ring-1 ring-white/90"
-                                >
-                                  {av.initials}
-                                </span>
-                              ))}
-                              {avatarStack.overflowCount > 0 && (
-                                <span className="w-5 h-5 rounded-full bg-[var(--velum-ink)] text-[var(--velum-surface)] text-[9px] font-semibold inline-flex items-center justify-center ring-1 ring-[var(--velum-surface)] tabular-nums">
-                                  +{avatarStack.overflowCount}
-                                </span>
-                              )}
-                            </div>
-                          )}
-                          {rect.w >= 190 && (
-                            <span className="text-[11px] font-medium opacity-75 tabular-nums">{item.points}p</span>
-                          )}
-                          {/* Right Edge Resize Handle (Duration) */}
-                          <div
-                            data-testid={`roadmap-bar-resize-${item.id}`}
-                            title="Drag right edge to resize duration"
-                            onPointerDown={(e) => {
-                              e.stopPropagation();
-                              e.preventDefault();
-                              handleBarPointerDown(e, item, 'resize');
-                            }}
-                            onPointerMove={handleBarPointerMove}
-                            onPointerUp={handleBarPointerUp}
-                            className="w-2.5 h-5 rounded-full bg-[var(--velum-ink)]/14 hover:bg-[var(--velum-ink)]/35 cursor-ew-resize shrink-0 flex items-center justify-center transition-colors"
-                          >
-                            <div className="w-0.5 h-3 rounded-full bg-[var(--velum-ink)]/45" />
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Subtask Rollup Progress Track (non-milestone items with subtasks) */}
-                      {item.kind !== 'milestone' && subProg.total > 0 && (
-                        <div
-                          title={`Subtasks: ${subProg.done}/${subProg.total} (${subProg.pct}%)`}
-                          className="absolute left-0 right-0 bottom-0 h-[3px] bg-[var(--velum-ink)]/10 pointer-events-none"
-                        >
-                          <div
-                            className={`h-full transition-all ${
-                              subProg.pct >= 100 ? 'bg-emerald-600' : 'bg-[var(--velum-ink)]/50'
-                            }`}
-                            style={{ width: `${subProg.pct}%` }}
-                          />
-                        </div>
-                      )}
-
-                      {/* Milestone Readiness Progress Bar */}
-                      {milestoneEval && (
-                        <div
-                          title={`Milestone readiness: ${milestoneEval.readinessPct}%`}
-                          className="absolute left-0 right-0 bottom-0 h-[3px] bg-[var(--velum-ink)]/10 pointer-events-none"
-                        >
-                          <div
-                            className={`h-full ${
-                              milestoneEval.readinessPct >= 80
-                                ? 'bg-[var(--velum-pine)]'
-                                : milestoneEval.status === 'overdue'
-                                ? 'bg-[var(--velum-danger)]'
-                                : 'bg-[var(--velum-accent-brand)]'
-                            }`}
-                            style={{ width: `${milestoneEval.readinessPct}%` }}
-                          />
-                        </div>
-                      )}
-
-                      {/* Direct Canvas "Blocks" Dependency Wire Port */}
+                          onPointerCancel={() => {
+                            dragStateRef.current = null;
+                            suppressNextClickRef.current = false;
+                            setDragPreview(null);
+                          }}
+                        />
+                      ))}
                       <button
                         type="button"
                         data-testid={`roadmap-wire-port-${item.id}`}
-                        title="Drag wire to link a downstream item blocked by this work item"
-                        onPointerDown={(e) => handleWirePortPointerDown(e, item)}
+                        className="plan-gantt-wire"
+                        title="Drag to link a dependency, or press Enter to open task details"
+                        aria-label={`Connect dependency from ${item.key}`}
+                        onPointerDown={(event) => handleWirePortPointerDown(event, item)}
                         onPointerMove={handleWirePortPointerMove}
                         onPointerUp={handleWirePortPointerUp}
-                        onClick={(e) => e.stopPropagation()}
-                        className="absolute right-1.5 top-1/2 -translate-y-1/2 z-40 w-3.5 h-3.5 rounded-full border-2 border-[var(--velum-surface)] bg-[var(--velum-accent-brand)] shadow-xs hover:scale-125 transition-all opacity-0 group-hover:opacity-100 focus:opacity-100 cursor-crosshair"
-                        aria-label={`Connect dependency from ${item.key}`}
+                        onPointerCancel={() => setWireDrag(null)}
+                        onClick={(event) => { if (event.detail === 0) onSelectItem(item.id); }}
                       />
                     </div>
-                      );
-                    })()}
-
-                    {/* External Compact Bar Label for narrow bars & milestones */}
-                    {isCompactBar && (() => {
-                      const placeLeft =
-                        rect.x + rect.w + 240 > timelineWidth && rect.x > 250;
-                      return (
-                        <div
-                          style={
-                            placeLeft
-                              ? {
-                                  right: timelineWidth - rect.x + 12,
-                                  top: rect.y + 4,
-                                  height: rect.h - 8,
-                                }
-                              : {
-                                  left: rect.x + rect.w + 8,
-                                  top: rect.y + 4,
-                                  height: rect.h - 8,
-                                }
-                          }
-                          className={`absolute z-10 flex items-center gap-1.5 px-1.5 rounded-[4px] bg-[var(--velum-canvas-bg)]/92 pointer-events-none select-none whitespace-nowrap ${
-                            isDimmed ? 'opacity-25' : 'opacity-95'
-                          }`}
-                        >
-                          {item.kind !== 'milestone' && (
-                            <span className="text-[11px] font-medium tabular-nums text-[var(--velum-ink-muted)]">{item.key}</span>
-                          )}
-                          {rect.w < 210 && slipEval && slipEval.hasBaseline && slipEval.endSlipWeeks !== 0 && (
-                            <span
-                              data-testid={`roadmap-slip-badge-${item.id}`}
-                              className={`text-[9.5px] font-semibold px-1.5 py-px rounded-full tabular-nums whitespace-nowrap ${
-                                slipEval.status === 'slipped'
-                                  ? 'bg-[var(--velum-danger)] text-white'
-                                  : 'bg-emerald-700 text-white'
-                              }`}
-                            >
-                              {slipEval.label}
-                            </span>
-                          )}
-                          <span className="text-[10.5px] font-semibold uppercase tracking-[0.02em] px-1.5 py-px rounded-full bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]">
-                            {item.priority.toUpperCase()}
-                          </span>
-                          <span className="text-[11.5px] font-medium text-[var(--velum-ink)] max-w-[220px] truncate">
-                            {item.title}
-                          </span>
-                        </div>
-                      );
-                    })()}
                   </React.Fragment>
                 );
-              });
-            })}
+              }))}
+            </div>
           </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -1446,7 +1353,7 @@ export function PlanKanbanView({
   return (
     <div
       data-testid="plan-kanban-view"
-      className="flex-1 overflow-auto bg-[var(--velum-bg)] text-[var(--velum-ink)] p-4 sm:p-5 space-y-4"
+      className="flex-1 overflow-auto plan-thin-scroll bg-[var(--velum-bg)] text-[var(--velum-ink)] p-4 sm:p-5 space-y-4"
     >
       {/* Kanban Swimlane Grouping Bar + Sprint Capacity Meter */}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1753,7 +1660,7 @@ export function PlanKanbanView({
                           role="button"
                           tabIndex={0}
                           onKeyDown={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
+                            if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
                               e.preventDefault();
                               onSelectItem(item.id);
                             }
@@ -1855,7 +1762,7 @@ export function PlanKanbanView({
                             <div className="flex items-center justify-between gap-2 text-[11px] tabular-nums ">
                               {computeSubtaskProgress(item).total > 0 ? (
                                 <span className="text-[var(--velum-ink-muted)]">
-                                  ✓ {computeSubtaskProgress(item).done}/{computeSubtaskProgress(item).total} tasks
+                                  ✓ {computeSubtaskProgress(item).done}/{computeSubtaskProgress(item).total} {pluralize(computeSubtaskProgress(item).total, 'task')}
                                 </span>
                               ) : (
                                 <span />
@@ -1950,10 +1857,10 @@ export function PlanDependencyGridView({
   return (
     <div
       data-testid="plan-dependencies-view"
-      className="flex-1 overflow-auto bg-[var(--velum-bg)] text-[var(--velum-ink)] p-5 space-y-5"
+      className="flex-1 overflow-auto plan-thin-scroll bg-[var(--velum-bg)] text-[var(--velum-ink)] p-4 sm:p-5 space-y-5"
     >
       {/* Squad × Sprint PI Matrix */}
-      <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] overflow-x-auto">
+      <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] overflow-x-auto plan-thin-scroll">
         <table className="w-full table-fixed min-w-[1060px] border-collapse text-left">
           <thead>
             <tr className="bg-[var(--velum-surface-muted)] border-b border-[var(--velum-border)]">
@@ -2080,10 +1987,10 @@ export function PlanDependencyGridView({
               type="button"
               data-testid="grid-auto-resolve-btn"
               onClick={onAutoResolve}
-              className="calque-btn-primary"
+              className="calque-btn-secondary"
             >
               <IconCheck size={14} />
-              <span>Auto-Resolve {analysis.conflictEdges.length} Conflicts</span>
+              <span>Auto-Resolve {analysis.conflictEdges.length} {pluralize(analysis.conflictEdges.length, 'Conflict')}</span>
             </button>
           )}
         </div>
@@ -2279,7 +2186,7 @@ export function PlanTableView({
       ref={tableScrollRef}
       onScroll={(e) => setTableScrollTop(e.currentTarget.scrollTop)}
       data-testid="plan-table-view"
-      className="flex-1 overflow-auto bg-[var(--velum-bg)] text-[var(--velum-ink)] p-5 space-y-3"
+      className="flex-1 overflow-auto plan-thin-scroll bg-[var(--velum-bg)] text-[var(--velum-ink)] p-4 sm:p-5 space-y-3"
     >
       {/* Bulk Multi-Edit Bar */}
       {selectedArray.length > 0 && (
@@ -2338,7 +2245,7 @@ export function PlanTableView({
                 type="button"
                 data-testid="table-promote-deck-btn"
                 onClick={onPromoteToDeck}
-                className="calque-btn-primary text-[11.5px]"
+                className="calque-btn-secondary text-[11.5px]"
               >
                 <IconSpark size={12} />
                 <span>Promote to Deck</span>
@@ -2367,7 +2274,7 @@ export function PlanTableView({
         </div>
       )}
 
-      <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] overflow-x-auto">
+      <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] overflow-x-auto plan-thin-scroll">
         <table className="w-full min-w-[960px] border-collapse text-left text-[12.5px]">
           <thead>
             <tr className="bg-[var(--velum-surface-muted)] border-b border-[var(--velum-border)] text-[11px] font-medium text-[var(--velum-ink-muted)]">
@@ -2430,6 +2337,13 @@ export function PlanTableView({
                   <tr
                     key={item.id}
                     data-testid={`table-row-${item.id}`}
+                    tabIndex={0}
+                    aria-label={`Open ${item.key} ${item.title}`}
+                    onKeyDown={(event) => {
+                      if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
+                      event.preventDefault();
+                      onSelectItem(item.id);
+                    }}
                     onClick={() => onSelectItem(item.id)}
                     className={`transition-colors cursor-pointer ${
                       isSelected || isChecked
@@ -2459,18 +2373,13 @@ export function PlanTableView({
                   <td
                     data-testid={`table-title-${item.id}`}
                     className="px-2 py-2 font-medium max-w-[200px]"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (editingTitleId !== item.id) {
-                        setEditingTitleId(item.id);
-                        setEditingTitleDraft(item.title);
-                      }
-                    }}
+                    onClick={(event) => event.stopPropagation()}
                   >
                     {editingTitleId === item.id ? (
                       <input
                         autoFocus
                         data-testid={`table-title-input-${item.id}`}
+                        aria-label={`Title for ${item.key}`}
                         value={editingTitleDraft}
                         onChange={(e) => setEditingTitleDraft(e.target.value)}
                         onBlur={() => {
@@ -2508,9 +2417,18 @@ export function PlanTableView({
                             {expandedSubtaskIds.has(item.id) ? '▼' : '▶'}
                           </button>
                         )}
-                        <span className="truncate hover:underline" title="Click to edit title">
+                        <button
+                          type="button"
+                          className="min-w-0 truncate text-left hover:underline cursor-pointer"
+                          title="Edit title"
+                          aria-label={`Edit title for ${item.key}: ${item.title}`}
+                          onClick={() => {
+                            setEditingTitleId(item.id);
+                            setEditingTitleDraft(item.title);
+                          }}
+                        >
                           {item.kind === 'milestone' ? `◆ ${item.title}` : item.title}
-                        </span>
+                        </button>
                       </div>
                     )}
                     {item.kind === 'milestone' && (() => {
@@ -2530,7 +2448,7 @@ export function PlanTableView({
                         }}
                         className="tabular-nums text-[11px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
                       >
-                        ✓ {subProg.done}/{subProg.total} subtasks {expandedSubtaskIds.has(item.id) ? '▾' : '▸'}
+                        ✓ {subProg.done}/{subProg.total} {pluralize(subProg.total, 'subtask')} {expandedSubtaskIds.has(item.id) ? '▾' : '▸'}
                       </button>
                     )}
                   </td>
@@ -2756,10 +2674,10 @@ export function PlanTableView({
           <tfoot>
             <tr className="bg-[var(--velum-surface-muted)] border-t border-[var(--velum-border)] tabular-nums text-[11.5px]">
               <td colSpan={4} className="px-3.5 py-3 font-semibold text-[var(--velum-ink)]">
-                Roll-Up Summary · {sorted.length} work items
+                Roll-Up Summary · {sorted.length} {pluralize(sorted.length, 'work item')}
               </td>
               <td colSpan={3} className="px-3.5 py-3 text-[var(--velum-ink-secondary)]">
-                {pct}% points shipped · {analysis.conflictEdges.length} active conflicts
+                {pct}% points shipped · {analysis.conflictEdges.length} {pluralize(analysis.conflictEdges.length, 'active conflict')}
               </td>
               <td colSpan={2} className="px-3.5 py-3 font-semibold tabular-nums text-[var(--velum-ink)]">
                 {totalPoints} total pts

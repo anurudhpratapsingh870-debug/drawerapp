@@ -46,6 +46,8 @@ import type {
   WorkspaceSharedData,
 } from './workspacePageTypes';
 import type { ArchitectWorkspaceView, SceneDocument } from '../../types/excalidraw';
+import { StudioSymbol } from '../icons/StudioSymbol';
+import { SUB_APP_DEFINITIONS, resolveSceneSubApp } from '../../utils/subAppEngine';
 import { authorizedFetch } from '../../services/clientAuth';
 import {
   enforceBriefWordLimit,
@@ -291,7 +293,9 @@ export function SchemaDedicatedApp({
     setActiveTabState(synced);
   }, [router.activeResourceId]);
   const [fileFilter, setFileFilter] = useState<FileFilter>('all');
+  const [fileScope, setFileScope] = useState<'schema' | 'all'>('schema');
   const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<SceneDocument | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [mobileRailOpen, setMobileRailOpen] = useState(false);
   const [creatingFolder, setCreatingFolder] = useState(false);
@@ -551,11 +555,20 @@ export function SchemaDedicatedApp({
     return map;
   }, [data.folders]);
 
+  const schemaOnlyCount = useMemo(
+    () =>
+      data.scenes.filter(
+        (s) => !s.isTrashed && !s.isArchived && resolveSceneSubApp(s) === 'architect'
+      ).length,
+    [data.scenes]
+  );
+
   const schemaScenes = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return data.scenes
       .filter((s) => {
         if (s.isTrashed) return false;
+        if (fileScope === 'schema' && resolveSceneSubApp(s) !== 'architect') return false;
         if (fileFilter === 'archived') {
           if (!s.isArchived) return false;
         } else if (s.isArchived) {
@@ -570,7 +583,7 @@ export function SchemaDedicatedApp({
         return true;
       })
       .sort((a, b) => Date.parse(b.updatedAt || '') - Date.parse(a.updatedAt || ''));
-  }, [data.scenes, fileFilter, folderNameById, searchQuery, selectedFolderId]);
+  }, [data.scenes, fileFilter, fileScope, folderNameById, searchQuery, selectedFolderId]);
 
   const totalActiveFiles = useMemo(
     () => data.scenes.filter((s) => !s.isTrashed && !s.isArchived).length,
@@ -1041,7 +1054,7 @@ export function SchemaDedicatedApp({
             />
           </div>
           <div className="text-[12px] text-[var(--text-muted)] tabular-nums">
-            {totalActiveFiles} {totalActiveFiles === 1 ? 'file' : 'files'} synced locally.
+            {schemaOnlyCount} schema {schemaOnlyCount === 1 ? 'file' : 'files'} · {totalActiveFiles} total.
           </div>
           <button
             type="button"
@@ -1435,6 +1448,43 @@ export function SchemaDedicatedApp({
                 </div>
               )}
 
+              {/* Scope toggle: Schema files (default) vs All workspace */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div
+                  role="tablist"
+                  aria-label="File studio scope"
+                  data-testid="schema-file-scope-toggle"
+                  className="inline-flex items-center rounded-[7px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-0.5 text-[12px]"
+                >
+                  {(
+                    [
+                      { id: 'schema', label: 'Schema files', count: schemaOnlyCount },
+                      { id: 'all', label: 'All workspace', count: totalActiveFiles },
+                    ] as const
+                  ).map((opt) => {
+                    const active = fileScope === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        data-testid={`schema-scope-${opt.id}`}
+                        onClick={() => setFileScope(opt.id)}
+                        className={`h-7 px-3 rounded-[5px] inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                          active
+                            ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold shadow-xs'
+                            : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                        }`}
+                      >
+                        <span>{opt.label}</span>
+                        <span className="tabular-nums text-[12px] opacity-75">{opt.count}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               {/* Exact Eraser Monochrome File Table */}
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
@@ -1452,12 +1502,14 @@ export function SchemaDedicatedApp({
                     {schemaScenes.length === 0 ? (
                       <tr>
                         <td colSpan={6} className="py-16 text-center text-[13px] text-[var(--text-subtle)]">
-                          Your list is empty
+                          {fileScope === 'schema' ? 'No Schema files match this view yet.' : 'Your list is empty'}
                         </td>
                       </tr>
                     ) : (
                       schemaScenes.map((scene) => {
                         const commentCount = Array.isArray(scene.comments) ? scene.comments.length : 0;
+                        const studioId = resolveSceneSubApp(scene);
+                        const studioDef = SUB_APP_DEFINITIONS[studioId];
                         return (
                           <tr
                             key={scene.id}
@@ -1469,10 +1521,15 @@ export function SchemaDedicatedApp({
                                 onClick={() => openFileInSchema(scene, 'split')}
                                 className="w-full flex items-center gap-2 sm:gap-2.5 min-w-0 text-left cursor-pointer"
                               >
-                                <Shapes className="w-[17px] h-[17px] text-[var(--text-subtle)] shrink-0" strokeWidth={1.6} aria-hidden="true" />
+                                <StudioSymbol studio={studioId} size={18} />
                                 <span className="text-[13.5px] font-medium text-[var(--text-primary)] truncate group-hover:text-[var(--accent-blue)] transition-colors">
                                   {scene.title}
                                 </span>
+                                {fileScope === 'all' && studioId !== 'architect' && (
+                                  <span className="hidden sm:inline px-1.5 py-0.5 rounded-[4px] bg-[var(--bg-subtle)] text-[11px] font-medium text-[var(--text-muted)] shrink-0">
+                                    {studioDef?.name || studioId}
+                                  </span>
+                                )}
                               </button>
                             </td>
                             <td className="py-3 px-3 text-[12.5px] text-[var(--text-muted)] hidden sm:table-cell whitespace-nowrap">
@@ -1567,6 +1624,14 @@ export function SchemaDedicatedApp({
                                     <DropdownMenuItem onSelect={() => actions.onArchiveScene(scene.id, Boolean(scene.isArchived))}>
                                       <Archive className="w-3.5 h-3.5" />
                                       <span>{scene.isArchived ? 'Restore' : 'Archive'}</span>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                      data-testid="schema-file-delete-item"
+                                      onSelect={() => setDeleteTarget(scene)}
+                                      className="!text-[var(--accent-red)] focus:!bg-[var(--accent-red)]/10 data-[highlighted]:!bg-[var(--accent-red)]/10"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                      <span>Delete</span>
                                     </DropdownMenuItem>
                                   </DropdownMenuContent>
                                 </DropdownMenu>
@@ -2429,6 +2494,51 @@ export function SchemaDedicatedApp({
               </button>
             </div>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete File Confirmation Dialog */}
+      <Dialog open={Boolean(deleteTarget)} onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}>
+        <DialogContent
+          data-testid="schema-delete-file-dialog"
+          className={`${data.theme === 'dark' ? 'schema-eraser-studio dark' : 'schema-eraser-studio'} max-w-[420px] !rounded-[12px] p-5 bg-[var(--bg-surface)] text-[var(--text-primary)] border-[var(--border-hairline)]`}
+        >
+          <DialogTitle className="text-[15px] font-semibold">
+            Delete &ldquo;{deleteTarget?.title}&rdquo;?
+          </DialogTitle>
+          <p className="text-[13px] leading-relaxed text-[var(--text-muted)] pt-1.5">
+            This moves the file to Trash. You can undo right away or restore it later from Workspace Trash.
+          </p>
+          <div className="flex justify-end gap-2 pt-4">
+            <button
+              type="button"
+              onClick={() => setDeleteTarget(null)}
+              className="h-8 px-3 rounded-[6px] border border-[var(--border-default)] text-[12.5px] font-medium hover:bg-[var(--bg-subtle)] cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              data-testid="schema-confirm-delete-file-btn"
+              onClick={() => {
+                if (!deleteTarget) return;
+                const target = deleteTarget;
+                setDeleteTarget(null);
+                actions.onTrashScene(target.id);
+                emitCalqueToast({
+                  title: `Moved "${target.title}" to Trash`,
+                  tone: 'info',
+                  action: {
+                    label: 'Undo',
+                    onClick: () => actions.onTrashScene(target.id, true),
+                  },
+                });
+              }}
+              className="h-8 px-3.5 rounded-[6px] bg-[var(--accent-red)] text-white text-[12.5px] font-semibold hover:opacity-90 cursor-pointer"
+            >
+              Delete
+            </button>
+          </div>
         </DialogContent>
       </Dialog>
 

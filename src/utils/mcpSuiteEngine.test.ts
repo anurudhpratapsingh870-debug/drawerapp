@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   SUPPORTED_SUITE_APP_TYPES,
+  MCP_TOOL_DEFINITIONS,
   formatMcpBoardList,
   summarizeBoardForMcp,
   createDiagramViaMcp,
@@ -102,4 +103,63 @@ test('createDiagramViaMcp and updateDiagramViaMcp handle diagram DSL generation'
   assert.equal(updated.title, 'Auth Microservices v2');
   assert.equal((updated.elements as any[]).length, 3);
   assert.equal(updated.version, 2);
+});
+
+test('Frame MCP tools and enriched node summary expose Figma-exact AI properties', () => {
+  const toolNames = MCP_TOOL_DEFINITIONS.map((t) => t.name);
+  for (const required of [
+    'frame_create_artboard',
+    'frame_upsert_node',
+    'frame_apply_text_style',
+    'frame_wire_prototype',
+    'frame_audit_a11y',
+    'frame_export_code',
+  ]) {
+    assert.ok(toolNames.includes(required), `Missing MCP tool ${required}`);
+  }
+
+  const summary = summarizeBoardForMcp({
+    id: 'fr_flora',
+    title: 'Exhibition website',
+    appType: 'frame',
+    elements: [],
+    studioData: {
+      frame: {
+        mode: 'design',
+        artboards: [
+          {
+            id: 'ab_flora_desktop',
+            name: 'Desktop',
+            preset: 'desktop',
+            width: 1440,
+            height: 990,
+            nodes: [
+              {
+                id: 'fl_poppy',
+                type: 'hero',
+                label: 'Poppy',
+                x: 341,
+                y: 107,
+                width: 462,
+                height: 454,
+                rotation: -6,
+                blendMode: 'multiply',
+                fixedOnScroll: true,
+                textStyle: 'display',
+                imageUrl: '/deck-media/poppy.webp',
+              },
+            ],
+          },
+        ],
+      },
+    },
+  });
+
+  const artboards = summary.summary.artboards as Array<{ nodes: Array<Record<string, unknown>> }>;
+  const poppy = artboards[0].nodes[0];
+  assert.equal(poppy.rotation, -6);
+  assert.equal(poppy.blendMode, 'multiply');
+  assert.equal(poppy.fixedOnScroll, true);
+  assert.equal(poppy.textStyle, 'display');
+  assert.equal(poppy.imageUrl, '/deck-media/poppy.webp');
 });

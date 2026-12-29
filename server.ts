@@ -209,6 +209,7 @@ function extractCleanErrorMessage(err: unknown, fallback: string): string {
 interface RoomPeer {
   ws: WebSocket;
   clientId: string;
+  uniqueId?: string;
   roomId: string;
   name: string;
   color: string;
@@ -216,10 +217,28 @@ interface RoomPeer {
   y: number;
 }
 
+interface ServerChatMessage {
+  id: string;
+  clientId?: string;
+  author: string;
+  authorColor: string;
+  uniqueId?: string;
+  text: string;
+  createdAt: number;
+  editedAt?: number;
+  reactions?: Record<string, string[]>;
+  attachment?: {
+    name: string;
+    url: string;
+    kind: 'image' | 'link';
+  };
+}
+
 interface CollabRoom {
   peers: Map<string, RoomPeer>;
   latestElements?: unknown[];
   comments?: unknown[];
+  chatMessages: ServerChatMessage[];
   breakoutState?: unknown;
   breakoutPages?: unknown[];
   timerState?: { running: boolean; secondsRemaining: number; updatedBy?: string };
@@ -230,6 +249,7 @@ interface CollabRoom {
 }
 
 const collabRooms = new Map<string, CollabRoom>();
+const roomChatHistory = new Map<string, ServerChatMessage[]>();
 const deckLiveWsRooms = new Map<string, Set<WebSocket>>();
 
 function broadcastDeckLiveRoom(sessionId: string, payload: unknown, excludeWs?: WebSocket) {
@@ -239,7 +259,11 @@ function broadcastDeckLiveRoom(sessionId: string, payload: unknown, excludeWs?: 
   for (const peerWs of peers) {
     if (peerWs === excludeWs) continue;
     if (peerWs.readyState === WebSocket.OPEN) {
-      peerWs.send(serialized);
+      try {
+        peerWs.send(serialized);
+      } catch {
+        // ignore half-closed socket send error
+      }
     }
   }
 }
@@ -251,7 +275,11 @@ function broadcastToRoom(roomId: string, payload: unknown, excludeClientId?: str
   for (const [peerId, peer] of room.peers.entries()) {
     if (peerId === excludeClientId) continue;
     if (peer.ws.readyState === WebSocket.OPEN) {
-      peer.ws.send(serialized);
+      try {
+        peer.ws.send(serialized);
+      } catch {
+        // ignore half-closed socket send error
+      }
     }
   }
 }
@@ -259,6 +287,7 @@ function broadcastToRoom(roomId: string, payload: unknown, excludeClientId?: str
 function getRoomRoster(room: CollabRoom) {
   return Array.from(room.peers.values()).map((p) => ({
     clientId: p.clientId,
+    uniqueId: p.uniqueId,
     name: p.name,
     color: p.color,
     x: p.x,
@@ -595,8 +624,12 @@ async function startServer() {
         typeof req.body?.name === 'string' && req.body.name.trim()
           ? req.body.name.trim().slice(0, 60)
           : 'Local Workspace User';
-      const issued = await sessionSigner.issueGuestToken(label);
-      res.json({ ok: true, ...issued });
+      const collabId =
+        typeof req.body?.collaboratorId === 'string' && req.body.collaboratorId.trim()
+          ? req.body.collaboratorId.trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32)
+          : '';
+      const issued = await sessionSigner.issueGuestToken(collabId ? `${label} (${collabId})` : label);
+      res.json({ ok: true, ...issued, collaboratorId: collabId || undefined });
     } catch (err: unknown) {
       res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to issue guest session.' });
     }
@@ -4401,8 +4434,8 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
   const server = http.createServer(app);
 
   // Real-time WebSocket Collaboration Rooms (/ws/collab) & Live Deck Channel (/ws/deck-live)
-  const wss = new WebSocketServer({ noServer: true, maxPayload: 2 * 1024 * 1024 });
-  const deckLiveWss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 8 * 1024 * 1024 });
+  const deckLiveWss = new WebSocketServer({ noServer: true, maxPayload: 256 * 1024 });
   const aliveSockets = new WeakSet<WebSocket>();
 
   const registerHeartbeat = (ws: WebSocket) => {
@@ -4469,6 +4502,9 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
 
   deckLiveWss.on('connection', async (ws, req) => {
     registerHeartbeat(ws);
+    ws.on('error', () => {
+      try { ws.close(1009, 'WebSocket frame error'); } catch { /* ignore */ }
+    });
     const reqUrl = new URL(req.url || '/ws/deck-live', 'http://localhost');
     const sessionId = String(reqUrl.searchParams.get('sessionId') || '')
       .replace(/[^a-zA-Z0-9_-]/g, '')
@@ -4517,6 +4553,9 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
 
   wss.on('connection', async (ws, req) => {
     registerHeartbeat(ws);
+    ws.on('error', () => {
+      try { ws.close(1009, 'Payload too large or socket error'); } catch { /* ignore */ }
+    });
     const reqUrl = new URL(req.url || '/ws/collab', 'http://localhost');
     const queryToken = reqUrl.searchParams.get('token') || undefined;
     const headerToken = req.headers.authorization;
@@ -4541,6 +4580,7 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
           type: string;
           roomId?: string;
           clientId?: string;
+          uniqueId?: string;
           name?: string;
           color?: string;
           x?: number;
@@ -4568,6 +4608,9 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
           candidate?: unknown;
           audioMuted?: boolean;
           screenSharing?: boolean;
+          messageId?: string;
+          message?: ServerChatMessage;
+          typing?: boolean;
         };
 
         if (msg.type === 'room:join' && msg.roomId && msg.clientId) {
@@ -4583,6 +4626,7 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
               peers: new Map(),
               latestElements: persistedElements.length > 0 ? persistedElements : undefined,
               comments: persistedComments.length > 0 ? persistedComments : undefined,
+              chatMessages: roomChatHistory.get(roomId) ? [...roomChatHistory.get(roomId)!] : [],
               breakoutState: persistedRoom.meta.breakoutState,
               breakoutPages: persistedRoom.meta.breakoutPages,
               timerState: persistedRoom.meta.timerState,
@@ -4596,6 +4640,7 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
           activePeer = {
             ws,
             clientId,
+            uniqueId: msg.uniqueId ? String(msg.uniqueId).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) : undefined,
             roomId,
             name: String(msg.name || authCheck.auth.actor || 'Guest').slice(0, 60),
             color: String(msg.color || '#6965db').slice(0, 20),
@@ -4613,6 +4658,7 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
               peers: getRoomRoster(room).filter((p) => p.clientId !== clientId),
               elements: yjsElements.length > 0 ? yjsElements : room.latestElements || null,
               comments: yjsComments.length > 0 ? yjsComments : room.comments || null,
+              chatMessages: room.chatMessages,
               yjsUpdate: yjsElements.length > 0 || yjsComments.length > 0 ? yjsRoomStore.encodeSyncStep2(roomId) : undefined,
               yjsStateVector: yjsRoomStore.encodeStateVector(roomId),
               breakoutState: room.breakoutState || null,
@@ -4630,6 +4676,7 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
               type: 'user:joined',
               peer: {
                 clientId: activePeer.clientId,
+                uniqueId: activePeer.uniqueId,
                 name: activePeer.name,
                 color: activePeer.color,
                 x: activePeer.x,
@@ -4644,6 +4691,34 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
         if (!activePeer) return;
         const room = collabRooms.get(activePeer.roomId);
         if (!room) return;
+
+        if (msg.type === 'room:rename') {
+          if (typeof msg.name === 'string' && msg.name.trim()) {
+            activePeer.name = msg.name.trim().slice(0, 60);
+          }
+          if (typeof msg.uniqueId === 'string' && msg.uniqueId.trim()) {
+            activePeer.uniqueId = msg.uniqueId.trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32);
+          }
+          if (typeof msg.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(msg.color)) {
+            activePeer.color = msg.color;
+          }
+          broadcastToRoom(
+            activePeer.roomId,
+            {
+              type: 'user:updated',
+              peer: {
+                clientId: activePeer.clientId,
+                uniqueId: activePeer.uniqueId,
+                name: activePeer.name,
+                color: activePeer.color,
+                x: activePeer.x,
+                y: activePeer.y,
+              },
+            },
+            activePeer.clientId
+          );
+          return;
+        }
 
         if (msg.type === 'yjs:sync-step1' && typeof msg.stateVector === 'string') {
           const diffUpdate = yjsRoomStore.encodeSyncStep2(activePeer.roomId, msg.stateVector);
@@ -4678,6 +4753,7 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
             {
               type: 'cursor:moved',
               clientId: activePeer.clientId,
+              uniqueId: activePeer.uniqueId,
               name: activePeer.name,
               color: activePeer.color,
               x: activePeer.x,
@@ -4865,6 +4941,105 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
             },
             activePeer.clientId
           );
+        } else if (msg.type === 'chat:typing') {
+          broadcastToRoom(
+            activePeer.roomId,
+            {
+              type: 'chat:typing',
+              clientId: activePeer.clientId,
+              name: activePeer.name,
+              typing: Boolean(msg.typing),
+            },
+            activePeer.clientId
+          );
+        } else if (msg.type === 'chat:send' && msg.message) {
+          const rawMsg = msg.message;
+          const cleanText = String(rawMsg.text || '').trim().slice(0, 2000);
+          const rawUrl = rawMsg.attachment?.url ? String(rawMsg.attachment.url) : '';
+          const safeAttachment =
+            rawUrl &&
+            rawUrl.length <= 250_000 &&
+            /^(https?:\/\/|data:image\/(png|jpeg|jpg|webp|gif);base64,)/i.test(rawUrl)
+              ? {
+                  name: String(rawMsg.attachment?.name || 'Attachment').slice(0, 80),
+                  url: rawUrl,
+                  kind: (rawMsg.attachment?.kind === 'image' ? 'image' : 'link') as 'image' | 'link',
+                }
+              : undefined;
+          if (!cleanText && !safeAttachment) return;
+          const nextMsg: ServerChatMessage = {
+            id: String(rawMsg.id || `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`).slice(0, 80),
+            clientId: activePeer.clientId,
+            author: activePeer.name,
+            authorColor: activePeer.color,
+            uniqueId: activePeer.uniqueId,
+            text: cleanText,
+            createdAt: Date.now(),
+            reactions: {},
+            attachment: safeAttachment,
+          };
+          const deduped = room.chatMessages.filter((m) => m.id !== nextMsg.id);
+          deduped.push(nextMsg);
+          room.chatMessages = deduped.slice(-200);
+          roomChatHistory.set(activePeer.roomId, room.chatMessages);
+          if (roomChatHistory.size > 200) {
+            const oldestKey = roomChatHistory.keys().next().value;
+            if (oldestKey) roomChatHistory.delete(oldestKey);
+          }
+          broadcastToRoom(activePeer.roomId, {
+            type: 'chat:sync',
+            chatMessages: room.chatMessages,
+          });
+        } else if (msg.type === 'chat:edit' && msg.messageId && typeof msg.text === 'string') {
+          const cleanText = String(msg.text).trim().slice(0, 2000);
+          if (!cleanText) return;
+          const editorPeer = activePeer;
+          room.chatMessages = room.chatMessages.map((m) => {
+            if (m.id !== msg.messageId) return m;
+            const isOwner =
+              m.clientId === editorPeer.clientId ||
+              (editorPeer.uniqueId && m.uniqueId === editorPeer.uniqueId);
+            if (!isOwner) return m;
+            return { ...m, text: cleanText, editedAt: Date.now() };
+          });
+          roomChatHistory.set(editorPeer.roomId, room.chatMessages);
+          broadcastToRoom(editorPeer.roomId, {
+            type: 'chat:sync',
+            chatMessages: room.chatMessages,
+          });
+        } else if (msg.type === 'chat:delete' && msg.messageId) {
+          const deleterPeer = activePeer;
+          room.chatMessages = room.chatMessages.filter((m) => {
+            if (m.id !== msg.messageId) return true;
+            const isOwner =
+              m.clientId === deleterPeer.clientId ||
+              (deleterPeer.uniqueId && m.uniqueId === deleterPeer.uniqueId);
+            return !isOwner;
+          });
+          roomChatHistory.set(deleterPeer.roomId, room.chatMessages);
+          broadcastToRoom(deleterPeer.roomId, {
+            type: 'chat:sync',
+            chatMessages: room.chatMessages,
+          });
+        } else if (msg.type === 'chat:react' && msg.messageId && msg.emoji) {
+          const em = String(msg.emoji).slice(0, 12);
+          const reactorPeer = activePeer;
+          room.chatMessages = room.chatMessages.map((m) => {
+            if (m.id !== msg.messageId) return m;
+            const prev = { ...(m.reactions || {}) };
+            const actor = reactorPeer.name;
+            const list = new Set(Array.isArray(prev[em]) ? prev[em] : []);
+            if (list.has(actor)) list.delete(actor);
+            else list.add(actor);
+            if (list.size === 0) delete prev[em];
+            else prev[em] = Array.from(list);
+            return { ...m, reactions: prev };
+          });
+          roomChatHistory.set(reactorPeer.roomId, room.chatMessages);
+          broadcastToRoom(reactorPeer.roomId, {
+            type: 'chat:sync',
+            chatMessages: room.chatMessages,
+          });
         } else if (typeof msg.type === 'string' && msg.type.startsWith('rtc:')) {
           const payload = {
             type: msg.type,

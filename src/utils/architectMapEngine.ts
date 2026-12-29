@@ -455,7 +455,7 @@ export function generateArchitectDesignDoc(
     `# ${boardTitle || 'System Architecture Specification'}`,
     '',
     '> [!NOTE] Living Engineering RFC',
-    `> Synchronized with live Calque Architect topology (**${plural(models.length, 'component')}**, **${plural(connectors.length, 'explicit data flow')}**, **${passCount}/${rules.length} checks passing**).`,
+    `> Synchronized with live Schema topology (**${plural(models.length, 'component')}**, **${plural(connectors.length, 'explicit data flow')}**, **${passCount}/${rules.length} checks passing**).`,
     '',
     '## 1. Executive Summary',
     `This engineering specification documents **${plural(models.length, 'architecture component')}**${breakdownClause} connected across **${plural(connectors.length, 'explicit data flow')}**.`,

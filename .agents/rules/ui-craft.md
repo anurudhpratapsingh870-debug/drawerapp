@@ -5,6 +5,8 @@ globs: "*.tsx, *.jsx, *.css"
 
 # UI Craft Rules (`*.tsx`, `*.jsx`, `*.css`)
 
+Use the approved direction in `DESIGN.md`. Keep product chrome compact, distinguish studios with original two-tone symbols and use real UI previews as the focus of public pages.
+
 1. **Semantic Tokens Only (No New Hardcoded Hexes)**:
    - Use semantic CSS tokens from `DESIGN.md` (`var(--velum-bg)`, `var(--velum-canvas-bg)`, `var(--velum-surface)`, `var(--velum-surface-muted)`, `var(--velum-surface-hover)`, `var(--velum-surface-elevated)`, `var(--velum-border)`, `var(--velum-border-strong)`, `var(--velum-ink)`, `var(--velum-ink-secondary)`, `var(--velum-ink-muted)`, `var(--velum-accent-brand)`, `var(--velum-accent-brand-hover)`, `var(--velum-accent-brand-soft)`, `var(--velum-on-accent-brand)`, `var(--velum-accent-ring)`, `var(--velum-pine)`, `var(--velum-brass)`, `var(--velum-danger)`).
    - Inside `.schema-eraser-studio`, use the scoped `--bg-*`, `--text-*`, `--border-*`, and `--accent-*` tokens from `src/styles/schema-eraser.css`.

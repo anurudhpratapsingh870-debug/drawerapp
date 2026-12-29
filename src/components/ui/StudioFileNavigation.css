@@ -1,0 +1,13 @@
+.studio-file-navigation { display:flex; flex-direction:column; gap:12px; padding:16px; background:var(--velum-surface); }
+.studio-files-heading { display:flex; align-items:center; justify-content:space-between; }
+.studio-files-search { display:flex; align-items:center; gap:8px; padding:8px; border:1px solid var(--velum-border); border-radius:6px; color:var(--velum-ink-secondary); }
+.studio-files-search input { min-width:0; width:100%; background:transparent; color:var(--velum-ink); }
+.studio-files-list { overflow-y:auto; min-height:0; }
+.studio-files-group, .studio-files-children button { width:100%; display:flex; align-items:center; gap:8px; padding:9px; text-align:left; border-radius:6px; font-size:13px; }
+.studio-files-group:hover, .studio-files-children button:hover { background:var(--velum-surface-muted); }
+.studio-files-group[aria-expanded=false] > svg:first-child { transform:rotate(-90deg); }
+.studio-files-group span:last-child { margin-left:auto; color:var(--velum-ink-secondary); }
+.studio-files-children { padding-left:26px; }
+.studio-files-children button[aria-current=page] { background:var(--velum-accent-brand-soft); color:var(--velum-accent-brand); font-weight:600; }
+.studio-files-children p { padding:8px; color:var(--velum-ink-secondary); font-size:12px; }
+.studio-file-navigation :focus-visible { outline:2px solid var(--velum-accent-brand); outline-offset:2px; }

@@ -4,6 +4,8 @@
 @import "./styles/calque-atelier.css";
 @import "./styles/sketch-studio.css";
 @import "./styles/workshop-studio.css";
+@import "./styles/suite.css";
+@import "./styles/studio-instruments.css";
 
 /* ============================================================================
  * AUTHENTIC EXCALIDRAW FONT FACES (Self-hosted in /public/fonts/excalidraw)
@@ -154,9 +156,9 @@
     --block-navy: #1f1d3d;
 
     /* Loaded Typography Families — Unified IBM Plex Sans UI + JetBrains Mono (code/shortcuts only) */
-    --sans: 'IBM Plex Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --sans: 'DM Sans', 'IBM Plex Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
-    --font-display: 'IBM Plex Sans', var(--sans);
+    --font-display: var(--sans);
     --font-sans: var(--sans);
     --font-mono: var(--mono);
     --font-cursive: 'Caveat', 'Dancing Script', cursive;

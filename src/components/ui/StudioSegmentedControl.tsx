@@ -114,6 +114,22 @@ export function StudioSegmentedControl<T extends string = string>({
             }}
             type="button"
             role="tab"
+            tabIndex={active ? 0 : -1}
+            onKeyDown={(event) => {
+              const index = options.indexOf(opt);
+              const next = {
+                ArrowRight: (index + 1) % options.length,
+                ArrowLeft: (index + options.length - 1) % options.length,
+                Home: 0,
+                End: options.length - 1,
+              }[event.key];
+              if (next === undefined) return;
+              event.preventDefault();
+              event.stopPropagation();
+              const id = options[next].id;
+              tabRefs.current[id]?.focus();
+              if (value !== id) onChange(id);
+            }}
             aria-selected={active}
             data-active={active ? 'true' : 'false'}
             data-testid={opt.testId}

@@ -196,9 +196,9 @@ export function DeckBrandKitModal({
                     })
                   }
                   options={[
-                    { value: 'geometric', label: 'Geometric Sans' },
-                    { value: 'editorial', label: 'Editorial Serif' },
-                    { value: 'mono', label: 'Technical Mono' },
+                    { value: 'geometric', label: 'DM Sans' },
+                    { value: 'editorial', label: 'Instrument Serif' },
+                    { value: 'mono', label: 'JetBrains Mono' },
                   ]}
                   className="w-full"
                 />
@@ -527,8 +527,8 @@ export function DeckNarrationRecorder({
           onClick={onTogglePlayAll}
           className={
             isPlayingAll
-              ? 'h-8 px-3 rounded-[7px] bg-[var(--velum-pine)] text-white text-[12px] font-semibold flex items-center gap-1.5 cursor-pointer'
-              : 'calque-btn-primary !h-8 !px-3'
+              ? 'h-8 px-3 rounded-[7px] bg-[var(--velum-pine)] text-[var(--velum-on-accent-brand)] text-[12px] font-semibold flex items-center gap-1.5 cursor-pointer'
+              : 'calque-btn-secondary !h-8 !px-3 flex items-center gap-1.5'
           }
         >
           <IconPlay size={11} />
@@ -660,7 +660,17 @@ export function DeckAnalyticsAndRoomView({
     }
   };
 
-  const otherBoards = allScenes.filter((s) => !s.isTrashed && s.id !== scene.id);
+  const otherBoards = React.useMemo(() => {
+    const seen = new Set<string>();
+    return allScenes.filter((s) => {
+      if (s.isTrashed || s.id === scene.id) return false;
+      const appName = SUB_APP_DEFINITIONS[resolveSceneSubApp(s)].name;
+      const key = `${appName}:${(s.title || '').trim().toLowerCase()}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }, [allScenes, scene.id]);
 
   return (
     <div
@@ -802,7 +812,7 @@ export function DeckAnalyticsAndRoomView({
               disabled={publishing}
               aria-busy={publishing}
               onClick={() => void handlePublishReviewRoom()}
-              className="calque-btn-primary !h-9 !px-4 disabled:opacity-45"
+              className="calque-btn-secondary !h-9 !px-4 disabled:opacity-45"
             >
               {publishing ? 'Publishing…' : 'Publish Review Room'}
             </button>
@@ -866,7 +876,7 @@ export function DeckAnalyticsAndRoomView({
                       }}
                       className={`h-7 px-2.5 rounded-[7px] border text-[11.5px] cursor-pointer transition-colors ${
                         selected
-                          ? 'bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] border-transparent font-semibold'
+                          ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] border-[var(--velum-accent-brand)] font-medium'
                           : 'border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)]'
                       }`}
                     >
@@ -888,7 +898,7 @@ export function DeckAnalyticsAndRoomView({
                 <a
                   href={`/room/${encodeURIComponent(deckState.reviewRoom.roomId)}`}
                   data-testid="deck-open-published-room-link"
-                  className="calque-btn-primary !h-7 !px-2.5"
+                  className="calque-btn-secondary !h-7 !px-2.5"
                 >
                   Open Room →
                 </a>

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Monitor, Smartphone, Tablet } from 'lucide-react';
 import {
   DEVICE_PRESETS,
   FrameArtboard,
@@ -24,6 +25,7 @@ export type FrameContextMenuAction =
 
 interface FrameStageCanvasProps {
   state: FrameState;
+  tool?: 'select' | 'hand';
   visibleArtboards?: FrameArtboard[];
   selectedArtboardId: string | null;
   selectedNodeId: string | null;
@@ -66,6 +68,7 @@ interface FrameStageCanvasProps {
 
 export function FrameStageCanvas({
   state,
+  tool = 'select',
   visibleArtboards,
   selectedArtboardId,
   selectedNodeId,
@@ -95,17 +98,23 @@ export function FrameStageCanvas({
   const renderedArtboards = visibleArtboards || state.artboards;
   const stageContainerRef = useRef<HTMLDivElement | null>(null);
   const stageContentRef = useRef<HTMLDivElement | null>(null);
+  const panRef = useRef<{ id: number; x: number; y: number; left: number; top: number } | null>(null);
+  const [isPanning, setIsPanning] = useState(false);
 
   const dragRef = useRef<{
     artboardId: string;
     nodeId: string;
-    mode: 'move' | 'resize';
+    mode: 'move' | 'resize' | 'rotate';
+    handle?: 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
     startClientX: number;
     startClientY: number;
     origX: number;
     origY: number;
     origW: number;
     origH: number;
+    origRot: number;
+    centerX: number;
+    centerY: number;
     artboardW: number;
     artboardH: number;
     moved: boolean;
@@ -176,7 +185,7 @@ export function FrameStageCanvas({
     stageContainerRef.current.scrollTo({
       left: Math.max(0, ab.x * state.zoom - 48),
       top: Math.max(0, ab.y * state.zoom - 24),
-      behavior: 'smooth',
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
     });
   }, [stageScrollTarget, artboardMap, state.zoom]);
 
@@ -229,7 +238,8 @@ export function FrameStageCanvas({
     e: React.PointerEvent,
     ab: FrameArtboard,
     node: FrameNode,
-    mode: 'move' | 'resize'
+    mode: 'move' | 'resize' | 'rotate',
+    handle?: 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w'
   ) => {
     if (e.button === 2) return;
     e.stopPropagation();
@@ -239,19 +249,25 @@ export function FrameStageCanvas({
       return;
     }
     onSelectNode(ab.id, node.id, e.shiftKey);
-    if (state.mode !== 'design' || node.locked || e.shiftKey) return;
+    if (state.mode !== 'design' || node.locked || (mode === 'move' && e.shiftKey)) return;
 
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    const targetEl = e.currentTarget as HTMLElement;
+    targetEl.setPointerCapture(e.pointerId);
+    const nodeRect = (mode === 'move' ? targetEl : targetEl.parentElement)?.getBoundingClientRect();
     dragRef.current = {
       artboardId: ab.id,
       nodeId: node.id,
       mode,
+      handle,
       startClientX: e.clientX,
       startClientY: e.clientY,
       origX: node.x,
       origY: node.y,
       origW: node.width,
       origH: node.height,
+      origRot: node.rotation || 0,
+      centerX: nodeRect ? nodeRect.left + nodeRect.width / 2 : e.clientX,
+      centerY: nodeRect ? nodeRect.top + nodeRect.height / 2 : e.clientY,
       artboardW: ab.width,
       artboardH: ab.height,
       moved: false,
@@ -262,9 +278,9 @@ export function FrameStageCanvas({
   const handleNodePointerMove = (e: React.PointerEvent) => {
     const drag = dragRef.current;
     if (!drag) return;
-    const dx = (e.clientX - drag.startClientX) / state.zoom;
-    const dy = (e.clientY - drag.startClientY) / state.zoom;
-    if (Math.hypot(dx, dy) > 4) {
+    const dxWorld = (e.clientX - drag.startClientX) / state.zoom;
+    const dyWorld = (e.clientY - drag.startClientY) / state.zoom;
+    if (Math.hypot(dxWorld, dyWorld) > 4) {
       drag.moved = true;
     }
 
@@ -277,18 +293,66 @@ export function FrameStageCanvas({
         setDropTargetArtboardId(null);
       }
 
-      const rawX = Math.max(0, Math.min(drag.artboardW - drag.origW, drag.origX + dx));
-      const rawY = Math.max(0, Math.min(drag.artboardH - drag.origH, drag.origY + dy));
+      const rawX = Math.max(0, Math.min(drag.artboardW - drag.origW, drag.origX + dxWorld));
+      const rawY = Math.max(0, Math.min(drag.artboardH - drag.origH, drag.origY + dyWorld));
       onUpdateNode(drag.artboardId, drag.nodeId, {
         x: snapToGrid(rawX, state.gridSize, state.gridSnap),
         y: snapToGrid(rawY, state.gridSize, state.gridSnap),
       });
+    } else if (drag.mode === 'rotate') {
+      const rawDeg =
+        Math.atan2(e.clientY - drag.centerY, e.clientX - drag.centerX) * (180 / Math.PI) + 90;
+      let norm = ((Math.round(rawDeg) + 540) % 360) - 180;
+      if (e.shiftKey) {
+        norm = Math.round(norm / 15) * 15;
+      }
+      onUpdateNode(drag.artboardId, drag.nodeId, { rotation: norm });
     } else {
-      const rawW = Math.max(36, Math.min(drag.artboardW - drag.origX, drag.origW + dx));
-      const rawH = Math.max(32, Math.min(drag.artboardH - drag.origY, drag.origH + dy));
+      const h = drag.handle || 'se';
+      const radNeg = (-drag.origRot * Math.PI) / 180;
+      const dx = dxWorld * Math.cos(radNeg) - dyWorld * Math.sin(radNeg);
+      const dy = dxWorld * Math.sin(radNeg) + dyWorld * Math.cos(radNeg);
+
+      let dLeft = h.includes('w') ? dx : 0;
+      let dRight = h.includes('e') ? dx : 0;
+      let dTop = h.includes('n') ? dy : 0;
+      let dBottom = h.includes('s') ? dy : 0;
+
+      let nextW = drag.origW - dLeft + dRight;
+      let nextH = drag.origH - dTop + dBottom;
+
+      const isCorner = h.length === 2;
+      if (e.shiftKey && isCorner) {
+        const aspect = drag.origW / Math.max(1, drag.origH);
+        if (Math.abs(nextW - drag.origW) >= Math.abs(nextH - drag.origH) * aspect) {
+          nextH = nextW / aspect;
+        } else {
+          nextW = nextH * aspect;
+        }
+      }
+
+      nextW = Math.max(24, Math.min(2400, nextW));
+      nextH = Math.max(20, Math.min(2400, nextH));
+
+      const effDLeft = h.includes('w') ? drag.origW - nextW : 0;
+      const effDRight = h.includes('e') ? nextW - drag.origW : 0;
+      const effDTop = h.includes('n') ? drag.origH - nextH : 0;
+      const effDBottom = h.includes('s') ? nextH - drag.origH : 0;
+
+      const cxLocal = (effDLeft + effDRight) / 2;
+      const cyLocal = (effDTop + effDBottom) / 2;
+      const radPos = (drag.origRot * Math.PI) / 180;
+      const cxWorld = cxLocal * Math.cos(radPos) - cyLocal * Math.sin(radPos);
+      const cyWorld = cxLocal * Math.sin(radPos) + cyLocal * Math.cos(radPos);
+
+      const rawX = drag.origX + drag.origW / 2 + cxWorld - nextW / 2;
+      const rawY = drag.origY + drag.origH / 2 + cyWorld - nextH / 2;
+
       onUpdateNode(drag.artboardId, drag.nodeId, {
-        width: snapToGrid(rawW, state.gridSize, state.gridSnap),
-        height: snapToGrid(rawH, state.gridSize, state.gridSnap),
+        x: snapToGrid(rawX, state.gridSize, state.gridSnap),
+        y: snapToGrid(rawY, state.gridSize, state.gridSnap),
+        width: snapToGrid(nextW, state.gridSize, state.gridSnap),
+        height: snapToGrid(nextH, state.gridSize, state.gridSnap),
       });
     }
   };
@@ -533,6 +597,46 @@ export function FrameStageCanvas({
       aria-label="Frame design canvas"
       data-testid="frame-stage-canvas"
       data-vision-mode={visionMode}
+      data-tool={tool}
+      data-panning={isPanning}
+      onPointerDownCapture={(event) => {
+        if (tool !== 'hand' || event.button !== 0 || !event.isPrimary) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const stage = event.currentTarget;
+        stage.setPointerCapture(event.pointerId);
+        panRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY, left: stage.scrollLeft, top: stage.scrollTop };
+        setIsPanning(true);
+      }}
+      onPointerMove={(event) => {
+        const pan = panRef.current;
+        if (!pan || pan.id !== event.pointerId) return;
+        event.currentTarget.scrollLeft = pan.left + pan.x - event.clientX;
+        event.currentTarget.scrollTop = pan.top + pan.y - event.clientY;
+      }}
+      onLostPointerCapture={(event) => {
+        if (event.target !== event.currentTarget || panRef.current?.id !== event.pointerId) return;
+        panRef.current = null;
+        setIsPanning(false);
+      }}
+      onClickCapture={(event) => {
+        if (tool === 'hand') event.stopPropagation();
+      }}
+      onKeyDown={(event) => {
+        if (tool !== 'hand' || event.target !== event.currentTarget) return;
+        const step = event.shiftKey ? 160 : 40;
+        const offsets: Record<string, [number, number]> = {
+          ArrowLeft: [-step, 0],
+          ArrowRight: [step, 0],
+          ArrowUp: [0, -step],
+          ArrowDown: [0, step],
+        };
+        const offset = offsets[event.key];
+        if (!offset) return;
+        event.preventDefault();
+        event.stopPropagation();
+        event.currentTarget.scrollBy(...offset);
+      }}
       data-rulers={state.showRulers ? 'on' : 'off'}
       onClick={() => {
         setContextMenu(null);
@@ -542,12 +646,7 @@ export function FrameStageCanvas({
         }
         onSelectCanvasBackground?.();
       }}
-      className="flex-1 overflow-auto bg-[var(--velum-canvas-bg)] relative select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--velum-accent-brand)]"
-      style={{
-        backgroundImage:
-          'radial-gradient(circle, rgba(120,120,120,0.20) 1px, transparent 1px)',
-        backgroundSize: '20px 20px',
-      }}
+      className="frame-canvas velum-thin-scroll flex-1 overflow-auto relative select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--velum-accent-brand)]"
     >
       {/* Hidden SVG Color-Blindness Vision Simulation Matrices */}
       <svg width="0" height="0" className="absolute pointer-events-none" aria-hidden="true">
@@ -651,7 +750,7 @@ export function FrameStageCanvas({
       )}
 
       <div
-        className="relative origin-top-left"
+        className="relative origin-top-left overflow-hidden"
         style={{
           width: stageBounds.width * state.zoom,
           height: stageBounds.height * state.zoom,
@@ -660,7 +759,7 @@ export function FrameStageCanvas({
       >
         <div
           ref={stageContentRef}
-          className="relative origin-top-left"
+          className="relative origin-top-left overflow-hidden"
           style={{
             width: stageBounds.width,
             height: stageBounds.height,
@@ -701,7 +800,8 @@ export function FrameStageCanvas({
               data-testid="frame-prototype-noodles"
               width={stageBounds.width}
               height={stageBounds.height}
-              className="absolute inset-0 pointer-events-none z-30 overflow-visible"
+              viewBox={`0 0 ${stageBounds.width} ${stageBounds.height}`}
+              className="absolute inset-0 pointer-events-none z-20 overflow-hidden"
               aria-hidden="true"
             >
               <defs>
@@ -714,7 +814,7 @@ export function FrameStageCanvas({
                   markerHeight="7"
                   orient="auto"
                 >
-                  <path d="M 0 1 L 8 5 L 0 9 z" fill="var(--velum-accent-brand, #3957a6)" />
+                  <path d="M 0 1 L 8 5 L 0 9 z" fill="var(--velum-accent-brand)" />
                 </marker>
                 <marker
                   id="frameProtoArrowSelected"
@@ -725,7 +825,7 @@ export function FrameStageCanvas({
                   markerHeight="7"
                   orient="auto"
                 >
-                  <path d="M 0 1 L 8 5 L 0 9 z" fill="var(--velum-accent-brand-hover, #2f498f)" />
+                  <path d="M 0 1 L 8 5 L 0 9 z" fill="var(--velum-accent-brand-hover)" />
                 </marker>
               </defs>
 
@@ -750,9 +850,9 @@ export function FrameStageCanvas({
                     <path
                       d={d}
                       fill="none"
-                      stroke={isSelected ? 'var(--velum-accent-brand-hover, #2f498f)' : 'var(--velum-accent-brand, #3957a6)'}
-                      strokeWidth={isSelected ? 2.8 : 1.75}
-                      strokeOpacity={isSelected ? 1 : 0.62}
+                      stroke={isSelected ? 'var(--velum-accent-brand-hover)' : 'var(--velum-accent-brand)'}
+                      strokeWidth={isSelected ? 2.6 : 1.75}
+                      strokeOpacity={isSelected ? 1 : 0.65}
                       strokeDasharray={edge.condition?.variableName ? '6 4' : undefined}
                       className="transition-all duration-150 group-hover:stroke-opacity-100"
                       markerEnd={
@@ -770,8 +870,8 @@ export function FrameStageCanvas({
                         width={pillWidth}
                         height={20}
                         rx={6}
-                        fill={isSelected ? '#0f172a' : 'var(--velum-accent-brand, #3957a6)'}
-                        stroke="#ffffff"
+                        fill={isSelected ? 'var(--velum-ink)' : 'var(--velum-accent-brand)'}
+                        stroke="var(--velum-surface)"
                         strokeWidth={1.5}
                       />
                       <text
@@ -779,8 +879,8 @@ export function FrameStageCanvas({
                         y={pillY + 3.5}
                         textAnchor="middle"
                         fontSize="10"
-                        fontFamily="monospace"
-                        fill="#ffffff"
+                        fontFamily="var(--mono)"
+                        fill="var(--velum-on-accent-brand)"
                       >
                         {labelText}
                       </text>
@@ -794,7 +894,7 @@ export function FrameStageCanvas({
                   data-testid="frame-wire-drag-preview"
                   d={`M ${wireDragLine.x1} ${wireDragLine.y1} C ${wireDragLine.x1 + 64} ${wireDragLine.y1}, ${wireDragLine.x2 - 64} ${wireDragLine.y2}, ${wireDragLine.x2} ${wireDragLine.y2}`}
                   fill="none"
-                  stroke="var(--velum-accent-brand, #3957a6)"
+                  stroke="var(--velum-accent-brand)"
                   strokeWidth={2.5}
                   strokeDasharray="5 4"
                   markerEnd="url(#frameProtoArrow)"
@@ -923,7 +1023,7 @@ export function FrameStageCanvas({
                 className="absolute"
               >
                 {/* Artboard Header Strip */}
-                <div className="h-8 flex items-center justify-between gap-2 px-1 mb-1">
+                <div className="frame-artboard-heading h-8 flex items-center justify-between gap-2 px-1 mb-1">
                   <div className="flex items-center gap-1.5 min-w-0">
                     {ab.isStartScreen && (
                       <span className="tabular-nums text-[11px] uppercase tracking-[0.06em] px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] font-semibold shrink-0">
@@ -940,10 +1040,19 @@ export function FrameStageCanvas({
                         Review
                       </span>
                     )}
-                    <span className="text-[12.5px] font-semibold text-[var(--velum-ink)] truncate">{ab.name}</span>
+                    <span className="text-[var(--velum-ink-muted)] shrink-0">
+                      {ab.preset === 'desktop' ? (
+                        <Monitor size={12.5} strokeWidth={1.75} />
+                      ) : ab.preset === 'tablet' ? (
+                        <Tablet size={12.5} strokeWidth={1.75} />
+                      ) : (
+                        <Smartphone size={12.5} strokeWidth={1.75} />
+                      )}
+                    </span>
+                    <span className="text-[12.5px] font-medium text-[var(--velum-ink)] truncate">{ab.name}</span>
                   </div>
-                  <span className="tabular-nums text-[11px] text-[var(--velum-ink-muted)] shrink-0  whitespace-nowrap">
-                    {DEVICE_PRESETS[ab.preset].shortLabel} · {ab.width}×{ab.height}
+                  <span className="tabular-nums text-[11px] text-[var(--velum-ink-muted)] shrink-0 whitespace-nowrap">
+                    {ab.width} × {ab.height}
                   </span>
                 </div>
 
@@ -962,11 +1071,11 @@ export function FrameStageCanvas({
                         ? `${state.gridSize * 2}px ${state.gridSize * 2}px`
                         : undefined,
                   }}
-                  className={`relative rounded-[12px] overflow-hidden shadow-[var(--shadow-l1)] transition-shadow ${
+                  className={`relative rounded-[4px] overflow-hidden shadow-[0_1px_3px_rgba(15,23,42,0.05),0_12px_32px_-12px_rgba(15,23,42,0.12)] transition-shadow ${
                     isValidWireTarget || isDropTarget
                       ? 'ring-2 ring-[var(--velum-accent-brand)] cursor-crosshair'
                       : isAbSelected
-                      ? 'ring-2 ring-[var(--velum-ink)]'
+                      ? 'ring-1 ring-[var(--velum-accent-brand)]'
                       : 'border border-[var(--velum-border)]'
                   }`}
                 >
@@ -991,6 +1100,38 @@ export function FrameStageCanvas({
                         )}
                       </div>
                     )}
+
+                  {/* Figma-style Pixel Rulers on Active Artboard */}
+                  {state.mode === 'design' && isAbSelected && (
+                    <>
+                      <div className="pointer-events-none absolute -top-4 left-0 right-0 h-4 bg-[var(--velum-surface)]/95 border-b border-[var(--velum-border)] z-20 overflow-hidden">
+                        {selectedNodeInAb && (
+                          <div
+                            className="absolute top-0 bottom-0 bg-[var(--velum-accent-brand-soft)] border-x border-[var(--velum-accent-brand)]/50"
+                            style={{ left: selectedNodeInAb.x, width: selectedNodeInAb.width }}
+                          />
+                        )}
+                        {Array.from({ length: Math.floor(ab.width / 100) + 1 }, (_, i) => i * 100).map((px) => (
+                          <span key={`rx-${px}`} className="absolute bottom-0 border-l border-[var(--velum-ink-muted)]/50 pl-0.5 text-[9px] font-mono tabular-nums text-[var(--velum-ink-muted)] leading-none pb-0.5" style={{ left: px }}>
+                            {px}
+                          </span>
+                        ))}
+                      </div>
+                      <div className="pointer-events-none absolute top-0 bottom-0 -left-7 w-7 bg-[var(--velum-surface)]/95 border-r border-[var(--velum-border)] z-20 overflow-hidden">
+                        {selectedNodeInAb && (
+                          <div
+                            className="absolute left-0 right-0 bg-[var(--velum-accent-brand-soft)] border-y border-[var(--velum-accent-brand)]/50"
+                            style={{ top: selectedNodeInAb.y, height: selectedNodeInAb.height }}
+                          />
+                        )}
+                        {Array.from({ length: Math.floor(ab.height / 100) + 1 }, (_, i) => i * 100).map((px) => (
+                          <span key={`ry-${px}`} className="absolute right-0.5 border-t border-[var(--velum-ink-muted)]/50 pt-0.5 text-[9px] font-mono tabular-nums text-[var(--velum-ink-muted)] leading-none" style={{ top: px }}>
+                            {px}
+                          </span>
+                        ))}
+                      </div>
+                    </>
+                  )}
 
                   {/* Combined Multi-Select Bounding Box */}
                   {multiBox && (
@@ -1084,17 +1225,17 @@ export function FrameStageCanvas({
                     </div>
                   )}
 
-                  {/* Selected Node Dimension Tooltip (Design or Inspect) */}
+                  {/* Selected Node Dimension Pill (Flora/Figma style) */}
                   {selectedNodeInAb && (state.mode === 'design' || state.mode === 'inspect') && dimTooltip && (
                     <div
                       data-testid="frame-dimension-tooltip"
                       style={{
                         left: dimTooltip.cx,
-                        top: Math.min(ab.height - 24, dimTooltip.top),
+                        top: Math.min(ab.height - 24, dimTooltip.top + 6),
                       }}
-                      className="absolute -translate-x-1/2 -translate-y-0 bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] font-mono text-[11px] px-1.5 py-0.5 rounded whitespace-nowrap tabular-nums pointer-events-none z-35 shadow"
+                      className="absolute -translate-x-1/2 -translate-y-0 bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] font-mono font-medium text-[11px] leading-none px-1.5 py-1 rounded-[4px] whitespace-nowrap tabular-nums pointer-events-none z-35 shadow-sm"
                     >
-                      {selectedNodeInAb.width} × {selectedNodeInAb.height}px
+                      {Math.round(selectedNodeInAb.width)} × {Math.round(selectedNodeInAb.height)}
                     </div>
                   )}
 
@@ -1188,6 +1329,8 @@ export function FrameStageCanvas({
                             top: node.y,
                             width: node.width,
                             height: node.height,
+                            transform: node.rotation ? `rotate(${node.rotation}deg)` : undefined,
+                            mixBlendMode: node.blendMode || 'normal',
                           }}
                           onPointerEnter={(e) => {
                             e.stopPropagation();
@@ -1218,17 +1361,17 @@ export function FrameStageCanvas({
                           } ${draggingNodeId === node.id ? 'z-30 opacity-90' : 'z-10'}`}
                         >
                           <div
-                            className={`w-full h-full rounded-[8px] ${
+                            className={`w-full h-full ${
                               isNodeSelected
                                 ? state.mode === 'inspect'
-                                  ? 'ring-2 ring-red-600'
-                                  : 'ring-2 ring-[var(--velum-accent-brand)]'
+                                  ? 'ring-[1.5px] ring-red-600'
+                                  : 'ring-[1.5px] ring-[var(--velum-accent-brand)]'
                                 : isAltHovered
-                                ? 'ring-1 ring-red-600'
+                                ? 'ring-1 ring-red-600 rounded-[4px]'
                                 : isBatchHighlighted
-                                ? 'ring-2 ring-amber-600'
+                                ? 'ring-2 ring-amber-600 rounded-[4px]'
                                 : hasEdge && state.mode === 'prototype'
-                                ? 'ring-1 ring-[var(--velum-accent-brand)]'
+                                ? 'ring-1 ring-[var(--velum-accent-brand)] rounded-[4px]'
                                 : ''
                             }`}
                           >
@@ -1268,13 +1411,64 @@ export function FrameStageCanvas({
                             )}
 
                           {state.mode === 'design' && isNodeSelected && !node.locked && (
-                            <div
-                              title="Drag to resize"
-                              onPointerDown={(e) => handleNodePointerDown(e, ab, node, 'resize')}
-                              onPointerMove={handleNodePointerMove}
-                              onPointerUp={handleNodePointerUp}
-                              className="absolute -right-1.5 -bottom-1.5 w-3.5 h-3.5 rounded-full bg-[var(--velum-accent-brand)] border-2 border-white cursor-nwse-resize z-30"
-                            />
+                            <>
+                              {/* Top rotation stem + knob */}
+                              <div
+                                aria-hidden="true"
+                                className="absolute left-1/2 -top-5 -translate-x-1/2 w-[1.5px] h-5 bg-[var(--velum-accent-brand)] pointer-events-none z-20"
+                              />
+                              <button
+                                type="button"
+                                data-testid="frame-rotate-handle"
+                                aria-label="Drag to rotate layer (hold Shift to snap 15 degrees)"
+                                title="Drag to rotate (Shift = 15° snap)"
+                                onPointerDown={(e) => handleNodePointerDown(e, ab, node, 'rotate')}
+                                onPointerMove={handleNodePointerMove}
+                                onPointerUp={handleNodePointerUp}
+                                onClick={(e) => e.stopPropagation()}
+                                className="absolute left-1/2 -top-7 -translate-x-1/2 w-3 h-3 rounded-full bg-[var(--velum-surface)] border-[1.5px] border-[var(--velum-accent-brand)] shadow-xs cursor-grab active:cursor-grabbing z-30 hover:scale-110 transition-transform"
+                              />
+
+                              {/* 4 Crisp Square Corner Handles */}
+                              {(
+                                [
+                                  { h: 'nw', cls: '-left-1 -top-1 cursor-nwse-resize' },
+                                  { h: 'ne', cls: '-right-1 -top-1 cursor-nesw-resize' },
+                                  { h: 'se', cls: '-right-1 -bottom-1 cursor-nwse-resize' },
+                                  { h: 'sw', cls: '-left-1 -bottom-1 cursor-nesw-resize' },
+                                ] as const
+                              ).map(({ h, cls }) => (
+                                <div
+                                  key={h}
+                                  data-testid={`frame-resize-handle-${h}`}
+                                  title="Drag to resize (hold Shift to keep ratio)"
+                                  onPointerDown={(e) => handleNodePointerDown(e, ab, node, 'resize', h)}
+                                  onPointerMove={handleNodePointerMove}
+                                  onPointerUp={handleNodePointerUp}
+                                  className={`absolute w-2 h-2 rounded-[1px] bg-[var(--velum-surface)] border-[1.5px] border-[var(--velum-accent-brand)] shadow-xs z-30 ${cls}`}
+                                />
+                              ))}
+
+                              {/* 4 Edge Pill Handles */}
+                              {(
+                                [
+                                  { h: 'n', cls: 'left-1/2 -translate-x-1/2 -top-[3px] w-4 h-1.5 cursor-ns-resize' },
+                                  { h: 's', cls: 'left-1/2 -translate-x-1/2 -bottom-[3px] w-4 h-1.5 cursor-ns-resize' },
+                                  { h: 'w', cls: 'top-1/2 -translate-y-1/2 -left-[3px] w-1.5 h-4 cursor-ew-resize' },
+                                  { h: 'e', cls: 'top-1/2 -translate-y-1/2 -right-[3px] w-1.5 h-4 cursor-ew-resize' },
+                                ] as const
+                              ).map(({ h, cls }) => (
+                                <div
+                                  key={h}
+                                  data-testid={`frame-resize-handle-${h}`}
+                                  title={`Drag to resize ${h.toUpperCase()} edge`}
+                                  onPointerDown={(e) => handleNodePointerDown(e, ab, node, 'resize', h)}
+                                  onPointerMove={handleNodePointerMove}
+                                  onPointerUp={handleNodePointerUp}
+                                  className={`absolute rounded-full bg-[var(--velum-surface)] border border-[var(--velum-accent-brand)]/80 opacity-0 group-hover:opacity-100 hover:opacity-100 transition-opacity z-30 ${cls}`}
+                                />
+                              ))}
+                            </>
                           )}
 
                           {state.mode === 'prototype' && (

@@ -1,3 +1,4 @@
+import { PublicProductHero } from './PublicLandingHero';
 import React, { useEffect, useState } from 'react';
 import { VelumTemplateId } from '../../data/seedWorkspace';
 import { ActiveAppView } from '../MarketingChrome';
@@ -9,11 +10,11 @@ import {
   IconRotateCcw,
   IconSpark,
   IconUsers,
-  VelumStudioEmblem,
+
 } from '../icons/VelumIcons';
-import { RealAppIcon } from '../icons/TrustEcosystemIcons';
 import { EditorialShowcaseMedia } from '../illustrations/EditorialShowcaseMedia';
 import { CalqueGlareCard } from '../ui/VelumPrimitives';
+import { Button, Field, Input } from '../ui';
 import { playTactileSound } from '../../utils/tactileSound';
 
 interface WorkshopProductLandingProps {
@@ -196,117 +197,18 @@ export function WorkshopProductLanding({
 
   return (
     <main className="bg-[var(--velum-bg)] text-[var(--velum-ink)]">
-      {/* ---------------------------------------------------------------------
-       * 1. HERO (Warm Cream FigJam-style Color-Block Hero + Live Board)
-       * --------------------------------------------------------------------- */}
-      <section className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-12 pt-10 pb-20 space-y-14">
-        <div className="figma-color-block figma-color-block-bleed figma-block-cream grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-          <div className="lg:col-span-7 space-y-6">
-            <div className="inline-flex items-center gap-2.5">
-              <VelumStudioEmblem app="workshop" size={24} />
-              <p className="tabular-nums text-[12px] uppercase tracking-[0.60px] text-zinc-950 opacity-75">
-                Calque Huddle · Collaborative Team Whiteboard
-              </p>
-            </div>
-            <h1 className="figma-display-xl text-zinc-950">
-              Run workshops that actually reach decisions.
-            </h1>
-            <p className="text-[18px] sm:text-[20px] font-normal leading-[1.4] tracking-[-0.14px] text-zinc-950 max-w-xl">
-              Bring product, design, and engineering onto one energetic canvas. Capture ideas on sticky notes, run timed brainstorms, vote on priorities, and turn clusters into action plans.
-            </p>
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              <button
-                type="button"
-                data-testid="workshop-hero-start-btn"
-                onClick={() => {
-                  playTactileSound('pop');
-                  onLaunchWorkshop();
-                }}
-                className="figma-btn figma-btn-primary figma-cta-responsive t-raise oc-btn-push"
-              >
-                <span>Start a Huddle Board</span>
-                <IconArrowRight size={16} />
-              </button>
-              <button
-                type="button"
-                data-testid="workshop-hero-boards-btn"
-                onClick={() => {
-                  playTactileSound('click');
-                  onNavigate('workspace', { workspaceLens: 'workshop' });
-                }}
-                className="figma-btn figma-btn-on-color figma-cta-responsive t-raise"
-              >
-                Open Huddle Boards
-              </button>
-            </div>
-            <div
-              data-testid="workshop-real-app-strip"
-              className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-3 border-t border-zinc-950/15 text-[12px] tabular-nums uppercase tracking-[0.06em] text-zinc-950"
-            >
-              <span className="opacity-65">Built for rituals in</span>
-              <span className="inline-flex items-center gap-1.5 font-medium">
-                <RealAppIcon app="linear" size={14} />
-                Linear
-              </span>
-              <span className="inline-flex items-center gap-1.5 font-medium">
-                <RealAppIcon app="slack" size={14} />
-                Slack
-              </span>
-              <span className="inline-flex items-center gap-1.5 font-medium">
-                <RealAppIcon app="notion" size={14} />
-                Notion
-              </span>
-              <span className="inline-flex items-center gap-1.5 font-medium">
-                <RealAppIcon app="gcp" size={14} />
-                Google Cloud
-              </span>
-            </div>
-          </div>
-
-          {/* Geometric FigJam Pastel Step Sequence */}
-          <div className="lg:col-span-5">
-            <svg
-              viewBox="0 0 420 220"
-              className="w-full h-auto"
-              aria-label="Workshop step sequence graphic"
-            >
-              <rect x="190" y="18" width="160" height="170" rx="16" fill="#c5b0f4" />
-              <rect x="24" y="88" width="76" height="76" rx="12" fill="#dceeb1" stroke="#000000" strokeWidth="2" />
-              <text x="62"y="137"textAnchor="middle"className="fill-[#000000] text-[28px] font-bold tabular-nums">
-                1
-              </text>
-              <rect x="150" y="28" width="66" height="66" rx="33" fill="#c8e6cd" stroke="#000000" strokeWidth="2" />
-              <text x="183"y="70"textAnchor="middle"className="fill-[#000000] text-[26px] font-bold tabular-nums">
-                2
-              </text>
-              <rect x="306" y="124" width="78" height="72" rx="12" fill="#efd4d4" stroke="#000000" strokeWidth="2" />
-              <text x="345"y="170"textAnchor="middle"className="fill-[#000000] text-[28px] font-bold tabular-nums">
-                3
-              </text>
-              <path
-                d="M104 118 C135 110, 140 60, 152 60 C178 60, 198 152, 240 150 C276 148, 286 92, 306 126"
-                fill="none"
-                stroke="#000000"
-                strokeWidth="3"
-                strokeLinecap="round"
-              />
-              <path
-                d="M294 118 L308 128 L292 135"
-                fill="none"
-                stroke="#000000"
-                strokeWidth="3"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </div>
-        </div>
-
+      <PublicProductHero
+        studio="workshop"
+        headline="Give every workshop a clear next step."
+        description="Capture ideas on sticky notes, run timed brainstorms, and vote together to decide what to do next."
+        primary={{ label: 'Start a Huddle board', testId: 'workshop-hero-start-btn', action: onLaunchWorkshop }}
+        secondary={{ label: 'Open Huddle boards', testId: 'workshop-hero-boards-btn', action: () => onNavigate('workspace', { workspaceLens: 'workshop' }) }}
+      >
         {/* LIVE INTERACTIVE WORKSHOP BOARD PREVIEW */}
         <div
           id="workshop-playground"
           data-testid="workshop-live-board"
-          className="rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface)] overflow-hidden scroll-mt-20"
+          className="max-w-[1208px] mx-auto rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface)] shadow-[var(--shadow-l2)] overflow-hidden scroll-mt-20 text-start"
         >
           {/* Board Facilitation Header */}
           <div className="px-6 py-4 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)] flex flex-wrap items-center justify-between gap-4">
@@ -443,26 +345,28 @@ export function WorkshopProductLanding({
                   </button>
                 ))}
               </div>
-              <input
-                type="text"
-                data-testid="workshop-demo-sticky-input"
-                value={draftNote}
-                onChange={(e) => setDraftNote(e.target.value)}
-                placeholder="Type a sticky note idea to test the board..."
-                className="figma-input flex-1 text-[16px]"
-              />
-              <button
+              <Field label="Sticky note" labelClassName="sr-only" className="flex-1">
+                <Input
+                  data-testid="workshop-demo-sticky-input"
+                  value={draftNote}
+                  onChange={(e) => setDraftNote(e.target.value)}
+                  placeholder="Write a sticky note"
+                  className="w-full"
+                />
+              </Field>
+              <Button
                 type="submit"
                 data-testid="workshop-demo-add-sticky-btn"
-                className="figma-btn figma-btn-primary shrink-0"
+                variant="secondary"
+                disabled={!draftNote.trim()}
               >
                 <IconPlus size={15} />
-                <span>Add Sticky</span>
-              </button>
+                Add sticky
+              </Button>
             </form>
           </div>
         </div>
-      </section>
+      </PublicProductHero>
 
       {/* ---------------------------------------------------------------------
        * 2. DEEP FACILITATION CAPABILITIES — Mint & Pink Pastel Color Blocks

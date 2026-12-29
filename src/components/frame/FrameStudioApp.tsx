@@ -1,4 +1,18 @@
+import { Instrument } from '../icons/Instrument';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import './frame-workbench.css';
+import {
+  Image as ImageIcon,
+  MessageSquare,
+  Minus,
+  MousePointerClick,
+  PanelTop,
+  Plus,
+  SquareDashed,
+  Star,
+  Type as TypeIcon,
+} from 'lucide-react';
+import { StudioSymbol } from '../icons/StudioSymbol';
 import { LocalSaveStatus, SceneDocument } from '../../types/excalidraw';
 import {
   DEVICE_PRESETS,
@@ -12,6 +26,7 @@ import {
   FrameNodeType,
   FramePrototypeVariable,
   FrameState,
+  UI_COMPONENT_KIT,
   FrameStudioMode,
   GeminiFrameScreenInput,
   PrototypeComment,
@@ -23,6 +38,7 @@ import {
   bringNodeToFront,
   buildArtboardsFromGeminiPayload,
   captureArtboardBaseline,
+  createFloraExhibitionFrameState,
   createInstanceFromMaster,
   createNodeFromKit,
   detachComponentInstance,
@@ -64,7 +80,14 @@ import {
   IconClose,
   IconCopy,
   IconDownload,
+  IconFrame,
   IconGridPattern,
+  IconHand,
+  IconLayers,
+  IconMoreHorizontal,
+  IconSearch,
+  IconSelect,
+  IconSidebarRight,
   IconMoon,
   IconPlay,
   IconPlus,
@@ -99,11 +122,14 @@ import {
 } from '../../utils/frameStudioPro';
 import { summarizeBoardForMcp } from '../../utils/mcpSuiteEngine';
 import { StudioTopBar } from '../ui/StudioTopBar';
+import { StudioFileNavigation } from '../ui/StudioFileNavigation';
 import { StudioSegmentedControl } from '../ui/StudioSegmentedControl';
 import { StudioSyncIndicator } from '../ui/StudioSyncIndicator';
 import { StudioBrandGraphButton } from '../studio/StudioBrandGraphButton';
 import {
+  Button,
   Dialog,
+  EmptyState,
   DialogContent,
   DialogDescription,
   DialogTitle,
@@ -210,6 +236,11 @@ export function FrameStudioApp({
   const [templatesModalOpen, setTemplatesModalOpen] = useState(false);
   const [importCodeModalOpen, setImportCodeModalOpen] = useState(false);
   const [mobileRailOpen, setMobileRailOpen] = useState(false);
+  const [layersOpen, setLayersOpen] = useState(true);
+  const [inspectorOpen, setInspectorOpen] = useState(true);
+  const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false);
+  const [stageTool, setStageTool] = useState<'select' | 'hand'>('select');
+  const [showAssistant, setShowAssistant] = useState(false);
   const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
   const [artboardThemeMode, setArtboardThemeMode] = useState<'auto' | 'light' | 'dark'>('auto');
   const [undoStack, setUndoStack] = useState<Array<{ state: FrameState; title: string }>>([]);
@@ -223,6 +254,15 @@ export function FrameStudioApp({
   const toastTimerRef = useRef<number | null>(null);
   const aiCommandInputRef = useRef<HTMLInputElement | null>(null);
   const refFileInputRef = useRef<HTMLInputElement | null>(null);
+  const mobileLayersTriggerRef = useRef<HTMLButtonElement>(null);
+  const mobileInspectorTriggerRef = useRef<HTMLButtonElement>(null);
+  const assistantTriggerRef = useRef<HTMLButtonElement>(null);
+  const assistantOpen = showAssistant || copilotLoading || Boolean(copilotError || pendingAiPatch || pendingVariants);
+
+  const openAssistant = () => {
+    setShowAssistant(true);
+    window.requestAnimationFrame(() => aiCommandInputRef.current?.focus());
+  };
 
   useEffect(() => {
     if (sceneIdRef.current !== scene.id) {
@@ -432,6 +472,8 @@ export function FrameStudioApp({
           target.tagName === 'SELECT' ||
           target.isContentEditable);
 
+      if (e.defaultPrevented) return;
+
       if (e.key === 'Escape') {
         if (playerOpen) setPlayerOpen(false);
         else if (aiModalOpen) setAiModalOpen(false);
@@ -439,6 +481,16 @@ export function FrameStudioApp({
         else if (tokensDrawerOpen) setTokensDrawerOpen(false);
         else if (a11yDrawerOpen) setA11yDrawerOpen(false);
         else if (wiringSource) setWiringSource(null);
+        else if (mobileInspectorOpen && mobileInspectorTriggerRef.current?.offsetWidth) {
+          setMobileInspectorOpen(false);
+          mobileInspectorTriggerRef.current.focus();
+        } else if (mobileRailOpen && mobileLayersTriggerRef.current?.offsetWidth) {
+          setMobileRailOpen(false);
+          mobileLayersTriggerRef.current.focus();
+        } else if (showAssistant && [assistantTriggerRef.current, aiCommandInputRef.current].includes(document.activeElement as HTMLInputElement)) {
+          setShowAssistant(false);
+          assistantTriggerRef.current?.focus();
+        }
         else if (selectedNodeId || selectedNodeIds.length > 0) {
           setSelectedNodeId(null);
           setSelectedNodeIds([]);
@@ -456,7 +508,7 @@ export function FrameStudioApp({
 
       if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'i') {
         e.preventDefault();
-        window.setTimeout(() => aiCommandInputRef.current?.focus(), 20);
+        openAssistant();
         return;
       }
 
@@ -647,7 +699,10 @@ export function FrameStudioApp({
     commitFrameState,
     exportModalOpen,
     frameState,
+    mobileInspectorOpen,
+    mobileRailOpen,
     playerOpen,
+    showAssistant,
     selectedArtboard,
     selectedNode,
     selectedNodeId,
@@ -1820,38 +1875,38 @@ export function FrameStudioApp({
   return (
     <div
       data-testid="frame-studio-app"
-      className="frame-studio-precision h-screen w-screen overflow-hidden flex flex-col bg-[var(--velum-bg)] text-[var(--velum-ink)]"
+      className="frame-studio-precision frame-workbench h-dvh w-full overflow-hidden flex flex-col bg-[var(--velum-bg)] text-[var(--velum-ink)]"
     >
-      {/* UNIFIED 44px CALQUE FRAME TOP BAR */}
+      {/* CALM 48px CALQUE FRAME TOP BAR */}
       <StudioTopBar
         testId="frame-top-bar"
+        className="frame-workbench-header"
         left={
           <>
-            <button
-              type="button"
-              onClick={onBackToWorkspace}
-              data-testid="frame-back-workspace"
-              aria-label="Back to Workspace"
-              title="Back to Workspace"
-              className="calque-icon-btn shrink-0"
+            <StudioFileNavigation current={scene} scenes={allScenes} onSwitchScene={onSwitchScene} onHome={onBackToWorkspace} />
+            <Button
+              className="frame-desktop-panel-toggle"
+              size="icon"
+              variant="ghost"
+              aria-label={layersOpen ? 'Hide pages and layers' : 'Show pages and layers'}
+              aria-expanded={layersOpen}
+              aria-controls="frame-layer-panel"
+              title={layersOpen ? 'Hide pages and layers' : 'Show pages and layers'}
+              onClick={() => setLayersOpen(!layersOpen)}
             >
-              <IconArrowLeft size={14} />
-            </button>
-            <span className="studio-header-divider" aria-hidden="true" />
+              <IconLayers size={15} />
+            </Button>
+            <span className="studio-header-divider hidden sm:inline-block" aria-hidden="true" />
 
             <DropdownMenu open={boardMenuOpen} onOpenChange={setBoardMenuOpen}>
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
                   aria-label="Switch Calque Frame file"
-                  className="flex items-center gap-1.5 h-[28px] px-2 rounded-[6px] hover:bg-[var(--velum-surface-muted)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  className="flex items-center gap-1.5 h-[28px] px-1.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 >
-                  <VelumStudioEmblem
-                    app="frame"
-                    size={18}
-                    tileMode={appTheme === 'dark' ? 'dark' : 'light'}
-                  />
-                  <span className="text-[12px] font-semibold tracking-[-0.01em] hidden sm:inline">
+                  <StudioSymbol studio="frame" size={18} />
+                  <span className="text-[12.5px] font-semibold tracking-[-0.01em] hidden sm:inline">
                     Frame
                   </span>
                   <IconChevronDown size={12} className="opacity-60" />
@@ -1881,6 +1936,23 @@ export function FrameStudioApp({
                   ))}
                 </div>
                 <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  data-testid="frame-load-flora-btn"
+                  onSelect={() => {
+                    setBoardMenuOpen(false);
+                    const flora = createFloraExhibitionFrameState();
+                    commitFrameState(flora, 'Exhibition website');
+                    setTitleDraft('Exhibition website');
+                    setSelectedArtboardId(flora.artboards[0].id);
+                    setSelectedNodeId('fl_poppy');
+                    setSelectedNodeIds(['fl_poppy']);
+                    showToast('Loaded Flora exhibition showcase');
+                  }}
+                  className="px-2.5 py-1.5 text-[12px] font-medium"
+                >
+                  <IconSpark size={14} />
+                  <span>Load Flora exhibition showcase</span>
+                </DropdownMenuItem>
                 <DropdownMenuItem
                   onSelect={() => {
                     setBoardMenuOpen(false);
@@ -1957,7 +2029,7 @@ export function FrameStudioApp({
             </DropdownMenu>
 
             <h1 className="sr-only">Calque Frame — {scene.title}</h1>
-            <div className="hidden sm:inline-grid items-center min-w-0 max-w-[240px]">
+            <div className="inline-grid items-center min-w-0 max-w-[240px]">
               <span
                 aria-hidden="true"
                 className="invisible whitespace-pre px-1.5 text-[13px] font-semibold col-start-1 row-start-1 truncate pointer-events-none"
@@ -1989,6 +2061,25 @@ export function FrameStudioApp({
               />
             </div>
 
+            <button
+              type="button"
+              onClick={() => {
+                onUpdateScene({
+                  ...scene,
+                  isFavorite: !scene.isFavorite,
+                });
+                showToast(scene.isFavorite ? 'Removed from starred' : 'Starred file');
+              }}
+              aria-label={scene.isFavorite ? 'Unstar file' : 'Star file'}
+              aria-pressed={scene.isFavorite}
+              title={scene.isFavorite ? 'Unstar file' : 'Star file'}
+              className={`hidden sm:inline-flex calque-icon-btn shrink-0 ${
+                scene.isFavorite ? '!text-[var(--velum-brass)]' : ''
+              }`}
+            >
+              <Star size={14} strokeWidth={1.75} fill={scene.isFavorite ? 'currentColor' : 'none'} />
+            </button>
+
             <StudioSyncIndicator
               localSaveStatus={localSaveStatus}
               cloudSyncStatus={cloudSyncStatus}
@@ -2010,7 +2101,7 @@ export function FrameStudioApp({
         }
         right={
           <>
-            <div className="hidden xl:inline-flex items-center gap-0.5">
+            <div className="hidden lg:inline-flex items-center gap-0.5">
               <button
                 type="button"
                 onClick={handleUndo}
@@ -2034,61 +2125,39 @@ export function FrameStudioApp({
                 <IconRedo size={13} />
               </button>
             </div>
-            <span className="studio-header-divider hidden xl:inline-block" aria-hidden="true" />
-            <div className="hidden sm:inline-flex">
-              <StudioBrandGraphButton
-                allScenes={allScenes}
-                currentStudio="frame"
-                onJumpToScene={onSwitchScene}
-                compact
-              />
-            </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                setA11yDrawerOpen(false);
-                setTokensDrawerOpen((v) => !v);
-              }}
-              data-testid="frame-tokens-toggle"
-              aria-pressed={tokensDrawerOpen}
-              className="hidden xl:inline-flex calque-btn-secondary"
+            <Button
+              className="hidden sm:inline-flex"
+              size="icon"
+              variant="ghost"
+              aria-label="Search Frame commands"
+              title="Search Frame commands (Ctrl or Command + K)"
+              onClick={() => setCommandPaletteOpen(true)}
             >
-              <IconGridPattern size={13} />
-              <span>Tokens</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setTokensDrawerOpen(false);
-                setA11yDrawerOpen((v) => !v);
-              }}
-              data-testid="frame-a11y-toggle"
-              aria-pressed={a11yDrawerOpen}
-              className="hidden sm:inline-flex calque-btn-secondary"
+              <IconSearch size={15} />
+            </Button>
+            <Button
+              className="hidden md:inline-flex"
+              size="icon"
+              variant="ghost"
+              aria-label="Comments and prototype preview"
+              title="Comments and prototype preview"
+              onClick={() => setPlayerOpen(true)}
             >
-              <span>A11y</span>
-              {a11yAlertCount > 0 && (
-                <span className="text-[11px] font-semibold text-[var(--velum-danger)] tabular-nums">
-                  {a11yAlertCount}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setAiError(null);
-                setAiModalOpen(true);
-              }}
-              data-testid="frame-ai-open-btn"
-              aria-label="Open AI UI generator"
-              className="calque-btn-secondary"
+              <MessageSquare size={15} strokeWidth={1.75} />
+            </Button>
+            <Button
+              className="frame-desktop-panel-toggle"
+              size="icon"
+              variant="ghost"
+              aria-label={inspectorOpen ? 'Hide inspector' : 'Show inspector'}
+              aria-expanded={inspectorOpen}
+              aria-controls="frame-inspector"
+              title={inspectorOpen ? 'Hide inspector' : 'Show inspector'}
+              onClick={() => setInspectorOpen(!inspectorOpen)}
             >
-              <IconSpark size={13} className="text-[var(--velum-accent-brand)]" />
-              <span className="hidden md:inline">AI UI</span>
-            </button>
+              <IconSidebarRight size={15} />
+            </Button>
 
             <div>
               <DropdownMenu open={mobileToolsOpen} onOpenChange={setMobileToolsOpen}>
@@ -2097,10 +2166,9 @@ export function FrameStudioApp({
                     type="button"
                     data-testid="frame-mobile-tools-btn"
                     aria-label="Frame Tools"
-                    className="calque-btn-secondary"
+                    className="calque-icon-btn"
                   >
-                    <span>More</span>
-                    <IconChevronDown size={11} className="opacity-60" />
+                    <IconMoreHorizontal size={17} />
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
@@ -2146,6 +2214,7 @@ export function FrameStudioApp({
                     </span>
                   </DropdownMenuItem>
                   <DropdownMenuItem
+                    data-testid="frame-tokens-toggle"
                     onSelect={() => {
                       setMobileToolsOpen(false);
                       setA11yDrawerOpen(false);
@@ -2155,10 +2224,11 @@ export function FrameStudioApp({
                   >
                     <span>Design Tokens</span>
                     {tokensDrawerOpen && (
-                      <span className="text-[11px] font-medium text-[var(--velum-accent-ink)]">Open</span>
+                      <span className="text-[11px] font-medium text-[var(--velum-accent-brand)]">Open</span>
                     )}
                   </DropdownMenuItem>
                   <DropdownMenuItem
+                    data-testid="frame-a11y-toggle"
                     onSelect={() => {
                       setMobileToolsOpen(false);
                       setTokensDrawerOpen(false);
@@ -2172,6 +2242,28 @@ export function FrameStudioApp({
                         {a11yAlertCount}
                       </span>
                     )}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    data-testid="frame-ai-open-btn"
+                    onSelect={() => {
+                      setAiError(null);
+                      setAiModalOpen(true);
+                    }}
+                  >
+                    <IconSpark size={15} />
+                    Generate UI
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => { setMobileToolsOpen(false); onBackToWorkspace(); }}>
+                    <IconArrowLeft size={14} />
+                    Back to workspace
+                  </DropdownMenuItem>
+                  <DropdownMenuItem className="sm:hidden" onSelect={() => setCommandPaletteOpen(true)}>
+                    <IconSearch size={15} />
+                    Search commands
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={onToggleTheme}>
+                    {appTheme === 'dark' ? <IconSun size={15} /> : <IconMoon size={15} />}
+                    {appTheme === 'dark' ? 'Light theme' : 'Dark theme'}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
@@ -2194,53 +2286,65 @@ export function FrameStudioApp({
               onClick={() => setPlayerOpen(true)}
               data-testid="frame-play-prototype-btn"
               aria-label="Play prototype"
-              className="calque-btn-primary !h-[28px]"
+              className="calque-btn-secondary !h-8 !px-3 inline-flex items-center gap-1.5"
             >
-              <IconPlay size={13} />
-              <span className="hidden sm:inline">Play</span>
+              <IconPlay size={11} />
+              <span className="hidden sm:inline">Preview</span>
             </button>
-
             <button
               type="button"
-              onClick={onToggleTheme}
-              aria-label={appTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-              className="calque-icon-btn !h-[28px] !w-[28px]"
+              onClick={() => setExportModalOpen(true)}
+              data-testid="frame-share-btn"
+              aria-label="Share and export frame"
+              className="calque-btn-primary !h-8 !px-3.5"
             >
-              {appTheme === 'dark' ? <IconSun size={14} /> : <IconMoon size={14} />}
+              <span>Share</span>
             </button>
+
           </>
         }
       />
 
-      {/* MOBILE / TABLET MODE SWITCHER STRIP (< lg) */}
-      <div className="lg:hidden shrink-0 border-b border-[var(--velum-border)] bg-[var(--velum-surface)] px-3 py-1.5 flex items-center justify-between gap-3 overflow-x-auto no-scrollbar">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            data-testid="frame-mobile-rail-toggle"
-            onClick={() => setMobileRailOpen((v) => !v)}
-            className="md:hidden calque-btn-secondary !h-7 !px-2 !text-[11px]"
-          >
-            {mobileRailOpen ? 'Close Rail' : 'Layers'}
-          </button>
-          <StudioSegmentedControl
-            size="sm"
-            ariaLabel="Calque Frame Modes"
-            value={frameState.mode}
-            onChange={handleSetMode}
-            options={MODE_TABS.map((tab) => ({
-              id: tab.id,
-              label: tab.label,
-            }))}
-          />
-        </div>
-        <span className="hidden sm:inline font-mono text-[11px] text-[var(--velum-ink-muted)] whitespace-nowrap tabular-nums pr-0.5 shrink-0">
-          {frameState.artboards.length} screens · {frameState.edges.length} flows
-        </span>
+      <div className="frame-mobile-tools">
+        <Button
+          ref={mobileLayersTriggerRef}
+          size="icon"
+          variant="ghost"
+          data-testid="frame-mobile-rail-toggle"
+          aria-label={mobileRailOpen ? 'Hide pages and layers' : 'Show pages and layers'}
+          aria-expanded={mobileRailOpen}
+          aria-controls="frame-layer-panel"
+          onClick={() => {
+            setMobileRailOpen(!mobileRailOpen);
+            setMobileInspectorOpen(false);
+          }}
+        >
+          <IconLayers size={17} />
+        </Button>
+        <StudioSegmentedControl
+          size="sm"
+          ariaLabel="Calque Frame Modes"
+          value={frameState.mode}
+          onChange={handleSetMode}
+          options={MODE_TABS.map((tab) => ({ id: tab.id, label: tab.label }))}
+        />
+        <Button
+          ref={mobileInspectorTriggerRef}
+          size="icon"
+          variant="ghost"
+          aria-label={mobileInspectorOpen ? 'Hide inspector' : 'Show inspector'}
+          aria-expanded={mobileInspectorOpen}
+          aria-controls="frame-inspector"
+          onClick={() => {
+            setMobileInspectorOpen(!mobileInspectorOpen);
+            setMobileRailOpen(false);
+          }}
+        >
+          <IconSidebarRight size={17} />
+        </Button>
       </div>
 
-      {/* MAIN STUDIO BODY: LEFT RAIL + CENTER STAGE + RIGHT INSPECTOR */}
-      <main className="flex-1 min-h-0 flex overflow-hidden relative z-10">
+      <main className="frame-workbench-main">
         <FrameLeftRail
           state={frameState}
           pages={framePages}
@@ -2250,6 +2354,7 @@ export function FrameStudioApp({
           selectedNodeId={selectedNodeId}
           selectedNodeIds={selectedNodeIds}
           mobileOpen={mobileRailOpen}
+          desktopOpen={layersOpen}
           onSwitchPage={(pid) => commitFrameState({ ...frameState, activePageId: pid })}
           onAddPage={() => {
             const next = addFramePage(frameState, `Page ${framePages.length + 1}`);
@@ -2259,7 +2364,10 @@ export function FrameStudioApp({
           onAddArtboard={handleAddArtboard}
           onSelectArtboard={(abId) => {
             handleSelectArtboard(abId, true);
-            setMobileRailOpen(false);
+            if (mobileRailOpen && mobileLayersTriggerRef.current?.offsetWidth) {
+              setMobileRailOpen(false);
+              mobileLayersTriggerRef.current.focus();
+            }
           }}
           onSelectNode={handleSelectNode}
           onInsertComponent={handleInsertComponent}
@@ -2272,6 +2380,10 @@ export function FrameStudioApp({
           onPropagateMaster={(masterId) => handlePropagateMaster(masterId)}
           onOpenTemplates={() => setTemplatesModalOpen(true)}
           onOpenImportCode={() => setImportCodeModalOpen(true)}
+          onCloseMobile={() => {
+            setMobileRailOpen(false);
+            mobileLayersTriggerRef.current?.focus();
+          }}
         />
 
         {/* Hidden Reference Image Upload Input */}
@@ -2280,6 +2392,8 @@ export function FrameStudioApp({
           type="file"
           accept="image/png,image/jpeg,image/webp"
           className="sr-only"
+          tabIndex={-1}
+          aria-label="Upload visual reference"
           onChange={(e) => {
             const file = e.target.files?.[0];
             if (!file) return;
@@ -2295,9 +2409,10 @@ export function FrameStudioApp({
         />
 
         {/* CENTER INTERACTIVE ARTBOARD STAGE + FLOATING AI COMMAND BAR */}
-        <div className="relative flex-1 min-w-0 h-full overflow-hidden flex">
+        <div className="frame-workbench-stage">
           <FrameStageCanvas
             state={effectiveStageState}
+            tool={stageTool}
             visibleArtboards={visibleArtboards}
             selectedArtboardId={selectedArtboard?.id || null}
             selectedNodeId={selectedNodeId}
@@ -2332,6 +2447,18 @@ export function FrameStudioApp({
             onRemoveReference={handleRemoveReference}
           />
 
+          {visibleArtboards.length === 0 && (
+            <div className="frame-canvas-empty">
+              <EmptyState
+                title="No artboards on this page"
+                description="Add an artboard to start designing."
+                actionLabel="Add artboard"
+                onAction={() => handleAddArtboard('mobile')}
+              />
+            </div>
+          )}
+
+          <div hidden={!assistantOpen}>
           <FrameAiCommandBar
             selectedArtboardName={selectedArtboard?.name || null}
             selectedNodeLabel={selectedNode?.label || null}
@@ -2357,10 +2484,158 @@ export function FrameStudioApp({
             onClearError={() => setCopilotError(null)}
             inputRef={aiCommandInputRef}
           />
+          </div>
+          <div className="frame-tool-dock" role="group" aria-label="Canvas tools">
+            <Button variant="ghost" size="icon" aria-label="Select" title="Select" aria-pressed={stageTool === 'select'} onClick={() => setStageTool('select')}>
+              <Instrument name="selection" fallback={<IconSelect size={17} />} />
+            </Button>
+            <Button variant="ghost" size="icon" aria-label="Pan canvas" title="Pan canvas" aria-pressed={stageTool === 'hand'} onClick={() => setStageTool('hand')}>
+              <IconHand size={17} />
+            </Button>
+            <span className="studio-header-divider" aria-hidden="true" />
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" aria-label="Add artboard" title="Add artboard">
+                  <Instrument name="frame" fallback={<IconFrame size={17} />} />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent side="top" aria-label="Artboard sizes">
+                {(['mobile', 'tablet', 'desktop'] as const).map((preset) => (
+                  <DropdownMenuItem key={preset} onSelect={() => {
+                    handleAddArtboard(preset);
+                    setStageTool('select');
+                  }}>
+                    {DEVICE_PRESETS[preset].shortLabel}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <div className="frame-quick-insert">
+              {([
+                ['container', 'Insert container', SquareDashed],
+                ['card', 'Insert card', PanelTop],
+                ['metric', 'Insert headline / KPI', TypeIcon],
+                ['hero', 'Insert hero image block', ImageIcon],
+                ['button', 'Insert button', MousePointerClick],
+              ] as const).map(([type, label, Glyph]) => (
+                <Button key={type} variant="ghost" size="icon" aria-label={label} title={label} disabled={!selectedArtboard}
+                  onClick={() => {
+                    handleInsertComponent(type);
+                    setStageTool('select');
+                  }}>
+                  <Glyph size={17} strokeWidth={1.75} />
+                </Button>
+              ))}
+            </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" aria-label="Insert component" title="Insert component" disabled={!selectedArtboard}>
+                  <IconPlus size={18} />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent side="top" className="max-h-64 overflow-y-auto velum-thin-scroll" aria-label="UI kit components">
+                {UI_COMPONENT_KIT.map((item) => (
+                  <DropdownMenuItem key={item.type} onSelect={() => {
+                    handleInsertComponent(item.type);
+                    setStageTool('select');
+                  }}>
+                    {item.name}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Toggle layout grid"
+              title="Toggle layout grid (G)"
+              aria-pressed={frameState.showLayoutGrid}
+              className="frame-dock-grid"
+              onClick={() => commitFrameState({ ...frameState, showLayoutGrid: !frameState.showLayoutGrid })}
+            >
+              <IconGridPattern size={16} />
+            </Button>
+            <Button
+              ref={assistantTriggerRef}
+              variant="ghost"
+              size="icon"
+              aria-label={assistantOpen ? 'Hide Frame assistant' : 'Open Frame assistant'}
+              aria-expanded={assistantOpen}
+              title="Frame assistant"
+              disabled={assistantOpen && !showAssistant}
+              onClick={() => showAssistant ? setShowAssistant(false) : openAssistant()}
+            >
+              <IconSpark size={15} />
+            </Button>
+          </div>
+
+          {/* Separate floating bottom-right zoom pill */}
+          <div className="frame-zoom-pill" role="group" aria-label="Canvas zoom controls">
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Zoom out"
+              disabled={frameState.zoom <= 0.25}
+              onClick={() => {
+                const next = Math.max(0.25, Number((frameState.zoom - 0.25).toFixed(2)));
+                commitFrameState({ ...frameState, zoom: next });
+              }}
+            >
+              <Minus size={13} strokeWidth={1.75} />
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="sm" className="tabular-nums !px-2 !min-w-[48px]" aria-label={`Zoom ${Math.round(frameState.zoom * 100)} percent`}>
+                  {Math.round(frameState.zoom * 100)}%
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent side="top" align="end" aria-label="Canvas zoom">
+                {[0.25, 0.5, 0.75, 1, 1.25, 1.5, 2].map((zoom) => (
+                  <DropdownMenuItem key={zoom} className="tabular-nums" onSelect={() => {
+                    commitFrameState({ ...frameState, zoom });
+                    if (selectedArtboard) triggerScrollToArtboard(selectedArtboard.id);
+                  }}>
+                    {Math.round(zoom * 100)}%
+                    {zoom === frameState.zoom && <IconCheck size={14} />}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Zoom in"
+              disabled={frameState.zoom >= 2}
+              onClick={() => {
+                const next = Math.min(2, Number((frameState.zoom + 0.25).toFixed(2)));
+                commitFrameState({ ...frameState, zoom: next });
+              }}
+            >
+              <Plus size={13} strokeWidth={1.75} />
+            </Button>
+          </div>
+
+          {/* CANVAS-SCOPED TOAST (Always below mobile mode tabs!) */}
+          {toastMsg && (
+            <div
+              role="status"
+              aria-live="polite"
+              data-testid="frame-toast"
+              className="frame-toast-banner px-3.5 py-2 rounded-[8px] bg-[var(--velum-ink)] text-[var(--velum-surface)] text-[12px] font-medium shadow-[var(--shadow-l3)] whitespace-nowrap"
+            >
+              {toastMsg}
+            </div>
+          )}
         </div>
 
-        {/* RIGHT CONTEXT INSPECTOR (Desktop) */}
-        <div className="hidden lg:flex">
+        {/* RIGHT CONTEXT INSPECTOR */}
+        <div
+          id="frame-inspector"
+          className="frame-inspector-shell"
+          data-mode={frameState.mode}
+          data-desktop-open={inspectorOpen}
+          data-mobile-open={mobileInspectorOpen}
+        >
           <FrameInspectorPanel
             state={frameState}
             artboard={selectedArtboard}
@@ -2408,6 +2683,11 @@ export function FrameStudioApp({
             onUnwrapContainer={handleUnwrapContainer}
             onRegenNode={(abId, n) => void handleRegenNode(abId, n)}
             regenNodeLoading={regenNodeLoading}
+            onChangeMode={handleSetMode}
+            onCloseMobile={() => {
+              setMobileInspectorOpen(false);
+              mobileInspectorTriggerRef.current?.focus();
+            }}
           />
         </div>
 
@@ -2433,18 +2713,6 @@ export function FrameStudioApp({
             onClose={() => setA11yDrawerOpen(false)}
             onShowToast={showToast}
           />
-        )}
-
-        {/* FLOATING TOP-CENTER TOAST */}
-        {toastMsg && (
-          <div
-            role="status"
-            aria-live="polite"
-            data-testid="frame-toast"
-            className="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none px-4 py-2 rounded-[8px] bg-[var(--velum-ink)] text-[var(--velum-surface)] text-[12px] font-medium shadow-[var(--shadow-l3)] whitespace-nowrap"
-          >
-            {toastMsg}
-          </div>
         )}
       </main>
 

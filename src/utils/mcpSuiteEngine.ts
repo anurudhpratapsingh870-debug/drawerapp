@@ -162,6 +162,15 @@ export function summarizeBoardForMcp(rawScene: Record<string, unknown>): McpBoar
             id: n.id,
             type: n.type,
             label: n.label,
+            x: n.x,
+            y: n.y,
+            width: n.width,
+            height: n.height,
+            rotation: n.rotation || 0,
+            blendMode: n.blendMode || 'normal',
+            fixedOnScroll: Boolean(n.fixedOnScroll),
+            textStyle: n.textStyle || null,
+            imageUrl: n.imageUrl || null,
             parentId: n.parentId || null,
             sizingH: n.sizingH || null,
             tokenBindings: n.tokenBindings || null,
@@ -302,6 +311,36 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     name: 'add_board_comment',
     scope: 'read-write',
     description: 'Append a persisted review comment onto a board',
+  },
+  {
+    name: 'frame_create_artboard',
+    scope: 'read-write',
+    description: 'Create a responsive mobile, tablet, or desktop Frame artboard with layout mode and grid',
+  },
+  {
+    name: 'frame_upsert_node',
+    scope: 'read-write',
+    description: 'Create or patch a Frame node (position, size, rotation, blendMode, constraints, imageUrl, fill, stroke, typography, tokenBindings)',
+  },
+  {
+    name: 'frame_apply_text_style',
+    scope: 'read-write',
+    description: 'Apply a named Frame typography preset (display, h1, h2, body, caption, mono) to a node',
+  },
+  {
+    name: 'frame_wire_prototype',
+    scope: 'read-write',
+    description: 'Connect a Frame node to a target artboard with trigger, transition, actionType, and optional variable condition',
+  },
+  {
+    name: 'frame_audit_a11y',
+    scope: 'read',
+    description: 'Run WCAG 2.2 AA contrast, target-size, and focus-order checks across a Frame board',
+  },
+  {
+    name: 'frame_export_code',
+    scope: 'read',
+    description: 'Export clean React+Tailwind, HTML/CSS, W3C tokens, SwiftUI, Flutter, SVG, or DESIGN.md from a Frame artboard',
   },
 ];
 

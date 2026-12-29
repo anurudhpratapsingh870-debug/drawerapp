@@ -1746,6 +1746,7 @@ function buildContentSecurityPolicy(isEmbedRoute, isProd, allowAiStudioPreview =
   const scriptSrc = isProd ? "script-src 'self' 'unsafe-inline' https://apis.google.com https://www.gstatic.com" : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://apis.google.com https://www.gstatic.com";
   return [
     "default-src 'self'",
+    "frame-src 'self' https://steam-diagram-p3bk6.firebaseapp.com",
     scriptSrc,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' data: https://fonts.gstatic.com",
@@ -19288,6 +19289,15 @@ function summarizeBoardForMcp(rawScene) {
             id: n.id,
             type: n.type,
             label: n.label,
+            x: n.x,
+            y: n.y,
+            width: n.width,
+            height: n.height,
+            rotation: n.rotation || 0,
+            blendMode: n.blendMode || "normal",
+            fixedOnScroll: Boolean(n.fixedOnScroll),
+            textStyle: n.textStyle || null,
+            imageUrl: n.imageUrl || null,
             parentId: n.parentId || null,
             sizingH: n.sizingH || null,
             tokenBindings: n.tokenBindings || null
@@ -19411,6 +19421,36 @@ var MCP_TOOL_DEFINITIONS = [
     name: "add_board_comment",
     scope: "read-write",
     description: "Append a persisted review comment onto a board"
+  },
+  {
+    name: "frame_create_artboard",
+    scope: "read-write",
+    description: "Create a responsive mobile, tablet, or desktop Frame artboard with layout mode and grid"
+  },
+  {
+    name: "frame_upsert_node",
+    scope: "read-write",
+    description: "Create or patch a Frame node (position, size, rotation, blendMode, constraints, imageUrl, fill, stroke, typography, tokenBindings)"
+  },
+  {
+    name: "frame_apply_text_style",
+    scope: "read-write",
+    description: "Apply a named Frame typography preset (display, h1, h2, body, caption, mono) to a node"
+  },
+  {
+    name: "frame_wire_prototype",
+    scope: "read-write",
+    description: "Connect a Frame node to a target artboard with trigger, transition, actionType, and optional variable condition"
+  },
+  {
+    name: "frame_audit_a11y",
+    scope: "read",
+    description: "Run WCAG 2.2 AA contrast, target-size, and focus-order checks across a Frame board"
+  },
+  {
+    name: "frame_export_code",
+    scope: "read",
+    description: "Export clean React+Tailwind, HTML/CSS, W3C tokens, SwiftUI, Flutter, SVG, or DESIGN.md from a Frame artboard"
   }
 ];
 function createDiagramViaMcp(params) {
@@ -19642,6 +19682,7 @@ function extractCleanErrorMessage(err, fallback) {
   return raw.slice(0, 180);
 }
 var collabRooms = /* @__PURE__ */ new Map();
+var roomChatHistory = /* @__PURE__ */ new Map();
 var deckLiveWsRooms = /* @__PURE__ */ new Map();
 function broadcastDeckLiveRoom(sessionId, payload, excludeWs) {
   const peers = deckLiveWsRooms.get(sessionId);
@@ -19650,7 +19691,10 @@ function broadcastDeckLiveRoom(sessionId, payload, excludeWs) {
   for (const peerWs of peers) {
     if (peerWs === excludeWs) continue;
     if (peerWs.readyState === WebSocket.OPEN) {
-      peerWs.send(serialized);
+      try {
+        peerWs.send(serialized);
+      } catch {
+      }
     }
   }
 }
@@ -19661,13 +19705,17 @@ function broadcastToRoom(roomId, payload, excludeClientId) {
   for (const [peerId, peer] of room.peers.entries()) {
     if (peerId === excludeClientId) continue;
     if (peer.ws.readyState === WebSocket.OPEN) {
-      peer.ws.send(serialized);
+      try {
+        peer.ws.send(serialized);
+      } catch {
+      }
     }
   }
 }
 function getRoomRoster(room) {
   return Array.from(room.peers.values()).map((p) => ({
     clientId: p.clientId,
+    uniqueId: p.uniqueId,
     name: p.name,
     color: p.color,
     x: p.x,
@@ -19934,8 +19982,9 @@ async function startServer() {
   app.post("/api/auth/guest", guestAuthLimiter, async (req, res) => {
     try {
       const label = typeof req.body?.name === "string" && req.body.name.trim() ? req.body.name.trim().slice(0, 60) : "Local Workspace User";
-      const issued = await sessionSigner.issueGuestToken(label);
-      res.json({ ok: true, ...issued });
+      const collabId = typeof req.body?.collaboratorId === "string" && req.body.collaboratorId.trim() ? req.body.collaboratorId.trim().replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32) : "";
+      const issued = await sessionSigner.issueGuestToken(collabId ? `${label} (${collabId})` : label);
+      res.json({ ok: true, ...issued, collaboratorId: collabId || void 0 });
     } catch (err) {
       res.status(500).json({ ok: false, error: err instanceof Error ? err.message : "Failed to issue guest session." });
     }
@@ -23216,8 +23265,8 @@ Drafted via MCP agent.`).slice(0, 2e4),
     });
   }
   const server = http.createServer(app);
-  const wss = new WebSocketServer({ noServer: true, maxPayload: 2 * 1024 * 1024 });
-  const deckLiveWss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 8 * 1024 * 1024 });
+  const deckLiveWss = new WebSocketServer({ noServer: true, maxPayload: 256 * 1024 });
   const aliveSockets = /* @__PURE__ */ new WeakSet();
   const registerHeartbeat = (ws) => {
     aliveSockets.add(ws);
@@ -23280,6 +23329,12 @@ Drafted via MCP agent.`).slice(0, 2e4),
   });
   deckLiveWss.on("connection", async (ws, req) => {
     registerHeartbeat(ws);
+    ws.on("error", () => {
+      try {
+        ws.close(1009, "WebSocket frame error");
+      } catch {
+      }
+    });
     const reqUrl = new URL(req.url || "/ws/deck-live", "http://localhost");
     const sessionId = String(reqUrl.searchParams.get("sessionId") || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48);
     if (!sessionId) {
@@ -23320,6 +23375,12 @@ Drafted via MCP agent.`).slice(0, 2e4),
   });
   wss.on("connection", async (ws, req) => {
     registerHeartbeat(ws);
+    ws.on("error", () => {
+      try {
+        ws.close(1009, "Payload too large or socket error");
+      } catch {
+      }
+    });
     const reqUrl = new URL(req.url || "/ws/collab", "http://localhost");
     const queryToken = reqUrl.searchParams.get("token") || void 0;
     const headerToken = req.headers.authorization;
@@ -23349,6 +23410,7 @@ Drafted via MCP agent.`).slice(0, 2e4),
               peers: /* @__PURE__ */ new Map(),
               latestElements: persistedElements.length > 0 ? persistedElements : void 0,
               comments: persistedComments.length > 0 ? persistedComments : void 0,
+              chatMessages: roomChatHistory.get(roomId) ? [...roomChatHistory.get(roomId)] : [],
               breakoutState: persistedRoom.meta.breakoutState,
               breakoutPages: persistedRoom.meta.breakoutPages,
               timerState: persistedRoom.meta.timerState,
@@ -23361,6 +23423,7 @@ Drafted via MCP agent.`).slice(0, 2e4),
           activePeer = {
             ws,
             clientId,
+            uniqueId: msg.uniqueId ? String(msg.uniqueId).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32) : void 0,
             roomId,
             name: String(msg.name || authCheck.auth.actor || "Guest").slice(0, 60),
             color: String(msg.color || "#6965db").slice(0, 20),
@@ -23376,6 +23439,7 @@ Drafted via MCP agent.`).slice(0, 2e4),
               peers: getRoomRoster(room2).filter((p) => p.clientId !== clientId),
               elements: yjsElements.length > 0 ? yjsElements : room2.latestElements || null,
               comments: yjsComments.length > 0 ? yjsComments : room2.comments || null,
+              chatMessages: room2.chatMessages,
               yjsUpdate: yjsElements.length > 0 || yjsComments.length > 0 ? yjsRoomStore.encodeSyncStep2(roomId) : void 0,
               yjsStateVector: yjsRoomStore.encodeStateVector(roomId),
               breakoutState: room2.breakoutState || null,
@@ -23392,6 +23456,7 @@ Drafted via MCP agent.`).slice(0, 2e4),
               type: "user:joined",
               peer: {
                 clientId: activePeer.clientId,
+                uniqueId: activePeer.uniqueId,
                 name: activePeer.name,
                 color: activePeer.color,
                 x: activePeer.x,
@@ -23405,6 +23470,33 @@ Drafted via MCP agent.`).slice(0, 2e4),
         if (!activePeer) return;
         const room = collabRooms.get(activePeer.roomId);
         if (!room) return;
+        if (msg.type === "room:rename") {
+          if (typeof msg.name === "string" && msg.name.trim()) {
+            activePeer.name = msg.name.trim().slice(0, 60);
+          }
+          if (typeof msg.uniqueId === "string" && msg.uniqueId.trim()) {
+            activePeer.uniqueId = msg.uniqueId.trim().replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32);
+          }
+          if (typeof msg.color === "string" && /^#[0-9a-fA-F]{6}$/.test(msg.color)) {
+            activePeer.color = msg.color;
+          }
+          broadcastToRoom(
+            activePeer.roomId,
+            {
+              type: "user:updated",
+              peer: {
+                clientId: activePeer.clientId,
+                uniqueId: activePeer.uniqueId,
+                name: activePeer.name,
+                color: activePeer.color,
+                x: activePeer.x,
+                y: activePeer.y
+              }
+            },
+            activePeer.clientId
+          );
+          return;
+        }
         if (msg.type === "yjs:sync-step1" && typeof msg.stateVector === "string") {
           const diffUpdate = yjsRoomStore.encodeSyncStep2(activePeer.roomId, msg.stateVector);
           if (ws.readyState === WebSocket.OPEN) {
@@ -23438,6 +23530,7 @@ Drafted via MCP agent.`).slice(0, 2e4),
             {
               type: "cursor:moved",
               clientId: activePeer.clientId,
+              uniqueId: activePeer.uniqueId,
               name: activePeer.name,
               color: activePeer.color,
               x: activePeer.x,
@@ -23625,6 +23718,96 @@ Drafted via MCP agent.`).slice(0, 2e4),
             },
             activePeer.clientId
           );
+        } else if (msg.type === "chat:typing") {
+          broadcastToRoom(
+            activePeer.roomId,
+            {
+              type: "chat:typing",
+              clientId: activePeer.clientId,
+              name: activePeer.name,
+              typing: Boolean(msg.typing)
+            },
+            activePeer.clientId
+          );
+        } else if (msg.type === "chat:send" && msg.message) {
+          const rawMsg = msg.message;
+          const cleanText = String(rawMsg.text || "").trim().slice(0, 2e3);
+          const rawUrl = rawMsg.attachment?.url ? String(rawMsg.attachment.url) : "";
+          const safeAttachment = rawUrl && rawUrl.length <= 25e4 && /^(https?:\/\/|data:image\/(png|jpeg|jpg|webp|gif);base64,)/i.test(rawUrl) ? {
+            name: String(rawMsg.attachment?.name || "Attachment").slice(0, 80),
+            url: rawUrl,
+            kind: rawMsg.attachment?.kind === "image" ? "image" : "link"
+          } : void 0;
+          if (!cleanText && !safeAttachment) return;
+          const nextMsg = {
+            id: String(rawMsg.id || `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`).slice(0, 80),
+            clientId: activePeer.clientId,
+            author: activePeer.name,
+            authorColor: activePeer.color,
+            uniqueId: activePeer.uniqueId,
+            text: cleanText,
+            createdAt: Date.now(),
+            reactions: {},
+            attachment: safeAttachment
+          };
+          const deduped = room.chatMessages.filter((m) => m.id !== nextMsg.id);
+          deduped.push(nextMsg);
+          room.chatMessages = deduped.slice(-200);
+          roomChatHistory.set(activePeer.roomId, room.chatMessages);
+          if (roomChatHistory.size > 200) {
+            const oldestKey = roomChatHistory.keys().next().value;
+            if (oldestKey) roomChatHistory.delete(oldestKey);
+          }
+          broadcastToRoom(activePeer.roomId, {
+            type: "chat:sync",
+            chatMessages: room.chatMessages
+          });
+        } else if (msg.type === "chat:edit" && msg.messageId && typeof msg.text === "string") {
+          const cleanText = String(msg.text).trim().slice(0, 2e3);
+          if (!cleanText) return;
+          const editorPeer = activePeer;
+          room.chatMessages = room.chatMessages.map((m) => {
+            if (m.id !== msg.messageId) return m;
+            const isOwner = m.clientId === editorPeer.clientId || editorPeer.uniqueId && m.uniqueId === editorPeer.uniqueId;
+            if (!isOwner) return m;
+            return { ...m, text: cleanText, editedAt: Date.now() };
+          });
+          roomChatHistory.set(editorPeer.roomId, room.chatMessages);
+          broadcastToRoom(editorPeer.roomId, {
+            type: "chat:sync",
+            chatMessages: room.chatMessages
+          });
+        } else if (msg.type === "chat:delete" && msg.messageId) {
+          const deleterPeer = activePeer;
+          room.chatMessages = room.chatMessages.filter((m) => {
+            if (m.id !== msg.messageId) return true;
+            const isOwner = m.clientId === deleterPeer.clientId || deleterPeer.uniqueId && m.uniqueId === deleterPeer.uniqueId;
+            return !isOwner;
+          });
+          roomChatHistory.set(deleterPeer.roomId, room.chatMessages);
+          broadcastToRoom(deleterPeer.roomId, {
+            type: "chat:sync",
+            chatMessages: room.chatMessages
+          });
+        } else if (msg.type === "chat:react" && msg.messageId && msg.emoji) {
+          const em = String(msg.emoji).slice(0, 12);
+          const reactorPeer = activePeer;
+          room.chatMessages = room.chatMessages.map((m) => {
+            if (m.id !== msg.messageId) return m;
+            const prev = { ...m.reactions || {} };
+            const actor = reactorPeer.name;
+            const list = new Set(Array.isArray(prev[em]) ? prev[em] : []);
+            if (list.has(actor)) list.delete(actor);
+            else list.add(actor);
+            if (list.size === 0) delete prev[em];
+            else prev[em] = Array.from(list);
+            return { ...m, reactions: prev };
+          });
+          roomChatHistory.set(reactorPeer.roomId, room.chatMessages);
+          broadcastToRoom(reactorPeer.roomId, {
+            type: "chat:sync",
+            chatMessages: room.chatMessages
+          });
         } else if (typeof msg.type === "string" && msg.type.startsWith("rtc:")) {
           const payload = {
             type: msg.type,

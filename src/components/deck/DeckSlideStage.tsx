@@ -338,11 +338,13 @@ export function DeckSlideStage({
     : 'bg-stone-100 dark:bg-zinc-900';
 
   const headingFontClass =
+    brandKit?.headingFont === 'mono' ? 'font-mono' : '';
+  const headingFontStyle: React.CSSProperties =
     brandKit?.headingFont === 'editorial'
-      ? 'font-serif'
+      ? { fontFamily: "'Instrument Serif', Georgia, serif" }
       : brandKit?.headingFont === 'mono'
-      ? 'tabular-nums'
-      : '';
+      ? { fontFamily: 'var(--mono)' }
+      : { fontFamily: "'DM Sans', var(--sans)" };
 
   const accentHex = brandKit?.accentColor && /^#[0-9a-f]{3,8}$/i.test(brandKit.accentColor)
     ? brandKit.accentColor
@@ -397,6 +399,7 @@ export function DeckSlideStage({
     <div
       data-testid={`deck-slide-stage-${slide.id}`}
       className={`w-full rounded-[10px] border shadow-sm flex flex-col justify-between gap-2 p-5 sm:p-7 lg:p-8 transition-colors relative ${containerSizingClass} ${surfaceClass}`}
+      style={headingFontStyle}
     >
       {/* Top Kicker & Brand Kit Row */}
       <div className="flex items-center justify-between gap-4 tabular-nums text-[11px] uppercase tracking-[0.07em] opacity-85 shrink-0">

@@ -13,12 +13,16 @@ import {
 import { generateQrMatrix } from '../../utils/qrCodeSvg';
 import { IconClose, IconDownload } from '../icons/VelumIcons';
 import { DeckSlideStage } from './DeckSlideStage';
+import { DeckCanvasStage } from './DeckCanvasStage';
+import { DECK_CANVAS_WIDTH } from '../../utils/deckEngine';
 
 interface DeckPresenterModalProps {
   deckId: string;
   title: string;
   slides: DeckSlide[];
   brandKit?: DeckBrandKit;
+  canvasWidth?: number;
+  canvasHeight?: number;
   initialSlideId?: string;
   allScenes: SceneDocument[];
   onVotePoll: (slideId: string, optionId: string) => void;
@@ -56,6 +60,8 @@ export function DeckPresenterModal({
   title,
   slides,
   brandKit,
+  canvasWidth = DECK_CANVAS_WIDTH,
+  canvasHeight = 720,
   initialSlideId,
   allScenes,
   onVotePoll,
@@ -85,6 +91,24 @@ export function DeckPresenterModal({
   const laserTrailRef = useRef<{ x: number; y: number; ts: number }[]>([]);
   const lastLaserWsSentRef = useRef<number>(0);
   const slideStageBoxRef = useRef<HTMLDivElement | null>(null);
+  const [presenterScale, setPresenterScale] = useState(0.75);
+
+  useEffect(() => {
+    const node = slideStageBoxRef.current;
+    if (!node) return;
+    const syncScale = () => {
+      const w = node.clientWidth;
+      const h = window.innerHeight * 0.72;
+      if (w > 0) {
+        setPresenterScale(Math.min(1.5, w / Math.max(1, canvasWidth), h / Math.max(1, canvasHeight)));
+      }
+    };
+    syncScale();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(syncScale);
+    ro.observe(node);
+    return () => ro.disconnect();
+  }, [slideIdx, showNotes, canvasWidth, canvasHeight]);
 
   const isLaserActive = laserLatched || laserHeld;
 
@@ -662,38 +686,84 @@ export function DeckPresenterModal({
             key={`${currentSlide.id}_${slideIdx}`}
             className={`w-full max-w-5xl mx-auto my-auto relative overflow-hidden rounded-[10px] ${transitionClass}`}
           >
-            <DeckSlideStage
-              slide={mergedCurrentSlide}
-              slideNumber={slideIdx + 1}
-              totalSlides={presentable.length}
-              allScenes={allScenes}
-              brandKit={brandKit}
-              presenterBuildStep={buildStep}
-              isPresenting={true}
-              pinnedQa={pinnedQa}
-              onVotePoll={(optId) => {
-                onVotePoll(currentSlide.id, optId);
-                if (liveSession) {
-                  void fetch(`/api/deck-live/${encodeURIComponent(liveSession.sessionId)}/interact`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                      kind: 'vote',
-                      slideId: currentSlide.id,
-                      optionId: optId,
-                      voterId: viewerIdRef.current,
-                    }),
-                  }).catch(() => undefined);
+            {(mergedCurrentSlide.elements?.length || 0) > 0 ? (
+              <DeckCanvasStage
+                slide={mergedCurrentSlide}
+                slideNumber={slideIdx + 1}
+                totalSlides={presentable.length}
+                allScenes={allScenes}
+                brandKit={brandKit}
+                canvasWidth={canvasWidth}
+                canvasHeight={canvasHeight}
+                scale={presenterScale}
+                selectedIds={[]}
+                editingTextId={null}
+                interactiveMode
+                presenterBuildStep={buildStep}
+                onSelectIds={() => undefined}
+                onStartEditText={() => undefined}
+                onUpdateElement={() => undefined}
+                onUpdateSlide={() => undefined}
+                onConvertLegacyToCanvas={() => undefined}
+                onNavigateSlide={(num) => {
+                  const idx = Math.max(0, Math.min(presentable.length - 1, num - 1));
+                  setSlideIdx(idx);
+                }}
+                onOpenPortalScene={(sceneId) => {
+                  onClose();
+                  onOpenPortalScene(sceneId);
+                }}
+                onVotePoll={(optId) => {
+                  onVotePoll(currentSlide.id, optId);
+                  if (liveSession) {
+                    void fetch(`/api/deck-live/${encodeURIComponent(liveSession.sessionId)}/interact`, {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        kind: 'vote',
+                        slideId: currentSlide.id,
+                        optionId: optId,
+                        voterId: viewerIdRef.current,
+                      }),
+                    }).catch(() => undefined);
+                  }
+                }}
+                onSubmitWord={onSubmitWord ? (w) => onSubmitWord(currentSlide.id, w) : undefined}
+              />
+            ) : (
+              <DeckSlideStage
+                slide={mergedCurrentSlide}
+                slideNumber={slideIdx + 1}
+                totalSlides={presentable.length}
+                allScenes={allScenes}
+                brandKit={brandKit}
+                presenterBuildStep={buildStep}
+                isPresenting={true}
+                pinnedQa={pinnedQa}
+                onVotePoll={(optId) => {
+                  onVotePoll(currentSlide.id, optId);
+                  if (liveSession) {
+                    void fetch(`/api/deck-live/${encodeURIComponent(liveSession.sessionId)}/interact`, {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        kind: 'vote',
+                        slideId: currentSlide.id,
+                        optionId: optId,
+                        voterId: viewerIdRef.current,
+                      }),
+                    }).catch(() => undefined);
+                  }
+                }}
+                onSubmitWord={
+                  onSubmitWord ? (w) => onSubmitWord(currentSlide.id, w) : undefined
                 }
-              }}
-              onSubmitWord={
-                onSubmitWord ? (w) => onSubmitWord(currentSlide.id, w) : undefined
-              }
-              onOpenPortalScene={(sceneId) => {
-                onClose();
-                onOpenPortalScene(sceneId);
-              }}
-            />
+                onOpenPortalScene={(sceneId) => {
+                  onClose();
+                  onOpenPortalScene(sceneId);
+                }}
+              />
+            )}
 
             {/* Fading SVG Laser Trail Overlay */}
             {(isLaserActive || laserTrail.length > 0) && (

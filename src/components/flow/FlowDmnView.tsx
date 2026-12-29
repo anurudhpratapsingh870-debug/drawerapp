@@ -294,7 +294,7 @@ export function FlowDmnView({
             type="submit"
             data-testid="flow-dmn-ai-btn"
             disabled={aiDmnLoading}
-            className="calque-btn-primary shrink-0 disabled:opacity-50"
+            className="calque-btn-secondary shrink-0 disabled:opacity-50 !font-semibold"
           >
             {aiDmnLoading ? 'Generating…' : 'Generate Rules with AI'}
           </button>
@@ -711,7 +711,7 @@ export function FlowDmnView({
                     type="button"
                     data-testid="dmn-simulate-btn"
                     onClick={handleSimulateDecision}
-                    className="calque-btn-primary w-full !h-9 !text-[12.5px] justify-center"
+                    className="calque-btn-secondary w-full !h-9 !text-[12.5px] justify-center !bg-[var(--velum-ink)] !text-[var(--velum-surface)] !border-transparent hover:opacity-90"
                   >
                     Simulate Decision
                   </button>

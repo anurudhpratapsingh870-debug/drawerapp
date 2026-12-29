@@ -297,6 +297,7 @@ export interface ArchitectDslPanelProps {
   dslCode: string;
   manualOverrides: Record<string, ArchitectLayoutOverride>;
   liveElements: ExcalidrawElement[];
+  theme?: 'light' | 'dark';
   onChangeDslCode: (nextCode: string) => void;
   onCompileToCanvas: (
     elements: ExcalidrawElement[],
@@ -313,6 +314,7 @@ export function ArchitectDslPanel({
   dslCode,
   manualOverrides,
   liveElements,
+  theme,
   onChangeDslCode,
   onCompileToCanvas,
   onResetLayoutOverrides,
@@ -332,7 +334,20 @@ export function ArchitectDslPanel({
   const [showTemplatesStyleDrawer, setShowTemplatesStyleDrawer] = useState(false);
   const [wrapLines, setWrapLines] = useState(true);
   const [showDslDiff, setShowDslDiff] = useState(false);
-  const [useCodeMirror, setUseCodeMirror] = useState(false);
+  const [useCodeMirror, setUseCodeMirror] = useState(true);
+  const [isDarkDoc, setIsDarkDoc] = useState<boolean>(() =>
+    typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
+  );
+
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+    const root = document.documentElement;
+    const sync = () => setIsDarkDoc(root.classList.contains('dark'));
+    sync();
+    const obs = new MutationObserver(sync);
+    obs.observe(root, { attributes: true, attributeFilter: ['class'] });
+    return () => obs.disconnect();
+  }, []);
   const [showDiagnosticsTray, setShowDiagnosticsTray] = useState(false);
   const [baselineDslCode, setBaselineDslCode] = useState<string>(dslCode);
   const [cursorPos, setCursorPos] = useState<{ line: number; col: number }>({ line: 1, col: 0 });
@@ -1499,17 +1514,22 @@ model Team {
                 <LazyCodeMirrorDslEditor
                   value={dslCode}
                   onChange={onChangeDslCode}
-                  theme={
-                    typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
-                      ? 'dark'
-                      : 'light'
-                  }
+                  onFormat={handleFormatDsl}
+                  wrapLines={wrapLines}
+                  onFocusLine={(_ln, lineText) => {
+                    if (!onFocusElement) return;
+                    const id = resolveElementIdAtDslLine(lineText, liveElements);
+                    if (id) onFocusElement(id);
+                  }}
+                  theme={theme ?? (isDarkDoc ? 'dark' : 'light')}
                   knownNodeIds={parsed.nodes.map((n) => n.id)}
-                  diagnostics={(parsed.errors || []).map((err) => ({
-                    line: err.line || 1,
-                    message: err.message,
-                    severity: 'error' as const,
-                  }))}
+                  diagnostics={dslDiagnostics
+                    .filter((d) => d.severity === 'error' || d.severity === 'warning')
+                    .map((d) => ({
+                      line: d.line || 1,
+                      message: d.message,
+                      severity: d.severity === 'error' ? 'error' : 'warning',
+                    }))}
                 />
               </Suspense>
             </div>
@@ -1584,6 +1604,16 @@ model Team {
                     if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
                       e.preventDefault();
                       handleFormatDsl();
+                    } else if (e.key === 'Tab') {
+                      e.preventDefault();
+                      const ta = e.currentTarget;
+                      const start = ta.selectionStart ?? 0;
+                      const end = ta.selectionEnd ?? 0;
+                      const nextVal = `${ta.value.slice(0, start)}  ${ta.value.slice(end)}`;
+                      onChangeDslCode(nextVal);
+                      window.requestAnimationFrame(() => {
+                        ta.selectionStart = ta.selectionEnd = start + 2;
+                      });
                     }
                   }}
                   placeholder={`// Write Calque Architecture DSL\nVPC [color: indigo] {\n  API [icon: gateway, subtitle: "Envoy"]\n  DB [icon: postgres, subtitle: "PostgreSQL 16"]\n}\nAPI > DB: SQL`}

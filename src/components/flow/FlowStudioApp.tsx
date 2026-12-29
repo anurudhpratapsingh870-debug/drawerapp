@@ -1,5 +1,30 @@
+import { ToolFold } from '../ui/ToolFold';
+import { StudioSidePanel } from '../ui/StudioSidePanel';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { LayoutGrid, PanelLeft, PanelLeftClose } from 'lucide-react';
+import {
+  ArrowUpRight,
+  CheckCircle2,
+  ChevronDown,
+  CircleDot,
+  Diamond,
+  FileText,
+  Hand,
+  LayoutGrid,
+  MessageSquare,
+  MoreHorizontal,
+  MousePointer2,
+  PanelLeft,
+  PanelLeftClose,
+  Play,
+  Plus,
+  ShieldCheck,
+  Square,
+  Table2,
+  Type,
+  Users,
+} from 'lucide-react';
+import { StudioSymbol } from '../icons/StudioSymbol';
+import './flow-northstar.css';
 import { LocalSaveStatus, SceneDocument } from '../../types/excalidraw';
 import {
   BPMN_NODE_PALETTE,
@@ -62,7 +87,7 @@ import {
   IconUndo,
   VelumStudioEmblem,
 } from '../icons/VelumIcons';
-import { FlowSwimlaneCanvas } from './FlowSwimlaneCanvas';
+import { BpmnGlyphIcon, FlowSwimlaneCanvas } from './FlowSwimlaneCanvas';
 import { FlowRightPanel } from './FlowRightPanel';
 import { FlowSopView } from './FlowSopView';
 import { FlowDmnView } from './FlowDmnView';
@@ -70,6 +95,7 @@ import { FlowRaciComplianceView } from './FlowRaciComplianceView';
 import { FlowGovernanceDrawer } from './FlowGovernanceDrawer';
 import { FlowAiCommandBar } from './FlowAiCommandBar';
 import { StudioTopBar } from '../ui/StudioTopBar';
+import { StudioFileNavigation } from '../ui/StudioFileNavigation';
 import { StudioSegmentedControl } from '../ui/StudioSegmentedControl';
 import { StudioSyncIndicator } from '../ui/StudioSyncIndicator';
 import { LinkedSuiteSwitcher } from '../ui/LinkedSuiteSwitcher';
@@ -170,6 +196,9 @@ export function FlowStudioApp({
   // Modals, Drawers & AI State
   const [boardMenuOpen, setBoardMenuOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [procedureMenuOpen, setProcedureMenuOpen] = useState(false);
+  const [dockMoreOpen, setDockMoreOpen] = useState(false);
+  const [activeTool, setActiveTool] = useState<'select' | 'hand' | 'arrow'>('select');
   const [leftRailOpen, setLeftRailOpen] = useState(false);
   const [governanceOpen, setGovernanceOpen] = useState(false);
   const [aiModalOpen, setAiModalOpen] = useState(false);
@@ -192,6 +221,7 @@ export function FlowStudioApp({
   const toastTimerRef = useRef<number | null>(null);
   const importFileRef = useRef<HTMLInputElement | null>(null);
   const aiPhotoRef = useRef<HTMLInputElement | null>(null);
+  const [composerOpen, setComposerOpen] = useState(false);
   const aiCommandInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -333,8 +363,16 @@ export function FlowStudioApp({
         if (aiModalOpen) setAiModalOpen(false);
         else if (exportModalOpen) setExportModalOpen(false);
         else if (governanceOpen) setGovernanceOpen(false);
-        else if (connectingSourceId) setConnectingSourceId(null);
+        else if (connectingSourceId) {
+          setConnectingSourceId(null);
+          setActiveTool('select');
+        }
+        else if (activeTool !== 'select') setActiveTool('select');
         else if (boardMenuOpen) setBoardMenuOpen(false);
+        else if (!editing && !document.querySelector('[role="dialog"], [role="menu"]')) {
+          if (selectedNodeId) setSelectedNodeId(null);
+          else setLeftRailOpen(false);
+        }
         return;
       }
 
@@ -354,7 +392,8 @@ export function FlowStudioApp({
         if (flowState.mode !== 'model') {
           commitFlowState({ ...flowState, mode: 'model' }, undefined, { skipHistory: true });
         }
-        window.setTimeout(() => aiCommandInputRef.current?.focus(), 40);
+        setComposerOpen(true);
+        requestAnimationFrame(() => aiCommandInputRef.current?.focus());
         return;
       }
 
@@ -378,10 +417,12 @@ export function FlowStudioApp({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
+    activeTool,
     aiModalOpen,
     boardMenuOpen,
     commitFlowState,
     connectingSourceId,
+    selectedNodeId,
     exportModalOpen,
     flowState,
     governanceOpen,
@@ -1006,44 +1047,209 @@ export function FlowStudioApp({
     [lint.issues.length]
   );
 
+  const isProcedureMode = flowState.mode === 'sop' || flowState.mode === 'dmn' || flowState.mode === 'raci';
+  const procedureLabel =
+    flowState.mode === 'sop'
+      ? 'SOP'
+      : flowState.mode === 'dmn'
+      ? 'DMN'
+      : flowState.mode === 'raci'
+      ? 'RACI'
+      : null;
+
+  const islandsBar = (
+    <div
+      data-testid="flow-islands-bar"
+      className={`flow-islands-bar flex items-center justify-between gap-2 ${
+        isProcedureMode
+          ? 'shrink-0 px-3 py-2 bg-[var(--flow-canvas-paper)] border-b border-[var(--velum-border)]'
+          : 'absolute top-3 left-3 right-3 z-30 pointer-events-none'
+      }`}
+    >
+      {/* Top-Left Floating Island: Process | Procedure ▾ | Simulation */}
+      <nav
+        aria-label="Calque Flow Modes"
+        className="flow-island pointer-events-auto shrink-0"
+      >
+        <button
+          type="button"
+          data-testid="flow-mode-tab-model"
+          data-active={flowState.mode === 'model' ? 'true' : 'false'}
+          aria-pressed={flowState.mode === 'model'}
+          onClick={() => handleSetMode('model')}
+          className="flow-island-tab"
+        >
+          <span>Process</span>
+        </button>
+
+        <DropdownMenu open={procedureMenuOpen} onOpenChange={setProcedureMenuOpen}>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              data-testid="flow-mode-tab-procedure"
+              data-active={isProcedureMode ? 'true' : 'false'}
+              aria-expanded={procedureMenuOpen}
+              className="flow-island-tab"
+            >
+              <span>Procedure{procedureLabel ? ` · ${procedureLabel}` : ''}</span>
+              <ChevronDown size={13} className="opacity-60" aria-hidden="true" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="start"
+            data-testid="flow-procedure-menu"
+            className="w-56 p-1.5 text-[12.5px] space-y-0.5"
+          >
+            <DropdownMenuLabel className="px-2.5 py-1 normal-case tracking-normal font-medium">
+              Procedure &amp; governance
+            </DropdownMenuLabel>
+            <DropdownMenuItem
+              data-testid="flow-mode-tab-sop"
+              onSelect={() => {
+                setProcedureMenuOpen(false);
+                handleSetMode('sop');
+              }}
+              className={`justify-between px-2.5 py-2 text-[12.5px] ${
+                flowState.mode === 'sop'
+                  ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] font-semibold'
+                  : ''
+              }`}
+            >
+              <span className="inline-flex items-center gap-2">
+                <FileText size={14} className="opacity-75" aria-hidden="true" />
+                <span>SOP Runbook</span>
+              </span>
+              <span className="text-[11px] opacity-55 tabular-nums">6</span>
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              data-testid="flow-mode-tab-dmn"
+              onSelect={() => {
+                setProcedureMenuOpen(false);
+                handleSetMode('dmn');
+              }}
+              className={`justify-between px-2.5 py-2 text-[12.5px] ${
+                flowState.mode === 'dmn'
+                  ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] font-semibold'
+                  : ''
+              }`}
+            >
+              <span className="inline-flex items-center gap-2">
+                <Table2 size={14} className="opacity-75" aria-hidden="true" />
+                <span>DMN Decision Tables</span>
+              </span>
+              <span className="text-[11px] opacity-55 tabular-nums">4</span>
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              data-testid="flow-mode-tab-raci"
+              onSelect={() => {
+                setProcedureMenuOpen(false);
+                handleSetMode('raci');
+              }}
+              className={`justify-between px-2.5 py-2 text-[12.5px] ${
+                flowState.mode === 'raci'
+                  ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] font-semibold'
+                  : ''
+              }`}
+            >
+              <span className="inline-flex items-center gap-2">
+                <Users size={14} className="opacity-75" aria-hidden="true" />
+                <span>RACI &amp; Compliance</span>
+              </span>
+              <span className="text-[11px] opacity-55 tabular-nums">5</span>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        <button
+          type="button"
+          data-testid="flow-mode-tab-simulate"
+          data-active={flowState.mode === 'simulate' ? 'true' : 'false'}
+          aria-pressed={flowState.mode === 'simulate'}
+          onClick={() => handleSetMode('simulate')}
+          className="flow-island-tab"
+        >
+          <span className="hidden sm:inline">Simulation</span>
+          <span className="sm:hidden">Sim</span>
+        </button>
+      </nav>
+
+      {/* Top-Right Floating Island: Check flow | Run simulation */}
+      <div className="flow-island pointer-events-auto shrink-0">
+        <button
+          type="button"
+          data-testid="flow-mode-tab-lint"
+          data-active={flowState.mode === 'lint' ? 'true' : 'false'}
+          aria-pressed={flowState.mode === 'lint'}
+          onClick={() => handleSetMode(flowState.mode === 'lint' ? 'model' : 'lint')}
+          className="flow-island-tab"
+        >
+          <CheckCircle2
+            size={14}
+            className={lint.issues.length > 0 ? 'text-[var(--velum-brass)]' : 'text-[var(--velum-pine)]'}
+            aria-hidden="true"
+          />
+          <span className="hidden sm:inline">Check flow</span>
+          <span className="sm:hidden">Check</span>
+          {lint.issues.length > 0 && (
+            <span className="px-1.5 py-px rounded-full bg-[var(--velum-danger-soft)] text-[var(--velum-danger)] text-[11px] font-semibold tabular-nums leading-tight">
+              {lint.issues.length}
+            </span>
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={handleRunSimulation}
+          data-testid="flow-run-sim-btn"
+          title="Run simulation"
+          aria-label="Run simulation"
+          className={isProcedureMode ? 'flow-island-tab' : 'flow-island-primary'}
+        >
+          <Play size={13} aria-hidden="true" />
+          <span className="hidden sm:inline">Run simulation</span>
+          <span className="sm:hidden">Run</span>
+        </button>
+      </div>
+    </div>
+  );
+
   return (
     <div
       data-testid="flow-studio-app"
       className="flow-studio-precision h-screen w-screen overflow-hidden flex flex-col bg-[var(--velum-bg)] text-[var(--velum-ink)]"
     >
-      {/* DEDICATED CALQUE FLOW STUDIO TOP NAVBAR (44px Unified Chrome) */}
+      {/* DEDICATED CALQUE FLOW STUDIO TOP NAVBAR (48px Unified North-Star Chrome) */}
       <StudioTopBar
         testId="flow-top-bar"
         left={
           <>
+            <StudioFileNavigation current={scene} scenes={allScenes} onSwitchScene={onSwitchScene} onHome={onBackToWorkspace} />
             <button
               type="button"
               onClick={onBackToWorkspace}
               data-testid="flow-back-workspace"
               aria-label="Back to Workspace"
               title="Back to Workspace"
-              className="calque-icon-btn shrink-0"
+              className="calque-icon-btn shrink-0 hidden sm:inline-flex"
             >
               <IconArrowLeft size={14} />
             </button>
-            <span className="studio-header-divider" aria-hidden="true" />
+            <span className="studio-header-divider hidden sm:inline-block" aria-hidden="true" />
 
             <DropdownMenu open={boardMenuOpen} onOpenChange={setBoardMenuOpen}>
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
+                  data-testid="flow-board-menu-btn"
                   aria-label="Switch Calque Flow process"
-                  className="flex items-center gap-1.5 h-7 px-2 rounded-[6px] hover:bg-[var(--velum-surface-muted)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  aria-expanded={boardMenuOpen}
+                  className="flex items-center gap-1.5 h-8 px-1.5 sm:px-2 rounded-[8px] hover:bg-[var(--velum-surface-muted)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 >
-                  <VelumStudioEmblem
-                    app="flow"
-                    size={18}
-                    tileMode={appTheme === 'dark' ? 'dark' : 'light'}
-                  />
-                  <span className="text-[12.5px] font-semibold tracking-[-0.01em] hidden sm:inline">
+                  <StudioSymbol studio="flow" size={18} />
+                  <span className="text-[13px] font-semibold tracking-[-0.01em] hidden sm:inline">
                     Flow
                   </span>
-                  <IconChevronDown size={12} className="opacity-60" />
+                  <ChevronDown size={13} className="opacity-60" aria-hidden="true" />
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-64 p-1.5 text-[12px]">
@@ -1134,10 +1340,10 @@ export function FlowStudioApp({
               </DropdownMenuContent>
             </DropdownMenu>
 
-            <div className="hidden sm:inline-grid items-center min-w-0 max-w-[240px]">
+            <div className="suite-document-title inline-grid items-center min-w-0">
               <span
                 aria-hidden="true"
-                className="invisible whitespace-pre px-1.5 text-[13px] font-semibold col-start-1 row-start-1 truncate pointer-events-none"
+                className="invisible whitespace-pre px-1.5 text-[14px] font-semibold col-start-1 row-start-1 truncate pointer-events-none"
               >
                 {titleDraft || 'Untitled'}
               </span>
@@ -1150,7 +1356,7 @@ export function FlowStudioApp({
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur();
                 }}
-                className="col-start-1 row-start-1 w-full min-w-0 bg-transparent px-1.5 h-7 rounded-[6px] text-[13px] font-semibold text-[var(--velum-ink)] truncate border border-transparent hover:bg-[var(--velum-surface-muted)]/70 focus:border-[var(--velum-accent-brand)] focus:bg-[var(--velum-surface-muted)] focus:outline-none transition-colors"
+                className="col-start-1 row-start-1 w-full min-w-0 bg-transparent px-1.5 h-8 rounded-[7px] text-[14px] font-semibold tracking-[-0.015em] text-[var(--velum-ink)] truncate border border-transparent hover:bg-[var(--velum-surface-muted)]/70 focus:border-[var(--velum-accent-brand)] focus:bg-[var(--velum-surface-muted)] focus:outline-none transition-colors"
               />
             </div>
             <StudioSyncIndicator
@@ -1159,39 +1365,41 @@ export function FlowStudioApp({
             />
           </>
         }
-        center={
-          <StudioSegmentedControl
-            ariaLabel="Calque Flow Modes"
-            value={flowState.mode}
-            onChange={(id) => handleSetMode(id as FlowStudioMode)}
-            options={modeOptions}
-          />
-        }
         right={
           <>
-            <LinkedSuiteSwitcher scene={scene} allScenes={allScenes} onSwitchScene={onSwitchScene} />
-            <span className="studio-header-divider hidden 2xl:inline-block" aria-hidden="true" />
-            <StudioBrandGraphButton
-              allScenes={allScenes}
-              currentStudio="flow"
-              onJumpToScene={onSwitchScene}
-              compact
-            />
-
-            <button
-              type="button"
-              onClick={() => {
-                setAiError(null);
-                setAiModalOpen(true);
-              }}
-              data-testid="flow-ai-open-btn"
-              aria-label="AI Flow"
-              title="AI Flow"
-              className="calque-btn-secondary hidden sm:inline-flex"
-            >
-              <IconSpark size={13} className="text-[var(--velum-accent-brand)]" />
-              <span className="hidden xl:inline">AI Flow</span>
-            </button>
+            <div className="hidden 2xl:inline-flex">
+              <LinkedSuiteSwitcher scene={scene} allScenes={allScenes} onSwitchScene={onSwitchScene} />
+            </div>
+            <div className="hidden xl:inline-flex">
+              <StudioBrandGraphButton
+                allScenes={allScenes}
+                currentStudio="flow"
+                onJumpToScene={onSwitchScene}
+                compact
+              />
+            </div>
+            <div className="hidden lg:inline-flex items-center gap-0.5">
+              <button
+                type="button"
+                onClick={handleUndo}
+                disabled={undoStack.length === 0}
+                title="Undo (⌘Z)"
+                aria-label="Undo"
+                className="calque-icon-btn disabled:opacity-35"
+              >
+                <IconUndo size={14} />
+              </button>
+              <button
+                type="button"
+                onClick={handleRedo}
+                disabled={redoStack.length === 0}
+                title="Redo (⌘⇧Z)"
+                aria-label="Redo"
+                className="calque-icon-btn disabled:opacity-35"
+              >
+                <IconRedo size={14} />
+              </button>
+            </div>
 
             <DropdownMenu open={moreMenuOpen} onOpenChange={setMoreMenuOpen}>
               <DropdownMenuTrigger asChild>
@@ -1199,33 +1407,48 @@ export function FlowStudioApp({
                   type="button"
                   data-testid="flow-more-menu-btn"
                   aria-label="More flow tools"
-                  className={`calque-btn-secondary ${
+                  aria-expanded={moreMenuOpen}
+                  className={`calque-icon-btn ${
                     activeHeatmap !== 'off' || governanceOpen
-                      ? '!border-[var(--velum-accent-brand)]/40 !bg-[var(--velum-accent-soft)] !text-[var(--velum-accent-ink)]'
+                      ? '!bg-[var(--velum-accent-brand-soft)] !text-[var(--velum-accent-brand)]'
                       : ''
                   }`}
                 >
-                  <span>{activeHeatmap !== 'off' ? `Heat: ${activeHeatmap.toUpperCase()}` : 'More'}</span>
-                  <IconChevronDown size={11} className="opacity-60" />
+                  <MoreHorizontal size={16} aria-hidden="true" />
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 align="end"
                 data-testid="flow-more-menu"
                 aria-label="More flow tools"
-                className="w-60 p-1.5 text-[12px] space-y-0.5"
+                className="w-64 p-1.5 text-[12.5px] space-y-0.5"
               >
+                <DropdownMenuItem
+                  data-testid="flow-ai-open-btn"
+                  onSelect={() => {
+                    setMoreMenuOpen(false);
+                    setAiError(null);
+                    setAiModalOpen(true);
+                  }}
+                  className="px-2.5 py-1.5 text-[12.5px]"
+                >
+                  <IconSpark size={13} className="text-[var(--velum-accent-brand)]" />
+                  <span>AI Flow Optimizer</span>
+                </DropdownMenuItem>
                 <DropdownMenuItem
                   data-testid="flow-governance-toggle"
                   onSelect={() => {
                     setMoreMenuOpen(false);
                     setGovernanceOpen((v) => !v);
                   }}
-                  className="justify-between px-2.5 py-1.5 text-[12px]"
+                  className="justify-between px-2.5 py-1.5 text-[12.5px]"
                 >
-                  <span>Approvals &amp; Governance</span>
+                  <span className="inline-flex items-center gap-2">
+                    <ShieldCheck size={14} className="opacity-70" aria-hidden="true" />
+                    <span>Approvals &amp; Governance</span>
+                  </span>
                   {approvalStage === 'published' && (
-                    <span className="text-[10.5px] font-semibold opacity-70 uppercase tracking-[0.04em]">
+                    <span className="text-[11px] font-semibold opacity-70 uppercase tracking-[0.04em]">
                       Pub
                     </span>
                   )}
@@ -1237,7 +1460,7 @@ export function FlowStudioApp({
                     setIoTab('export');
                     setExportModalOpen(true);
                   }}
-                  className="px-2.5 py-1.5 text-[12px]"
+                  className="px-2.5 py-1.5 text-[12.5px]"
                 >
                   <IconDownload size={13} />
                   <span>Import / Export BPMN &amp; SOP</span>
@@ -1250,7 +1473,7 @@ export function FlowStudioApp({
                     setMoreMenuOpen(false);
                     handleUndo();
                   }}
-                  className="px-2.5 py-1.5 text-[12px]"
+                  className="px-2.5 py-1.5 text-[12.5px]"
                 >
                   <IconUndo size={13} />
                   <span>Undo</span>
@@ -1262,7 +1485,7 @@ export function FlowStudioApp({
                     setMoreMenuOpen(false);
                     handleRedo();
                   }}
-                  className="px-2.5 py-1.5 text-[12px]"
+                  className="px-2.5 py-1.5 text-[12.5px]"
                 >
                   <IconRedo size={13} />
                   <span>Redo</span>
@@ -1274,17 +1497,29 @@ export function FlowStudioApp({
                     setMoreMenuOpen(false);
                     handleCycleHeatmap();
                   }}
-                  className="justify-between px-2.5 py-1.5 text-[12px]"
+                  className="justify-between px-2.5 py-1.5 text-[12.5px]"
                 >
                   <span>Cycle heatmap overlay</span>
-                  <span className="text-[11px] opacity-65 tabular-nums">{activeHeatmap === 'off' ? 'Off' : activeHeatmap}</span>
+                  <span className="text-[11px] opacity-65 tabular-nums">
+                    {activeHeatmap === 'off' ? 'Off' : activeHeatmap}
+                  </span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() => {
+                    setMoreMenuOpen(false);
+                    handleAutoArrangeFlow();
+                  }}
+                  className="px-2.5 py-1.5 text-[12.5px]"
+                >
+                  <LayoutGrid size={13} className="opacity-70" aria-hidden="true" />
+                  <span>Auto-arrange swimlanes</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onSelect={() => {
                     setMoreMenuOpen(false);
                     setLeftRailOpen((v) => !v);
                   }}
-                  className="px-2.5 py-1.5 text-[12px]"
+                  className="px-2.5 py-1.5 text-[12.5px]"
                 >
                   {leftRailOpen ? 'Hide BPMN Palette Rail' : 'Show BPMN Palette Rail'}
                 </DropdownMenuItem>
@@ -1296,31 +1531,30 @@ export function FlowStudioApp({
                     commitFlowState(stressed);
                     showToast('Injected SLA bottleneck & imbalanced gateway for simulation');
                   }}
-                  className="px-2.5 py-1.5 text-[12px]"
+                  className="px-2.5 py-1.5 text-[12.5px]"
                 >
                   Simulate Bottleneck &amp; Lint Errors
+                </DropdownMenuItem>
+                <DropdownMenuSeparator className="sm:hidden" />
+                <DropdownMenuItem
+                  onSelect={() => {
+                    setMoreMenuOpen(false);
+                    onToggleTheme();
+                  }}
+                  className="sm:hidden px-2.5 py-1.5 text-[12.5px]"
+                >
+                  {appTheme === 'dark' ? <IconSun size={13} /> : <IconMoon size={13} />}
+                  <span>{appTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}</span>
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
 
             <button
               type="button"
-              onClick={handleRunSimulation}
-              data-testid="flow-run-sim-btn"
-              title="Run token simulation"
-              className="calque-btn-primary"
-            >
-              <IconPlay size={12} />
-              <span className="hidden sm:inline">Run</span>
-            </button>
-
-            <span className="studio-header-divider" aria-hidden="true" />
-            <button
-              type="button"
               onClick={onToggleTheme}
               aria-label={appTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
               title={appTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-              className="calque-icon-btn"
+              className="calque-icon-btn hidden sm:inline-flex"
             >
               {appTheme === 'dark' ? <IconSun size={14} /> : <IconMoon size={14} />}
             </button>
@@ -1328,24 +1562,8 @@ export function FlowStudioApp({
         }
       />
 
-      {/* MOBILE / TABLET MODE SWITCHER STRIP (< lg) */}
-      <div className="lg:hidden shrink-0 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-3 py-1.5 flex items-center justify-between gap-3 overflow-x-auto velum-thin-scroll">
-        <StudioSegmentedControl
-          size="sm"
-          ariaLabel="Calque Flow Modes"
-          value={flowState.mode}
-          onChange={(id) => handleSetMode(id as FlowStudioMode)}
-          options={MODE_TABS.map((t) => ({
-            id: t.id,
-            label: t.shortLabel,
-            badge: t.id === 'lint' && lint.issues.length > 0 ? lint.issues.length : undefined,
-            badgeTone: 'danger' as const,
-          }))}
-        />
-        <span className="hidden sm:inline text-[11.5px] font-medium text-[var(--velum-ink-muted)] whitespace-nowrap tabular-nums shrink-0">
-          P90 {monteCarlo.p90Minutes}m · {lint.healthScore}/100
-        </span>
-      </div>
+      {/* DOCUMENT VIEWS KEEP ISLAND BAR IN FLOW ABOVE HEADING */}
+      {isProcedureMode && islandsBar}
 
       {/* MAIN BODY */}
       <main className="flex-1 min-h-0 flex overflow-hidden relative z-10">
@@ -1378,7 +1596,7 @@ export function FlowStudioApp({
           <>
             {/* LEFT BPMN 2.0 PALETTE & SWIMLANES RAIL (Desktop - Collapsible) */}
             {leftRailOpen ? (
-            <aside className="hidden md:flex w-[200px] 2xl:w-[228px] shrink-0 border-r border-[var(--velum-border)] bg-[var(--velum-surface)] flex-col overflow-hidden">
+            <aside aria-label="Process palette" className="flow-palette flex w-[200px] 2xl:w-[228px] shrink-0 border-r border-[var(--velum-border)] bg-[var(--velum-surface)] flex-col overflow-hidden">
               <div className="p-3 border-b border-[var(--velum-border)] space-y-2">
                 <div className="flex items-center justify-between gap-1">
                   <span className="text-[11.5px] font-semibold text-[var(--velum-ink-secondary)]">
@@ -1454,23 +1672,11 @@ export function FlowStudioApp({
                 </div>
               </div>
             </aside>
-            ) : (
-              <div className="hidden md:flex flex-col items-center py-2.5 w-11 shrink-0 border-r border-[var(--velum-border)] bg-[var(--velum-surface)]">
-                <button
-                  type="button"
-                  data-testid="flow-expand-rail-btn"
-                  onClick={() => setLeftRailOpen(true)}
-                  title="Expand BPMN Palette Rail"
-                  aria-label="Expand BPMN Palette Rail"
-                  className="w-7 h-7 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/70 flex items-center justify-center text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:border-[var(--velum-border-strong)] cursor-pointer transition-colors"
-                >
-                  <PanelLeft size={14} />
-                </button>
-              </div>
-            )}
+            ) : null}
 
-            {/* CENTER BPMN SWIMLANE CANVAS + FLOATING BPMN DOCK */}
-            <div className="relative flex-1 min-w-0 h-full overflow-hidden flex flex-col">
+            {/* CENTER BPMN SWIMLANE CANVAS + 2 CALM FLOATING ISLANDS + FLOATING DOCK */}
+            <div className="flow-workbench relative flex-1 min-w-0 h-full overflow-hidden flex flex-col">
+              {!isProcedureMode && islandsBar}
               <FlowSwimlaneCanvas
                 state={flowState}
                 lint={lint}
@@ -1479,6 +1685,12 @@ export function FlowStudioApp({
                 activeSimStepIdx={activeSimStepIdx}
                 selectedNodeId={selectedNodeId}
                 connectingSourceId={connectingSourceId}
+                activeTool={activeTool}
+                onSelectTool={(tool) => {
+                  setActiveTool(tool);
+                  if (tool !== 'arrow') setConnectingSourceId(null);
+                  else if (selectedNodeId) setConnectingSourceId(selectedNodeId);
+                }}
                 onSelectNode={(id) => {
                   setSelectedNodeId(id);
                   const found = flowState.nodes.find((n) => n.id === id);
@@ -1494,14 +1706,31 @@ export function FlowStudioApp({
                 onDeleteLane={handleDeleteLane}
                 onAutoArrangeFlow={handleAutoArrangeFlow}
                 onStartConnect={(srcId) => setConnectingSourceId(srcId)}
-                onCompleteConnect={handleCompleteConnect}
-                onCancelConnect={() => setConnectingSourceId(null)}
+                onCompleteConnect={(targetId) => {
+                  handleCompleteConnect(targetId);
+                  setActiveTool('select');
+                }}
+                onCancelConnect={() => {
+                  setConnectingSourceId(null);
+                  setActiveTool('select');
+                }}
                 onDrillSubProcess={(targetId) => onSwitchScene(targetId)}
               />
 
               {/* FLOATING AI COPILOT & AUTOPILOT COMMAND BAR */}
               {flowState.mode === 'model' && (
-                <FlowAiCommandBar
+                <div className="suite-composer" data-expanded={composerOpen || Boolean(copilotError || pendingAiPatch || copilotLoading)} onKeyDown={(e) => {
+              if (e.key === "Escape" && composerOpen) {
+                e.stopPropagation();
+                setComposerOpen(false);
+                e.currentTarget.querySelector("button")?.focus();
+              }
+            }}>
+              <button type="button" className="suite-composer-toggle" aria-expanded={composerOpen} onClick={() => {
+                setComposerOpen(!composerOpen);
+                if (!composerOpen) requestAnimationFrame(() => aiCommandInputRef.current?.focus());
+              }}><IconSpark size={15} />{composerOpen ? "Hide prompt" : "Ask AI"}<kbd>⌘ I</kbd></button>
+              <FlowAiCommandBar
                   selectedNodeLabel={selectedNode?.label || null}
                   loading={copilotLoading}
                   error={copilotError}
@@ -1518,96 +1747,212 @@ export function FlowStudioApp({
                   onClearError={() => setCopilotError(null)}
                   inputRef={aiCommandInputRef}
                 />
+            </div>
               )}
 
-              {/* FIGMA-STYLE FLOATING BPMN QUICK DOCK */}
+              {/* NORTH-STAR FLOATING MONOCHROME TOOL DOCK */}
               {flowState.mode === 'model' && (
                 <div
                   data-testid="flow-floating-dock"
-                  className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 max-w-[calc(100%-24px)] overflow-x-auto no-scrollbar flex items-center gap-0.5 p-1 rounded-[8px] bg-[var(--velum-surface)]/95 backdrop-blur-md border border-[var(--velum-border)] shadow-sm pointer-events-auto select-none"
+                  role="toolbar"
+                  aria-label="Flow canvas tools"
+                  className="flow-dock-scroll absolute bottom-3 left-1/2 -translate-x-1/2 z-30 max-w-[calc(100%-24px)] flex items-center gap-0.5 p-1 pointer-events-auto select-none"
                 >
+                  <ToolFold label="Flow tools" />
+                  <button
+                    type="button"
+                    data-testid="flow-dock-select-btn"
+                    data-active={activeTool === 'select' ? 'true' : 'false'}
+                    aria-pressed={activeTool === 'select'}
+                    title="Select & move (V)"
+                    onClick={() => {
+                      setActiveTool('select');
+                      setConnectingSourceId(null);
+                    }}
+                    className="px-2.5 inline-flex items-center gap-1.5 font-medium whitespace-nowrap shrink-0 cursor-pointer text-[var(--velum-ink)]"
+                  >
+                    <MousePointer2 size={14} aria-hidden="true" />
+                    <span className="hidden sm:inline">Select</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="flow-dock-hand-btn"
+                    data-active={activeTool === 'hand' ? 'true' : 'false'}
+                    aria-pressed={activeTool === 'hand'}
+                    title="Pan canvas (H)"
+                    onClick={() => {
+                      setActiveTool('hand');
+                      setConnectingSourceId(null);
+                    }}
+                    className="px-2.5 inline-flex items-center gap-1.5 font-medium whitespace-nowrap shrink-0 cursor-pointer text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]"
+                  >
+                    <Hand size={14} aria-hidden="true" />
+                    <span className="hidden md:inline">Hand</span>
+                  </button>
+                  <div className="w-[1px] h-4 bg-[var(--velum-border)] mx-0.5 shrink-0" />
                   <button
                     type="button"
                     data-testid="flow-dock-start-btn"
                     title="Add Start Event"
                     onClick={() => handleAddNodeInLane(activeLaneId || flowState.lanes[0]?.id, 'start')}
-                    className="h-8 px-2.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer text-[var(--velum-ink)] transition-colors"
+                    className="px-2.5 inline-flex items-center gap-1.5 font-medium whitespace-nowrap shrink-0 cursor-pointer text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]"
                   >
-                    <span className="w-3 h-3 rounded-full border-2 border-[var(--velum-pine)] shrink-0" />
+                    <CircleDot size={14} className="text-[var(--velum-pine)]" aria-hidden="true" />
                     <span>Start</span>
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="flow-dock-task-btn"
-                    title="Add User Task"
-                    onClick={() => handleAddNodeInLane(activeLaneId || flowState.lanes[0]?.id, 'user_task')}
-                    className="h-8 px-2.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer text-[var(--velum-ink)] transition-colors"
-                  >
-                    <span className="w-3.5 h-2.5 rounded-[2px] border border-[var(--velum-ink)] shrink-0" />
-                    <span>Task</span>
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="flow-dock-service-btn"
-                    title="Add Service Task"
-                    onClick={() => handleAddNodeInLane(activeLaneId || flowState.lanes[0]?.id, 'service_task')}
-                    className="h-8 px-2.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer text-[var(--velum-ink)] transition-colors"
-                  >
-                    <span className="w-3.5 h-2.5 rounded-[2px] border border-[var(--velum-accent-brand)] bg-[var(--velum-accent-soft)] shrink-0" />
-                    <span>Service</span>
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="flow-dock-gateway-btn"
-                    title="Add XOR Gateway"
-                    onClick={() => handleAddNodeInLane(activeLaneId || flowState.lanes[0]?.id, 'xor_gateway')}
-                    className="h-8 px-2.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer text-[var(--velum-ink)] transition-colors"
-                  >
-                    <span className="w-2.5 h-2.5 rotate-45 border border-[var(--velum-brass)] shrink-0" />
-                    <span>Gateway</span>
                   </button>
                   <button
                     type="button"
                     data-testid="flow-dock-end-btn"
                     title="Add End Event"
                     onClick={() => handleAddNodeInLane(activeLaneId || flowState.lanes[0]?.id, 'end')}
-                    className="h-8 px-2.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer text-[var(--velum-ink)] transition-colors"
+                    className="px-2.5 inline-flex items-center gap-1.5 font-medium whitespace-nowrap shrink-0 cursor-pointer text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]"
                   >
-                    <span className="w-3 h-3 rounded-full border-[2px] border-[var(--velum-danger)] shrink-0" />
+                    <CircleDot size={14} strokeWidth={2.25} className="text-[var(--velum-danger)]" aria-hidden="true" />
                     <span>End</span>
                   </button>
+                  <button
+                    type="button"
+                    data-testid="flow-dock-task-btn"
+                    title="Add Task rectangle"
+                    onClick={() => handleAddNodeInLane(activeLaneId || flowState.lanes[0]?.id, 'user_task')}
+                    className="px-2.5 inline-flex items-center gap-1.5 font-medium whitespace-nowrap shrink-0 cursor-pointer text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]"
+                  >
+                    <Square size={14} aria-hidden="true" />
+                    <span>Rect</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="flow-dock-gateway-btn"
+                    title="Add Decision diamond"
+                    onClick={() => handleAddNodeInLane(activeLaneId || flowState.lanes[0]?.id, 'xor_gateway')}
+                    className="px-2.5 inline-flex items-center gap-1.5 font-medium whitespace-nowrap shrink-0 cursor-pointer text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]"
+                  >
+                    <Diamond size={14} aria-hidden="true" />
+                    <span>Diamond</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="flow-dock-arrow-btn"
+                    data-active={activeTool === 'arrow' || Boolean(connectingSourceId) ? 'true' : 'false'}
+                    aria-pressed={activeTool === 'arrow' || Boolean(connectingSourceId)}
+                    title="Connect steps with sequence arrow"
+                    onClick={() => {
+                      if (activeTool === 'arrow' || connectingSourceId) {
+                        setActiveTool('select');
+                        setConnectingSourceId(null);
+                      } else {
+                        setActiveTool('arrow');
+                        if (selectedNodeId) setConnectingSourceId(selectedNodeId);
+                        else showToast('Click a source step to draw an arrow');
+                      }
+                    }}
+                    className="px-2.5 inline-flex items-center gap-1.5 font-medium whitespace-nowrap shrink-0 cursor-pointer text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]"
+                  >
+                    <ArrowUpRight size={14} aria-hidden="true" />
+                    <span className="hidden md:inline">Arrow</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="flow-dock-text-btn"
+                    title="Add process note card"
+                    onClick={() => handleAddNodeInLane(activeLaneId || flowState.lanes[0]?.id, 'task')}
+                    className="px-2.5 inline-flex items-center gap-1.5 font-medium whitespace-nowrap shrink-0 cursor-pointer text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]"
+                  >
+                    <Type size={14} aria-hidden="true" />
+                    <span className="hidden lg:inline">Text</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="flow-dock-comment-btn"
+                    title="Open step notes & review comments"
+                    onClick={() => {
+                      if (selectedNodeId) {
+                        showToast('Edit step notes & governance details in the right panel');
+                      } else if (flowState.nodes[0]) {
+                        setSelectedNodeId(flowState.nodes[0].id);
+                        showToast('Opened step notes & review comments');
+                      } else {
+                        setGovernanceOpen(true);
+                      }
+                    }}
+                    className="px-2.5 inline-flex items-center gap-1.5 font-medium whitespace-nowrap shrink-0 cursor-pointer text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]"
+                  >
+                    <MessageSquare size={14} aria-hidden="true" />
+                    <span className="hidden lg:inline">Comment</span>
+                  </button>
                   <div className="w-[1px] h-4 bg-[var(--velum-border)] mx-0.5 shrink-0" />
-                  <button
-                    type="button"
-                    data-testid="flow-dock-arrange-btn"
-                    title="Auto-Arrange Diagram"
-                    onClick={handleAutoArrangeFlow}
-                    className="h-8 px-2.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer transition-colors"
-                  >
-                    <LayoutGrid size={13} />
-                    <span>Arrange</span>
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="flow-dock-toggle-rail-btn"
-                    title={leftRailOpen ? 'Collapse Left Palette Rail' : 'Expand Left Palette Rail'}
-                    onClick={() => setLeftRailOpen((v) => !v)}
-                    className={`h-8 px-2.5 rounded-[6px] text-[11.5px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                      leftRailOpen
-                        ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)]'
-                        : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
-                    }`}
-                  >
-                    {leftRailOpen ? <PanelLeftClose size={13} /> : <PanelLeft size={13} />}
-                    <span>Palette</span>
-                  </button>
+                  <DropdownMenu open={dockMoreOpen} onOpenChange={setDockMoreOpen}>
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        type="button"
+                        data-testid="flow-dock-more-btn"
+                        aria-label="More flow tools"
+                        aria-expanded={dockMoreOpen}
+                        className="px-2.5 inline-flex items-center gap-1 font-medium whitespace-nowrap shrink-0 cursor-pointer text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]"
+                      >
+                        <Plus size={14} aria-hidden="true" />
+                        <span>More</span>
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" side="top" className="w-52 p-1.5 text-[12.5px] space-y-0.5">
+                      <DropdownMenuItem
+                        data-testid="flow-dock-service-btn"
+                        onSelect={() => {
+                          setDockMoreOpen(false);
+                          handleAddNodeInLane(activeLaneId || flowState.lanes[0]?.id, 'service_task');
+                        }}
+                      >
+                        <BpmnGlyphIcon type="service_task" size={14} />
+                        <span>Add System Task</span>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        data-testid="flow-dock-arrange-btn"
+                        onSelect={() => {
+                          setDockMoreOpen(false);
+                          handleAutoArrangeFlow();
+                        }}
+                      >
+                        <LayoutGrid size={14} aria-hidden="true" />
+                        <span>Auto-Arrange Flow</span>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        data-testid="flow-dock-toggle-rail-btn"
+                        onSelect={() => {
+                          setDockMoreOpen(false);
+                          setLeftRailOpen((v) => !v);
+                        }}
+                      >
+                        {leftRailOpen ? <PanelLeftClose size={14} aria-hidden="true" /> : <PanelLeft size={14} aria-hidden="true" />}
+                        <span>{leftRailOpen ? 'Hide Palette Rail' : 'Show Palette Rail'}</span>
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        onSelect={() => {
+                          setDockMoreOpen(false);
+                          handleAddLane();
+                        }}
+                      >
+                        <Plus size={14} aria-hidden="true" />
+                        <span>Add Actor Lane</span>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onSelect={() => {
+                          setDockMoreOpen(false);
+                          handleAddPool();
+                        }}
+                      >
+                        <Plus size={14} aria-hidden="true" />
+                        <span>Add Process Pool</span>
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
               )}
             </div>
 
             {/* RIGHT CONTEXT PANEL (Desktop — progressive disclosure in model mode) */}
             {(flowState.mode !== 'model' || selectedNode !== null) && (
-              <div className="hidden lg:flex">
+              <StudioSidePanel label={flowState.mode === 'lint' ? 'Issues' : flowState.mode === 'simulate' ? 'Simulation' : 'Step details'}>
                 <FlowRightPanel
                   state={flowState}
                   lint={lint}
@@ -1676,7 +2021,7 @@ export function FlowStudioApp({
                   onRunStepAiAction={(prompt) => handleCopilotEdit(prompt)}
                   onShowToast={showToast}
                 />
-              </div>
+          </StudioSidePanel>
             )}
           </>
         )}

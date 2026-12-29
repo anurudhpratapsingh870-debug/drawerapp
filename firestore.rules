@@ -260,7 +260,7 @@ service cloud.firestore {
         && data.workspaceId == workspaceId
         && isValidId(data.ownerId)
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
-        && data.category in ['Personal', 'Workspace', 'Public']
+        && data.category in ['Architecture', 'UI Wireframe', 'Flowchart', 'Personal', 'Workspace', 'Public']
         && data.elements is list && data.elements.size() <= 100
         && (data.elements.size() == 0 || data.elements[0] is map)
         && data.createdAt is timestamp

@@ -18,6 +18,7 @@ export function buildContentSecurityPolicy(
 
   return [
     "default-src 'self'",
+    "frame-src 'self' https://steam-diagram-p3bk6.firebaseapp.com",
     scriptSrc,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' data: https://fonts.gstatic.com",

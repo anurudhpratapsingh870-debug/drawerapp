@@ -564,6 +564,23 @@ export interface CommentThread {
   reactions?: Record<string, string[]>;
 }
 
+export interface RoomChatMessage {
+  id: string;
+  clientId?: string;
+  author: string;
+  authorColor: string;
+  uniqueId?: string;
+  text: string;
+  createdAt: number;
+  editedAt?: number;
+  reactions?: Record<string, string[]>;
+  attachment?: {
+    name: string;
+    url: string;
+    kind: 'image' | 'link';
+  };
+}
+
 export interface SceneVersionSnapshot {
   id: string;
   label: string;
@@ -792,6 +809,7 @@ export interface SceneDocument {
   bookmarks?: CameraBookmark[];
   nativeElements?: unknown[];
   comments: CommentThread[];
+  roomChatMessages?: RoomChatMessage[];
   versions?: SceneVersionSnapshot[];
   proposalMarkdown?: string;
   architectureReview?: ArchitectureReviewState;
@@ -835,6 +853,7 @@ export interface WorkspaceMember {
 
 export interface RemoteCollaborator {
   clientId: string;
+  uniqueId?: string;
   name: string;
   color: string;
   x: number;

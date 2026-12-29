@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import { PublicProductHero } from './PublicLandingHero';
+import { useState } from 'react';
 import { ExcalidrawElement } from '../../types/excalidraw';
 import { VelumTemplateId } from '../../data/seedWorkspace';
 import { ActiveAppView } from '../MarketingChrome';
 import { WorkspaceProductLens } from '../../utils/suiteRouting';
 import { HeroInteractiveCanvas } from '../HeroInteractiveCanvas';
-import { IconArrowRight, IconCheck, IconComment, IconLayers, IconPen, VelumStudioEmblem } from '../icons/VelumIcons';
-import { RealAppIcon } from '../icons/TrustEcosystemIcons';
+import { IconArrowRight, IconComment, IconLayers, IconPen } from '../icons/VelumIcons';
 import { EditorialShowcaseMedia } from '../illustrations/EditorialShowcaseMedia';
 import { CalqueGlareCard, CalqueGlidingTabs } from '../ui/VelumPrimitives';
 import { playTactileSound } from '../../utils/tactileSound';
@@ -67,77 +67,20 @@ export function SketchProductLanding({
 
   return (
     <main className="bg-[var(--velum-bg)] text-[var(--velum-ink)]">
-      {/* ---------------------------------------------------------------------
-       * 1. HERO (Monochrome Editorial White Canvas + Live Interactive Canvas)
-       * --------------------------------------------------------------------- */}
-      <section className="pt-14 pb-20 lg:pt-20 lg:pb-24">
-        <div className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-12">
-          <div className="max-w-4xl space-y-6">
-            <div className="inline-flex items-center gap-2.5">
-              <VelumStudioEmblem app="sketch" size={24} />
-              <p className="figma-eyebrow">
-                Calque Trace · Hand-Drawn Visual Whiteboard
-              </p>
-            </div>
-            <h1 className="figma-display-xl text-[var(--velum-ink)]">
-              Online{' '}
-              <span className="velum-mark-underline font-editorial-italic text-[var(--velum-accent-brand)] px-1">
-                Whiteboarding
-              </span>{' '}
-              made effortless.
-            </h1>
-            <p className="text-[18px] sm:text-[20px] font-normal leading-[1.4] tracking-[-0.14px] text-[var(--velum-ink)] max-w-2xl">
-              Draft wireframes, rough flows, and annotated reviews with authentic hand-drawn strokes, hachure fills, and threaded comments—synced across your Calque workspace.
-            </p>
-
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              <button
-                type="button"
-                data-testid="sketch-hero-start-btn"
-                onClick={() => {
-                  playTactileSound('pop');
-                  onLaunchSketch('default');
-                }}
-                className="figma-btn figma-btn-primary figma-cta-responsive t-raise oc-btn-push"
-              >
-                <span>Start Drawing in Trace</span>
-                <IconArrowRight size={16} />
-              </button>
-              <button
-                type="button"
-                data-testid="sketch-hero-files-btn"
-                onClick={() => {
-                  playTactileSound('click');
-                  onNavigate('workspace', { workspaceLens: 'sketch' });
-                }}
-                className="figma-btn figma-btn-secondary figma-cta-responsive t-raise"
-              >
-                Open Trace Files
-              </button>
-            </div>
-
-            <div
-              data-testid="sketch-real-app-strip"
-              className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-3 border-t border-[var(--velum-border)] text-[12px] tabular-nums uppercase tracking-[0.06em] text-[var(--velum-ink-secondary)]"
-            >
-              <span>Works cleanly with</span>
-              <span className="inline-flex items-center gap-1.5 text-[var(--velum-ink)] font-medium">
-                <RealAppIcon app="excalidraw" size={14} />
-                .excalidraw
-              </span>
-              <span className="inline-flex items-center gap-1.5 text-[var(--velum-ink)] font-medium">
-                <RealAppIcon app="notion" size={14} />
-                Notion
-              </span>
-              <span className="inline-flex items-center gap-1.5 text-[var(--velum-ink)] font-medium">
-                <RealAppIcon app="github" size={14} />
-                GitHub PRs
-              </span>
-            </div>
-          </div>
-
+      <PublicProductHero
+        studio="sketch"
+        headline="Think with a pencil."
+        description="Draw a rough flow, rearrange it on the canvas and pin feedback to the exact shape you mean."
+        primary={{ label: 'Start drawing', testId: 'sketch-hero-start-btn', action: () => onLaunchSketch('default') }}
+        secondary={{ label: 'Open Trace files', testId: 'sketch-hero-files-btn', action: () => onNavigate('workspace', { workspaceLens: 'sketch' }) }}
+      >
+        <div className="max-w-[1208px] mx-auto text-start">
           {/* LIVE INTERACTIVE SKETCH PLAYGROUND */}
-          <div id="sketch-playground" className="mt-14 scroll-mt-20">
+          <div id="sketch-playground" className="trace-sketchbook scroll-mt-20">
+            <div className="trace-sketchbook-label">
+              <span>Try the drawing canvas</span>
+              <span>Draw, select, rearrange</span>
+            </div>
             <HeroInteractiveCanvas
               theme={theme}
               onOpenFullEditor={(mode) => onLaunchSketch(mode)}
@@ -145,7 +88,7 @@ export function SketchProductLanding({
             />
           </div>
         </div>
-      </section>
+      </PublicProductHero>
 
       {/* ---------------------------------------------------------------------
        * 2. DEEP SKETCH CAPABILITIES — Lilac Color Block + Lime Color Block
@@ -153,16 +96,16 @@ export function SketchProductLanding({
        * --------------------------------------------------------------------- */}
       <section id="sketch-features" className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-12 pb-20 lg:pb-24 space-y-20 scroll-mt-20">
         {/* Lilac Color Block: Rough-Ink & Fill Engine */}
-        <div className="figma-color-block figma-color-block-bleed figma-block-lilac grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+        <div className="trace-materials grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           <div className="lg:col-span-5 space-y-4">
-            <p className="tabular-nums text-[12px] uppercase tracking-[0.60px] text-zinc-950 opacity-75">
-              01 — Rough-Ink &amp; Fill Engine
+            <p className="trace-ink-label">
+              Stroke and fill
             </p>
-            <h2 className="font-sans font-semibold text-[clamp(1.75rem,3vw,2.5rem)] leading-[1.12] tracking-[-0.025em] text-zinc-950">
-              Switch from architectural lines to expressive hand-drawn sketches in one click.
+            <h2 className="font-sans font-semibold text-[clamp(1.75rem,3vw,2.5rem)] leading-[1.12] tracking-[-0.025em] text-[var(--velum-ink)]">
+              Choose how finished it looks.
             </h2>
-            <p className="text-[17px] font-normal leading-[1.45] tracking-[-0.14px] text-zinc-950">
-              Dial in stroke weight, sloppiness, corner roundness, and hachure patterns from the slim floating style inspector without leaving your canvas.
+            <p className="text-[17px] font-normal leading-[1.45] tracking-[-0.14px] text-[var(--velum-ink-secondary)]">
+              Compare crisp geometry and loose ink below. In Trace, the style inspector also lets you adjust weight, corners and hatch patterns on the canvas.
             </p>
           </div>
 

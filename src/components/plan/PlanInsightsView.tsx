@@ -250,7 +250,7 @@ export const PlanInsightsView: React.FC<PlanInsightsViewProps> = ({
                 type="button"
                 disabled={isLastSprint}
                 onClick={onRolloverSprint}
-                className="calque-btn-primary h-[30px] disabled:opacity-40"
+                className="calque-btn-secondary h-[30px] disabled:opacity-40"
               >
                 <ArrowRightCircle className="w-3.5 h-3.5" />
                 Complete Sprint &amp; Rollover

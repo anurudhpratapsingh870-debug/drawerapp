@@ -1,0 +1,649 @@
+/* Frame — calm 48px hairline chrome above an uninterrupted design canvas. */
+.frame-workbench {
+  min-width: 0;
+  font: 13px/1.4 var(--sans);
+  --frame-panel-width: 224px;
+  --frame-inspector-width: 252px;
+  --frame-inspector-inspect-width: 296px;
+  letter-spacing: -0.015em;
+}
+
+.frame-workbench-main {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.frame-workbench-stage {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  isolation: isolate;
+  z-index: 1;
+  container-type: inline-size;
+}
+
+.frame-workbench-header {
+  min-height: 48px;
+  height: 48px;
+  background: var(--velum-surface);
+  border-bottom: 1px solid var(--velum-border);
+}
+
+.frame-workbench-header .calque-icon-btn,
+.frame-workbench-header .calque-btn-primary {
+  min-height: 32px;
+}
+
+.frame-workbench-header .calque-icon-btn {
+  min-width: 32px;
+}
+
+.frame-mobile-tools,
+.frame-desktop-panel-toggle {
+  display: none;
+}
+
+/* ---------- LEFT RAIL (216px crisp white) ---------- */
+.frame-layer-panel {
+  display: none;
+  flex: 0 0 auto;
+  flex-direction: column;
+  width: var(--frame-panel-width);
+  min-height: 0;
+  background: var(--velum-surface);
+  border-right: 1px solid var(--velum-border);
+  position: relative;
+  z-index: 25;
+}
+
+.frame-rail-tabs {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--velum-border);
+  background: var(--velum-surface);
+}
+
+.frame-rail-tabs [role="tablist"] {
+  display: flex;
+  width: 100%;
+  border: 0;
+  background: var(--velum-surface-muted);
+  border-radius: var(--radius-md, 8px);
+  padding: 2px;
+}
+
+.frame-rail-tabs [role="tab"] {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 26px;
+  padding-inline: 6px;
+  border-radius: var(--radius-sm, 6px);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--velum-ink-secondary);
+  transition: background-color 140ms cubic-bezier(0.23, 1, 0.32, 1), color 140ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.frame-rail-tabs [role="tab"][aria-selected="true"] {
+  color: var(--velum-ink);
+  background: var(--velum-surface);
+  box-shadow: var(--shadow-l1);
+  font-weight: 600;
+}
+
+.frame-layer-scroll {
+  flex: 1 1 0;
+  width: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+}
+
+.frame-rail-section {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px 10px;
+  border-bottom: 1px solid var(--velum-border);
+}
+
+.frame-rail-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 26px;
+}
+
+.frame-rail-heading h2 {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--velum-ink-secondary);
+  letter-spacing: 0.01em;
+}
+
+.frame-rail-heading h2 span {
+  padding-inline-start: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--velum-ink-muted);
+}
+
+.frame-artboard-add-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.92fr) minmax(0, 1.18fr);
+  gap: 3px;
+}
+
+.frame-rail-shortcut {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 26px;
+  padding-inline: 3px;
+  border: 1px solid var(--velum-border);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--velum-surface);
+  color: var(--velum-ink-secondary);
+  font-size: 10.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms cubic-bezier(0.23, 1, 0.32, 1), color 120ms cubic-bezier(0.23, 1, 0.32, 1), border-color 120ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.frame-rail-shortcut:hover {
+  background: var(--velum-surface-muted);
+  border-color: var(--velum-border-strong);
+  color: var(--velum-ink);
+}
+
+.frame-page-row,
+.frame-layer-name {
+  width: 100%;
+  min-width: 0;
+  justify-content: flex-start;
+  font-size: 12px;
+  min-height: 28px;
+  padding-inline: 6px;
+}
+
+.frame-page-row svg,
+.frame-layer-name svg {
+  flex: none;
+  color: var(--velum-ink-muted);
+}
+
+.frame-page-row:is([aria-current="page"], [aria-current="true"]) {
+  background: var(--velum-accent-brand-soft);
+  color: var(--velum-accent-brand);
+  font-weight: 500;
+}
+
+.frame-page-row:is([aria-current="page"], [aria-current="true"]) svg {
+  color: var(--velum-accent-brand);
+}
+
+.frame-layer-row:is([data-active="true"], [data-drop-target="true"]) {
+  background: var(--velum-accent-brand-soft);
+  color: var(--velum-accent-brand);
+}
+
+.frame-layer-row[data-active="true"] .frame-layer-name svg {
+  color: var(--velum-accent-brand);
+}
+
+.frame-rail-tab-content {
+  padding: 8px 10px 12px;
+}
+
+.frame-rail-meta {
+  color: var(--velum-ink-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.frame-rail-footer {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--velum-border);
+  background: var(--velum-surface);
+}
+
+.frame-layer-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 28px;
+  border-radius: var(--radius-sm, 6px);
+  transition: background-color 120ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.frame-layer-row:hover:not([data-active="true"]) {
+  background: var(--velum-surface-muted);
+}
+
+.frame-layer-row[data-layer-hidden="true"] .frame-layer-name {
+  opacity: 0.55;
+}
+
+.frame-layer-expand,
+.frame-layer-expand-space {
+  width: 18px;
+  min-width: 18px;
+  height: 24px;
+  flex: none;
+}
+
+.frame-layer-name {
+  flex: 1 1 0;
+  padding-inline: 4px;
+}
+
+.frame-layer-actions {
+  position: absolute;
+  right: 26px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-inline: 2px;
+  border-radius: var(--radius-sm, 6px);
+  background: var(--velum-surface);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.frame-layer-row:is(:hover, :focus-within) .frame-layer-actions,
+.frame-layer-actions[data-pinned="true"] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.frame-layer-menu {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  opacity: 0;
+}
+
+.frame-layer-row:is(:hover, :focus-within, [data-active="true"]) .frame-layer-menu,
+.frame-layer-menu[aria-expanded="true"] {
+  opacity: 1;
+}
+
+/* ---------- RIGHT INSPECTOR (248px crisp white) ---------- */
+.frame-inspector-shell {
+  display: none;
+  flex: 0 0 auto;
+  min-height: 0;
+  width: var(--frame-inspector-width);
+  background: var(--velum-surface);
+  border-left: 1px solid var(--velum-border);
+  position: relative;
+  z-index: 30;
+}
+
+.frame-inspector-shell[data-mode="inspect"] {
+  width: var(--frame-inspector-inspect-width);
+}
+
+.frame-inspector-shell > aside {
+  width: 100%;
+  min-width: 0;
+  border-left: 0;
+}
+
+.frame-inspector-shell input,
+.frame-inspector-shell textarea,
+.frame-inspector-shell [role="combobox"],
+.frame-inspector-shell label > span {
+  font-family: var(--sans);
+  font-size: 12px;
+}
+
+.frame-inspector-tabs {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--velum-border);
+  background: var(--velum-surface);
+}
+
+.frame-inspector-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--velum-ink);
+}
+
+.frame-insp-accordion {
+  border-bottom: 1px solid var(--velum-border);
+}
+
+.frame-insp-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--velum-ink);
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 120ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.frame-insp-trigger:hover {
+  background: var(--velum-surface-muted);
+}
+
+.frame-insp-chevron {
+  color: var(--velum-ink-muted);
+  transition: transform 150ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.frame-insp-chevron[data-open="true"] {
+  transform: rotate(180deg);
+}
+
+.frame-insp-body {
+  padding: 0 12px 12px;
+  display: grid;
+  gap: 10px;
+}
+
+.frame-inspector-section {
+  display: grid;
+  gap: 8px;
+  padding-block-end: 12px;
+  border-block-end: 1px solid var(--velum-border);
+}
+
+.frame-inspector-section h3 {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.frame-measurement-input {
+  width: 100%;
+  min-width: 0;
+  min-height: 28px;
+  border: 1px solid var(--velum-border-strong);
+  border-radius: var(--radius-sm, 6px);
+  padding-inline: 8px;
+  background: var(--velum-surface-subtle);
+  color: var(--velum-ink);
+  font-size: 12px;
+  transition: border-color 120ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.frame-measurement-input:focus {
+  outline: none;
+  border-color: var(--velum-accent-brand);
+  background: var(--velum-surface);
+}
+
+/* ---------- CANVAS & PROTOTYPE CONTAINMENT ---------- */
+.frame-canvas {
+  background-color: var(--velum-canvas-bg);
+  overscroll-behavior: contain;
+  contain: layout paint;
+  position: relative;
+  z-index: 1;
+}
+
+.frame-canvas[data-tool="hand"] {
+  cursor: grab;
+  touch-action: none;
+}
+
+.frame-canvas[data-panning="true"],
+.frame-canvas[data-panning="true"] * {
+  cursor: grabbing;
+}
+
+.frame-canvas[data-tool="hand"] > * {
+  pointer-events: none;
+}
+
+.frame-artboard-heading > div > span:last-child {
+  font-size: 12.5px;
+}
+
+.frame-canvas-empty {
+  position: absolute;
+  z-index: 2;
+  inset: 16px 16px 64px;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.frame-canvas-empty > * {
+  max-width: 360px;
+  background: var(--velum-surface);
+  pointer-events: auto;
+}
+
+/* ---------- BOTTOM CENTERED TOOL DOCK & SEPARATE ZOOM PILL ---------- */
+.frame-tool-dock {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  z-index: 20;
+  translate: -50%;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  max-width: calc(100% - 16px);
+  padding: 4px;
+  border: 1px solid var(--velum-border-strong);
+  border-radius: var(--radius-lg, 12px);
+  background: var(--velum-surface);
+  box-shadow: var(--shadow-l2);
+}
+
+.frame-tool-dock button {
+  min-width: 32px;
+  min-height: 32px;
+  border-radius: var(--radius-md, 8px);
+  font-size: 12.5px;
+  transition: background-color 140ms cubic-bezier(0.23, 1, 0.32, 1), color 140ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.frame-tool-dock button[aria-pressed="true"]:not(.frame-dock-grid) {
+  background: var(--velum-ink);
+  color: var(--velum-surface);
+}
+
+.frame-tool-dock button[aria-pressed="true"].frame-dock-grid {
+  background: var(--velum-accent-brand-soft);
+  color: var(--velum-accent-brand);
+}
+
+.frame-zoom-pill {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  z-index: 20;
+  display: none;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--velum-border-strong);
+  border-radius: var(--radius-lg, 12px);
+  background: var(--velum-surface);
+  box-shadow: var(--shadow-l2);
+}
+
+.frame-zoom-pill button {
+  min-width: 28px;
+  min-height: 28px;
+  border-radius: var(--radius-sm, 6px);
+  font-size: 12px;
+}
+
+.frame-quick-insert {
+  display: none;
+}
+
+@container (min-width: 560px) {
+  .frame-quick-insert {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .frame-zoom-pill {
+    display: flex;
+  }
+}
+
+.frame-inspector-shell :is(input, textarea, [role="combobox"]) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.frame-toast-banner {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  translate: -50%;
+  z-index: 40;
+  pointer-events: none;
+}
+
+.frame-workbench [data-testid="frame-ai-command-bar"] {
+  z-index: 32;
+  bottom: 64px;
+  max-height: calc(100% - 76px);
+  overflow-y: auto;
+}
+
+.frame-workbench :is(button, input, textarea, [role="combobox"]):focus-visible {
+  outline: 2px solid var(--velum-accent-brand);
+  outline-offset: -2px;
+}
+
+@media (hover: none) {
+  .frame-layer-row .frame-layer-menu {
+    opacity: 1;
+  }
+}
+
+@media (min-width: 1024px) {
+  .frame-desktop-panel-toggle {
+    display: inline-flex;
+  }
+
+  .frame-layer-panel[data-desktop-open="true"],
+  .frame-inspector-shell[data-desktop-open="true"] {
+    display: flex;
+  }
+}
+
+@media (max-width: 1023px) {
+  .frame-mobile-tools {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex: none;
+    gap: 4px;
+    min-width: 0;
+    padding: 4px 8px;
+    border-bottom: 1px solid var(--velum-border);
+    background: var(--velum-surface);
+    position: relative;
+    z-index: 32;
+  }
+
+  .frame-mobile-tools [role="tab"] {
+    padding-inline: 8px;
+    font-size: 12.5px;
+  }
+
+  .frame-layer-panel[data-mobile-open="true"],
+  .frame-inspector-shell[data-mobile-open="true"] {
+    position: fixed;
+    inset: 48px 0 0 0;
+    width: 100%;
+    max-width: 100%;
+    display: flex;
+    z-index: 45;
+    border-left: 0;
+    border-right: 0;
+    box-shadow: var(--shadow-l3);
+  }
+
+  .frame-inspector-shell[data-mode="inspect"][data-mobile-open="true"] {
+    width: 100%;
+  }
+}
+
+@media (max-width: 639px) {
+  .frame-workbench-header .calque-icon-btn,
+  .frame-workbench-header .calque-btn-primary,
+  .frame-mobile-tools [role="tab"],
+  .frame-tool-dock button,
+  .frame-page-row,
+  .frame-rail-shortcut {
+    min-height: 44px;
+  }
+
+  .frame-workbench-header .calque-icon-btn,
+  .frame-workbench-header .calque-btn-primary,
+  .frame-tool-dock button {
+    min-width: 44px;
+  }
+
+  .frame-mobile-tools [role="tablist"] {
+    padding: 0;
+  }
+
+  .frame-mobile-tools [role="tab"] {
+    padding-inline: 6px;
+  }
+
+  .frame-tool-dock .frame-dock-grid {
+    display: none;
+  }
+
+  .frame-layer-actions {
+    right: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .frame-workbench *,
+  .frame-workbench *::before,
+  .frame-workbench *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
