@@ -2741,6 +2741,7 @@ export function DeckStudioApp({
                       <DropdownMenuTrigger asChild><button type="button" data-testid="deck-tool-image" title="Insert image" aria-label="Insert image"><ImageIcon size={18} strokeWidth={1.75} aria-hidden="true" /><span>Image</span></button></DropdownMenuTrigger>
                       <DropdownMenuContent align="center" className="w-56">
                         <DropdownMenuItem onSelect={() => { setImageMenuOpen(false); canvasImageInputRef.current?.click(); }}>Upload image…</DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => { setImageMenuOpen(false); handleInsertCanvasElement(createDeckCanvasElement('video', { x: Math.round(canvasW * 0.2), y: Math.round(canvasH * 0.22), width: Math.min(640, Math.round(canvasW * 0.6)), height: Math.min(360, Math.round(canvasH * 0.5)) })); showToast('Added video clip frame'); }}>Insert video clip…</DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuLabel className="normal-case font-medium">Starter studies</DropdownMenuLabel>
                         {DECK_STARTER_MEDIA.map((m) => (

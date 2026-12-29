@@ -994,11 +994,36 @@ export function DeckCanvasStage({
                 </div>
               )}
 
+              {el.kind === 'video' && (
+                <div
+                  className="w-full h-full overflow-hidden flex items-center justify-center bg-[#0f1117] text-white"
+                  style={{ borderRadius: `${el.borderRadius ?? 12}px` }}
+                >
+                  {el.src ? (
+                    <video
+                      src={el.src}
+                      poster={el.videoPoster}
+                      loop={el.videoLoop !== false}
+                      muted={el.videoMuted !== false}
+                      autoPlay={Boolean(el.videoAutoplay)}
+                      controls={Boolean(interactiveMode)}
+                      playsInline
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="p-6 text-center space-y-1.5">
+                      <div className="text-[18px] font-semibold">Video clip</div>
+                      <div className="text-[13px] opacity-70">Upload an MP4/WebM or paste a URL in the right inspector</div>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {el.kind === 'table' && el.tableData && (
                 <div className="w-full h-full overflow-hidden" style={{ backgroundColor: el.fill || '#ffffff', border: `${el.strokeWidth ?? 1}px solid ${el.tableBorderColor || el.stroke || '#e2e4e8'}`, borderRadius: `${el.borderRadius ?? 10}px`, color: el.color || '#181a1f', fontFamily: fontStack(el.fontFamily) }}>
                   <table className="w-full h-full border-collapse" style={{ fontSize: `${el.fontSize || 16}px` }}>
                     <thead><tr style={{ backgroundColor: el.tableHeaderBg || 'rgba(24,26,31,0.055)' }}>{el.tableData.headers.map((h, ci) => <th key={ci} className="border-b border-r last:border-r-0 p-0 text-left font-semibold" style={{ borderColor: el.tableBorderColor || 'rgba(0,0,0,0.1)' }}>{interactiveMode ? <div className="px-4 py-2.5">{h}</div> : <input type="text" value={h} aria-label={`Table header ${ci + 1}`} onPointerDown={(e) => { if (isSelected) e.stopPropagation(); }} onChange={(e) => handleTableCellChange(el, -1, ci, e.target.value, true)} className="w-full bg-transparent px-4 py-2.5 font-semibold outline-none focus:bg-blue-500/5" />}</th>)}</tr></thead>
-                    <tbody>{el.tableData.rows.map((row, ri) => <tr key={ri} style={{ backgroundColor: el.tableStriped && ri % 2 === 1 ? 'rgba(24,26,31,0.03)' : 'transparent' }}>{row.map((cell, ci) => <td key={ci} className="border-b last:border-b-0 border-r last:border-r-0 p-0" style={{ borderColor: el.tableBorderColor || 'rgba(0,0,0,0.08)' }}>{interactiveMode ? <div className="px-4 py-2.5">{cell}</div> : <input type="text" value={cell} aria-label={`Row ${ri + 1} column ${ci + 1}`} onPointerDown={(e) => { if (isSelected) e.stopPropagation(); }} onChange={(e) => handleTableCellChange(el, ri, ci, e.target.value)} className="w-full bg-transparent px-4 py-2.5 outline-none focus:bg-blue-500/5" />}</td>)}</tr>)}</tbody>
+                    <tbody>{el.tableData.rows.map((row, ri) => <tr key={ri} style={{ backgroundColor: el.tableStriped && ri % 2 === 1 ? 'rgba(24,26,31,0.03)' : 'transparent' }}>{row.map((cell, ci) => <td key={ci} className="border-b last:border-b-0 border-r last:border-r-0 p-0" style={{ borderColor: el.tableBorderColor || 'rgba(0,0,0,0.08)' }}>{interactiveMode ? <div className="px-4 py-2.5">{cell}</div> : <input type="text" data-cell={`${el.id}-${ri}-${ci}`} value={cell} aria-label={`Row ${ri + 1} column ${ci + 1}`} onPointerDown={(e) => { if (isSelected) e.stopPropagation(); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); const nextInput = e.currentTarget.closest('table')?.querySelector<HTMLInputElement>(`input[data-cell="${el.id}-${ri + 1}-${ci}"]`); nextInput?.focus(); } }} onChange={(e) => handleTableCellChange(el, ri, ci, e.target.value)} className="w-full bg-transparent px-4 py-2.5 outline-none focus:bg-blue-500/5" />}</td>)}</tr>)}</tbody>
                   </table>
                 </div>
               )}

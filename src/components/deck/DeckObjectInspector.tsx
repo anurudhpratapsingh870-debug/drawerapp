@@ -1652,6 +1652,64 @@ export function DeckObjectInspector({
               </div>
             )}
 
+            {/* VIDEO CLIP PROPERTIES */}
+            {selectedElement.kind === 'video' && (
+              <div className={sectionCls}>
+                <span className={labelCls}>Video clip</span>
+                <label className="block space-y-1">
+                  <span className="text-[11.5px] text-[var(--velum-ink-muted)]">Video URL (MP4 / WebM)</span>
+                  <Input
+                    type="url"
+                    placeholder="https://example.com/demo.mp4"
+                    value={selectedElement.src || ''}
+                    onChange={(e) => onUpdateElement(selectedElement.id, { src: e.target.value })}
+                    className="h-8 min-h-[32px] text-[12px]"
+                  />
+                </label>
+                <label className="h-8 w-full rounded-[7px] border border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-muted)] text-[12px] font-medium flex items-center justify-center gap-1.5 cursor-pointer">
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>Upload local video</span>
+                  <input
+                    type="file"
+                    accept="video/mp4,video/webm,video/quicktime"
+                    className="hidden"
+                    onChange={(ev) => {
+                      const file = ev.target.files?.[0];
+                      ev.target.value = '';
+                      if (!file) return;
+                      const url = URL.createObjectURL(file);
+                      onUpdateElement(selectedElement.id, { src: url, name: file.name });
+                      onNotify?.(`Attached "${file.name}"`);
+                    }}
+                  />
+                </label>
+                <div className="flex flex-wrap items-center gap-3 pt-1 text-[12px]">
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input type="checkbox" checked={Boolean(selectedElement.videoAutoplay)} onChange={(e) => onUpdateElement(selectedElement.id, { videoAutoplay: e.target.checked })} className="accent-[var(--velum-accent-brand)]" />
+                    <span>Autoplay</span>
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input type="checkbox" checked={selectedElement.videoLoop !== false} onChange={(e) => onUpdateElement(selectedElement.id, { videoLoop: e.target.checked })} className="accent-[var(--velum-accent-brand)]" />
+                    <span>Loop</span>
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input type="checkbox" checked={selectedElement.videoMuted !== false} onChange={(e) => onUpdateElement(selectedElement.id, { videoMuted: e.target.checked })} className="accent-[var(--velum-accent-brand)]" />
+                    <span>Mute</span>
+                  </label>
+                </div>
+                <DeckSliderField
+                  label="Volume"
+                  value={selectedElement.videoVolume ?? 80}
+                  min={0}
+                  max={100}
+                  step={5}
+                  defaultValue={80}
+                  onCommitStart={onCommitHistory}
+                  onChange={(v) => onUpdateElement(selectedElement.id, { videoVolume: v })}
+                />
+              </div>
+            )}
+
             {/* CHART PROPERTIES */}
             {selectedElement.kind === 'chart' && selectedElement.chartData && (
               <div className={sectionCls}>

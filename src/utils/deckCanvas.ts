@@ -36,7 +36,7 @@ export function getDeckCanvasSize(state?: Pick<DeckState, 'canvasWidth' | 'canva
   return { width, height };
 }
 
-export type DeckElementKind = 'text' | 'shape' | 'image' | 'chart' | 'table' | 'link' | 'portal' | 'qr' | 'icon';
+export type DeckElementKind = 'text' | 'shape' | 'image' | 'video' | 'chart' | 'table' | 'link' | 'portal' | 'qr' | 'icon';
 export type DeckShapeType =
   | 'rect'
   | 'rounded'
@@ -211,6 +211,12 @@ export interface DeckCanvasElement {
   tableBorderColor?: string;
   portalSceneId?: string;
   qrValue?: string;
+  // Video clip
+  videoLoop?: boolean;
+  videoMuted?: boolean;
+  videoAutoplay?: boolean;
+  videoVolume?: number; // 0..100
+  videoPoster?: string;
 }
 
 export interface DeckThemePreset {
@@ -287,6 +293,12 @@ export function createDeckCanvasElement(
       return {
         id, kind: 'image', x: 660, y: 120, width: 460, height: 460, rotation: 0, opacity: 100, zIndex: baseZ,
         src: swallowtailImg, alt: 'Slide visual', objectFit: 'contain', borderRadius: 12,
+        ...overrides,
+      };
+    case 'video':
+      return {
+        id, kind: 'video', name: 'Video clip', x: 260, y: 160, width: 640, height: 360, rotation: 0, opacity: 100, zIndex: baseZ,
+        src: '', alt: 'Embedded video clip', borderRadius: 12, videoLoop: true, videoMuted: true, videoAutoplay: false, videoVolume: 80,
         ...overrides,
       };
     case 'qr':
