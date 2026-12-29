@@ -5,6 +5,7 @@ import {
   DECK_CANVAS_WIDTH,
   DECK_THEME_PRESETS,
   addElementToSlide,
+  insertDeckObject,
   alignElementOnSlide,
   alignMultipleElementsOnSlide,
   applyMagicAnimateChoreography,
@@ -224,4 +225,14 @@ test('group, ungroup, distribute, layer drag, multi-align, and spacing badges wo
   );
   assert.ok(replacedDeck.count >= 6);
   assert.ok(replacedDeck.state.slides[0].elements!.some((e) => e.text === 'Calque Botanical'));
+});
+
+test('inserting on a layout keeps text editable and places the new object above existing layers', () => {
+  const slide = { ...createBlankDeckState('Roadmap').slides[0], elements: undefined };
+  const first = insertDeckObject(slide, createDeckCanvasElement('shape'));
+  assert.ok(first.elements?.some(el => el.text === 'Roadmap'));
+  const second = insertDeckObject(first, createDeckCanvasElement('image'));
+  assert.equal(second.elements!.length, first.elements!.length + 1);
+  assert.ok(second.elements!.at(-1)!.zIndex! > first.elements!.at(-1)!.zIndex!);
+  assert.equal(insertDeckObject({ ...slide, elements: [] }, createDeckCanvasElement('text')).elements!.length, 1);
 });

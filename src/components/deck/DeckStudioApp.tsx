@@ -1,6 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './deck-workbench.css';
+import { zipSync } from 'fflate';
+import { DeckPagePicker } from './DeckPagePicker';
+import { selectDeckPages, type SlideScope } from '../../utils/deckPages';
 import {
+  Upload,
+  FileText,
+  Presentation,
+  FileCode,
+  Printer,
   BarChart3,
   ChevronDown,
   ChevronLeft,
@@ -12,6 +20,7 @@ import {
   Grid,
   History,
   Image as ImageIcon,
+  LayoutGrid,
   Link2,
   Search,
   Maximize2,
@@ -20,10 +29,11 @@ import {
   MoreHorizontal,
   MousePointer2,
   Plus,
+  Clock,
   Keyboard,
   QrCode,
-  Smile,
-  Square,
+  Blocks,
+  Shapes,
   Table2,
   Trash2,
   Type,
@@ -39,7 +49,7 @@ import {
   DECK_THEME_PRESETS,
   type DeckCanvasElement,
   type DeckShapeType,
-  addElementToSlide,
+  insertDeckObject,
   alignMultipleElementsOnSlide,
   applyMagicAnimateChoreography,
   applyThemePresetToSlide,
@@ -137,6 +147,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  Slider,
 } from '@/src/components/ui';
 import { DeckSlideStage } from './DeckSlideStage';
 import { DeckCanvasStage } from './DeckCanvasStage';
@@ -162,6 +173,7 @@ import { authorizedFetch } from '../../services/clientAuth';
 import { CalqueAiDots, CalqueAiOrb } from '../ui/VelumPrimitives';
 import { EmptyState } from '../ui/EmptyState';
 import { ErrorState } from '../ui/ErrorState';
+import { Skeleton } from '../ui/Skeleton';
 
 export interface DeckStudioAppProps {
   scene: SceneDocument;
@@ -288,6 +300,8 @@ export function DeckStudioApp({
   const [timelineOpen, setTimelineOpen] = useState(false);
   const [playheadSec, setPlayheadSec] = useState(0);
   const [isMotionPlaying, setIsMotionPlaying] = useState(false);
+  const [isMotionScrubbing, setIsMotionScrubbing] = useState(false);
+  const [gridOverviewOpen, setGridOverviewOpen] = useState(false);
   const [copiedStyle, setCopiedStyle] = useState<Partial<DeckCanvasElement> | null>(null);
   const [videoExportPct, setVideoExportPct] = useState<number | null>(null);
   const [exportBusyLabel, setExportBusyLabel] = useState<string | null>(null);
@@ -304,6 +318,15 @@ export function DeckStudioApp({
   const [dragOverSlideId, setDragOverSlideId] = useState<string | null>(null);
   const [dropInsertIdx, setDropInsertIdx] = useState<number | null>(null);
   const [addSlideMenuOpen, setAddSlideMenuOpen] = useState(false);
+  const [compactHeader, setCompactHeader] = useState(() =>
+    typeof window !== 'undefined' && window.matchMedia('(max-width: 639px)').matches
+  );
+  useEffect(() => {
+    const phone = window.matchMedia('(max-width: 639px)');
+    const update = () => setCompactHeader(phone.matches);
+    phone.addEventListener('change', update);
+    return () => phone.removeEventListener('change', update);
+  }, []);
   const [inspectorOpen, setInspectorOpen] = useState(() =>
     typeof window !== 'undefined' && window.matchMedia('(min-width: 1280px)').matches
   );
@@ -323,6 +346,19 @@ export function DeckStudioApp({
   const [brandModalOpen, setBrandModalOpen] = useState(false);
   const [auditModalOpen, setAuditModalOpen] = useState(false);
   const [aiModalOpen, setAiModalOpen] = useState(false);
+  useEffect(() => {
+    const compact = window.matchMedia('(max-width: 1023px)');
+    const closeOnCompact = () => {
+      if (compact.matches) setInspectorOpen(false);
+    };
+    compact.addEventListener('change', closeOnCompact);
+    return () => compact.removeEventListener('change', closeOnCompact);
+  }, []);
+
+  const fileTrigger = useRef<HTMLButtonElement>(null);
+  const returnToShare = useRef(false);
+  const shareTrigger = useRef<HTMLButtonElement>(null);
+  const [fileTab, setFileTab] = useState<'import' | 'export'>('export');
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
@@ -332,6 +368,31 @@ export function DeckStudioApp({
   const [aiGenerating, setAiGenerating] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [mdImportDraft, setMdImportDraft] = useState('');
+  const pptxInput = useRef<HTMLInputElement>(null);
+  const focusImportError = useCallback((node: HTMLDivElement | null) => node?.focus(), []);
+  const pptxRequest = useRef(0);
+  const [pptx, setPptx] = useState<
+    | { phase: 'loading' }
+    | { phase: 'error'; message: string }
+    | { phase: 'ready'; name: string; deck: DeckState }
+    | null
+  >(null);
+  const [exportScope, setExportScope] = useState<SlideScope>('all');
+  const [exportRange, setExportRange] = useState('');
+  const [importScope, setImportScope] = useState<SlideScope>('all');
+  const [importRange, setImportRange] = useState('');
+  const [printPages, setPrintPages] = useState<DeckSlide[] | null>(null);
+  const [exportIssue, setExportIssue] = useState<{ message: string; retry: () => void } | null>(null);
+  const [replaceDeck, setReplaceDeck] = useState(false);
+
+  useEffect(() => {
+    setExportScope('all');
+    setExportRange('');
+    setExportIssue(null);
+    setPptx(null);
+    setReplaceDeck(false);
+    return () => { pptxRequest.current += 1; };
+  }, [exportModalOpen, scene.id]);
 
   // Multi-step Undo/Redo + Inline AI Copilot Bar
   const [undoStack, setUndoStack] = useState<Array<{ state: DeckState; title: string }>>([]);
@@ -423,7 +484,8 @@ export function DeckStudioApp({
       const latestScene = sceneRef.current;
       const nextTitle = overrideTitle !== undefined ? overrideTitle : latestScene.title;
       if (!options?.skipHistory) {
-        setUndoStack((prev) => [...prev.slice(-39), { state: deckStateRef.current, title: latestScene.title }]);
+        const checkpoint = { state: deckStateRef.current, title: latestScene.title };
+        setUndoStack((prev) => [...prev.slice(-39), checkpoint]);
         setRedoStack([]);
       }
       deckStateRef.current = nextState;
@@ -443,11 +505,18 @@ export function DeckStudioApp({
     [onUpdateScene]
   );
 
+  const rememberCanvasEdit = useCallback(() => {
+    const checkpoint = { state: deckStateRef.current, title: sceneRef.current.title };
+    setUndoStack(prev => [...prev.slice(-39), checkpoint]);
+    setRedoStack([]);
+  }, []);
+
   const handleUndo = useCallback(() => {
     if (undoStack.length === 0) return;
     const prev = undoStack[undoStack.length - 1];
     setUndoStack((s) => s.slice(0, -1));
-    setRedoStack((r) => [...r.slice(-39), { state: deckStateRef.current, title: sceneRef.current.title }]);
+    const current = { state: deckStateRef.current, title: sceneRef.current.title };
+    setRedoStack(r => [...r.slice(-39), current]);
     commitDeckState(prev.state, prev.title, { skipHistory: true });
     setTitleDraft(prev.title);
     if (!prev.state.slides.some((sl) => sl.id === activeSlideId)) {
@@ -460,7 +529,8 @@ export function DeckStudioApp({
     if (redoStack.length === 0) return;
     const next = redoStack[redoStack.length - 1];
     setRedoStack((r) => r.slice(0, -1));
-    setUndoStack((s) => [...s.slice(-39), { state: deckStateRef.current, title: sceneRef.current.title }]);
+    const current = { state: deckStateRef.current, title: sceneRef.current.title };
+    setUndoStack(s => [...s.slice(-39), current]);
     commitDeckState(next.state, next.title, { skipHistory: true });
     setTitleDraft(next.title);
     if (!next.state.slides.some((sl) => sl.id === activeSlideId)) {
@@ -485,6 +555,12 @@ export function DeckStudioApp({
   }, [activeSlideId, deckState.slides]);
 
   const activeSlide = deckState.slides[activeSlideIndex] || deckState.slides[0];
+  const exportPages = useMemo(() => selectDeckPages(deckState.slides, exportScope, exportRange, activeSlideIndex),
+    [deckState.slides, exportScope, exportRange, activeSlideIndex]);
+  const exportState = useMemo(() => ({ ...deckState, slides: exportPages.slides, snapshots: [] }), [deckState, exportPages]);
+  const importPages = useMemo(() => selectDeckPages(pptx?.phase === 'ready' ? pptx.deck.slides : [], importScope, importRange, 0, true),
+    [pptx, importScope, importRange]);
+  const exporting = Boolean(exportBusyLabel) || videoExportPct !== null || visualPdfPct !== null;
   const { width: canvasW, height: canvasH } = useMemo(() => getDeckCanvasSize(deckState), [deckState]);
   const documentColors = useMemo(() => {
     const out: string[] = [];
@@ -560,8 +636,11 @@ export function DeckStudioApp({
   }, [activeSlideId, commitDeckState]);
 
   const handleInsertCanvasElement = useCallback((el: DeckCanvasElement, startEditing = false) => {
-    handleUpdateSlideByFn((sl) => addElementToSlide(sl, el));
-    setSelectedElIds([el.id]); setActiveDeckTool('select'); setInspectorOpen(true);
+    const { brandKit } = deckStateRef.current;
+    handleUpdateSlideByFn((sl) => insertDeckObject(sl, el, brandKit.headingFont === 'editorial' ? 'Instrument Serif' : 'DM Sans'));
+    setSelectedElIds([el.id]);
+    setActiveDeckTool('select');
+    setInspectorOpen(window.matchMedia('(min-width: 1024px)').matches);
     if (startEditing) window.setTimeout(() => setEditingTextId(el.id), 20);
   }, [handleUpdateSlideByFn]);
 
@@ -629,47 +708,45 @@ export function DeckStudioApp({
     }
   }, [activeSlideId, handleCopyStyle, handlePasteStyle, handleUpdateSlideByFn, showToast]);
 
-  const handleExportRaster = useCallback(async (format: 'png' | 'jpeg', scale = 2) => {
-    if (!activeSlide) return;
-    const label = `${format.toUpperCase()} ${scale}×`;
-    setExportBusyLabel(label);
+  const handleExportImages = async (format: 'png' | 'jpeg' | 'svg', scale = 1) => {
+    if (!exportPages.slides.length) return;
+    setExportIssue(null);
+    const slug = scene.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'deck';
+    const files: Record<string, Uint8Array> = {};
+    const count = exportPages.slides.length;
     try {
-      const blob = await exportSlideAsImageBlob(deckStateRef.current, activeSlide, format, scale);
-      const slug = sceneRef.current.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'calque-design';
-      triggerDownload(`${slug}-p${activeSlideIndex + 1}-${scale}x.${format === 'jpeg' ? 'jpg' : 'png'}`, blob, blob.type);
-      showToast(`Exported ${label}`);
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Image export failed');
+      for (const [index, slide] of exportPages.slides.entries()) {
+        setExportBusyLabel('Rendering page ' + (index + 1) + ' of ' + count);
+        const blob = format === 'svg'
+          ? new Blob([exportSlideAsSvgString(exportState, slide)], { type: 'image/svg+xml' })
+          : await exportSlideAsImageBlob(exportState, slide, format, scale);
+        const name = slug + '-p' + exportPages.numbers[index] + (format === 'svg' ? '.svg' : '-' + scale + 'x.' + (format === 'jpeg' ? 'jpg' : 'png'));
+        if (count === 1) triggerDownload(name, blob, blob.type);
+        else files[name] = new Uint8Array(await blob.arrayBuffer());
+      }
+      if (count > 1) triggerDownload(slug + '-pages.zip', new Uint8Array(zipSync(files, { level: 0 })), 'application/zip');
+      showToast(count === 1 ? 'Downloaded image' : 'Downloaded ' + count + ' images as a ZIP file');
+    } catch (error) {
+      setExportIssue({ message: error instanceof Error ? error.message : 'Image rendering failed.', retry: () => void handleExportImages(format, scale) });
     } finally {
       setExportBusyLabel(null);
     }
-  }, [activeSlide, activeSlideIndex, showToast]);
+  };
 
-  const handleExportSvg = useCallback(() => {
-    if (!activeSlide) return;
-    try {
-      const svg = exportSlideAsSvgString(deckStateRef.current, activeSlide);
-      const slug = sceneRef.current.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'calque-design';
-      triggerDownload(`${slug}-p${activeSlideIndex + 1}.svg`, svg, 'image/svg+xml;charset=utf-8');
-      showToast('Exported SVG vector');
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'SVG export failed');
-    }
-  }, [activeSlide, activeSlideIndex, showToast]);
-
-  const handleExportVisualPdf = useCallback(async () => {
+  const handleExportVisualPdf = async () => {
+    setExportIssue(null);
     setVisualPdfPct(0);
     try {
-      const blob = await exportDeckAsVisualPdfBlob(deckStateRef.current, (pct) => setVisualPdfPct(pct), 1.5);
+      const blob = await exportDeckAsVisualPdfBlob(exportState, (pct) => setVisualPdfPct(pct), 1.5);
       const slug = sceneRef.current.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'calque-design';
       triggerDownload(`${slug}.pdf`, blob, 'application/pdf');
       showToast('Exported visual multi-page PDF');
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Visual PDF export failed');
+      setExportIssue({ message: err instanceof Error ? err.message : 'Rendering failed.', retry: () => void handleExportVisualPdf() });
     } finally {
       window.setTimeout(() => setVisualPdfPct(null), 500);
     }
-  }, [showToast]);
+  };
 
   const handleSaveSnapshot = useCallback(() => {
     const label = snapshotLabel.trim() || `Snapshot ${(deckStateRef.current.snapshots?.length || 0) + 1}`;
@@ -685,26 +762,41 @@ export function DeckStudioApp({
     showToast(`Saved "${label}"`);
   }, [commitDeckState, showToast, snapshotLabel]);
 
-  const handleExportWebm = useCallback(async () => {
+  const handleExportWebm = async () => {
+    setExportIssue(null);
     setVideoExportPct(0);
     try {
-      const blob = await exportDeckAsWebmVideo(deckStateRef.current, (pct) => setVideoExportPct(pct), 30);
+      const blob = await exportDeckAsWebmVideo(exportState, (pct) => setVideoExportPct(pct), 30);
       const slug = sceneRef.current.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'calque-video';
       triggerDownload(`${slug}.webm`, blob, blob.type || 'video/webm');
       showToast('Exported animated video (.webm)');
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Video export failed');
+      setExportIssue({ message: err instanceof Error ? err.message : 'Rendering failed.', retry: () => void handleExportWebm() });
     } finally {
       window.setTimeout(() => setVideoExportPct(null), 600);
     }
-  }, [showToast]);
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (deckStateRef.current.mode !== 'edit') return;
+      if (deckStateRef.current.mode !== 'edit' || e.defaultPrevented || presenterOpen) return;
       const tgt = e.target as HTMLElement | null;
       if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA' || tgt.tagName === 'SELECT' || tgt.isContentEditable)) return;
+      if (tgt?.closest('[role="dialog"], [role="menu"], [role="listbox"], [role="tablist"], [role="slider"]')) return;
       const mod = e.metaKey || e.ctrlKey;
+      if (!mod && !e.altKey && !e.repeat && e.key.toLowerCase() === 't') {
+        e.preventDefault();
+        const { width, height } = getDeckCanvasSize(deckStateRef.current);
+        const boxWidth = Math.min(520, width * 0.8);
+        handleInsertCanvasElement(createDeckCanvasElement('text', {
+          x: (width - boxWidth) / 2, y: (height - 100) / 2, width: boxWidth,
+        }), true);
+        return;
+      }
+      if (!mod && !e.altKey && e.key.toLowerCase() === 'v') {
+        setActiveDeckTool('select');
+        return;
+      }
       if (e.key === 'Escape') { setSelectedElIds([]); setEditingTextId(null); return; }
       if (mod && e.key.toLowerCase() === 'f') { e.preventDefault(); setFindModalOpen(true); return; }
       if (!mod && e.key === '?') { e.preventDefault(); setShortcutsModalOpen(true); return; }
@@ -742,10 +834,21 @@ export function DeckStudioApp({
       if (mod && e.key.toLowerCase() === 'v' && clipboardEl) { e.preventDefault(); handleInsertCanvasElement(createDeckCanvasElement(clipboardEl.kind, { ...structuredClone(clipboardEl), id: undefined, x: clipboardEl.x + 28, y: clipboardEl.y + 28 })); return; }
       if (mod && e.key.toLowerCase() === 'd' && selectedElIds.length > 0) { e.preventDefault(); let ids: string[] = []; handleUpdateSlideByFn((sl) => { const r = duplicateElementsOnSlide(sl, selectedElIds); ids = r.newIds; return r.slide; }); if (ids.length) setSelectedElIds(ids); return; }
       if ((e.key === 'Delete' || e.key === 'Backspace') && selectedElIds.length > 0) { e.preventDefault(); handleUpdateSlideByFn((sl) => deleteElementsFromSlide(sl, selectedElIds)); setSelectedElIds([]); showToast('Removed element'); return; }
-      if (selectedElIds.length > 0 && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) { e.preventDefault(); const step = e.shiftKey ? 10 : 2; const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0; const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0; handleUpdateSlideByFn((sl) => { let n = sl; for (const id of selectedElIds) { const el = n.elements?.find((x) => x.id === id); if (el && !el.locked) n = updateElementOnSlide(n, id, { x: el.x + dx, y: el.y + dy }); } return n; }, true); }
+      if (selectedElIds.length && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+        e.preventDefault();
+        const step = e.shiftKey ? 10 : 2;
+        const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
+        const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
+        handleUpdateSlideByFn(slide => ({
+          ...slide,
+          elements: slide.elements?.map(el => selectedElIds.includes(el.id) && !el.locked
+            ? { ...el, x: el.x + dx, y: el.y + dy }
+            : el),
+        }), e.repeat);
+      }
     };
     window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey);
-  }, [activeSlideId, clipboardEl, copiedStyle, handleCopyStyle, handleInsertCanvasElement, handlePasteStyle, handleUpdateSlideByFn, selectedElIds, selectedElement, showToast]);
+  }, [presenterOpen, activeSlideId, clipboardEl, copiedStyle, handleCopyStyle, handleInsertCanvasElement, handlePasteStyle, handleUpdateSlideByFn, selectedElIds, selectedElement, showToast]);
 
   useEffect(() => {
     thumbListRef.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -1077,22 +1180,49 @@ export function DeckStudioApp({
   };
 
   const handleImportPptxFile = async (file: File) => {
+    const request = ++pptxRequest.current;
+    setReplaceDeck(false);
+    setImportScope('all');
+    setImportRange('');
+    setPptx({ phase: 'loading' });
     try {
       const buf = await file.arrayBuffer();
-      const imported = importPptxBytesToDeck(new Uint8Array(buf), file.name);
-      commitDeckState(imported, imported.reviewRoom.title || scene.title);
-      setActiveSlideId(imported.slides[0]?.id || '');
-      setExportModalOpen(false);
-      showToast(`Imported ${imported.slides.length} slides from ${file.name}`);
+      if (request !== pptxRequest.current) return;
+      const deck = importPptxBytesToDeck(new Uint8Array(buf), file.name);
+      setPptx({ phase: 'ready', name: file.name, deck });
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Failed to parse .pptx file');
+      if (request !== pptxRequest.current) return;
+      const cause = err instanceof Error ? err.message : 'The file could not be read.';
+      setPptx({ phase: 'error', message: `${cause} Try another .pptx file.` });
     }
+  };
+
+  const applyPptxImport = () => {
+    if (pptx?.phase !== 'ready') return;
+    if (importPages.error) return;
+    const { name } = pptx;
+    const deck = { ...pptx.deck, slides: importPages.slides };
+    if (replaceDeck) {
+      commitDeckState(deck, deck.reviewRoom.title || scene.title);
+    } else {
+      const current = deckStateRef.current;
+      const { width, height } = getDeckCanvasSize(current);
+      const source = getDeckCanvasSize(deck);
+      const incoming = source.width === width && source.height === height
+        ? deck
+        : resizeDeckStateMagic(deck, width, height);
+      commitDeckState({ ...current, slides: [...current.slides, ...incoming.slides] });
+    }
+    setActiveSlideId(deck.slides[0].id);
+    setExportModalOpen(false);
+    showToast(`Imported ${deck.slides.length} ${deck.slides.length === 1 ? 'slide' : 'slides'} from ${name}`);
   };
 
   const handleImportMarkdown = (text: string) => {
     if (!text.trim()) return;
     const imported = importMarkdownToDeck(text);
-    commitDeckState(imported);
+    const current = deckStateRef.current;
+    commitDeckState({ ...current, slides: [...current.slides, ...imported.slides] });
     setActiveSlideId(imported.slides[0]?.id || '');
     setMdImportDraft('');
     setExportModalOpen(false);
@@ -1194,6 +1324,25 @@ export function DeckStudioApp({
   const speakingBudget = useMemo(
     () => computeDeckSpeakingBudget(deckState.slides, 130),
     [deckState.slides]
+  );
+
+  const presentControl = (
+    <button
+              type="button"
+              data-testid="deck-present-btn"
+              aria-label="Present"
+              onClick={() => setPresenterOpen(true)}
+              className="calque-btn-secondary !h-8 !px-3 inline-flex items-center gap-1.5"
+            >
+              <IconPlay size={14} />
+              <span className="hidden sm:inline">Present</span>
+            </button>
+  );
+  const syncIndicator = (
+    <StudioSyncIndicator
+              localSaveStatus={localSaveStatus}
+              cloudSyncStatus={cloudSyncStatus}
+            />
   );
 
   const notesWordCount = activeSlide?.speakerNotes.trim()
@@ -1327,10 +1476,7 @@ export function DeckStudioApp({
                 className="col-start-1 row-start-1 w-full min-w-0 h-7 px-1.5 rounded-[6px] bg-transparent hover:bg-[var(--velum-surface-muted)]/70 focus:bg-[var(--velum-surface-muted)] text-[13px] font-semibold border border-transparent focus:border-[var(--velum-accent-brand)] focus:outline-none transition-colors truncate"
               />
             </div>
-            <StudioSyncIndicator
-              localSaveStatus={localSaveStatus}
-              cloudSyncStatus={cloudSyncStatus}
-            />
+            {!compactHeader && syncIndicator}
           </>
         }
         center={undefined}
@@ -1379,7 +1525,7 @@ export function DeckStudioApp({
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  data-testid="deck-more-menu-btn"
+                  ref={fileTrigger} data-testid="deck-more-menu-btn"
                   aria-label="Deck Tools"
                   className={`calque-icon-btn ${
                     isRecording ? '!border-[var(--velum-danger)] !text-[var(--velum-danger)]' : ''
@@ -1519,34 +1665,33 @@ export function DeckStudioApp({
                   <Keyboard className="w-3.5 h-3.5" />
                   <span>Keyboard shortcuts (?)</span>
                 </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => {
+                  setMoreMenuOpen(false);
+                  setFileTab('import');
+                  setExportModalOpen(true);
+                }}>
+                  <Upload size={16} /> Import slides
+                </DropdownMenuItem>
                 <DropdownMenuItem
                   data-testid="deck-more-export-btn"
                   onSelect={() => {
                     setMoreMenuOpen(false);
+                    setFileTab('export');
                     setExportModalOpen(true);
                   }}
                   className="px-2.5 py-2 text-[12px]"
                 >
-                  Export Deck
+                  <IconDownload size={16} /> Export deck
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
 
+            {!compactHeader && presentControl}
             <button
               type="button"
-              data-testid="deck-present-btn"
-              aria-label="Present"
-              onClick={() => setPresenterOpen(true)}
-              className="calque-btn-secondary !h-8 !px-3 inline-flex items-center gap-1.5"
-            >
-              <IconPlay size={11} />
-              <span className="hidden sm:inline">Present</span>
-            </button>
-            <button
-              type="button"
-              data-testid="deck-share-btn"
+              ref={shareTrigger} data-testid="deck-share-btn"
               aria-label="Share deck"
-              onClick={() => setExportModalOpen(true)}
+              onClick={() => { returnToShare.current = true; setFileTab('export'); setExportModalOpen(true); }}
               className="calque-btn-primary !h-8 !px-3.5"
             >
               <span>Share</span>
@@ -1569,6 +1714,7 @@ export function DeckStudioApp({
             testId: `deck-mobile-mode-tab-${tab.id}`,
           }))}
         />
+        {compactHeader && <>{syncIndicator}{presentControl}</>}
         <DropdownMenu open={addSlideMenuOpen} onOpenChange={setAddSlideMenuOpen}>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="sm" data-testid="deck-add-slide-menu-btn" aria-label="Choose slide layout template" title="Add slide">
@@ -1970,8 +2116,6 @@ export function DeckStudioApp({
                   canvasHeight={canvasH}
                   formatId={deckState.formatId}
                   activeFormatLabel={activeFormatLabel}
-                  showGuides={showGuides}
-                  timelineOpen={timelineOpen}
                   hasCopiedStyle={Boolean(copiedStyle)}
                   documentColors={documentColors}
                   onUpdateSlide={(patch) => commitDeckState(updateDeckSlide(deckState, activeSlide.id, patch))}
@@ -1983,8 +2127,6 @@ export function DeckStudioApp({
                   }}
                   onMagicResize={handleMagicResize}
                   onMagicAnimate={handleMagicAnimate}
-                  onToggleGuides={() => setShowGuides((v) => !v)}
-                  onToggleTimeline={() => setTimelineOpen((v) => !v)}
                   onAddPage={() => handleAddSlide('split')}
                   onOpenInspectorTab={(t) => {
                     setInspectorOpen(true);
@@ -2012,9 +2154,9 @@ export function DeckStudioApp({
                 <div className="deck-floating-toolbar-wrap">
                   <input ref={canvasImageInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) handleUploadCanvasImage(f, 640, 360); }} />
                   <div className="deck-floating-toolbar" role="toolbar" aria-label="Slide tools">
-                    <button type="button" aria-pressed={activeDeckTool === 'select'} onClick={() => setActiveDeckTool('select')} title="Select (V)" aria-label="Select"><MousePointer2 size={15} strokeWidth={1.75} /></button>
+                    <button type="button" aria-pressed={activeDeckTool === 'select'} onClick={() => setActiveDeckTool('select')} title="Select (V)" aria-label="Select"><MousePointer2 size={18} strokeWidth={1.75} aria-hidden="true" /><span>Select</span></button>
                     <DropdownMenu open={textMenuOpen} onOpenChange={setTextMenuOpen}>
-                      <DropdownMenuTrigger asChild><button type="button" data-testid="deck-tool-text" title="Add text (T)" aria-label="Add text"><Type size={15} strokeWidth={1.75} /></button></DropdownMenuTrigger>
+                      <DropdownMenuTrigger asChild><button type="button" data-testid="deck-tool-text" title="Add text (T)" aria-label="Add text"><Type size={18} strokeWidth={1.75} aria-hidden="true" /><span>Text</span></button></DropdownMenuTrigger>
                       <DropdownMenuContent align="center" className="w-60 p-1.5 space-y-0.5">
                         <DropdownMenuLabel className="px-2 pt-1 pb-1 normal-case font-semibold text-[12px] text-[var(--velum-ink)]">Text presets</DropdownMenuLabel>
                         {DECK_TEXT_PRESETS.map((preset) => (
@@ -2046,7 +2188,7 @@ export function DeckStudioApp({
                       </DropdownMenuContent>
                     </DropdownMenu>
                     <DropdownMenu open={shapeMenuOpen} onOpenChange={setShapeMenuOpen}>
-                      <DropdownMenuTrigger asChild><button type="button" data-testid="deck-tool-shape" title="Insert shape" aria-label="Insert shape"><Square size={15} strokeWidth={1.75} /></button></DropdownMenuTrigger>
+                      <DropdownMenuTrigger asChild><button type="button" data-testid="deck-tool-shape" title="Insert shapes" aria-label="Insert shapes"><Shapes size={18} strokeWidth={1.75} aria-hidden="true" /><span>Shapes</span></button></DropdownMenuTrigger>
                       <DropdownMenuContent align="center" className="w-64 p-2">
                         <DropdownMenuLabel className="px-1.5 pt-0.5 pb-1.5 normal-case font-semibold text-[12px] text-[var(--velum-ink)]">Shapes &amp; Frames</DropdownMenuLabel>
                         <div className="grid grid-cols-4 gap-1">
@@ -2081,7 +2223,7 @@ export function DeckStudioApp({
                       </DropdownMenuContent>
                     </DropdownMenu>
                     <DropdownMenu open={imageMenuOpen} onOpenChange={setImageMenuOpen}>
-                      <DropdownMenuTrigger asChild><button type="button" data-testid="deck-tool-image" title="Insert image" aria-label="Insert image"><ImageIcon size={15} strokeWidth={1.75} /></button></DropdownMenuTrigger>
+                      <DropdownMenuTrigger asChild><button type="button" data-testid="deck-tool-image" title="Insert image" aria-label="Insert image"><ImageIcon size={18} strokeWidth={1.75} aria-hidden="true" /><span>Image</span></button></DropdownMenuTrigger>
                       <DropdownMenuContent align="center" className="w-56">
                         <DropdownMenuItem onSelect={() => { setImageMenuOpen(false); canvasImageInputRef.current?.click(); }}>Upload image…</DropdownMenuItem>
                         <DropdownMenuSeparator />
@@ -2094,7 +2236,7 @@ export function DeckStudioApp({
                       </DropdownMenuContent>
                     </DropdownMenu>
                     <DropdownMenu open={iconMenuOpen} onOpenChange={setIconMenuOpen}>
-                      <DropdownMenuTrigger asChild><button type="button" data-testid="deck-tool-icons" title="Insert vector icon" aria-label="Insert vector icon"><Smile size={15} strokeWidth={1.75} /></button></DropdownMenuTrigger>
+                      <DropdownMenuTrigger asChild><button type="button" data-testid="deck-tool-icons" title="Insert vector icons" aria-label="Insert vector icons"><Blocks size={18} strokeWidth={1.75} aria-hidden="true" /><span>Icons</span></button></DropdownMenuTrigger>
                       <DropdownMenuContent align="center" className="w-64 p-2">
                         <DropdownMenuLabel className="px-1.5 pt-0.5 pb-1.5 normal-case font-semibold text-[12px] text-[var(--velum-ink)]">Vector icons</DropdownMenuLabel>
                         <div className="grid grid-cols-6 gap-1 max-h-56 overflow-y-auto velum-thin-scroll">
@@ -2125,13 +2267,11 @@ export function DeckStudioApp({
                         </div>
                       </DropdownMenuContent>
                     </DropdownMenu>
-                    <button type="button" data-testid="deck-tool-qr" onClick={() => { handleInsertCanvasElement(createDeckCanvasElement('qr', { x: Math.round(canvasW * 0.72), y: Math.round(canvasH * 0.62) })); showToast('Added editable QR code'); }} title="Insert QR code" aria-label="Insert QR code"><QrCode size={15} strokeWidth={1.75} /></button>
-                    <button type="button" data-testid="deck-tool-chart" onClick={() => { handleInsertCanvasElement(createDeckCanvasElement('chart')); showToast('Added editable chart'); }} title="Insert chart on slide" aria-label="Insert chart"><BarChart3 size={15} strokeWidth={1.75} /></button>
-                    <button type="button" data-testid="deck-tool-table" onClick={() => { handleInsertCanvasElement(createDeckCanvasElement('table')); showToast('Added editable table'); }} title="Insert table on slide" aria-label="Insert table"><Table2 size={15} strokeWidth={1.75} /></button>
-                    <button type="button" data-testid="deck-tool-audio" onClick={() => setAudioModalOpen(true)} title="Attach slide audio" aria-label="Attach slide audio"><Mic size={15} strokeWidth={1.75} /></button>
-                    <button type="button" data-testid="deck-tool-link" onClick={() => { if (selectedElement) { setInspectorOpen(true); showToast('Use Link in the right inspector'); } else { handleInsertCanvasElement(createDeckCanvasElement('link')); showToast('Added clickable link button'); } }} title="Add link or slide jump" aria-label="Add link"><Link2 size={15} strokeWidth={1.75} /></button>
-                    <button type="button" data-testid="deck-tool-guides" aria-pressed={showGuides} onClick={() => setShowGuides((v) => !v)} title="Toggle composition guides (⇧R)" aria-label="Toggle guides" className={showGuides ? '!bg-[var(--velum-surface-muted)] !text-[var(--velum-accent-brand)]' : ''}><Grid size={15} strokeWidth={1.75} /></button>
-                    <button type="button" data-testid="deck-tool-timeline" aria-pressed={timelineOpen} onClick={() => setTimelineOpen((v) => !v)} title="Motion & video timeline" aria-label="Motion timeline" className={timelineOpen ? '!bg-[var(--velum-surface-muted)] !text-[var(--velum-accent-brand)]' : ''}><Film size={15} strokeWidth={1.75} /></button>
+                    <button type="button" data-testid="deck-tool-qr" onClick={() => { handleInsertCanvasElement(createDeckCanvasElement('qr', { x: Math.round(canvasW * 0.72), y: Math.round(canvasH * 0.62) })); showToast('Added editable QR code'); }} title="Insert QR code" aria-label="Insert QR code"><QrCode size={18} strokeWidth={1.75} aria-hidden="true" /><span>QR code</span></button>
+                    <button type="button" data-testid="deck-tool-chart" onClick={() => { handleInsertCanvasElement(createDeckCanvasElement('chart')); showToast('Added editable chart'); }} title="Insert chart on slide" aria-label="Insert chart"><BarChart3 size={18} strokeWidth={1.75} aria-hidden="true" /><span>Chart</span></button>
+                    <button type="button" data-testid="deck-tool-table" onClick={() => { handleInsertCanvasElement(createDeckCanvasElement('table')); showToast('Added editable table'); }} title="Insert table on slide" aria-label="Insert table"><Table2 size={18} strokeWidth={1.75} aria-hidden="true" /><span>Table</span></button>
+                    <button type="button" data-testid="deck-tool-audio" onClick={() => setAudioModalOpen(true)} title="Attach slide audio" aria-label="Attach slide audio"><Mic size={18} strokeWidth={1.75} aria-hidden="true" /><span>Audio</span></button>
+                    <button type="button" data-testid="deck-tool-link" onClick={() => { if (selectedElement) { setInspectorOpen(true); showToast('Use Link in the right inspector'); } else { handleInsertCanvasElement(createDeckCanvasElement('link')); showToast('Added clickable link button'); } }} title="Add link or slide jump" aria-label="Add link"><Link2 size={18} strokeWidth={1.75} aria-hidden="true" /><span>Link</span></button>
                   </div>
                 </div>
               )}
@@ -2183,7 +2323,7 @@ export function DeckStudioApp({
                         <button
                           type="button"
                           data-testid="deck-stage-format-btn"
-                          className="h-7 px-2.5 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-border-strong)] inline-flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--velum-ink)] tabular-nums cursor-pointer transition-colors"
+                          className="lg:!hidden h-7 px-2.5 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-border-strong)] inline-flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--velum-ink)] tabular-nums cursor-pointer transition-colors"
                         >
                           <span>{activeFormatLabel}</span>
                           <span className="text-[var(--velum-ink-muted)] hidden sm:inline">{canvasW}×{canvasH}</span>
@@ -2231,7 +2371,7 @@ export function DeckStudioApp({
                     selectedIds={selectedElIds}
                     editingTextId={editingTextId}
                     previewTransitionKey={previewTransitionKey}
-                    motionPlayheadSec={timelineOpen || isMotionPlaying ? playheadSec : null}
+                    motionPlayheadSec={isMotionPlaying || isMotionScrubbing ? playheadSec : null}
                     showGuides={showGuides}
                     showBleed={showBleed}
                     showPageNumbers={Boolean(deckState.showPageNumbers)}
@@ -2245,7 +2385,7 @@ export function DeckStudioApp({
                     onGroupSelected={() => { handleUpdateSlideByFn((sl) => groupElementsOnSlide(sl, selectedElIds).slide); showToast('Grouped elements'); }}
                     onUngroupSelected={() => { handleUpdateSlideByFn((sl) => ungroupElementsOnSlide(sl, selectedElIds)); showToast('Ungrouped elements'); }}
                     onDistributeSelected={(axis) => { handleUpdateSlideByFn((sl) => distributeElementsOnSlide(sl, selectedElIds, axis)); showToast(`Distributed evenly (${axis})`); }}
-                    onCommitElementHistory={() => setUndoStack((prev) => [...prev.slice(-39), { state: deckStateRef.current, title: sceneRef.current.title }])}
+                    onCommitElementHistory={rememberCanvasEdit}
                     onUpdateSlide={(patch) => commitDeckState(updateDeckSlide(deckState, activeSlide.id, patch))}
                     onConvertLegacyToCanvas={() => { handleUpdateSlideByFn((sl) => convertSlideToFreeCanvas(sl, deckState.brandKit.headingFont === 'editorial' ? 'Instrument Serif' : 'DM Sans')); showToast('Converted slide to free-form editable canvas'); }}
                     onDropImageFile={(file, x, y) => handleUploadCanvasImage(file, x, y)}
@@ -2339,20 +2479,115 @@ export function DeckStudioApp({
               </div>
               {deckState.mode === 'edit' && (
                 <>
-                  {/* Clean bottom bar: < 1 / N >, - 72% + Expand */}
-                  <div className="deck-bottom-bar" role="group" aria-label="Slide pagination and zoom">
-                    <div className="deck-bottom-bar-group">
+                  {/* Expandable Presenter Notes panel (only takes space when opened) */}
+                  {notesOpen && (
+                    <div
+                      id="deck-quick-notes-panel"
+                      data-testid="deck-notes-panel"
+                      className="deck-notes-drawer-body shrink-0 border-t border-[var(--velum-border)] bg-[var(--velum-surface)] px-3.5 py-2.5"
+                    >
+                      <div className="flex items-center justify-between gap-2 mb-1.5">
+                        <span className="text-[11.5px] font-semibold text-[var(--velum-ink-secondary)]">
+                          Speaker notes · Slide {activeSlideIndex + 1}
+                        </span>
+                        <span className="text-[11px] text-[var(--velum-ink-muted)] tabular-nums">
+                          {notesWordCount > 0 ? `${notesWordCount} words · Est. ${estSeconds}s` : 'Empty'}
+                        </span>
+                      </div>
+                      <textarea
+                        key={activeSlide.id}
+                        id="deck-quick-notes"
+                        rows={2}
+                        aria-label="Presenter notes"
+                        value={activeSlide.speakerNotes}
+                        placeholder="Add speaking cues and timing notes…"
+                        onChange={(e) => commitDeckState(updateDeckSlide(deckState, activeSlide.id, { speakerNotes: e.target.value }))}
+                      />
+                    </div>
+                  )}
+
+                  {/* Unified Canva-grade Bottom Command Bar */}
+                  <div className="deck-bottom-bar" role="toolbar" aria-label="Canvas footer controls">
+                    {/* Left: Notes, Guides, Timeline */}
+                    <div className="deck-bottom-bar-group min-w-0">
+                      <button
+                        type="button"
+                        data-testid="deck-notes-toggle"
+                        aria-expanded={notesOpen}
+                        aria-controls="deck-quick-notes-panel"
+                        onClick={() => setNotesOpen((v) => !v)}
+                        className={`h-7 px-2 rounded-[6px] inline-flex items-center gap-1.5 text-[12px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                          notesOpen
+                            ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)]'
+                            : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+                        }`}
+                      >
+                        <FileText size={13} strokeWidth={1.75} />
+                        <span>Notes</span>
+                        {notesWordCount > 0 && (
+                          <span className="hidden md:inline text-[10.5px] tabular-nums opacity-75">
+                            {notesWordCount}w
+                          </span>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="deck-tool-guides"
+                        aria-pressed={showGuides}
+                        title="Toggle rulers & composition guides (⇧R)"
+                        aria-label="Toggle guides"
+                        onClick={() => setShowGuides((v) => !v)}
+                        className={`h-7 px-2 rounded-[6px] inline-flex items-center gap-1.5 text-[12px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                          showGuides
+                            ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)]'
+                            : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+                        }`}
+                      >
+                        <Grid size={13} strokeWidth={1.75} />
+                        <span className="hidden lg:inline">Guides</span>
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="deck-tool-timeline"
+                        aria-pressed={timelineOpen}
+                        title="Open pages & motion timeline"
+                        aria-label="Motion timeline"
+                        onClick={() => {
+                          setTimelineOpen((v) => {
+                            if (v) {
+                              setIsMotionPlaying(false);
+                              setIsMotionScrubbing(false);
+                            }
+                            return !v;
+                          });
+                        }}
+                        className={`h-7 px-2 rounded-[6px] inline-flex items-center gap-1.5 text-[12px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                          timelineOpen
+                            ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)]'
+                            : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+                        }`}
+                      >
+                        <Film size={13} strokeWidth={1.75} />
+                        <span className="hidden sm:inline">Timeline</span>
+                      </button>
+                    </div>
+
+                    {/* Center: Pagination stepper & total runtime */}
+                    <div className="deck-bottom-bar-group shrink-0">
                       <Button
                         variant="ghost"
                         size="icon"
                         className="!w-7 !h-7"
                         aria-label="Previous slide"
                         disabled={activeSlideIndex <= 0}
-                        onClick={() => setActiveSlideId(deckState.slides[activeSlideIndex - 1].id)}
+                        onClick={() => {
+                          setIsMotionScrubbing(false);
+                          setActiveSlideId(deckState.slides[activeSlideIndex - 1].id);
+                        }}
                       >
                         <ChevronLeft size={14} strokeWidth={1.75} />
                       </Button>
-                      <span className="tabular-nums min-w-[44px] text-center font-medium">
+                      <span className="tabular-nums min-w-[44px] text-center font-medium text-[var(--velum-ink)]">
                         {activeSlideIndex + 1} / {deckState.slides.length}
                       </span>
                       <Button
@@ -2361,16 +2596,40 @@ export function DeckStudioApp({
                         className="!w-7 !h-7"
                         aria-label="Next slide"
                         disabled={activeSlideIndex >= deckState.slides.length - 1}
-                        onClick={() => setActiveSlideId(deckState.slides[activeSlideIndex + 1].id)}
+                        onClick={() => {
+                          setIsMotionScrubbing(false);
+                          setActiveSlideId(deckState.slides[activeSlideIndex + 1].id);
+                        }}
                       >
                         <ChevronRight size={14} strokeWidth={1.75} />
                       </Button>
+                      <span className="hidden xl:inline-flex items-center gap-1 pl-2 ml-1 border-l border-[var(--velum-border)] text-[11.5px] tabular-nums text-[var(--velum-ink-muted)]">
+                        <Clock size={12} strokeWidth={1.75} />
+                        {deckState.slides.reduce((sum, s) => sum + Math.max(1, s.sceneDurationSec || 5), 0).toFixed(1)}s
+                      </span>
                     </div>
-                    <div className="deck-bottom-bar-group">
+
+                    {/* Right: Canva zoom slider, presets, grid view, expand, shortcuts */}
+                    <div className="deck-bottom-bar-group shrink-0">
+                      <div className="hidden md:flex items-center gap-1.5 w-[108px] px-1">
+                        <Slider
+                          aria-label="Slide zoom"
+                          min={25}
+                          max={150}
+                          step={1}
+                          value={[slideZoomPct]}
+                          onValueChange={([v]) => {
+                            if (typeof v === 'number') {
+                              setAutoFitZoom(false);
+                              setSlideZoomPct(v);
+                            }
+                          }}
+                        />
+                      </div>
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="!w-7 !h-7"
+                        className="!w-7 !h-7 md:!hidden"
                         aria-label="Zoom slide out"
                         disabled={slideZoomPct <= 25}
                         onClick={() => { setAutoFitZoom(false); setSlideZoomPct((z) => Math.max(25, z - 10)); }}
@@ -2382,12 +2641,12 @@ export function DeckStudioApp({
                           <button
                             type="button"
                             aria-label="Zoom presets"
-                            className="h-7 px-2 rounded-[6px] hover:bg-[var(--velum-surface-muted)] tabular-nums min-w-[44px] text-center font-medium text-[12px] cursor-pointer"
+                            className="h-7 px-2 rounded-[6px] hover:bg-[var(--velum-surface-muted)] tabular-nums min-w-[44px] text-center font-medium text-[12px] text-[var(--velum-ink)] cursor-pointer"
                           >
                             {slideZoomPct}%
                           </button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="center" className="w-32">
+                        <DropdownMenuContent align="end" className="w-36">
                           <DropdownMenuItem onSelect={() => setAutoFitZoom(true)}>
                             <span>Fit to screen</span>
                           </DropdownMenuItem>
@@ -2402,84 +2661,93 @@ export function DeckStudioApp({
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="!w-7 !h-7"
+                        className="!w-7 !h-7 md:!hidden"
                         aria-label="Zoom slide in"
                         disabled={slideZoomPct >= 150}
                         onClick={() => { setAutoFitZoom(false); setSlideZoomPct((z) => Math.min(150, z + 10)); }}
                       >
                         <Plus size={13} strokeWidth={1.75} />
                       </Button>
+                      <span className="hidden sm:inline-block w-px h-4 bg-[var(--velum-border)] mx-0.5" aria-hidden="true" />
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        data-testid="deck-grid-view-btn"
+                        className="!w-7 !h-7"
+                        aria-label="Grid view"
+                        title="Grid view (all pages)"
+                        onClick={() => setGridOverviewOpen(true)}
+                      >
+                        <LayoutGrid size={13.5} strokeWidth={1.75} />
+                      </Button>
                       <Button
                         ref={focusTriggerRef}
                         variant="ghost"
-                        size="sm"
-                        className="!h-7 !px-2 gap-1"
+                        size="icon"
+                        className="!w-7 !h-7"
                         aria-label={focusEditing ? 'Exit expand view' : 'Expand slide'}
+                        title={focusEditing ? 'Exit expand view' : 'Expand slide'}
                         aria-pressed={focusEditing}
                         onClick={() => {
                           if (!focusEditing) setInspectorOpen(false);
                           setFocusEditing(!focusEditing);
                         }}
                       >
-                        <Maximize2 size={12} strokeWidth={1.75} />
-                        <span className="hidden sm:inline">{focusEditing ? 'Exit' : 'Expand'}</span>
+                        <Maximize2 size={13} strokeWidth={1.75} />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="hidden sm:inline-flex !w-7 !h-7"
+                        aria-label="Keyboard shortcuts"
+                        title="Keyboard shortcuts (?)"
+                        onClick={() => setShortcutsModalOpen(true)}
+                      >
+                        <Keyboard size={13.5} strokeWidth={1.75} />
                       </Button>
                     </div>
-                  </div>
-
-                  {/* Collapsible Presenter notes drawer */}
-                  <div className="deck-notes-drawer">
-                    <button
-                      type="button"
-                      className="deck-notes-drawer-toggle"
-                      aria-expanded={notesOpen}
-                      aria-controls="deck-quick-notes-panel"
-                      onClick={() => setNotesOpen((v) => !v)}
-                    >
-                      <span className="flex items-center gap-1.5">
-                        <ChevronDown
-                          size={13}
-                          strokeWidth={1.75}
-                          className={`transition-transform duration-150 ${notesOpen ? 'rotate-180' : ''}`}
-                        />
-                        <span>Presenter notes</span>
-                      </span>
-                      <span className="text-[11px] font-medium text-[var(--velum-ink-muted)] tabular-nums">
-                        {notesWordCount > 0 ? `${notesWordCount} words · Est. ${estSeconds}s` : 'Empty'}
-                      </span>
-                    </button>
-                    {notesOpen && (
-                      <div id="deck-quick-notes-panel" className="deck-notes-drawer-body">
-                        <textarea
-                          key={activeSlide.id}
-                          id="deck-quick-notes"
-                          rows={2}
-                          aria-label="Presenter notes"
-                          value={activeSlide.speakerNotes}
-                          placeholder="Add speaking cues and timing notes…"
-                          onChange={(e) => commitDeckState(updateDeckSlide(deckState, activeSlide.id, { speakerNotes: e.target.value }))}
-                        />
-                      </div>
-                    )}
                   </div>
 
                   <DeckMotionTimeline
                     open={timelineOpen}
                     slide={activeSlide}
                     allSlides={deckState.slides}
+                    allScenes={allScenes}
+                    canvasWidth={canvasW}
+                    canvasHeight={canvasH}
                     activeSlideId={activeSlide.id}
-                    onSelectScene={(sid) => { setActiveSlideId(sid); setPlayheadSec(0); }}
+                    onSelectScene={(sid) => {
+                      setActiveSlideId(sid);
+                      setIsMotionScrubbing(false);
+                      setPlayheadSec(0);
+                    }}
                     onAddScene={() => handleAddSlide('split')}
                     playheadSec={playheadSec}
                     isPlaying={isMotionPlaying}
                     selectedElementId={selectedElIds[0] || null}
-                    onClose={() => { setIsMotionPlaying(false); setTimelineOpen(false); }}
-                    onTogglePlay={() => setIsMotionPlaying((p) => !p)}
-                    onScrub={(t) => { setIsMotionPlaying(false); setPlayheadSec(t); }}
-                    onResetPlayhead={() => { setPlayheadSec(0); setIsMotionPlaying(false); }}
+                    onClose={() => {
+                      setIsMotionPlaying(false);
+                      setIsMotionScrubbing(false);
+                      setTimelineOpen(false);
+                    }}
+                    onTogglePlay={() => {
+                      setIsMotionScrubbing(false);
+                      setIsMotionPlaying((p) => !p);
+                    }}
+                    onScrub={(t) => {
+                      setIsMotionPlaying(false);
+                      setIsMotionScrubbing(true);
+                      setPlayheadSec(t);
+                    }}
+                    onResetPlayhead={() => {
+                      setPlayheadSec(0);
+                      setIsMotionPlaying(false);
+                      setIsMotionScrubbing(false);
+                    }}
                     onChangeSceneDuration={(dur) => commitDeckState(updateDeckSlide(deckState, activeSlide.id, { sceneDurationSec: dur }))}
                     onMagicAnimate={handleMagicAnimate}
-                    onSelectElement={(id) => { setSelectedElIds([id]); setInspectorOpen(true); }}
+                    onSelectElement={(id) => setSelectedElIds([id])}
+                    onUpdateMotionPath={(id, motionPath) => handleUpdateSlideByFn(sl => updateElementOnSlide(sl, id, { motionPath }))}
                     onUpdateElementTiming={(id, startSec, endSec) =>
                       handleUpdateSlideByFn((sl) => {
                         const targetEl = sl.elements?.find((x) => x.id === id);
@@ -2564,7 +2832,7 @@ export function DeckStudioApp({
                   onDuplicateElement={(id) => { let ids: string[] = []; handleUpdateSlideByFn((sl) => { const r = duplicateElementsOnSlide(sl, [id]); ids = r.newIds; return r.slide; }); if (ids.length) setSelectedElIds(ids); }}
                   onReorderElement={(id, dir) => handleUpdateSlideByFn((sl) => reorderElementZ(sl, id, dir))}
                   onMoveLayerToTarget={(draggedId, targetId) => handleUpdateSlideByFn((sl) => moveElementToLayerTarget(sl, draggedId, targetId))}
-                  onCommitHistory={() => setUndoStack((prev) => [...prev.slice(-39), { state: deckStateRef.current, title: sceneRef.current.title }])}
+                  onCommitHistory={rememberCanvasEdit}
                   onAlignElement={(_id, align) => handleUpdateSlideByFn((sl) => alignMultipleElementsOnSlide(sl, selectedElIds.length ? selectedElIds : [_id], align, canvasW, canvasH))}
                   onPreviewTransition={() => setPreviewTransitionKey((k) => k + 1)}
                   onSwitchLayout={(layout) => {
@@ -2877,26 +3145,44 @@ export function DeckStudioApp({
           size="md"
           aria-labelledby="deck-export-title"
           data-testid="deck-export-modal"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            (returnToShare.current ? shareTrigger : fileTrigger).current?.focus();
+            returnToShare.current = false;
+          }}
           className="max-w-lg rounded-[10px] p-0 max-h-[85vh] oc-floating-paper"
         >
           <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between shrink-0">
             <DialogTitle id="deck-export-title" className="text-[14px] font-semibold">
-              Export &amp; Import Deck Formats
+              Presentation files
             </DialogTitle>
             <button
               type="button"
               onClick={() => setExportModalOpen(false)}
-              aria-label="Close export modal"
+              aria-label="Close presentation files"
               className="calque-icon-btn"
             >
               <IconClose size={14} />
             </button>
           </div>
 
-            <div className="p-5 space-y-2.5 text-[13px] overflow-y-auto velum-thin-scroll">
+          <div className="shrink-0 px-5 pt-4">
+            <StudioSegmentedControl ariaLabel="File action" value={fileTab} onChange={setFileTab}
+              options={[{ id: 'import', label: 'Import' }, { id: 'export', label: 'Export' }]} />
+          </div>
+          <div key={fileTab} className="p-5 space-y-2 text-[13px] overflow-y-auto velum-thin-scroll">
+            {fileTab === 'export' ? <>
+              <DeckPagePicker action="Export" scope={exportScope} range={exportRange} total={deckState.slides.length}
+                count={exportPages.slides.length} error={exportPages.error}
+                onScope={scope => { setExportScope(scope); setExportIssue(null); }}
+                onRange={range => { setExportRange(range); setExportIssue(null); }} />
+              {exportScope === 'all' && deckState.slides.some(sl => sl.hidden) && <p>All skips hidden pages. Choose a range to include them.</p>}
+              {exportIssue && <ErrorState compact title="Download failed" message={exportIssue.message} onRetry={exportIssue.retry} />}
+              {exportBusyLabel && <p role="status" className="tabular-nums">{exportBusyLabel}</p>}
+              <fieldset className="min-w-0 space-y-2 disabled:opacity-60" disabled={Boolean(exportPages.error) || exporting} aria-busy={exporting}>
               <div className="pb-2.5 mb-1 border-b border-[var(--velum-border)] space-y-2">
                 <div className="flex items-center justify-between text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] tabular-nums">
-                  <span>Image &amp; Video Export · {activeFormatLabel}</span>
+                  <span>{exportPages.slides.length > 1 ? "Images (ZIP) and video" : "Images and video"}</span>
                   <span>{canvasW}×{canvasH}</span>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
@@ -2904,8 +3190,8 @@ export function DeckStudioApp({
                     type="button"
                     data-testid="deck-export-png-1x"
                     disabled={Boolean(exportBusyLabel)}
-                    onClick={() => void handleExportRaster('png', 1)}
-                    className="calque-btn-secondary !h-8 !px-2 justify-center !text-[11.5px] disabled:opacity-50"
+                    onClick={() => void handleExportImages('png', 1)}
+                    className="calque-btn-secondary !rounded-md !shadow-none !min-h-11 sm:!min-h-9 !h-8 !px-2 justify-center !text-[13px] disabled:opacity-50"
                   >
                     PNG 1×
                   </button>
@@ -2913,8 +3199,8 @@ export function DeckStudioApp({
                     type="button"
                     data-testid="deck-export-png-2x"
                     disabled={Boolean(exportBusyLabel)}
-                    onClick={() => void handleExportRaster('png', 2)}
-                    className="calque-btn-secondary !h-8 !px-2 justify-center !text-[11.5px] disabled:opacity-50"
+                    onClick={() => void handleExportImages('png', 2)}
+                    className="calque-btn-secondary !rounded-md !shadow-none !min-h-11 sm:!min-h-9 !h-8 !px-2 justify-center !text-[13px] disabled:opacity-50"
                   >
                     PNG 2×
                   </button>
@@ -2922,16 +3208,16 @@ export function DeckStudioApp({
                     type="button"
                     data-testid="deck-export-jpg-2x"
                     disabled={Boolean(exportBusyLabel)}
-                    onClick={() => void handleExportRaster('jpeg', 2)}
-                    className="calque-btn-secondary !h-8 !px-2 justify-center !text-[11.5px] disabled:opacity-50"
+                    onClick={() => void handleExportImages('jpeg', 2)}
+                    className="calque-btn-secondary !rounded-md !shadow-none !min-h-11 sm:!min-h-9 !h-8 !px-2 justify-center !text-[13px] disabled:opacity-50"
                   >
                     JPG 2×
                   </button>
                   <button
                     type="button"
                     data-testid="deck-export-svg-btn"
-                    onClick={handleExportSvg}
-                    className="calque-btn-secondary !h-8 !px-2 justify-center !text-[11.5px]"
+                    onClick={() => void handleExportImages('svg')}
+                    className="calque-btn-secondary !rounded-md !shadow-none !min-h-11 sm:!min-h-9 !h-8 !px-2 justify-center !text-[13px]"
                   >
                     SVG
                   </button>
@@ -2941,12 +3227,12 @@ export function DeckStudioApp({
                   data-testid="deck-export-webm-btn"
                   disabled={videoExportPct !== null}
                   onClick={() => void handleExportWebm()}
-                  className="calque-btn-secondary w-full !h-9 !px-3.5 justify-between font-medium disabled:opacity-65"
+                  className="calque-btn-secondary !rounded-md !shadow-none !min-h-11 sm:!min-h-9 w-full !h-9 !px-3.5 justify-between font-medium disabled:opacity-65"
                 >
                   <span>
                     {videoExportPct !== null
                       ? `Rendering video… ${videoExportPct}%`
-                      : 'Download Animated Video (.webm)'}
+                      : 'Animated video (.webm)'}
                   </span>
                   <Film size={14} />
                 </button>
@@ -2964,7 +3250,7 @@ export function DeckStudioApp({
                 type="button"
                 data-testid="deck-export-pptx-btn"
                 onClick={() => {
-                  const bytes = exportDeckToPptxBytes(scene.title, deckState, allScenes);
+                  const bytes = exportDeckToPptxBytes(scene.title, exportState, allScenes);
                   const copy = new Uint8Array(bytes.byteLength);
                   copy.set(bytes);
                   triggerDownload(
@@ -2972,19 +3258,20 @@ export function DeckStudioApp({
                     copy.buffer,
                     'application/vnd.openxmlformats-officedocument.presentationml.presentation'
                   );
-                  showToast('Downloaded real PowerPoint (.pptx) deck');
+                  showToast('Downloaded PowerPoint presentation');
                 }}
-                className="calque-btn-primary w-full !h-10 !px-4 justify-between"
+                className="calque-btn-secondary !rounded-md !shadow-none !min-h-11 sm:!min-h-9 w-full !h-10 !px-4 justify-between"
               >
-                <span>Download PowerPoint Deck (.pptx)</span>
+                <span className="flex items-center gap-2"><Presentation size={16} className="text-[var(--velum-ink-secondary)]" />PowerPoint (.pptx)</span>
                 <IconDownload size={14} />
               </button>
 
+              <p className="text-xs text-[var(--velum-ink-secondary)]">PowerPoint keeps basic text and shapes editable. Effects, animations and linked media may differ.</p>
               <button
                 type="button"
                 data-testid="deck-export-html-btn"
                 onClick={() => {
-                  const html = exportDeckToStandaloneHtml(scene.title, deckState, allScenes);
+                  const html = exportDeckToStandaloneHtml(scene.title, exportState, allScenes);
                   triggerDownload(
                     `${scene.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'calque-deck'}.html`,
                     html,
@@ -2992,9 +3279,9 @@ export function DeckStudioApp({
                   );
                   showToast('Downloaded standalone interactive HTML deck');
                 }}
-                className="calque-btn-secondary w-full !h-10 !px-4 justify-between"
+                className="calque-btn-secondary !rounded-md !shadow-none !min-h-11 sm:!min-h-9 w-full !h-10 !px-4 justify-between"
               >
-                <span>Download Interactive HTML Deck (.html)</span>
+                <span className="flex items-center gap-2"><FileCode size={16} className="text-[var(--velum-ink-secondary)]" />Interactive HTML</span>
                 <IconDownload size={14} />
               </button>
 
@@ -3003,27 +3290,31 @@ export function DeckStudioApp({
                 data-testid="deck-export-pdf-btn"
                 disabled={visualPdfPct !== null}
                 onClick={() => void handleExportVisualPdf()}
-                className="calque-btn-secondary w-full !h-10 !px-4 justify-between font-semibold disabled:opacity-60"
+                className="calque-btn-secondary !rounded-md !shadow-none !min-h-11 sm:!min-h-9 w-full !h-10 !px-4 justify-between font-semibold disabled:opacity-60"
               >
                 <span>
                   {visualPdfPct !== null
                     ? `Rendering PDF pages… ${visualPdfPct}%`
-                    : `Download Visual PDF (${activeFormatLabel})`}
+                    : `PDF (${activeFormatLabel})`}
                 </span>
                 <IconDownload size={14} />
               </button>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <button
                   type="button"
                   data-testid="deck-print-pdf-btn"
                   onClick={() => {
                     setExportModalOpen(false);
-                    window.setTimeout(() => window.print(), 120);
+                    setPrintPages(exportPages.slides);
+                    window.setTimeout(() => {
+                      window.print();
+                      setPrintPages(null);
+                    }, 120);
                   }}
-                  className="calque-btn-secondary !h-9 !px-3 justify-between !text-[12px]"
+                  className="calque-btn-secondary !rounded-md !shadow-none !min-h-11 sm:!min-h-9 !h-9 !px-3 justify-between !text-[13px]"
                 >
-                  <span>Print 16:9 Pages</span>
+                  <span className="flex items-center gap-2"><Printer size={16} className="text-[var(--velum-ink-secondary)]" />Print slides</span>
                   <IconDownload size={13} />
                 </button>
 
@@ -3031,7 +3322,7 @@ export function DeckStudioApp({
                   type="button"
                   data-testid="deck-export-md-btn"
                   onClick={() => {
-                    const md = exportDeckToMarkdownHandout(scene.title, deckState);
+                    const md = exportDeckToMarkdownHandout(scene.title, exportState);
                     triggerDownload(
                       `${scene.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'calque-deck'}-handout.md`,
                       md,
@@ -3039,37 +3330,96 @@ export function DeckStudioApp({
                     );
                     showToast('Downloaded Markdown Handout');
                   }}
-                  className="calque-btn-secondary !h-9 !px-3 justify-between !text-[12px]"
+                  className="calque-btn-secondary !rounded-md !shadow-none !min-h-11 sm:!min-h-9 !h-9 !px-3 justify-between !text-[13px]"
                 >
-                  <span>Markdown Handout (.md)</span>
+                  <span className="flex items-center gap-2"><FileText size={16} className="text-[var(--velum-ink-secondary)]" />Markdown handout</span>
                   <IconDownload size={13} />
                 </button>
               </div>
-
-              {/* PPTX & Markdown Import */}
-              <div className="pt-3 border-t border-[var(--velum-border)] space-y-2.5">
-                <div className="tabular-nums text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-                  Import .PPTX or Markdown Slides
+              </fieldset>
+            </> : (
+              <div className="space-y-4">
+                <div className="flex items-center gap-2 font-semibold">
+                  <Presentation size={18} className="text-[var(--velum-accent-brand)]" /> PowerPoint
                 </div>
-                <label className="block rounded-[8px] border border-dashed border-[var(--velum-border-strong)] p-3 text-center cursor-pointer hover:border-[var(--velum-accent-brand)] transition-colors">
-                  <span className="text-[12px] font-medium">
-                    Choose PowerPoint (.pptx) File to Import…
-                  </span>
+                <div aria-busy={pptx?.phase === 'loading'} className="min-w-0">
                   <input
+                    ref={pptxInput}
+                    aria-label="PowerPoint file"
                     type="file"
                     accept=".pptx"
                     data-testid="deck-import-pptx-input"
                     onChange={(e) => {
                       const f = e.target.files?.[0];
+                      e.target.value = '';
                       if (f) void handleImportPptxFile(f);
                     }}
                     className="hidden"
                   />
-                </label>
+                  {!pptx && (
+                    <EmptyState compact title="Import PowerPoint"
+                      description="Choose a .pptx file to review before adding slides."
+                      actionSlot={<Button variant="primary" className="min-h-11 sm:min-h-9" onClick={() => pptxInput.current?.click()}>Choose file</Button>}
+                    />
+                  )}
+                  {pptx?.phase === 'loading' && (
+                    <div role="status" className="space-y-2">
+                      <span className="sr-only">Reading PowerPoint slides…</span>
+                      <Skeleton className="h-5 w-2/3" />
+                      <Skeleton className="h-10 w-full" />
+                      <Skeleton className="h-11 w-full" />
+                      <Skeleton className="h-11 w-full" />
+                    </div>
+                  )}
+                  {pptx?.phase === 'error' && (
+                    <div tabIndex={-1} ref={focusImportError} aria-label="PowerPoint import failed">
+                      <ErrorState compact title="Couldn’t import PowerPoint" message={pptx.message}
+                        onRetry={() => pptxInput.current?.click()} />
+                    </div>
+                  )}
+                  {pptx?.phase === 'ready' && (
+                    <div className="min-w-0 space-y-2">
+                      <div role="status" className="flex min-w-0 items-center gap-2 font-medium">
+                        <span className="min-w-0 truncate" title={pptx.name}>{pptx.name}</span>
+                        <span className="shrink-0 tabular-nums">{pptx.deck.slides.length} {pptx.deck.slides.length === 1 ? 'slide' : 'slides'}</span>
+                      </div>
+                      {pptx.deck.slides.length > 1 && <DeckPagePicker action="Import" scope={importScope} range={importRange}
+                        total={pptx.deck.slides.length} count={importPages.slides.length} error={importPages.error}
+                        onScope={setImportScope} onRange={setImportRange} />}
+                      <div className="flex gap-2 overflow-x-auto py-2" aria-label="Imported slides">
+                        {importPages.slides.slice(0, 6).map(slide => (
+                          <div key={slide.id} className="w-36 shrink-0 aspect-video overflow-hidden rounded-md border border-[var(--velum-border)]">
+                            <DeckScaledSlideThumb slide={slide} canvasWidth={pptx.deck.canvasWidth} canvasHeight={pptx.deck.canvasHeight} />
+                          </div>
+                        ))}
+                      </div>
+                      <p className="text-[var(--velum-ink-secondary)]">
+                        Supported text, shapes and images stay editable. Fonts, charts and animations may change or be missing.
+                      </p>
+                      <label className="flex min-h-11 cursor-pointer items-center gap-2">
+                        <input autoFocus type="checkbox" checked={replaceDeck} onChange={(event) => setReplaceDeck(event.target.checked)}
+                          className="size-4 shrink-0 accent-[var(--velum-accent-brand)] focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)]" />
+                        Replace the entire deck, including slides, title, brand and settings
+                      </label>
+                      <div className="flex flex-col gap-2 sm:flex-row">
+                        <Button variant="primary" className="min-h-11 sm:min-h-9" disabled={Boolean(importPages.error)} onClick={applyPptxImport}>
+                          {replaceDeck ? 'Replace deck' : 'Append slides'}
+                        </Button>
+                        <Button variant="secondary" className="min-h-11 sm:min-h-9" onClick={() => pptxInput.current?.click()}>
+                          Choose another file
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
 
-                <textarea
+                <label htmlFor="deck-markdown" className="flex items-center gap-2 pt-4 border-t border-[var(--velum-border)] font-semibold">
+                  <FileText size={18} className="text-[var(--velum-ink-secondary)]" /> Markdown outline
+                </label>
+                <textarea id="deck-markdown"
                   rows={3}
                   data-testid="deck-import-md-input"
+                  aria-label="Markdown slides"
                   value={mdImportDraft}
                   onChange={(e) => setMdImportDraft(e.target.value)}
                   placeholder={'Paste Markdown slides separated by ---\n# Slide Title\n- Point A\n- Point B'}
@@ -3080,11 +3430,12 @@ export function DeckStudioApp({
                   data-testid="deck-import-md-btn"
                   disabled={!mdImportDraft.trim()}
                   onClick={() => handleImportMarkdown(mdImportDraft)}
-                  className="calque-btn-secondary w-full !h-9 justify-center font-semibold disabled:opacity-45"
+                  className="calque-btn-secondary !rounded-md !shadow-none !min-h-11 sm:!min-h-9 w-full !h-9 justify-center font-semibold disabled:opacity-45"
                 >
-                  Import Markdown Outline into Deck
+                  Append Markdown slides
                 </button>
               </div>
+            )}
             </div>
         </DialogContent>
       </Dialog>
@@ -3237,9 +3588,69 @@ export function DeckStudioApp({
         </DialogContent>
       </Dialog>
 
+      {/* Canva-style Slide Grid Overview Dialog */}
+      <Dialog open={gridOverviewOpen} onOpenChange={setGridOverviewOpen}>
+        <DialogContent className="max-w-4xl max-h-[84vh] p-0 overflow-hidden bg-[var(--velum-surface)] border-[var(--velum-border-strong)]">
+          <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between gap-2">
+            <div>
+              <DialogTitle className="text-[15px] font-semibold">All pages ({deckState.slides.length})</DialogTitle>
+              <p className="text-[12px] text-[var(--velum-ink-muted)]">Click any page to jump straight to it.</p>
+            </div>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                handleAddSlide('split');
+                setGridOverviewOpen(false);
+              }}
+            >
+              + Add page
+            </Button>
+          </div>
+          <div className="p-5 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5 overflow-y-auto max-h-[68vh] velum-thin-scroll">
+            {deckState.slides.map((sl, idx) => {
+              const isCurr = sl.id === activeSlide?.id;
+              return (
+                <button
+                  key={sl.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveSlideId(sl.id);
+                    setIsMotionScrubbing(false);
+                    setGridOverviewOpen(false);
+                  }}
+                  className={`group rounded-[10px] border p-1.5 text-left transition-all cursor-pointer ${
+                    isCurr
+                      ? 'border-[var(--velum-accent-brand)] ring-2 ring-[var(--velum-accent-brand-soft)] bg-[var(--velum-accent-brand-soft)]/25'
+                      : 'border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] bg-[var(--velum-surface)]'
+                  }`}
+                >
+                  <div className="rounded-[6px] overflow-hidden border border-[var(--velum-border)]/70">
+                    <DeckScaledSlideThumb
+                      slide={sl}
+                      allScenes={allScenes}
+                      canvasWidth={canvasW}
+                      canvasHeight={canvasH}
+                    />
+                  </div>
+                  <div className="mt-1.5 px-1 flex items-center justify-between gap-1 text-[11.5px]">
+                    <span className="font-medium text-[var(--velum-ink)] truncate">
+                      {idx + 1}. {sl.title || 'Untitled'}
+                    </span>
+                    <span className="tabular-nums text-[10.5px] text-[var(--velum-ink-muted)] shrink-0">
+                      {(sl.sceneDurationSec || 5).toFixed(0)}s
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </DialogContent>
+      </Dialog>
+
       {/* DEDICATED 16:9 MULTI-PAGE PRINT CONTAINER (@media print) */}
       <div data-testid="deck-print-container" className="deck-print-only">
-        {getPresentableSlides(deckState.slides).map((slide, idx, arr) => (
+        {(printPages ?? getPresentableSlides(deckState.slides)).map((slide, idx, arr) => (
             <div className="deck-print-page" key={`print_${slide.id}`}>
               {(slide.elements?.length || 0) > 0 ? (
                 <DeckScaledSlideThumb slide={slide} allScenes={allScenes} canvasWidth={canvasW} canvasHeight={canvasH} />

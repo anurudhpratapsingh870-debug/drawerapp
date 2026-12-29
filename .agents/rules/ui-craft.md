@@ -5,6 +5,8 @@ globs: "*.tsx, *.jsx, *.css"
 
 # UI Craft Rules (`*.tsx`, `*.jsx`, `*.css`)
 
+For Deck, prioritize working controls and direct editing. Pair creation tools with named SVG icons. Keep inspector groups flat and reserve subtle glass for the tool strip. Check insert, edit, undo and redo at desktop and mobile widths so controls remain easy to discover and the page stays visible.
+
 Use the approved direction in `DESIGN.md`. Keep product chrome compact, distinguish studios with original two-tone symbols and use real UI previews as the focus of public pages.
 
 1. **Semantic Tokens Only (No New Hardcoded Hexes)**:

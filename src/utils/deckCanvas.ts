@@ -59,6 +59,13 @@ export type DeckTransitionEase = 'out' | 'in-out' | 'linear' | 'crisp';
 export type DeckBlendMode = 'normal' | 'multiply' | 'screen' | 'overlay' | 'darken' | 'lighten';
 export type DeckImageMask = 'none' | 'rounded' | 'circle' | 'arch' | 'diamond' | 'pill';
 
+export interface DeckPositionKeyframe {
+  timeSec: number;
+  offsetX: number;
+  offsetY: number;
+  easing: 'linear' | 'smooth' | 'out' | 'hold';
+}
+
 export interface DeckElementGradient {
   from: string;
   to: string;
@@ -158,6 +165,7 @@ export interface DeckCanvasElement {
   hidden?: boolean;
   link?: DeckElementLink | null;
   animation?: DeckElementAnimation;
+  motionPath?: DeckPositionKeyframe[];
   // Text
   text?: string;
   role?: 'display' | 'heading' | 'body' | 'caption' | 'kicker';
@@ -355,6 +363,11 @@ export function getElementDisplayName(el: DeckCanvasElement): string {
 
 export function getMaxElementZ(elements: DeckCanvasElement[]): number {
   return elements.reduce((max, el, idx) => Math.max(max, el.zIndex ?? idx + 1), 0);
+}
+
+export function insertDeckObject(slide: DeckSlide, element: DeckCanvasElement, font: DeckFontFamily = 'DM Sans'): DeckSlide {
+  const canvas = Array.isArray(slide.elements) ? slide : convertSlideToFreeCanvas(slide, font);
+  return addElementToSlide(canvas, { ...element, zIndex: getMaxElementZ(canvas.elements ?? []) + 1 });
 }
 
 export function addElementToSlide(slide: DeckSlide, element: DeckCanvasElement): DeckSlide {
@@ -699,6 +712,11 @@ export function resizeDeckStateMagic(
       ...el,
       x: Math.round(padX + el.x * uniform),
       y: Math.round(padY + el.y * uniform),
+      motionPath: el.motionPath?.map(point => ({
+        ...point,
+        offsetX: point.offsetX * uniform,
+        offsetY: point.offsetY * uniform,
+      })),
       width: Math.max(24, Math.round(el.width * uniform)),
       height: Math.max(18, Math.round(el.height * uniform)),
       ...(el.fontSize ? { fontSize: Math.max(12, Math.round(el.fontSize * uniform)) } : {}),
@@ -771,6 +789,27 @@ export function computeDeckSnap(
   return { x: Math.round(snappedX), y: Math.round(snappedY), guides };
 }
 
+// Offsets are relative to the layer, so dragging a layer moves its entire path.
+// Easing belongs to the destination. An implicit origin at t=0 lets one later
+// keyframe animate a slide without changing the resting position in the editor.
+export function sampleDeckPosition(path: DeckPositionKeyframe[], timeSec: number) {
+  let previous = { timeSec: 0, offsetX: 0, offsetY: 0 };
+  for (const point of path) {
+    if (timeSec < point.timeSec) {
+      const t = Math.max(0, (timeSec - previous.timeSec) / (point.timeSec - previous.timeSec));
+      const progress = point.easing === 'smooth' ? t * t * (3 - 2 * t)
+        : point.easing === 'out' ? easeOutCubic(t)
+        : point.easing === 'hold' ? 0 : t;
+      return {
+        offsetX: previous.offsetX + progress * (point.offsetX - previous.offsetX),
+        offsetY: previous.offsetY + progress * (point.offsetY - previous.offsetY),
+      };
+    }
+    previous = point;
+  }
+  return { offsetX: previous.offsetX, offsetY: previous.offsetY };
+}
+
 export interface EvaluatedMotionTransform {
   visible: boolean;
   offsetX: number;
@@ -809,8 +848,9 @@ export function evaluateElementMotionAtTime(
   const enterDur = Math.max(0.15, (anim?.durationMs ?? 550) / 1000);
   const exitDur = 0.35;
 
-  let offsetX = 0;
-  let offsetY = 0;
+  const position = el.motionPath?.length ? sampleDeckPosition(el.motionPath, timeSec) : undefined;
+  let offsetX = position?.offsetX ?? 0;
+  let offsetY = position?.offsetY ?? 0;
   let scale = 1;
   let rotationDeg = 0;
   let opacity = baseOpacity;

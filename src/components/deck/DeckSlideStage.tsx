@@ -247,7 +247,7 @@ function DeckChartVisual({
               </span>
             </div>
             {isStacked ? (
-              <div className="h-5 rounded-[6px] bg-black/10 dark:bg-white/10 overflow-hidden flex">
+              <div className={`h-5 rounded-[6px] ${isInk ? 'bg-white/10' : 'bg-black/10'} overflow-hidden flex`}>
                 {series.map((sName, sIdx) => {
                   const val = Math.max(0, row.values[sIdx] ?? 0);
                   const wPct = Math.round((val / denom) * 100);
@@ -271,7 +271,7 @@ function DeckChartVisual({
                   return (
                     <div
                       key={sName}
-                      className="h-3 rounded-[4px] bg-black/8 dark:bg-white/10 overflow-hidden"
+                      className={`h-3 rounded-[4px] ${isInk ? 'bg-white/10' : 'bg-black/10'} overflow-hidden`}
                     >
                       <div
                         className="h-full rounded-[4px]"
@@ -327,15 +327,15 @@ export function DeckSlideStage({
   const surfaceClass = isInk
     ? 'bg-zinc-950 text-white border-zinc-800'
     : slide.surface === 'cream'
-    ? 'bg-stone-100 dark:bg-zinc-900 text-black dark:text-zinc-100 border-[var(--velum-border)]'
-    : 'bg-white dark:bg-zinc-950 text-black dark:text-zinc-100 border-[var(--velum-border)]';
+    ? 'bg-stone-100 text-zinc-950 border-zinc-200'
+    : 'bg-white text-zinc-950 border-zinc-200';
 
-  const subtleBorder = isInk ? 'border-zinc-800' : 'border-[var(--velum-border)]';
+  const subtleBorder = isInk ? 'border-zinc-800' : 'border-zinc-200';
   const cardBg = isInk
     ? 'bg-zinc-900'
     : slide.surface === 'cream'
-    ? 'bg-white dark:bg-zinc-900'
-    : 'bg-stone-100 dark:bg-zinc-900';
+    ? 'bg-white'
+    : 'bg-stone-100';
 
   const headingFontClass =
     brandKit?.headingFont === 'mono' ? 'font-mono' : '';
@@ -411,7 +411,7 @@ export function DeckSlideStage({
           {brandKit?.logoLabel && (
             <>
               <span
-                className="font-bold tracking-[0.1em] dark:!text-indigo-300"
+                className={`font-bold tracking-[0.1em] ${isInk ? 'text-indigo-300' : ''}`}
                 style={accentHex && !isInk ? { color: accentHex } : undefined}
               >
                 {brandKit.logoLabel}
@@ -665,7 +665,9 @@ export function DeckSlideStage({
                 <button
                   type="submit"
                   data-testid="deck-wordcloud-inline-submit"
-                  className="h-8 px-3 rounded-[8px] bg-black text-white dark:bg-white dark:text-black text-[12px] font-semibold cursor-pointer"
+                  className={`h-8 px-3 rounded-[8px] text-[12px] font-semibold cursor-pointer ${
+                    isInk ? 'bg-white text-zinc-950' : 'bg-zinc-950 text-white'
+                  }`}
                 >
                   Add Word
                 </button>
@@ -849,36 +851,40 @@ export function DeckSlideStage({
               )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div
-                className={`rounded-[8px] border p-3 transition-opacity ${subtleBorder} ${cardBg} ${
-                  isRevealed(1) ? 'opacity-100' : 'opacity-15'
-                }`}
-              >
-                <div className="tabular-nums text-[11px] uppercase tracking-[0.05em] font-bold">
-                  {slide.leftColumnTitle || 'Option A'}
+            {(!slide.poll?.enabled ||
+              (slide.leftColumnBullets || []).length > 0 ||
+              (slide.rightColumnBullets || []).length > 0) && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div
+                  className={`rounded-[8px] border p-3 transition-opacity ${subtleBorder} ${cardBg} ${
+                    isRevealed(1) ? 'opacity-100' : 'opacity-15'
+                  }`}
+                >
+                  <div className="tabular-nums text-[11px] uppercase tracking-[0.05em] font-bold">
+                    {slide.leftColumnTitle || 'Option A'}
+                  </div>
+                  <ul className="mt-1.5 space-y-1 text-[12px] list-disc pl-4 opacity-85">
+                    {(slide.leftColumnBullets || []).map((b, i) => (
+                      <li key={i}>{b}</li>
+                    ))}
+                  </ul>
                 </div>
-                <ul className="mt-1.5 space-y-1 text-[12px] list-disc pl-4 opacity-85">
-                  {(slide.leftColumnBullets || []).map((b, i) => (
-                    <li key={i}>{b}</li>
-                  ))}
-                </ul>
-              </div>
-              <div
-                className={`rounded-[8px] border p-3 transition-opacity ${subtleBorder} ${cardBg} ${
-                  isRevealed(2) ? 'opacity-100' : 'opacity-15'
-                }`}
-              >
-                <div className="tabular-nums text-[11px] uppercase tracking-[0.05em] font-bold">
-                  {slide.rightColumnTitle || 'Option B'}
+                <div
+                  className={`rounded-[8px] border p-3 transition-opacity ${subtleBorder} ${cardBg} ${
+                    isRevealed(2) ? 'opacity-100' : 'opacity-15'
+                  }`}
+                >
+                  <div className="tabular-nums text-[11px] uppercase tracking-[0.05em] font-bold">
+                    {slide.rightColumnTitle || 'Option B'}
+                  </div>
+                  <ul className="mt-1.5 space-y-1 text-[12px] list-disc pl-4 opacity-85">
+                    {(slide.rightColumnBullets || []).map((b, i) => (
+                      <li key={i}>{b}</li>
+                    ))}
+                  </ul>
                 </div>
-                <ul className="mt-1.5 space-y-1 text-[12px] list-disc pl-4 opacity-85">
-                  {(slide.rightColumnBullets || []).map((b, i) => (
-                    <li key={i}>{b}</li>
-                  ))}
-                </ul>
               </div>
-            </div>
+            )}
 
             {slide.poll?.enabled && (
               <div
@@ -935,9 +941,9 @@ export function DeckSlideStage({
                             {pct}% ({opt.votes})
                           </span>
                         </div>
-                        <div className="h-1.5 rounded-full bg-zinc-200 dark:bg-zinc-800 mt-1.5 overflow-hidden">
+                        <div className={`h-1.5 rounded-full mt-1.5 overflow-hidden ${isInk ? 'bg-zinc-800' : 'bg-zinc-200'}`}>
                           <div
-                            className={`h-full rounded-full transition-[width] duration-500 ease-out ${isQuizCorrect ? 'bg-emerald-600' : 'bg-black dark:bg-white'}`}
+                            className={`h-full rounded-full transition-[width] duration-500 ease-out ${isQuizCorrect ? 'bg-emerald-600' : isInk ? 'bg-white' : 'bg-zinc-950'}`}
                             style={{ width: `${pct}%` }}
                           />
                         </div>

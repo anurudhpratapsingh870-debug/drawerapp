@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { EyeOff, LayoutGrid, Maximize2, Minimize2, Sparkles } from 'lucide-react';
 import { SceneDocument } from '../../types/excalidraw';
 import {
   DeckBrandKit,
@@ -14,6 +15,7 @@ import { generateQrMatrix } from '../../utils/qrCodeSvg';
 import { IconClose, IconDownload } from '../icons/VelumIcons';
 import { DeckSlideStage } from './DeckSlideStage';
 import { DeckCanvasStage } from './DeckCanvasStage';
+import { DeckScaledSlideThumb } from './DeckScaledSlideThumb';
 import { DECK_CANVAS_WIDTH } from '../../utils/deckEngine';
 
 interface DeckPresenterModalProps {
@@ -82,6 +84,9 @@ export function DeckPresenterModal({
   const [elapsedSec, setElapsedSec] = useState(0);
   const [timerRunning, setTimerRunning] = useState(true);
   const [showNotes, setShowNotes] = useState(true);
+  const [presenterGridOpen, setPresenterGridOpen] = useState(false);
+  const [blackoutActive, setBlackoutActive] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [laserLatched, setLaserLatched] = useState(false);
   const [laserHeld, setLaserHeld] = useState(false);
   const [laserStagePos, setLaserStagePos] = useState<{ xPct: number; yPct: number } | null>(null);
@@ -326,6 +331,40 @@ export function DeckPresenterModal({
     [buildStep, liveSession, presentable, slideIdx]
   );
 
+  const jumpToSlide = useCallback(
+    (idx: number) => {
+      const clamped = Math.max(0, Math.min(presentable.length - 1, idx));
+      setSlideDirection(clamped >= slideIdx ? 'forward' : 'backward');
+      setStrokes([]);
+      setSlideIdx(clamped);
+      setBuildStep(1);
+      setPresenterGridOpen(false);
+      ignoreRemoteSlideUntilRef.current = Date.now() + 1200;
+      if (liveSession) {
+        void fetch(`/api/deck-live/${encodeURIComponent(liveSession.sessionId)}/presenter`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ op: 'set-slide', activeSlideIndex: clamped }),
+        }).catch(() => undefined);
+      }
+    },
+    [liveSession, presentable.length, slideIdx]
+  );
+
+  const toggleFullscreen = useCallback(() => {
+    if (document.fullscreenElement) {
+      void document.exitFullscreen().catch(() => undefined);
+    } else {
+      void document.documentElement.requestFullscreen?.().catch(() => undefined);
+    }
+  }, []);
+
+  useEffect(() => {
+    const syncFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', syncFs);
+    return () => document.removeEventListener('fullscreenchange', syncFs);
+  }, []);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -335,15 +374,25 @@ export function DeckPresenterModal({
       if (typing) return;
 
       if (e.key === 'Escape') {
+        if (presenterGridOpen) { setPresenterGridOpen(false); return; }
+        if (blackoutActive) { setBlackoutActive(false); return; }
         onClose();
       } else if (e.key === 'ArrowRight' || e.key === ' ') {
         e.preventDefault();
+        setBlackoutActive(false);
         stepBy(1);
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
+        setBlackoutActive(false);
         stepBy(-1);
       } else if (e.key.toLowerCase() === 'n') {
         setShowNotes((v) => !v);
+      } else if (e.key.toLowerCase() === 'g') {
+        setPresenterGridOpen((v) => !v);
+      } else if (e.key.toLowerCase() === 'b') {
+        setBlackoutActive((v) => !v);
+      } else if (e.key.toLowerCase() === 'f') {
+        toggleFullscreen();
       } else if (e.key.toLowerCase() === 'l' && !e.repeat) {
         laserKeyDownAtRef.current = Date.now();
         laserMovedWhileHeldRef.current = false;
@@ -374,7 +423,7 @@ export function DeckPresenterModal({
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [onClose, stepBy]);
+  }, [blackoutActive, onClose, presenterGridOpen, stepBy, toggleFullscreen]);
 
   const handleToggleLiveSession = async () => {
     if (liveSession) {
@@ -1110,21 +1159,197 @@ export function DeckPresenterModal({
         )}
       </div>
 
-      {/* Bottom Navigation Bar */}
-      <div className="h-14 shrink-0 px-4 sm:px-6 border-t border-zinc-800 flex items-center justify-between gap-3">
-        <div className="text-[11.5px] opacity-65 tabular-nums">
-          Slide {slideIdx + 1} / {presentable.length}
-          {maxBuild > 1 ? ` · Build step ${buildStep} / ${maxBuild}` : ''}
-          {isLaserActive ? ' · Laser active' : ''}
-          {drawEnabled ? ' · Pen active (press X to clear)' : ''}
+      {/* Blackout Screen Curtain (B key / quick button) */}
+      {blackoutActive && (
+        <div
+          role="dialog"
+          aria-label="Screen blacked out"
+          onClick={() => setBlackoutActive(false)}
+          className="fixed inset-0 z-[70] bg-black flex flex-col items-center justify-center gap-3 text-zinc-400 cursor-pointer"
+        >
+          <EyeOff className="w-6 h-6 opacity-60" />
+          <p className="text-[13px] font-medium">Screen hidden for audience focus</p>
+          <span className="text-[11.5px] opacity-60">Click anywhere or press B / Esc to resume</span>
         </div>
-        <div className="flex items-center gap-2">
+      )}
+
+      {/* Canva-style Presenter Grid Jump Overlay (G key / quick button) */}
+      {presenterGridOpen && (
+        <div
+          role="dialog"
+          aria-label="Jump to slide"
+          className="fixed inset-x-0 top-14 bottom-16 z-[65] bg-zinc-950/95 backdrop-blur-md p-6 overflow-y-auto velum-thin-scroll"
+        >
+          <div className="max-w-5xl mx-auto">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-[14px] font-semibold text-zinc-100">
+                Jump to slide ({presentable.length})
+              </h2>
+              <button
+                type="button"
+                onClick={() => setPresenterGridOpen(false)}
+                className="h-7 px-3 rounded-[7px] border border-zinc-700 text-[12px] text-zinc-200 hover:border-white cursor-pointer"
+              >
+                Close (G)
+              </button>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+              {presentable.map((sl, idx) => {
+                const isCurr = idx === slideIdx;
+                return (
+                  <button
+                    key={sl.id}
+                    type="button"
+                    onClick={() => jumpToSlide(idx)}
+                    className={`rounded-[10px] border p-1.5 text-left transition-all cursor-pointer ${
+                      isCurr
+                        ? 'border-white ring-2 ring-white/30 bg-zinc-900'
+                        : 'border-zinc-800 hover:border-zinc-500 bg-zinc-900/70'
+                    }`}
+                  >
+                    <div className="rounded-[6px] overflow-hidden">
+                      <DeckScaledSlideThumb
+                        slide={sl}
+                        allScenes={allScenes}
+                        canvasWidth={canvasWidth}
+                        canvasHeight={canvasHeight}
+                      />
+                    </div>
+                    <div className="mt-1.5 px-1 flex items-center justify-between gap-1 text-[11.5px]">
+                      <span className="text-zinc-100 font-medium truncate">
+                        {idx + 1}. {sl.title || 'Untitled'}
+                      </span>
+                      <span className="tabular-nums text-[10.5px] text-zinc-400 shrink-0">
+                        {(sl.sceneDurationSec || 5).toFixed(0)}s
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Canva-grade Live Presenter Bottom Command Bar */}
+      <div
+        data-testid="deck-presenter-bottom-bar"
+        className="h-16 shrink-0 px-3 sm:px-5 border-t border-zinc-800 bg-zinc-950/95 backdrop-blur-md flex items-center justify-between gap-3"
+      >
+        {/* Left: Slide badge, build step & live tool indicators */}
+        <div className="flex items-center gap-2 min-w-0 shrink-0">
+          <span className="px-2.5 py-1 rounded-[7px] bg-zinc-900 border border-zinc-800 text-[12px] font-medium text-zinc-100 tabular-nums whitespace-nowrap">
+            {slideIdx + 1} / {presentable.length}
+          </span>
+          {maxBuild > 1 && (
+            <span className="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-[7px] bg-zinc-900/80 border border-zinc-800 text-[11px] text-zinc-300 tabular-nums whitespace-nowrap">
+              <Sparkles className="w-3 h-3 text-indigo-400" />
+              Step {buildStep}/{maxBuild}
+            </span>
+          )}
+          {isLaserActive && (
+            <span className="hidden md:inline-flex px-2 py-0.5 rounded-full bg-red-500/20 text-red-300 border border-red-500/40 text-[11px] font-medium">
+              Laser
+            </span>
+          )}
+          {drawEnabled && (
+            <span className="hidden md:inline-flex px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-500/40 text-[11px] font-medium">
+              Pen · X clears
+            </span>
+          )}
+        </div>
+
+        {/* Center: Clickable slide progress scrubber + quick presenter tools */}
+        <div className="hidden md:flex items-center gap-3 min-w-0 flex-1 justify-center">
+          <div
+            role="tablist"
+            aria-label="Jump to slide"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-zinc-900/90 border border-zinc-800 max-w-[340px] overflow-x-auto scrollbar-none"
+          >
+            {presentable.map((sl, idx) => {
+              const isCurr = idx === slideIdx;
+              const isPast = idx < slideIdx;
+              return (
+                <button
+                  key={sl.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isCurr}
+                  aria-label={`Go to slide ${idx + 1}: ${sl.title || 'Untitled'}`}
+                  title={`${idx + 1}. ${sl.title || 'Untitled'}`}
+                  onClick={() => jumpToSlide(idx)}
+                  className={`h-2 rounded-full transition-all duration-150 cursor-pointer shrink-0 ${
+                    isCurr
+                      ? 'w-7 bg-white'
+                      : isPast
+                        ? 'w-2.5 bg-zinc-400 hover:bg-zinc-200'
+                        : 'w-2.5 bg-zinc-700 hover:bg-zinc-400'
+                  }`}
+                />
+              );
+            })}
+          </div>
+          <div className="inline-flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              data-testid="deck-presenter-grid-btn"
+              aria-pressed={presenterGridOpen}
+              title="All slides grid (G)"
+              aria-label="Toggle slide grid"
+              onClick={() => setPresenterGridOpen((v) => !v)}
+              className={`h-8 px-2.5 rounded-[7px] border inline-flex items-center gap-1.5 text-[11.5px] font-medium cursor-pointer transition-colors ${
+                presenterGridOpen
+                  ? 'border-white bg-white text-black'
+                  : 'border-zinc-700 bg-zinc-900 text-zinc-200 hover:border-zinc-400'
+              }`}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+              <span className="hidden lg:inline">Grid</span>
+            </button>
+            <button
+              type="button"
+              data-testid="deck-presenter-blackout-btn"
+              aria-pressed={blackoutActive}
+              title="Blackout screen (B)"
+              aria-label="Blackout screen"
+              onClick={() => setBlackoutActive((v) => !v)}
+              className={`h-8 px-2.5 rounded-[7px] border inline-flex items-center gap-1.5 text-[11.5px] font-medium cursor-pointer transition-colors ${
+                blackoutActive
+                  ? 'border-white bg-white text-black'
+                  : 'border-zinc-700 bg-zinc-900 text-zinc-200 hover:border-zinc-400'
+              }`}
+            >
+              <EyeOff className="w-3.5 h-3.5" />
+              <span className="hidden lg:inline">Blank</span>
+            </button>
+            <button
+              type="button"
+              title={isFullscreen ? 'Exit fullscreen (F)' : 'Fullscreen (F)'}
+              aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+              onClick={toggleFullscreen}
+              className="h-8 w-8 rounded-[7px] border border-zinc-700 bg-zinc-900 text-zinc-200 hover:border-zinc-400 inline-flex items-center justify-center cursor-pointer transition-colors"
+            >
+              {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            </button>
+          </div>
+        </div>
+
+        {/* Right: Prev / Next + mobile Grid */}
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            aria-label="Toggle slide grid"
+            onClick={() => setPresenterGridOpen((v) => !v)}
+            className="md:hidden h-8 w-8 rounded-[8px] border border-zinc-700 bg-zinc-900 text-zinc-200 inline-flex items-center justify-center cursor-pointer"
+          >
+            <LayoutGrid className="w-3.5 h-3.5" />
+          </button>
           <button
             type="button"
             data-testid="deck-presenter-prev"
             onClick={() => stepBy(-1)}
             disabled={slideIdx === 0 && buildStep === 1}
-            className="h-8 px-3.5 rounded-[8px] border border-zinc-600 bg-zinc-900 text-zinc-100 hover:border-white hover:bg-zinc-800 disabled:border-zinc-700 disabled:bg-zinc-900 disabled:text-zinc-400 disabled:opacity-80 disabled:cursor-not-allowed text-[12px] font-medium cursor-pointer transition-colors"
+            className="h-8 px-3.5 rounded-[8px] border border-zinc-600 bg-zinc-900 text-zinc-100 hover:border-white hover:bg-zinc-800 disabled:border-zinc-800 disabled:bg-zinc-900/50 disabled:text-zinc-500 disabled:cursor-not-allowed text-[12px] font-medium cursor-pointer transition-colors"
           >
             ← Prev
           </button>
@@ -1133,7 +1358,7 @@ export function DeckPresenterModal({
             data-testid="deck-presenter-next"
             onClick={() => stepBy(1)}
             disabled={slideIdx === presentable.length - 1 && buildStep === maxBuild}
-            className="h-8 px-4 rounded-[8px] bg-white text-black hover:opacity-90 disabled:bg-zinc-800 disabled:text-zinc-400 disabled:opacity-80 disabled:cursor-not-allowed text-[12px] font-semibold cursor-pointer transition-colors"
+            className="h-8 px-4 rounded-[8px] bg-white text-black hover:opacity-90 disabled:bg-zinc-800 disabled:text-zinc-500 disabled:cursor-not-allowed text-[12px] font-semibold cursor-pointer transition-colors"
           >
             Next →
           </button>

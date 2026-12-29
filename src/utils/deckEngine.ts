@@ -1,3 +1,6 @@
+import { pptxCanvas } from './deckPptx';
+import { exportCanvasSlide } from './deckPptxExport';
+import { getDeckCanvasSize } from './deckCanvas';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { ExcalidrawElement, SceneDocument } from '../types/excalidraw';
 import { createExcalidrawElement } from './excalidrawEngine';
@@ -2098,6 +2101,7 @@ export function exportDeckToPptxBytes(
   const slides = state.slides.length > 0 ? state.slides : createDefaultDeckState().slides;
   const sceneById = new Map(allScenes.map((s) => [s.id, s]));
   const files: Record<string, Uint8Array> = {};
+  const size = getDeckCanvasSize(state);
 
   const slideContentTypes: string[] = [];
   const notesContentTypes: string[] = [];
@@ -2210,14 +2214,15 @@ export function exportDeckToPptxBytes(
       )
     );
 
+    const canvas = slide.elements ? exportCanvasSlide(slide, num, files, escapeXml) : null;
     const slideXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
   <p:cSld>
-    <p:bg><p:bgPr><a:solidFill><a:srgbClr val="${bgHex}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>
+    <p:bg><p:bgPr><a:solidFill><a:srgbClr val="${canvas?.background || bgHex}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>
     <p:spTree>
       <p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>
       <p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>
-      ${shapes.join('\n      ')}
+      ${(canvas?.shapes ?? shapes).join('\n      ')}
     </p:spTree>
   </p:cSld>
   <p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>
@@ -2247,6 +2252,7 @@ export function exportDeckToPptxBytes(
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>
   <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide" Target="../notesSlides/notesSlide${num}.xml"/>
+  ${canvas?.relationships || ''}
 </Relationships>`
     );
 
@@ -2275,6 +2281,7 @@ export function exportDeckToPptxBytes(
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
   <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
   <Default Extension="xml" ContentType="application/xml"/>
+  ${['png', 'jpeg', 'gif', 'webp'].map(ext => `<Default Extension="${ext}" ContentType="image/${ext}"/>`).join('')}
   <Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>
   <Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/>
   <Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/>
@@ -2296,7 +2303,7 @@ export function exportDeckToPptxBytes(
 <p:presentation xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
   <p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rIdMaster1"/></p:sldMasterIdLst>
   <p:sldIdLst>${sldIdLst.join('')}</p:sldIdLst>
-  <p:sldSz cx="12192000" cy="6858000"/>
+  <p:sldSz cx="${Math.round(size.width * 9525)}" cy="${Math.round(size.height * 9525)}"/>
   <p:notesSz cx="6858000" cy="9144000"/>
 </p:presentation>`
   );
@@ -2402,7 +2409,8 @@ export function importPptxBytesToDeck(bytes: Uint8Array, fileName = 'Imported.pp
   }
 
   const stamp = Date.now().toString(36);
-  const importedSlides: DeckSlide[] = slidePaths.map((slidePath, idx) => {
+  const canvas = pptxCanvas(archive, slidePaths);
+  const importedSlides: DeckSlide[] = canvas.paths.map((slidePath, idx) => {
     const numMatch = /slide(\d+)\.xml$/i.exec(slidePath);
     const slideNum = numMatch ? numMatch[1] : String(idx + 1);
     const slideXml = strFromU8(archive[slidePath]);
@@ -2441,6 +2449,7 @@ export function importPptxBytesToDeck(bytes: Uint8Array, fileName = 'Imported.pp
 
     return {
       id: `ds_pptx_${stamp}_${idx}`,
+      ...canvas.convert(slidePath),
       layout,
       surface: layout === 'closing' ? 'ink' : idx % 2 === 1 ? 'cream' : 'paper',
       transition: 'fade',
@@ -2470,6 +2479,8 @@ export function importPptxBytesToDeck(bytes: Uint8Array, fileName = 'Imported.pp
       linkedBoardIds: [],
     },
     slides: importedSlides,
+    canvasWidth: canvas.canvasWidth,
+    canvasHeight: canvas.canvasHeight,
     walkthroughChapters: [],
     aspectRatio: '16:9',
   };

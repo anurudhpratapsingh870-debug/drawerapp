@@ -8,9 +8,7 @@ import {
   ChevronDown,
   ClipboardPaste,
   Copy,
-  Film,
   FlipHorizontal2,
-  Grid,
   List,
   Lock,
   Minus,
@@ -53,8 +51,6 @@ export interface DeckCanvaToolbarProps {
   canvasHeight: number;
   formatId?: string;
   activeFormatLabel: string;
-  showGuides: boolean;
-  timelineOpen: boolean;
   hasCopiedStyle: boolean;
   documentColors: string[];
   onUpdateSlide: (patch: Partial<DeckSlide>) => void;
@@ -62,8 +58,6 @@ export interface DeckCanvaToolbarProps {
   onSwitchLayout: (layout: DeckSlideLayout) => void;
   onMagicResize: (w: number, h: number, formatId?: string) => void;
   onMagicAnimate: () => void;
-  onToggleGuides: () => void;
-  onToggleTimeline: () => void;
   onAddPage: () => void;
   onOpenInspectorTab: (tab: 'design' | 'layers' | 'animate') => void;
   onCopyStyle: (el: DeckCanvasElement) => void;
@@ -115,8 +109,6 @@ export function DeckCanvaToolbar({
   canvasHeight,
   formatId,
   activeFormatLabel,
-  showGuides,
-  timelineOpen,
   hasCopiedStyle,
   documentColors,
   onUpdateSlide,
@@ -124,8 +116,6 @@ export function DeckCanvaToolbar({
   onSwitchLayout,
   onMagicResize,
   onMagicAnimate,
-  onToggleGuides,
-  onToggleTimeline,
   onAddPage,
   onOpenInspectorTab,
   onCopyStyle,
@@ -228,23 +218,6 @@ export function DeckCanvaToolbar({
             <button type="button" onClick={onMagicAnimate} className={btnCls}>
               <Sparkles className="w-3.5 h-3.5 text-[var(--velum-accent-brand)]" />
               <span>Animate</span>
-            </button>
-            <button
-              type="button"
-              onClick={onToggleTimeline}
-              className={`${btnCls} ${timelineOpen ? activeBtnCls : ''}`}
-            >
-              <Film className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Timeline</span>
-            </button>
-            <button
-              type="button"
-              onClick={onToggleGuides}
-              className={`${btnCls} ${showGuides ? activeBtnCls : ''}`}
-              title="Toggle rulers & guides (⇧R)"
-            >
-              <Grid className="w-3.5 h-3.5" />
-              <span className="hidden md:inline">Guides</span>
             </button>
             {sep}
             <button type="button" onClick={onAddPage} className={btnCls}>

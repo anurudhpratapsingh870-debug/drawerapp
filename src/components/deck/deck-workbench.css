@@ -78,7 +78,7 @@
   gap: 8px;
   min-width: 0;
   min-height: 0;
-  padding: 10px 8px;
+  padding: 12px;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -100,9 +100,16 @@
   background: var(--velum-surface-muted);
 }
 
-.deck-filmstrip-slide[aria-current="true"] {
-  background: transparent;
+.deck-filmstrip .deck-filmstrip-slide[aria-current="true"] {
+  background: var(--velum-accent-brand-soft);
+  outline: 2px solid var(--velum-accent-brand);
+  outline-offset: 0;
+  border-radius: var(--radius-md);
   color: var(--velum-accent-brand);
+}
+
+.deck-filmstrip .deck-filmstrip-slide[aria-current="true"]:focus-visible {
+  outline-offset: 3px;
 }
 
 .deck-filmstrip-slide[aria-current="true"] .deck-slide-preview {
@@ -119,7 +126,7 @@
 }
 
 .deck-filmstrip-number {
-  text-align: end;
+  text-align: center;
   padding-top: 2px;
   font-size: 10.5px;
   font-weight: 500;
@@ -244,10 +251,11 @@
 }
 
 .deck-floating-toolbar-wrap {
+  container-type: inline-size;
   flex: none;
   display: flex;
   justify-content: center;
-  padding: 10px 12px 2px;
+  padding: 8px 12px 0;
   background: var(--velum-canvas-bg);
   min-width: 0;
 }
@@ -259,8 +267,8 @@
   max-width: 100%;
   overflow-x: auto;
   scrollbar-width: none;
-  padding: 3px;
-  border: 1px solid var(--velum-border-strong);
+  padding: 4px;
+  border: 1px solid var(--velum-border);
   border-radius: var(--radius-lg, 12px);
   background: var(--velum-surface);
   box-shadow: var(--shadow-l2);
@@ -274,9 +282,12 @@
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  height: 30px;
-  padding-inline: 9px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-width: 52px;
+  height: 52px;
+  padding-inline: 8px;
   border-radius: var(--radius-md, 8px);
   font-size: 12px;
   font-weight: 500;
@@ -286,14 +297,50 @@
   transition: background-color 140ms cubic-bezier(0.23, 1, 0.32, 1), color 140ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
+.deck-floating-toolbar button svg {
+  width: 18px;
+  height: 18px;
+}
+
+.deck-floating-toolbar button[data-state="open"] {
+  background: var(--velum-accent-brand-soft);
+  color: var(--velum-accent-brand);
+}
+
+.deck-floating-toolbar button:focus-visible {
+  outline: 2px solid var(--velum-accent-brand);
+  outline-offset: -2px;
+}
+
+@container (min-width: 820px) {
+  .deck-floating-toolbar button {
+    min-width: 60px;
+    font-size: 13px;
+  }
+}
+
+.deck-floating-toolbar :is([data-testid="deck-tool-text"], [data-testid="deck-tool-chart"], [data-testid="deck-tool-guides"]) {
+  position: relative;
+  margin-inline-start: 12px;
+}
+
+.deck-floating-toolbar :is([data-testid="deck-tool-text"], [data-testid="deck-tool-chart"], [data-testid="deck-tool-guides"])::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -7px;
+  height: 16px;
+  width: 1px;
+  background: var(--velum-border-strong);
+}
+
 .deck-floating-toolbar button:hover {
-  background: var(--velum-surface-muted);
-  color: var(--velum-ink);
+  background: var(--velum-accent-brand-soft);
+  color: var(--velum-accent-brand);
 }
 
 .deck-floating-toolbar button[aria-pressed="true"] {
-  background: var(--velum-ink);
-  color: var(--velum-surface);
+  background: var(--velum-accent-brand);
+  color: var(--velum-on-accent-brand);
 }
 
 .deck-stage-scroller {
@@ -302,10 +349,10 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: 8px;
   min-width: 0;
   min-height: 0;
-  padding: 16px 28px 20px;
+  padding: 12px 24px 16px;
   overflow: auto;
   overscroll-behavior: contain;
   background: var(--velum-canvas-bg);
@@ -329,10 +376,6 @@
 }
 
 .deck-stage-toolbar {
-  display: none;
-}
-
-.deck-stage-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -344,6 +387,8 @@
 
 .deck-stage-toolbar > div:first-child {
   min-width: 0;
+  color: var(--velum-ink-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .deck-stage-owner {
@@ -470,7 +515,7 @@
 }
 
 /* ---------- RIGHT INSPECTOR (240px crisp white) ---------- */
-.deck-inspector-shell:not([hidden]) {
+#deck-slide-inspector:not([hidden]) {
   display: flex;
   flex: 0 0 var(--deck-inspector-width);
   width: var(--deck-inspector-width);
@@ -487,18 +532,32 @@
   border-left: 0;
 }
 
+.deck-inspector-shell > .velum-thin-scroll > .border-b {
+  padding-inline: 16px;
+}
+
+.deck-inspector-shell > .velum-thin-scroll > .border-b > :is(span.font-medium, div:first-child > span.font-medium:first-child) {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--velum-ink);
+}
+
 .deck-inspector-shell .velum-thin-scroll > * {
   min-width: 0;
   font-size: 12px;
 }
 
-.deck-inspector-shell :is(input:not([type="color"]):not([type="range"]), textarea, [role="combobox"]) {
+.deck-inspector-shell :is(input:not([type="color"], [type="range"], [type="checkbox"], [type="radio"]), textarea, [role="combobox"], button[aria-haspopup="listbox"]) {
   min-width: 0;
   max-width: 100%;
   border-radius: var(--radius-sm, 6px);
-  background: var(--velum-surface-subtle);
+  background: var(--velum-surface-muted);
   font-family: var(--sans);
   font-size: 12px;
+}
+
+.deck-inspector-shell :is(input, textarea, [role="combobox"], button[aria-haspopup="listbox"]):not(:focus-visible) {
+  box-shadow: none;
 }
 
 .deck-insp-accordion {
@@ -531,7 +590,7 @@
 
 .deck-toast-banner {
   position: absolute;
-  top: 12px;
+  bottom: 64px;
   left: 50%;
   translate: -50%;
   z-index: 40;
@@ -557,7 +616,7 @@
     z-index: 30;
   }
 
-  .deck-inspector-shell:not([hidden]) {
+  #deck-slide-inspector:not([hidden]) {
     position: fixed;
     inset: 48px 0 0 0;
     width: 100%;
@@ -592,7 +651,7 @@
     flex-direction: row;
     overflow-x: auto;
     overflow-y: hidden;
-    padding: 6px 8px;
+    padding: 6px 12px;
     gap: 6px;
   }
 
@@ -608,16 +667,18 @@
     padding: 6px 8px 0;
   }
 
-  .deck-floating-toolbar button span {
-    display: none;
-  }
-
   .deck-floating-toolbar button {
     padding-inline: 8px;
   }
 }
 
 @media (max-width: 639px) {
+  .deck-floating-toolbar button {
+    min-width: 52px;
+    height: 52px;
+    justify-content: center;
+  }
+
   .deck-workbench-header .calque-icon-btn,
   .deck-workbench-header .calque-btn-primary,
   .deck-mobile-mode-strip [role="tab"] {
@@ -659,5 +720,174 @@
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* The canvas and its tools share one backdrop. Only the tool strip floats. */
+.deck-workbench {
+  --deck-glass: color-mix(in srgb, var(--velum-surface) 72%, transparent);
+  --deck-hairline: color-mix(in srgb, var(--velum-border) 64%, transparent);
+  --deck-wash: color-mix(in srgb, var(--velum-accent-brand) 7%, transparent);
+  background:
+    radial-gradient(ellipse at 16% 0%, var(--deck-wash), transparent 54%),
+    radial-gradient(ellipse at 92% 100%, var(--deck-wash), transparent 52%),
+    var(--velum-canvas-bg);
+}
+
+.deck-workbench .deck-workbench-header,
+.deck-workbench .deck-filmstrip,
+.deck-workbench #deck-slide-inspector:not([hidden]) {
+  background: var(--deck-glass);
+  border-color: var(--deck-hairline);
+  backdrop-filter: blur(20px) saturate(125%);
+}
+
+.deck-workbench :is(.deck-editor, .deck-stage-scroller, .deck-floating-toolbar-wrap, .deck-notes-drawer),
+.deck-workbench #deck-slide-inspector > aside,
+.deck-workbench [data-testid="deck-canva-context-bar"] {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.deck-workbench .deck-bottom-bar {
+  background: var(--deck-glass);
+  border-top: 1px solid var(--deck-hairline);
+  backdrop-filter: blur(20px) saturate(125%);
+  min-height: 46px;
+  padding: 6px 14px;
+}
+
+.deck-workbench .deck-filmstrip-heading,
+.deck-workbench #deck-slide-inspector > aside > div:first-child,
+.deck-workbench #deck-slide-inspector .velum-thin-scroll > .border-b {
+  border-color: transparent;
+}
+
+.deck-workbench .deck-floating-toolbar-wrap {
+  padding: 8px 12px 12px;
+  background: radial-gradient(ellipse at 48% 40%, var(--deck-wash), transparent 70%);
+}
+
+.deck-workbench .deck-floating-toolbar {
+  padding: 4px 8px;
+  border: 1px solid color-mix(in srgb, var(--velum-surface) 68%, transparent);
+  background: color-mix(in srgb, var(--velum-surface) 64%, transparent);
+  backdrop-filter: blur(24px) saturate(150%);
+  border-radius: 24px;
+  box-shadow: var(--shadow-l1);
+}
+
+.deck-workbench .deck-floating-toolbar button {
+  border-radius: 16px;
+  gap: 4px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.deck-workbench .deck-floating-toolbar button[aria-pressed="true"] {
+  color: var(--velum-accent-ink);
+  background: var(--velum-accent-brand-soft);
+}
+
+.deck-workbench .deck-floating-toolbar button[aria-pressed="true"] svg {
+  fill: var(--velum-accent-brand-soft);
+  stroke-width: 2;
+}
+
+.deck-workbench .deck-floating-toolbar button:is(:hover, [data-state="open"]) {
+  color: var(--velum-accent-ink);
+}
+
+.deck-workbench .deck-filmstrip-slide[aria-current="true"]:not(:focus-visible) {
+  outline: none;
+  background: transparent;
+}
+
+.deck-workbench .deck-filmstrip-slide[aria-current="true"] > div {
+  outline: 2px solid var(--velum-accent-brand);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.deck-workbench :is(.deck-filmstrip, #deck-slide-inspector) button.border-dashed,
+.deck-workbench .deck-stage-toolbar :is([data-testid="deck-speaking-budget"], span:first-child) {
+  border-color: transparent;
+  background: transparent;
+}
+
+.deck-workbench #deck-slide-inspector .velum-thin-scroll > .border-b {
+  padding-block: 10px;
+}
+
+.deck-workbench #deck-slide-inspector :is(button[aria-haspopup="listbox"], [role="combobox"], textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"])):not(:focus-visible) {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--velum-surface-muted) 42%, transparent);
+  box-shadow: none;
+  font-size: 13px;
+}
+
+.deck-workbench #deck-slide-inspector :is(button[aria-haspopup="listbox"], [role="combobox"]) {
+  padding-inline-start: 0;
+}
+
+.deck-workbench #deck-slide-inspector :is(button[aria-haspopup="listbox"], [role="combobox"]):not(:hover, :focus-visible, [aria-expanded="true"]) {
+  background: transparent;
+}
+
+.deck-workbench #deck-slide-inspector :is(button[aria-haspopup="listbox"], [role="combobox"]):hover {
+  background: var(--velum-surface-hover);
+}
+
+.deck-workbench .deck-stage-toolbar [data-testid="deck-stage-format-btn"] {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  .deck-workbench #deck-slide-inspector:not([hidden]) {
+    background: var(--velum-surface-elevated);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .deck-workbench :is(.deck-floating-toolbar, .deck-filmstrip, .deck-workbench-header),
+  .deck-workbench #deck-slide-inspector:not([hidden]) {
+    background: var(--velum-surface);
+    backdrop-filter: none;
+  }
+}
+
+@media (max-width: 639px) {
+  .deck-workbench .deck-mobile-mode-strip {
+    gap: 2px;
+    padding: 0 4px;
+    min-height: 48px;
+    background: transparent;
+  }
+
+  .deck-workbench .deck-mobile-mode-strip .oc-sliding-tabs {
+    padding: 0;
+    height: 44px;
+    border: 0;
+    background: transparent;
+  }
+
+  .deck-workbench .deck-mobile-mode-strip [role="tab"] {
+    padding-inline: 6px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .deck-workbench [data-testid="deck-canva-context-bar"] > div {
+    gap: 2px;
+  }
+
+  .deck-workbench [data-testid="deck-canva-context-bar"] button {
+    scroll-snap-align: start;
+  }
+
+  .deck-workbench [data-testid="deck-canva-context-bar"] {
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: 12px;
   }
 }

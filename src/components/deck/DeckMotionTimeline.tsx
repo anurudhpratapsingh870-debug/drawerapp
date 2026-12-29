@@ -1,24 +1,35 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
   ArrowRightLeft,
+  Diamond,
   Pause,
   Play,
   Plus,
   RotateCcw,
   Sparkles,
+  Trash2,
   X,
 } from 'lucide-react';
 import {
   type DeckCanvasElement,
+  type DeckPositionKeyframe,
   type DeckSlide,
   getElementDisplayName,
+  sampleDeckPosition,
 } from '../../utils/deckEngine';
-import { Slider } from '../ui';
+import { Button, Input, Slider } from '../ui';
+import { VelumSelect } from '../VelumSelect';
+import { StudioSegmentedControl } from '../ui/StudioSegmentedControl';
+import { DeckScaledSlideThumb } from './DeckScaledSlideThumb';
+import type { SceneDocument } from '../../types/excalidraw';
 
 interface DeckMotionTimelineProps {
   open: boolean;
   slide: DeckSlide;
   allSlides?: DeckSlide[];
+  allScenes?: SceneDocument[];
+  canvasWidth?: number;
+  canvasHeight?: number;
   activeSlideId?: string;
   playheadSec: number;
   isPlaying: boolean;
@@ -33,12 +44,16 @@ interface DeckMotionTimelineProps {
   onSelectScene?: (slideId: string) => void;
   onAddScene?: () => void;
   onUpdateElementTiming: (id: string, startSec: number, endSec: number) => void;
+  onUpdateMotionPath: (id: string, path: NonNullable<DeckCanvasElement['motionPath']>) => void;
 }
 
 export function DeckMotionTimeline({
   open,
   slide,
   allSlides = [],
+  allScenes = [],
+  canvasWidth = 1280,
+  canvasHeight = 720,
   activeSlideId,
   playheadSec,
   isPlaying,
@@ -53,8 +68,9 @@ export function DeckMotionTimeline({
   onSelectScene,
   onAddScene,
   onUpdateElementTiming,
+  onUpdateMotionPath,
 }: DeckMotionTimelineProps) {
-  const [view, setView] = useState<'scenes' | 'layers'>('scenes');
+  const [view, setView] = useState<'scenes' | 'layers' | 'motion'>('scenes');
   const trackRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   const duration = Math.max(1, slide.sceneDurationSec || 5);
@@ -78,6 +94,22 @@ export function DeckMotionTimeline({
   if (!open) return null;
 
   const playheadPct = Math.max(0, Math.min(100, (playheadSec / duration) * 100));
+  const selected = elements.find(el => el.id === selectedElementId);
+  const path = selected?.motionPath ?? [];
+  const timeSec = Number(Math.max(0, Math.min(duration, playheadSec)).toFixed(2));
+  const current = path.find(point => point.timeSec === timeSec);
+  const blocked = !selected || selected.locked || isPlaying;
+  const updatePosition = (patch: Partial<DeckPositionKeyframe>) => {
+    if (!selected || blocked) return;
+    const point: DeckPositionKeyframe = {
+      easing: 'smooth',
+      ...sampleDeckPosition(path, timeSec),
+      ...current,
+      ...patch,
+      timeSec,
+    };
+    onUpdateMotionPath(selected.id, [...path.filter(p => p !== current), point].sort((a, b) => a.timeSec - b.timeSec));
+  };
 
   const startBarDrag = (
     e: React.PointerEvent,
@@ -121,11 +153,11 @@ export function DeckMotionTimeline({
     <section
       data-testid="deck-motion-timeline"
       aria-label="Motion and video timeline"
-      className="shrink-0 border-t border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] select-none"
+      className="min-w-0 max-w-full shrink-0 border-t border-[var(--velum-border)] bg-[var(--velum-surface-elevated)] text-[var(--velum-ink)] select-none"
     >
       {/* Transport Bar */}
-      <div className="h-10 px-3 border-b border-[var(--velum-border)] flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 min-w-0">
+      <div className="min-h-11 px-3 flex items-center justify-between gap-2 overflow-x-auto velum-thin-scroll max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11">
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             data-testid="deck-timeline-play-btn"
@@ -144,21 +176,21 @@ export function DeckMotionTimeline({
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
           <span className="text-[12px] font-mono tabular-nums text-[var(--velum-ink-secondary)] px-1.5 whitespace-nowrap">
-            {playheadSec.toFixed(1)}s / {duration.toFixed(1)}s
+            {playheadSec.toFixed(2)}s<span className="hidden sm:inline"> / {duration.toFixed(1)}s</span>
             {allSlides.length > 1 && <span className="hidden md:inline text-[var(--velum-ink-muted)]"> · {totalVideoDur.toFixed(1)}s total</span>}
           </span>
-          <div className="hidden sm:inline-flex items-center p-0.5 rounded-[7px] bg-[var(--velum-surface-muted)] ml-2">
-            {(['scenes', 'layers'] as const).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                onClick={() => setView(mode)}
-                className={`h-6 px-2.5 rounded-[5px] text-[11.5px] font-medium capitalize cursor-pointer transition-colors ${view === mode ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-xs' : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'}`}
-              >
-                {mode}
-              </button>
-            ))}
-          </div>
+          <StudioSegmentedControl
+            ariaLabel="Timeline view"
+            size="sm"
+            value={view}
+            onChange={setView}
+            className="max-sm:!h-11 max-sm:!p-0"
+            options={[
+              { id: 'scenes', label: 'Scenes' },
+              { id: 'layers', label: 'Layers' },
+              { id: 'motion', label: 'Motion', testId: 'deck-motion-path-tab' },
+            ]}
+          />
           <label className="hidden lg:inline-flex items-center gap-1.5 text-[11.5px] text-[var(--velum-ink-muted)] ml-2">
             <span>Length</span>
             <input
@@ -179,6 +211,7 @@ export function DeckMotionTimeline({
           <button
             type="button"
             data-testid="deck-magic-animate-btn"
+            aria-label="Magic Animate"
             onClick={onMagicAnimate}
             className="h-7 px-2.5 rounded-[6px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors"
           >
@@ -196,41 +229,139 @@ export function DeckMotionTimeline({
         </div>
       </div>
 
-      {view === 'scenes' && allSlides.length > 0 ? (
-        /* Multi-Scene Continuous Filmstrip Strip (Canva Video parity) */
+      {view === 'motion' ? (
+        <div className="min-w-0 px-3 pb-2 text-[13px] space-y-1" data-testid="deck-motion-path">
+          <div className="flex min-w-0 items-center gap-3">
+            {elements.length > 0 && (
+              <div className="w-32 shrink-0">
+                <VelumSelect
+                  ariaLabel="Motion layer"
+                  value={selected?.id ?? ''}
+                  options={[
+                    { value: '', label: 'Select layer', disabled: true },
+                    ...elements.map(el => ({ value: el.id, label: getElementDisplayName(el) })),
+                  ]}
+                  onChange={onSelectElement}
+                  compact preferUp variant="inline"
+                />
+              </div>
+            )}
+            <div className="min-w-0 flex-1 relative">
+              <Slider aria-label="Motion playhead in seconds" min={0} max={duration} step={0.05}
+                value={[timeSec]} onValueChange={([value]) => onScrub(value)} />
+              <div className="absolute inset-x-2 top-1/2 pointer-events-none" aria-hidden="true">
+                {path.filter(point => point.timeSec <= duration).map(point => (
+                  <Diamond key={point.timeSec} size={10} className="absolute -translate-x-1/2 -translate-y-1/2 text-[var(--velum-accent-ink)] fill-current"
+                    style={{ left: (point.timeSec / duration) * 100 + '%' }} />
+                ))}
+              </div>
+            </div>
+            <span className="tabular-nums text-[var(--velum-ink-muted)]">{duration}s</span>
+          </div>
+          {!selected || selected.locked ? (
+            <div className="flex items-center gap-2 min-h-9 text-[var(--velum-ink-secondary)]">
+              {selected?.locked ? 'Unlock this layer to edit its motion.' : elements.length ? 'Select a layer to animate its position.' : 'Add text or an image to create a motion path.'}
+            </div>
+          ) : (
+            <div className="flex gap-2 items-center overflow-x-auto velum-thin-scroll py-1 whitespace-nowrap">
+              {current && !isPlaying ? (
+                <>
+                  {(['offsetX', 'offsetY'] as const).map(axis => (
+                    <label key={selected.id + current.timeSec + axis + current[axis]} className="flex items-center gap-1">
+                      {axis === 'offsetX' ? 'X' : 'Y'}
+                      <Input type="number" step="any" aria-label={axis === 'offsetX' ? 'Horizontal offset in pixels' : 'Vertical offset in pixels'}
+                        className="w-20 px-2 sm:min-h-8 h-8 tabular-nums border-transparent bg-[var(--velum-surface-muted)]"
+                        defaultValue={Number(current[axis].toFixed(2))}
+                        onBlur={event => {
+                          const value = event.currentTarget.valueAsNumber;
+                          if (!Number.isFinite(value)) event.currentTarget.value = String(current[axis]);
+                          else if (value !== Number(current[axis].toFixed(2))) updatePosition({ [axis]: value });
+                        }}
+                        onKeyDown={event => {
+                          if (event.key === 'Escape') event.currentTarget.value = String(current[axis]);
+                          if (event.key === 'Enter' || event.key === 'Escape') {
+                            event.stopPropagation();
+                            event.currentTarget.blur();
+                          }
+                        }} />
+                    </label>
+                  ))}
+                  <div className="w-28 shrink-0">
+                    <VelumSelect ariaLabel="Easing into this keyframe" variant="inline" compact preferUp
+                      value={current.easing} onChange={easing => updatePosition({ easing: easing as DeckPositionKeyframe['easing'] })}
+                      options={[
+                        { value: 'linear', label: 'Linear' }, { value: 'smooth', label: 'Smooth' },
+                        { value: 'out', label: 'Ease out' }, { value: 'hold', label: 'Hold' },
+                      ]} />
+                  </div>
+                  <Button variant="ghost" size="sm" aria-label="Remove keyframe" className="max-sm:min-w-11 max-sm:min-h-11"
+                    onClick={() => onUpdateMotionPath(selected.id, path.filter(point => point !== current))}>
+                    <Trash2 size={16} aria-hidden="true" />
+                  </Button>
+                </>
+              ) : (
+                <Button variant="secondary" size="sm" disabled={isPlaying} className="max-sm:min-h-11"
+                  onClick={() => updatePosition({})}>
+                  <Diamond size={16} aria-hidden="true" /> Add keyframe
+                </Button>
+              )}
+              {!path.length && <span className="text-[var(--velum-ink-muted)]">Move the playhead, then set a position.</span>}
+              {path.map(point => (
+                <Button key={point.timeSec} variant="ghost" size="sm" className="tabular-nums max-sm:min-h-11"
+                  aria-label={'Go to keyframe at ' + point.timeSec + ' seconds'} aria-pressed={point === current}
+                  disabled={point.timeSec > duration}
+                  onClick={() => onScrub(point.timeSec)}>
+                  <Diamond size={12} aria-hidden="true" className={point === current ? 'text-[var(--velum-accent-ink)] fill-current' : ''} />
+                  {point.timeSec}s
+                </Button>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : view === 'scenes' && allSlides.length > 0 ? (
+        /* Canva-grade visual multi-scene filmstrip strip */
         <div className="px-3 py-2.5 flex items-center gap-1.5 overflow-x-auto velum-thin-scroll">
           {allSlides.map((sc, idx) => {
             const scDur = Math.max(1, sc.sceneDurationSec || 5);
             const active = sc.id === (activeSlideId || slide.id);
-            const pxW = Math.max(92, Math.min(220, Math.round(scDur * 22)));
+            const pxW = Math.max(116, Math.min(188, Math.round(scDur * 26)));
             return (
               <React.Fragment key={sc.id}>
                 <button
                   type="button"
+                  data-testid={`deck-timeline-scene-${idx + 1}`}
+                  aria-label={`Scene ${idx + 1}: ${sc.title || 'Untitled'}, ${scDur.toFixed(1)} seconds`}
+                  aria-current={active ? 'true' : undefined}
                   onClick={() => onSelectScene?.(sc.id)}
-                  className={`h-14 shrink-0 rounded-[8px] border px-2.5 py-1.5 text-left flex flex-col justify-between cursor-pointer transition-all ${
+                  className={`group relative h-[68px] shrink-0 rounded-[8px] overflow-hidden border bg-[var(--velum-surface)] cursor-pointer transition-all duration-150 ${
                     active
-                      ? 'border-[var(--velum-accent-brand)] ring-2 ring-[var(--velum-accent-brand-soft)] bg-[var(--velum-accent-brand-soft)]/30'
-                      : 'border-[var(--velum-border-strong)] bg-[var(--velum-surface-muted)]/50 hover:bg-[var(--velum-surface-muted)]'
+                      ? 'border-[var(--velum-accent-brand)] ring-2 ring-[var(--velum-accent-brand-soft)] shadow-xs'
+                      : 'border-[var(--velum-border-strong)] hover:border-[var(--velum-ink-muted)]'
                   }`}
                   style={{ width: `${pxW}px` }}
                 >
-                  <div className="flex items-center justify-between gap-1 text-[10.5px] font-medium">
-                    <span className="tabular-nums text-[var(--velum-ink-muted)]">#{idx + 1}</span>
-                    <span className="tabular-nums px-1.5 rounded-[4px] bg-[var(--velum-surface)] text-[var(--velum-ink)] border border-[var(--velum-border)]">
+                  <DeckScaledSlideThumb
+                    slide={sc}
+                    allScenes={allScenes}
+                    canvasWidth={canvasWidth}
+                    canvasHeight={canvasHeight}
+                    className="!aspect-auto !h-full !w-full"
+                  />
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-gradient-to-t from-black/55 to-transparent flex items-end justify-between px-1.5 pb-1">
+                    <span className="tabular-nums text-[10px] font-semibold leading-none px-1 py-0.5 rounded-[4px] bg-black/60 text-white">
+                      {idx + 1}
+                    </span>
+                    <span className="tabular-nums text-[10px] font-medium leading-none px-1.5 py-0.5 rounded-[4px] bg-black/60 text-white">
                       {scDur.toFixed(1)}s
                     </span>
-                  </div>
-                  <div className="text-[11.5px] font-medium text-[var(--velum-ink)] truncate">
-                    {sc.title || `Scene ${idx + 1}`}
                   </div>
                 </button>
                 {idx < allSlides.length - 1 && (
                   <span
                     title={`Transition: ${allSlides[idx + 1].transition || 'fade'}`}
-                    className="h-6 w-6 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] flex items-center justify-center text-[var(--velum-ink-muted)] shrink-0"
+                    className="h-6 w-6 rounded-full border border-[var(--velum-border)] bg-[var(--velum-surface)] flex items-center justify-center text-[var(--velum-ink-muted)] shrink-0 shadow-2xs"
                   >
-                    <ArrowRightLeft className="w-3 h-3" />
+                    <ArrowRightLeft className="w-2.5 h-2.5" />
                   </span>
                 )}
               </React.Fragment>
@@ -240,10 +371,12 @@ export function DeckMotionTimeline({
             <button
               type="button"
               onClick={onAddScene}
-              aria-label="Add scene"
-              className="h-14 w-12 shrink-0 rounded-[8px] border border-dashed border-[var(--velum-border-strong)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] flex items-center justify-center cursor-pointer"
+              aria-label="Add page"
+              title="Add page"
+              className="h-[68px] w-16 shrink-0 rounded-[8px] border border-dashed border-[var(--velum-border-strong)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:border-[var(--velum-accent-brand)] hover:bg-[var(--velum-surface-muted)] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors"
             >
               <Plus className="w-4 h-4" />
+              <span className="text-[10px] font-medium">Add</span>
             </button>
           )}
         </div>

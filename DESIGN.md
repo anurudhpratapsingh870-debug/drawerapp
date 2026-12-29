@@ -1,5 +1,9 @@
 # Calque (`velumpro`) Design System (`DESIGN.md`)
 
+## Deck editor
+
+Use Canva Presentations as the primary workflow reference. Prioritize functional editing and easy navigation. Keep the page visually dominant with flat side panels and a thin translucent tool strip. Use consistent SVG strokes, readable labels and a restrained accent for selection. Avoid stacking outlined fields and boxed groups. Users should recognize the tools and see their effect on the page immediately.
+
 ## Approved suite direction
 
 Use [direction 02](docs/design/calque-concepts/v2/README.md) for the public site and suite. Keep typography compact and confident. Use the folded Calque mark, two-tone studio symbols and monochrome utility icons. Bring color into product previews, studio identifiers, selected objects and meaningful status. Give each editor a layout suited to its primary task.
