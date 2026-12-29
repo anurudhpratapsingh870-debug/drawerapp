@@ -44,6 +44,8 @@ import {
   saveServerSchemaGovernance,
 } from './server/routes/schemaGovernanceRoutes.ts';
 import {
+  PLATFORM_MCP_TOOLS,
+  executeSchemaMcpTool,
   registerSchemaPlatformRoutes,
   verifySchemaApiToken,
 } from './server/routes/schemaPlatformRoutes.ts';
@@ -112,6 +114,11 @@ import {
   createDiagramViaMcp,
   updateDiagramViaMcp,
 } from './src/utils/mcpSuiteEngine.ts';
+import {
+  FRAME_MCP_WRITE_TOOLS,
+  executeFrameMcpTool,
+  isFrameMcpTool,
+} from './src/utils/frameMcpActions.ts';
 import { detectDriftBetweenInventoryAndDiagram } from './src/utils/cloudScannerEngine.ts';
 import { getStorageAdapter } from './packages/storage/src/index.ts';
 import { injectDiagramIntoMarkdown } from './src/utils/eraserbotEngine.ts';
@@ -2880,6 +2887,7 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
   registerSchemaPlatformRoutes(app, {
     dataDir,
     requireAuth,
+    mountMcp: false,
   });
 
   // Unified server mounts Trace+, Huddle+, and Collab Core endpoints so single-process
@@ -2977,19 +2985,127 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
     res.status(201).json({ ok: true, item: newItem });
   });
 
-  // MCP Discovery & Scoped Tool Endpoint (All 8 Calque Suite Apps & Eraser Parity)
+  // MCP Discovery & Scoped Tool Endpoint (All 8 Calque Suite Apps, Frame Figma Tools & Eraser/Schema Parity)
+  const buildUnifiedMcpTools = () => {
+    const seen = new Set<string>();
+    const merged: Array<Record<string, unknown>> = [];
+    for (const t of [...MCP_TOOL_DEFINITIONS, ...PLATFORM_MCP_TOOLS]) {
+      const name = String((t as { name?: string }).name || '');
+      if (!name || seen.has(name)) continue;
+      seen.add(name);
+      merged.push(t as Record<string, unknown>);
+    }
+    return merged;
+  };
+
   app.get('/api/mcp', (_req, res) => {
     res.json({
       protocol: 'mcp/1.0',
+      protocolVersion: '2024-11-05',
       server: 'calque-workspace-mcp',
       suiteApps: SUPPORTED_SUITE_APP_TYPES.map((id) => ({ id, name: SUITE_APP_LABELS[id] })),
       auth: 'Firebase ID token or Workspace API token (read / read-write / admin scopes enforced)',
-      tools: [...MCP_TOOL_DEFINITIONS, ...SCHEMA_GOVERNANCE_MCP_TOOLS],
+      tools: buildUnifiedMcpTools(),
     });
   });
 
   app.post('/api/mcp', requireAuth('read'), async (req: AuthedRequest, res) => {
-    const { tool, args } = (req.body || {}) as { tool?: string; args?: Record<string, unknown> };
+    const rawBody = (req.body || {}) as {
+      method?: string;
+      id?: unknown;
+      params?: { name?: string; arguments?: Record<string, unknown> };
+      tool?: string;
+      args?: Record<string, unknown>;
+    };
+
+    // Support JSON-RPC 2.0 MCP clients alongside direct { tool, args } callers
+    if (typeof rawBody.method === 'string') {
+      const rpcId = rawBody.id ?? null;
+      if (rawBody.method === 'initialize') {
+        res.json({
+          jsonrpc: '2.0',
+          id: rpcId,
+          result: {
+            protocolVersion: '2024-11-05',
+            capabilities: { tools: {} },
+            serverInfo: { name: 'calque-workspace-mcp', version: '1.0.0' },
+          },
+        });
+        return;
+      }
+      if (rawBody.method === 'tools/list') {
+        res.json({
+          jsonrpc: '2.0',
+          id: rpcId,
+          result: { tools: buildUnifiedMcpTools() },
+        });
+        return;
+      }
+      if (rawBody.method === 'tools/call') {
+        const toolName = String(rawBody.params?.name || '');
+        const rpcArgs =
+          rawBody.params?.arguments && typeof rawBody.params.arguments === 'object'
+            ? rawBody.params.arguments
+            : {};
+        if (isFrameMcpTool(toolName)) {
+          if (
+            FRAME_MCP_WRITE_TOOLS.has(toolName) &&
+            (!req.velumAuth || !scopeSatisfies(req.velumAuth.scope, 'read-write'))
+          ) {
+            res.status(403).json({
+              jsonrpc: '2.0',
+              id: rpcId,
+              error: { code: -32001, message: `read-write or admin scope required for ${toolName}.` },
+            });
+            return;
+          }
+          const persistedRpc = await readPersistedWorkspace();
+          const scenesRpc = (persistedRpc?.scenes || []) as Array<Record<string, unknown>>;
+          const idx = scenesRpc.findIndex((s) => s.id === String(rpcArgs.boardId || '').trim());
+          const outcome = executeFrameMcpTool(idx >= 0 ? scenesRpc[idx] : undefined, toolName, rpcArgs);
+          if (!outcome.ok) {
+            res.json({
+              jsonrpc: '2.0',
+              id: rpcId,
+              error: { code: outcome.status, message: outcome.error },
+            });
+            return;
+          }
+          if (outcome.mutated && outcome.updatedScene && idx >= 0) {
+            scenesRpc[idx] = outcome.updatedScene;
+            await writePersistedWorkspace({
+              ...(persistedRpc || { version: 1, folders: [], libraries: [] }),
+              scenes: scenesRpc,
+              version: persistedRpc?.version || 1,
+              updatedAt: new Date().toISOString(),
+            } as PersistedWorkspacePayload);
+          }
+          res.json({
+            jsonrpc: '2.0',
+            id: rpcId,
+            result: { content: [{ type: 'text', text: JSON.stringify(outcome.result, null, 2) }] },
+          });
+          return;
+        }
+        const schemaOutcome = await executeSchemaMcpTool(dataDir, toolName, rpcArgs);
+        if (!schemaOutcome.ok) {
+          res.json({
+            jsonrpc: '2.0',
+            id: rpcId,
+            error: { code: schemaOutcome.code, message: schemaOutcome.message },
+          });
+          return;
+        }
+        res.json({
+          jsonrpc: '2.0',
+          id: rpcId,
+          result: { content: [{ type: 'text', text: JSON.stringify(schemaOutcome.payload, null, 2) }] },
+        });
+        return;
+      }
+    }
+
+    const { tool, args } = rawBody;
     const persisted = await readPersistedWorkspace();
     const scenes = (persisted?.scenes || []) as Array<Record<string, unknown>>;
     if (tool === 'list_boards') {
@@ -3308,12 +3424,53 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
       });
       return;
     }
+    if (tool && isFrameMcpTool(tool)) {
+      if (
+        FRAME_MCP_WRITE_TOOLS.has(tool) &&
+        (!req.velumAuth || !scopeSatisfies(req.velumAuth.scope, 'read-write'))
+      ) {
+        res.status(403).json({ error: `read-write or admin scope required for ${tool}.` });
+        return;
+      }
+      const boardId = String(args?.boardId || '').trim();
+      const targetIdx = scenes.findIndex((s) => s.id === boardId);
+      const outcome = executeFrameMcpTool(
+        targetIdx >= 0 ? scenes[targetIdx] : undefined,
+        tool,
+        args || {}
+      );
+      if (!outcome.ok) {
+        res.status(outcome.status).json({ error: outcome.error });
+        return;
+      }
+      if (outcome.mutated && outcome.updatedScene && targetIdx >= 0) {
+        scenes[targetIdx] = outcome.updatedScene;
+        await writePersistedWorkspace({
+          ...(persisted || { version: 1, folders: [], libraries: [] }),
+          scenes,
+          version: persisted?.version || 1,
+          updatedAt: new Date().toISOString(),
+        } as PersistedWorkspacePayload);
+      }
+      res.json({ ok: true, result: outcome.result });
+      return;
+    }
     res.status(400).json({ error: 'Unsupported MCP tool.' });
   });
 
   // -------------------------------------------------------------------------
-  // 3P OAuth 2.0 (GitHub, Linear, Jira, Slack), Two-Way Issue Sync & Connectors
+  // 3P OAuth 2.0 (GitHub, Linear, Jira, Slack, Notion, Confluence), Two-Way Issue Sync & Connectors
   // -------------------------------------------------------------------------
+  const getOAuthCookieFlags = (pathValue: string) => {
+    const isSecure = process.env.NODE_ENV === 'production' && getAppUrl().startsWith('https://');
+    return {
+      httpOnly: true,
+      secure: isSecure,
+      sameSite: (isSecure ? 'none' : 'lax') as 'none' | 'lax',
+      path: pathValue,
+    };
+  };
+
   app.get('/api/oauth/status', (req, res) => {
     const sessionId =
       typeof req.cookies?.[OAUTH_SESSION_COOKIE_NAME] === 'string'
@@ -3346,10 +3503,7 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
     const { state, nonce, codeChallenge } = createOAuthState(rawProvider, { withPkce: usePkce });
 
     res.cookie(OAUTH_STATE_COOKIE_NAME, nonce, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production' && getAppUrl().startsWith('https://'),
-      sameSite: process.env.NODE_ENV === 'production' && getAppUrl().startsWith('https://') ? 'none' : 'lax',
-      path: '/auth/callback',
+      ...getOAuthCookieFlags('/auth/callback'),
       maxAge: 10 * 60 * 1000,
     });
 
@@ -3386,12 +3540,7 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
         ? req.cookies[OAUTH_STATE_COOKIE_NAME]
         : undefined;
 
-    res.clearCookie(OAUTH_STATE_COOKIE_NAME, {
-      httpOnly: true,
-      secure: true,
-      sameSite: 'none',
-      path: '/auth/callback',
-    });
+    res.clearCookie(OAUTH_STATE_COOKIE_NAME, getOAuthCookieFlags('/auth/callback'));
 
     const oauthError = typeof req.query.error === 'string' ? req.query.error : '';
     const code = typeof req.query.code === 'string' ? req.query.code : '';
@@ -3560,10 +3709,7 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
       obsTracker.recordOAuthExchange();
 
       res.cookie(OAUTH_SESSION_COOKIE_NAME, sessionId, {
-        httpOnly: true,
-        secure: true,
-        sameSite: 'none',
-        path: '/',
+        ...getOAuthCookieFlags('/'),
         maxAge: 7 * 24 * 60 * 60 * 1000,
       });
 

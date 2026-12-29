@@ -600,7 +600,12 @@ export function DeckLiveAudiencePage({
                   if (!q) return;
                   setQuestionDraft('');
                   void sendInteraction(
-                    { kind: 'question', text: q, author: attendeeName.trim() || 'Guest' },
+                    {
+                      kind: 'question',
+                      text: q,
+                      author: attendeeName.trim() || 'Guest',
+                      voterId: voterIdRef.current,
+                    },
                     'Question posted to Q&A'
                   );
                 }}
@@ -657,12 +662,21 @@ export function DeckLiveAudiencePage({
                       <Button
                         variant="secondary"
                         size="sm"
-                        aria-label={`Upvote question from ${q.author} (${q.upvotes})`}
+                        aria-pressed={Boolean(q.voterIds?.includes(voterIdRef.current))}
+                        aria-label={`${q.voterIds?.includes(voterIdRef.current) ? 'Remove upvote from' : 'Upvote'} question from ${q.author} (${q.upvotes})`}
                         data-testid={`deck-live-upvote-${q.id}`}
                         onClick={() =>
-                          void sendInteraction({ kind: 'upvote-question', questionId: q.id })
+                          void sendInteraction({
+                            kind: 'upvote-question',
+                            questionId: q.id,
+                            voterId: voterIdRef.current,
+                          })
                         }
-                        className="tabular-nums !text-[11px] shrink-0"
+                        className={`tabular-nums !text-[11px] shrink-0 ${
+                          q.voterIds?.includes(voterIdRef.current)
+                            ? '!border-[var(--velum-accent-brand)] !bg-[var(--velum-accent-brand-soft)] !text-[var(--velum-accent-brand)]'
+                            : ''
+                        }`}
                       >
                         ▲ {q.upvotes}
                       </Button>

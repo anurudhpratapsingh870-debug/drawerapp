@@ -205,6 +205,7 @@ export interface DeckLiveQaQuestion {
   author: string;
   text: string;
   upvotes: number;
+  voterIds?: string[];
   pinned?: boolean;
   answered?: boolean;
   createdAt: string;

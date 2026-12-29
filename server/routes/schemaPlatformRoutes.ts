@@ -185,7 +185,7 @@ export async function verifySchemaApiToken(
   });
 }
 
-const PLATFORM_MCP_TOOLS = [
+export const PLATFORM_MCP_TOOLS = [
   ...SCHEMA_GOVERNANCE_MCP_TOOLS,
   {
     name: 'schema_list_monitors',
@@ -776,9 +776,11 @@ export function registerSchemaPlatformRoutes(
   opts: {
     dataDir: string;
     requireAuth: (minScope?: 'read' | 'read-write' | 'admin') => RequestHandler;
+    /** Set false in unified server.ts so Schema MCP doesn't shadow the 8-studio /api/mcp endpoint. */
+    mountMcp?: boolean;
   }
 ): void {
-  const { dataDir, requireAuth } = opts;
+  const { dataDir, requireAuth, mountMcp = true } = opts;
 
   // --- Schema Backend Status & Diagnostics (safe read metadata, zero secrets) ---
   app.get('/api/schema/status', requireAuth('read'), async (_req, res) => {
@@ -1156,7 +1158,8 @@ export function registerSchemaPlatformRoutes(
   });
 
   // --- Model Context Protocol (MCP) Discovery & Tool Listing ---
-  app.get('/api/mcp', (_req, res) => {
+  const mcpPaths = mountMcp ? ['/api/mcp', '/api/schema/mcp'] : ['/api/schema/mcp'];
+  app.get(mcpPaths, (_req, res) => {
     res.json({
       ok: true,
       name: 'calque-schema-mcp',
@@ -1167,7 +1170,7 @@ export function registerSchemaPlatformRoutes(
     });
   });
 
-  app.post('/api/mcp', requireAuth('read'), async (req, res) => {
+  app.post(mcpPaths, requireAuth('read'), async (req, res) => {
     const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
     const method = safeString(body.method, 64);
     const id = body.id ?? null;

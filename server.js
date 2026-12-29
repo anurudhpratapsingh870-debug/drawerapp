@@ -5418,36 +5418,56 @@ function registerDeckLiveRoutes(app, deps) {
   async function writeJsonMap(filePath, map) {
     await safeAtomicWriteFile(filePath, JSON.stringify(map, null, 2), 384);
   }
+  const fileLocks = /* @__PURE__ */ new Map();
+  async function withFileLock(filePath, fn) {
+    const prev = fileLocks.get(filePath) || Promise.resolve();
+    let release;
+    const next = new Promise((resolve) => {
+      release = resolve;
+    });
+    fileLocks.set(filePath, prev.then(() => next));
+    await prev;
+    try {
+      return await fn();
+    } finally {
+      release();
+      if (fileLocks.get(filePath) === next) fileLocks.delete(filePath);
+    }
+  }
   app.post("/api/deck-live/sessions", async (req, res) => {
     try {
-      const sessions2 = await readJsonMap(deckLiveFile);
-      const requestedId = typeof req.body?.sessionId === "string" ? req.body.sessionId.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48) : "";
-      const sessionId = requestedId || `live_${Math.random().toString(36).slice(2, 8)}`;
-      const existing = sessions2[sessionId];
-      const next = {
-        sessionId,
-        deckSceneId: String(req.body?.deckSceneId || existing?.deckSceneId || "scene_deck").slice(0, 120),
-        deckTitle: String(req.body?.deckTitle || existing?.deckTitle || "Live Presentation").slice(0, 160),
-        activeSlideIndex: Number.isFinite(Number(req.body?.activeSlideIndex)) ? Math.max(0, Number(req.body.activeSlideIndex)) : existing?.activeSlideIndex || 0,
-        slides: Array.isArray(req.body?.slides) ? req.body.slides.slice(0, 60) : existing?.slides || [],
-        qaQuestions: existing?.qaQuestions || [
-          {
-            id: "qa_seed_1",
-            author: "Audience Moderator",
-            text: "Welcome! Submit questions here or upvote existing questions for the presenter.",
-            upvotes: 1,
-            createdAt: (/* @__PURE__ */ new Date()).toISOString()
-          }
-        ],
-        reactions: existing?.reactions || [],
-        pollVotes: existing?.pollVotes || {},
-        participantCount: Math.max(1, existing?.participantCount || 1),
-        updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-      };
-      sessions2[sessionId] = next;
-      await writeJsonMap(deckLiveFile, sessions2);
-      broadcastToRoom2(`deck-live:${sessionId}`, { type: "deck-live:update", session: next });
-      broadcastDeckLiveRoom2(sessionId, { type: "deck-live:update", session: next });
+      const next = await withFileLock(deckLiveFile, async () => {
+        const sessions2 = await readJsonMap(deckLiveFile);
+        const requestedId = typeof req.body?.sessionId === "string" ? req.body.sessionId.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48) : "";
+        const sessionId = requestedId || `live_${Math.random().toString(36).slice(2, 8)}`;
+        const existing = sessions2[sessionId];
+        const created = {
+          sessionId,
+          deckSceneId: String(req.body?.deckSceneId || existing?.deckSceneId || "scene_deck").slice(0, 120),
+          deckTitle: String(req.body?.deckTitle || existing?.deckTitle || "Live Presentation").slice(0, 160),
+          activeSlideIndex: Number.isFinite(Number(req.body?.activeSlideIndex)) ? Math.max(0, Number(req.body.activeSlideIndex)) : existing?.activeSlideIndex || 0,
+          slides: Array.isArray(req.body?.slides) ? req.body.slides.slice(0, 60) : existing?.slides || [],
+          qaQuestions: existing?.qaQuestions || [
+            {
+              id: "qa_seed_1",
+              author: "Audience Moderator",
+              text: "Welcome! Submit questions here or upvote existing questions for the presenter.",
+              upvotes: 1,
+              voterIds: [],
+              createdAt: (/* @__PURE__ */ new Date()).toISOString()
+            }
+          ],
+          reactions: existing?.reactions || [],
+          pollVotes: existing?.pollVotes || {},
+          participantCount: Math.max(1, existing?.participantCount || 1),
+          updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+        };
+        sessions2[sessionId] = created;
+        await writeJsonMap(deckLiveFile, sessions2);
+        return created;
+      });
+      broadcastToRoom2(`deck-live:${next.sessionId}`, { type: "deck-live:update", session: next });
+      broadcastDeckLiveRoom2(next.sessionId, { type: "deck-live:update", session: next });
       res.status(201).json({ ok: true, session: next });
     } catch (err) {
       res.status(500).json({ ok: false, error: err instanceof Error ? err.message : "Failed to start live session." });
@@ -5465,186 +5485,214 @@ function registerDeckLiveRoutes(app, deps) {
   });
   app.post("/api/deck-live/:sessionId/interact", async (req, res) => {
     const sessionId = String(req.params.sessionId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48);
-    const sessions2 = await readJsonMap(deckLiveFile);
-    const session = sessions2[sessionId];
-    if (!session) {
-      res.status(404).json({ ok: false, error: "Live session not found." });
-      return;
-    }
     const kind = typeof req.body?.kind === "string" ? req.body.kind : "";
     const slideId = typeof req.body?.slideId === "string" ? req.body.slideId : "";
-    let alreadyVoted = false;
-    if (kind === "vote" && slideId && typeof req.body?.optionId === "string") {
-      const optionId = req.body.optionId;
-      const voterId = typeof req.body?.voterId === "string" && req.body.voterId.trim() ? req.body.voterId.trim().slice(0, 64) : "";
-      session.pollVotes = session.pollVotes || {};
-      const slideVotes = session.pollVotes[slideId] || {};
-      const prevOptionId = voterId ? slideVotes[voterId] : void 0;
-      if (voterId && prevOptionId === optionId) {
-        alreadyVoted = true;
-      } else {
-        if (voterId) {
-          slideVotes[voterId] = optionId;
-          session.pollVotes[slideId] = slideVotes;
+    const outcome = await withFileLock(deckLiveFile, async () => {
+      const sessions2 = await readJsonMap(deckLiveFile);
+      const session = sessions2[sessionId];
+      if (!session) return { status: 404, error: "Live session not found." };
+      let alreadyVoted = false;
+      if (kind === "vote" && slideId && typeof req.body?.optionId === "string") {
+        const optionId = req.body.optionId;
+        const voterId = typeof req.body?.voterId === "string" && req.body.voterId.trim() ? req.body.voterId.trim().slice(0, 64) : "";
+        session.pollVotes = session.pollVotes || {};
+        const slideVotes = session.pollVotes[slideId] || {};
+        const prevOptionId = voterId ? slideVotes[voterId] : void 0;
+        if (voterId && prevOptionId === optionId) {
+          alreadyVoted = true;
+        } else {
+          if (voterId) {
+            slideVotes[voterId] = optionId;
+            session.pollVotes[slideId] = slideVotes;
+          }
+          session.slides = session.slides.map((s) => {
+            if (s.id !== slideId || !s.poll || typeof s.poll !== "object") return s;
+            const poll = s.poll;
+            const options = Array.isArray(poll.options) ? poll.options : [];
+            const optIdx = options.findIndex((o) => o.id === optionId);
+            const prevIdx = prevOptionId ? options.findIndex((o) => o.id === prevOptionId) : -1;
+            return {
+              ...s,
+              poll: {
+                ...poll,
+                options: options.map((o) => {
+                  if (o.id === optionId) return { ...o, votes: (Number(o.votes) || 0) + 1 };
+                  if (prevOptionId && o.id === prevOptionId) {
+                    return { ...o, votes: Math.max(0, (Number(o.votes) || 0) - 1) };
+                  }
+                  return o;
+                }),
+                ratingScores: Array.isArray(poll.ratingScores) ? poll.ratingScores.map((c, i) => {
+                  if (i === optIdx) return (Number(c) || 0) + 1;
+                  if (prevIdx >= 0 && i === prevIdx) return Math.max(0, (Number(c) || 0) - 1);
+                  return c;
+                }) : void 0
+              }
+            };
+          });
         }
-        session.slides = session.slides.map((s) => {
-          if (s.id !== slideId || !s.poll || typeof s.poll !== "object") return s;
-          const poll = s.poll;
-          const options = Array.isArray(poll.options) ? poll.options : [];
-          const optIdx = options.findIndex((o) => o.id === optionId);
-          const prevIdx = prevOptionId ? options.findIndex((o) => o.id === prevOptionId) : -1;
+      } else if (kind === "word" && slideId && typeof req.body?.word === "string") {
+        const cleanWord = req.body.word.trim().replace(/\s+/g, " ").slice(0, 32);
+        if (cleanWord) {
+          session.slides = session.slides.map((s) => {
+            if (s.id !== slideId) return s;
+            const entries = Array.isArray(s.wordCloudEntries) ? s.wordCloudEntries : [];
+            const existingIdx = entries.findIndex((e) => e.word.toLowerCase() === cleanWord.toLowerCase());
+            const nextEntries = existingIdx >= 0 ? entries.map((e, i) => i === existingIdx ? { ...e, count: (Number(e.count) || 0) + 1, hidden: false } : e) : [...entries, { word: cleanWord, count: 1, hidden: false }];
+            return { ...s, wordCloudEntries: nextEntries };
+          });
+        }
+      } else if (kind === "question" && typeof req.body?.text === "string") {
+        const text = req.body.text.trim().slice(0, 240);
+        if (text) {
+          const author = typeof req.body?.author === "string" && req.body.author.trim() ? req.body.author.trim().slice(0, 48) : "Anonymous Attendee";
+          const voterId = typeof req.body?.voterId === "string" && req.body.voterId.trim() ? req.body.voterId.trim().slice(0, 64) : "";
+          session.qaQuestions = [
+            {
+              id: `qa_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+              author,
+              text,
+              upvotes: 1,
+              voterIds: voterId ? [voterId] : [],
+              createdAt: (/* @__PURE__ */ new Date()).toISOString()
+            },
+            ...session.qaQuestions
+          ].slice(0, 80);
+        }
+      } else if (kind === "upvote-question" && typeof req.body?.questionId === "string") {
+        const qid = req.body.questionId;
+        const voterId = typeof req.body?.voterId === "string" && req.body.voterId.trim() ? req.body.voterId.trim().slice(0, 64) : "";
+        session.qaQuestions = session.qaQuestions.map((q) => {
+          if (q.id !== qid) return q;
+          if (!voterId) {
+            return { ...q, upvotes: (Number(q.upvotes) || 0) + 1 };
+          }
+          const prevVoters = Array.isArray(q.voterIds) ? q.voterIds : [];
+          if (prevVoters.includes(voterId)) {
+            return {
+              ...q,
+              upvotes: Math.max(0, (Number(q.upvotes) || 1) - 1),
+              voterIds: prevVoters.filter((v) => v !== voterId)
+            };
+          }
           return {
-            ...s,
-            poll: {
-              ...poll,
-              options: options.map((o) => {
-                if (o.id === optionId) return { ...o, votes: (Number(o.votes) || 0) + 1 };
-                if (prevOptionId && o.id === prevOptionId) {
-                  return { ...o, votes: Math.max(0, (Number(o.votes) || 0) - 1) };
-                }
-                return o;
-              }),
-              ratingScores: Array.isArray(poll.ratingScores) ? poll.ratingScores.map((c, i) => {
-                if (i === optIdx) return (Number(c) || 0) + 1;
-                if (prevIdx >= 0 && i === prevIdx) return Math.max(0, (Number(c) || 0) - 1);
-                return c;
-              }) : void 0
-            }
+            ...q,
+            upvotes: (Number(q.upvotes) || 0) + 1,
+            voterIds: [...prevVoters, voterId].slice(-200)
           };
         });
+      } else if (kind === "reaction" && typeof req.body?.emoji === "string") {
+        const emoji = req.body.emoji.slice(0, 8);
+        const author = typeof req.body?.author === "string" ? req.body.author.slice(0, 40) : "Viewer";
+        session.reactions = [
+          ...session.reactions.filter((r) => Date.now() - r.createdAt < 12e3),
+          { id: `rx_${Date.now().toString(36)}`, emoji, author, createdAt: Date.now() }
+        ].slice(-16);
+      } else if (kind === "join") {
+        session.participantCount = (session.participantCount || 1) + 1;
+      } else {
+        return { status: 400, error: "Unsupported audience interaction payload." };
       }
-    } else if (kind === "word" && slideId && typeof req.body?.word === "string") {
-      const cleanWord = req.body.word.trim().replace(/\s+/g, " ").slice(0, 32);
-      if (cleanWord) {
-        session.slides = session.slides.map((s) => {
-          if (s.id !== slideId) return s;
-          const entries = Array.isArray(s.wordCloudEntries) ? s.wordCloudEntries : [];
-          const existingIdx = entries.findIndex((e) => e.word.toLowerCase() === cleanWord.toLowerCase());
-          const nextEntries = existingIdx >= 0 ? entries.map((e, i) => i === existingIdx ? { ...e, count: (Number(e.count) || 0) + 1, hidden: false } : e) : [...entries, { word: cleanWord, count: 1, hidden: false }];
-          return { ...s, wordCloudEntries: nextEntries };
-        });
-      }
-    } else if (kind === "question" && typeof req.body?.text === "string") {
-      const text = req.body.text.trim().slice(0, 240);
-      if (text) {
-        const author = typeof req.body?.author === "string" && req.body.author.trim() ? req.body.author.trim().slice(0, 48) : "Anonymous Attendee";
-        session.qaQuestions = [
-          {
-            id: `qa_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
-            author,
-            text,
-            upvotes: 1,
-            createdAt: (/* @__PURE__ */ new Date()).toISOString()
-          },
-          ...session.qaQuestions
-        ].slice(0, 80);
-      }
-    } else if (kind === "upvote-question" && typeof req.body?.questionId === "string") {
-      const qid = req.body.questionId;
-      session.qaQuestions = session.qaQuestions.map(
-        (q) => q.id === qid ? { ...q, upvotes: (Number(q.upvotes) || 0) + 1 } : q
-      );
-    } else if (kind === "reaction" && typeof req.body?.emoji === "string") {
-      const emoji = req.body.emoji.slice(0, 8);
-      const author = typeof req.body?.author === "string" ? req.body.author.slice(0, 40) : "Viewer";
-      session.reactions = [
-        ...session.reactions.filter((r) => Date.now() - r.createdAt < 12e3),
-        { id: `rx_${Date.now().toString(36)}`, emoji, author, createdAt: Date.now() }
-      ].slice(-16);
-    } else if (kind === "join") {
-      session.participantCount = (session.participantCount || 1) + 1;
-    } else {
-      res.status(400).json({ ok: false, error: "Unsupported audience interaction payload." });
+      session.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+      sessions2[sessionId] = session;
+      await writeJsonMap(deckLiveFile, sessions2);
+      return { status: 200, alreadyVoted, session };
+    });
+    if (outcome.status !== 200) {
+      res.status(outcome.status).json({ ok: false, error: outcome.error });
       return;
     }
-    session.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
-    sessions2[sessionId] = session;
-    await writeJsonMap(deckLiveFile, sessions2);
-    broadcastToRoom2(`deck-live:${sessionId}`, { type: "deck-live:update", session });
-    broadcastDeckLiveRoom2(sessionId, { type: "deck-live:update", session });
-    res.json({ ok: true, alreadyVoted, session });
+    broadcastToRoom2(`deck-live:${sessionId}`, { type: "deck-live:update", session: outcome.session });
+    broadcastDeckLiveRoom2(sessionId, { type: "deck-live:update", session: outcome.session });
+    res.json({ ok: true, alreadyVoted: outcome.alreadyVoted, session: outcome.session });
   });
   app.post("/api/deck-live/:sessionId/presenter", async (req, res) => {
     const sessionId = String(req.params.sessionId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48);
-    const sessions2 = await readJsonMap(deckLiveFile);
-    const session = sessions2[sessionId];
-    if (!session) {
-      res.status(404).json({ ok: false, error: "Live session not found." });
-      return;
-    }
     const op = typeof req.body?.op === "string" ? req.body.op : "";
-    if (op === "set-slide" && Number.isFinite(Number(req.body?.activeSlideIndex))) {
-      session.activeSlideIndex = Math.max(
-        0,
-        Math.min(Math.max(0, session.slides.length - 1), Number(req.body.activeSlideIndex))
-      );
-    } else if (op === "pin-qa" && typeof req.body?.questionId === "string") {
-      const qid = req.body.questionId;
-      session.qaQuestions = session.qaQuestions.map((q) => ({
-        ...q,
-        pinned: q.id === qid ? !q.pinned : false
-      }));
-    } else if (op === "answer-qa" && typeof req.body?.questionId === "string") {
-      const qid = req.body.questionId;
-      session.qaQuestions = session.qaQuestions.map(
-        (q) => q.id === qid ? { ...q, answered: !q.answered, pinned: false } : q
-      );
-    } else if (op === "moderate-word" && typeof req.body?.slideId === "string" && typeof req.body?.word === "string") {
-      const targetWord = req.body.word.toLowerCase();
-      session.slides = session.slides.map((s) => {
-        if (s.id !== req.body.slideId || !Array.isArray(s.wordCloudEntries)) return s;
-        return {
-          ...s,
-          wordCloudEntries: s.wordCloudEntries.map(
-            (w) => w.word.toLowerCase() === targetWord ? { ...w, hidden: !w.hidden } : w
-          )
-        };
-      });
-    } else if (op === "reveal-quiz" && typeof req.body?.slideId === "string") {
-      session.slides = session.slides.map((s) => {
-        if (s.id !== req.body.slideId || !s.poll || typeof s.poll !== "object") return s;
-        const poll = s.poll;
-        return { ...s, poll: { ...poll, revealed: !poll.revealed } };
-      });
-    } else if (op === "launch-poll" && typeof req.body?.slideId === "string") {
-      const question = String(req.body?.question || "Quick Pulse: Where should we focus next?").trim().slice(0, 180);
-      const rawOptions = Array.isArray(req.body?.options) ? req.body.options : ["Velocity", "Reliability", "Ecosystem"];
-      const cleanOpts = rawOptions.map((o, idx) => ({
-        id: `lp_${Date.now().toString(36)}_${idx}`,
-        label: String(o || `Option ${idx + 1}`).trim().slice(0, 80),
-        votes: 0
-      })).filter((o) => Boolean(o.label)).slice(0, 5);
-      if (cleanOpts.length >= 2) {
-        session.pollVotes = session.pollVotes || {};
-        delete session.pollVotes[req.body.slideId];
+    const outcome = await withFileLock(deckLiveFile, async () => {
+      const sessions2 = await readJsonMap(deckLiveFile);
+      const session = sessions2[sessionId];
+      if (!session) return { status: 404, error: "Live session not found." };
+      if (op === "set-slide" && Number.isFinite(Number(req.body?.activeSlideIndex))) {
+        session.activeSlideIndex = Math.max(
+          0,
+          Math.min(Math.max(0, session.slides.length - 1), Number(req.body.activeSlideIndex))
+        );
+      } else if (op === "pin-qa" && typeof req.body?.questionId === "string") {
+        const qid = req.body.questionId;
+        session.qaQuestions = session.qaQuestions.map((q) => ({
+          ...q,
+          pinned: q.id === qid ? !q.pinned : false
+        }));
+      } else if (op === "answer-qa" && typeof req.body?.questionId === "string") {
+        const qid = req.body.questionId;
+        session.qaQuestions = session.qaQuestions.map(
+          (q) => q.id === qid ? { ...q, answered: !q.answered, pinned: false } : q
+        );
+      } else if (op === "delete-qa" && typeof req.body?.questionId === "string") {
+        const qid = req.body.questionId;
+        session.qaQuestions = session.qaQuestions.filter((q) => q.id !== qid);
+      } else if (op === "moderate-word" && typeof req.body?.slideId === "string" && typeof req.body?.word === "string") {
+        const targetWord = req.body.word.toLowerCase();
         session.slides = session.slides.map((s) => {
-          if (s.id !== req.body.slideId) return s;
+          if (s.id !== req.body.slideId || !Array.isArray(s.wordCloudEntries)) return s;
           return {
             ...s,
-            layout: "comparison",
-            leftColumnTitle: s.leftColumnTitle || "Approach A",
-            leftColumnBullets: Array.isArray(s.leftColumnBullets) && s.leftColumnBullets.length > 0 ? s.leftColumnBullets : ["Fast initial rollout", "Lower upfront cost"],
-            rightColumnTitle: s.rightColumnTitle || "Approach B",
-            rightColumnBullets: Array.isArray(s.rightColumnBullets) && s.rightColumnBullets.length > 0 ? s.rightColumnBullets : ["Higher long-term scale", "Enterprise ready"],
-            poll: {
-              enabled: true,
-              kind: "multiple",
-              question,
-              options: cleanOpts
-            }
+            wordCloudEntries: s.wordCloudEntries.map(
+              (w) => w.word.toLowerCase() === targetWord ? { ...w, hidden: !w.hidden } : w
+            )
           };
         });
+      } else if (op === "reveal-quiz" && typeof req.body?.slideId === "string") {
+        session.slides = session.slides.map((s) => {
+          if (s.id !== req.body.slideId || !s.poll || typeof s.poll !== "object") return s;
+          const poll = s.poll;
+          return { ...s, poll: { ...poll, revealed: !poll.revealed } };
+        });
+      } else if (op === "launch-poll" && typeof req.body?.slideId === "string") {
+        const question = String(req.body?.question || "Quick Pulse: Where should we focus next?").trim().slice(0, 180);
+        const rawOptions = Array.isArray(req.body?.options) ? req.body.options : ["Velocity", "Reliability", "Ecosystem"];
+        const cleanOpts = rawOptions.map((o, idx) => ({
+          id: `lp_${Date.now().toString(36)}_${idx}`,
+          label: String(o || `Option ${idx + 1}`).trim().slice(0, 80),
+          votes: 0
+        })).filter((o) => Boolean(o.label)).slice(0, 5);
+        if (cleanOpts.length >= 2) {
+          session.pollVotes = session.pollVotes || {};
+          delete session.pollVotes[req.body.slideId];
+          session.slides = session.slides.map((s) => {
+            if (s.id !== req.body.slideId) return s;
+            return {
+              ...s,
+              layout: "comparison",
+              leftColumnTitle: s.leftColumnTitle || "Approach A",
+              leftColumnBullets: Array.isArray(s.leftColumnBullets) && s.leftColumnBullets.length > 0 ? s.leftColumnBullets : ["Fast initial rollout", "Lower upfront cost"],
+              rightColumnTitle: s.rightColumnTitle || "Approach B",
+              rightColumnBullets: Array.isArray(s.rightColumnBullets) && s.rightColumnBullets.length > 0 ? s.rightColumnBullets : ["Higher long-term scale", "Enterprise ready"],
+              poll: {
+                enabled: true,
+                kind: "multiple",
+                question,
+                options: cleanOpts
+              }
+            };
+          });
+        }
+      } else {
+        return { status: 400, error: "Unsupported presenter operation." };
       }
-    } else {
-      res.status(400).json({ ok: false, error: "Unsupported presenter operation." });
+      session.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+      sessions2[sessionId] = session;
+      await writeJsonMap(deckLiveFile, sessions2);
+      return { status: 200, session };
+    });
+    if (outcome.status !== 200) {
+      res.status(outcome.status).json({ ok: false, error: outcome.error });
       return;
     }
-    session.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
-    sessions2[sessionId] = session;
-    await writeJsonMap(deckLiveFile, sessions2);
-    broadcastToRoom2(`deck-live:${sessionId}`, { type: "deck-live:update", session });
-    broadcastDeckLiveRoom2(sessionId, { type: "deck-live:update", session });
-    res.json({ ok: true, session });
+    broadcastToRoom2(`deck-live:${sessionId}`, { type: "deck-live:update", session: outcome.session });
+    broadcastDeckLiveRoom2(sessionId, { type: "deck-live:update", session: outcome.session });
+    res.json({ ok: true, session: outcome.session });
   });
   app.post("/api/deck-analytics/:deckId/event", async (req, res) => {
     try {
@@ -15279,7 +15327,7 @@ ${safeString(args.summary, 600)}`,
   return { ok: false, code: -32601, message: `Unsupported MCP tool: ${toolName || "unknown"}` };
 }
 function registerSchemaPlatformRoutes(app, opts) {
-  const { dataDir, requireAuth } = opts;
+  const { dataDir, requireAuth, mountMcp = true } = opts;
   app.get("/api/schema/status", requireAuth("read"), async (_req, res) => {
     try {
       const [platform, gov] = await Promise.all([
@@ -15626,7 +15674,8 @@ function registerSchemaPlatformRoutes(app, opts) {
       });
     }
   });
-  app.get("/api/mcp", (_req, res) => {
+  const mcpPaths = mountMcp ? ["/api/mcp", "/api/schema/mcp"] : ["/api/schema/mcp"];
+  app.get(mcpPaths, (_req, res) => {
     res.json({
       ok: true,
       name: "calque-schema-mcp",
@@ -15636,7 +15685,7 @@ function registerSchemaPlatformRoutes(app, opts) {
       tools: PLATFORM_MCP_TOOLS
     });
   });
-  app.post("/api/mcp", requireAuth("read"), async (req, res) => {
+  app.post(mcpPaths, requireAuth("read"), async (req, res) => {
     const body = req.body && typeof req.body === "object" ? req.body : {};
     const method = safeString(body.method, 64);
     const id = body.id ?? null;
@@ -19525,6 +19574,1813 @@ function updateDiagramViaMcp(existingScene, patch) {
   };
 }
 
+// src/utils/frameEngine.ts
+var FRAME_TEXT_STYLE_PRESETS = [
+  { id: "display", name: "Display \u2014 Editorial", group: "Headings", fontFamily: "Instrument Serif", fontSize: 64, fontWeight: "normal", lineHeight: 0.96, letterSpacing: -1.5 },
+  { id: "h1", name: "Heading 1 \u2014 Page Title", group: "Headings", fontFamily: "DM Sans", fontSize: 32, fontWeight: "bold", lineHeight: 1.15, letterSpacing: -0.6 },
+  { id: "h2", name: "Heading 2 \u2014 Section", group: "Headings", fontFamily: "DM Sans", fontSize: 22, fontWeight: "semibold", lineHeight: 1.25, letterSpacing: -0.3 },
+  { id: "body", name: "Body \u2014 Paragraph", group: "Body", fontFamily: "DM Sans", fontSize: 15, fontWeight: "normal", lineHeight: 1.5, letterSpacing: 0 },
+  { id: "caption", name: "Caption \u2014 Small UI", group: "UI", fontFamily: "DM Sans", fontSize: 12, fontWeight: "medium", lineHeight: 1.35, letterSpacing: 0.1 },
+  { id: "mono", name: "Mono \u2014 Metric / Code", group: "UI", fontFamily: "JetBrains Mono", fontSize: 13, fontWeight: "medium", lineHeight: 1.4, letterSpacing: 0 }
+];
+var DEVICE_PRESETS = {
+  mobile: {
+    id: "mobile",
+    label: "Mobile \xB7 393 \xD7 852",
+    shortLabel: "Mobile 393",
+    width: 393,
+    height: 852
+  },
+  tablet: {
+    id: "tablet",
+    label: "Tablet \xB7 820 \xD7 1180",
+    shortLabel: "Tablet 820",
+    width: 820,
+    height: 1180
+  },
+  desktop: {
+    id: "desktop",
+    label: "Desktop \xB7 1440 \xD7 900",
+    shortLabel: "Desktop 1440",
+    width: 1440,
+    height: 900
+  }
+};
+var DEFAULT_TOKEN_MODES = {
+  light: {
+    surface: "#ffffff",
+    surfaceAlt: "#f7f7f5",
+    textPrimary: "#000000",
+    textMuted: "#525252",
+    border: "#e6e6e6",
+    accent: "#000000",
+    accentText: "#ffffff"
+  },
+  dark: {
+    surface: "#141416",
+    surfaceAlt: "#1b1b1f",
+    textPrimary: "#ffffff",
+    textMuted: "#a1a1aa",
+    border: "#2a2a2e",
+    accent: "#ffffff",
+    accentText: "#000000"
+  },
+  "high-contrast": {
+    surface: "#ffffff",
+    surfaceAlt: "#f2f2f0",
+    textPrimary: "#000000",
+    textMuted: "#1f1f1f",
+    border: "#000000",
+    accent: "#000000",
+    accentText: "#ffffff"
+  },
+  "warm-editorial": {
+    surface: "#fbfaf7",
+    surfaceAlt: "#f2efe9",
+    textPrimary: "#141311",
+    textMuted: "#57534e",
+    border: "#dedad0",
+    accent: "#1c1917",
+    accentText: "#fafaf9"
+  }
+};
+var UI_COMPONENT_KIT = [
+  {
+    type: "navbar",
+    name: "Navigation Bar",
+    category: "Layout",
+    defaultWidth: 342,
+    defaultHeight: 52,
+    defaultLabel: "Calque App",
+    defaultSublabel: "Overview \xB7 Settings",
+    defaultVariant: "surface"
+  },
+  {
+    type: "hero",
+    name: "Hero Section",
+    category: "Layout",
+    defaultWidth: 342,
+    defaultHeight: 132,
+    defaultLabel: "Ship faster with clear prototypes",
+    defaultSublabel: "Align design, engineering, and product before sprint kickoff.",
+    defaultVariant: "pastel"
+  },
+  {
+    type: "button",
+    name: "Primary Button",
+    category: "Controls",
+    defaultWidth: 200,
+    defaultHeight: 44,
+    defaultLabel: "Continue \u2192",
+    defaultVariant: "primary"
+  },
+  {
+    type: "input",
+    name: "Input Field",
+    category: "Controls",
+    defaultWidth: 342,
+    defaultHeight: 60,
+    defaultLabel: "Work email",
+    defaultSublabel: "alex@company.com",
+    defaultVariant: "surface"
+  },
+  {
+    type: "tabs",
+    name: "Segmented Tabs",
+    category: "Controls",
+    defaultWidth: 342,
+    defaultHeight: 44,
+    defaultLabel: "View Switcher",
+    defaultVariant: "surface",
+    defaultItems: ["Overview", "Activity", "Billing"]
+  },
+  {
+    type: "card",
+    name: "Content Card",
+    category: "Data",
+    defaultWidth: 342,
+    defaultHeight: 112,
+    defaultLabel: "Pro Workspace Plan",
+    defaultSublabel: "Unlimited studios, cloud sync, and multiplayer rooms.",
+    defaultVariant: "surface"
+  },
+  {
+    type: "metric",
+    name: "KPI Stat Tile",
+    category: "Data",
+    defaultWidth: 164,
+    defaultHeight: 88,
+    defaultLabel: "99.98%",
+    defaultSublabel: "API Uptime \xB7 30d",
+    defaultVariant: "pastel"
+  },
+  {
+    type: "list",
+    name: "Checklist Rows",
+    category: "Data",
+    defaultWidth: 342,
+    defaultHeight: 132,
+    defaultLabel: "Launch Readiness",
+    defaultVariant: "surface",
+    defaultItems: ["SSO SAML configured", "Audit log export enabled", "Seat billing verified"]
+  },
+  {
+    type: "avatar",
+    name: "Profile Header",
+    category: "Data",
+    defaultWidth: 342,
+    defaultHeight: 64,
+    defaultLabel: "Maya Rodriguez",
+    defaultSublabel: "Principal Product Designer",
+    defaultVariant: "surface"
+  },
+  {
+    type: "modal",
+    name: "Modal Dialog",
+    category: "Layout",
+    defaultWidth: 342,
+    defaultHeight: 168,
+    defaultLabel: "Confirm Workspace Upgrade",
+    defaultSublabel: "Upgrade 12 active editors to Calque Team with instant seat metering.",
+    defaultVariant: "surface"
+  },
+  {
+    type: "sidebar",
+    name: "Sidebar Nav",
+    category: "Layout",
+    defaultWidth: 220,
+    defaultHeight: 280,
+    defaultLabel: "Workspace Menu",
+    defaultVariant: "surface",
+    defaultItems: ["Overview", "Projects", "Design Tokens", "Members", "Billing"]
+  },
+  {
+    type: "table",
+    name: "Data Table",
+    category: "Data",
+    defaultWidth: 342,
+    defaultHeight: 168,
+    defaultLabel: "Active Deployments",
+    defaultSublabel: "Region \xB7 Latency \xB7 Status",
+    defaultVariant: "surface",
+    defaultItems: [
+      "us-east-1 \xB7 18ms \xB7 Healthy",
+      "eu-west-1 \xB7 24ms \xB7 Healthy",
+      "ap-south-1 \xB7 41ms \xB7 Scaling"
+    ]
+  },
+  {
+    type: "toast",
+    name: "Status Toast",
+    category: "Controls",
+    defaultWidth: 342,
+    defaultHeight: 52,
+    defaultLabel: "Design tokens synced to repository",
+    defaultSublabel: "Just now \xB7 24 variables",
+    defaultVariant: "primary"
+  },
+  {
+    type: "tabbar",
+    name: "Mobile Tab Bar",
+    category: "Layout",
+    defaultWidth: 342,
+    defaultHeight: 56,
+    defaultLabel: "Bottom Nav",
+    defaultVariant: "surface",
+    defaultItems: ["Home", "Explore", "Activity", "Profile"]
+  },
+  {
+    type: "icon",
+    name: "Vector Icon",
+    category: "Controls",
+    defaultWidth: 48,
+    defaultHeight: 48,
+    defaultLabel: "Spark",
+    defaultSublabel: "star",
+    defaultVariant: "surface"
+  },
+  {
+    type: "custom_html",
+    name: "AI Custom Widget",
+    category: "Data",
+    defaultWidth: 342,
+    defaultHeight: 168,
+    defaultLabel: "Custom AI Component",
+    defaultSublabel: "Token-bound interactive HTML/Tailwind widget",
+    defaultVariant: "surface"
+  },
+  {
+    type: "container",
+    name: "Auto-Layout Frame",
+    category: "Layout",
+    defaultWidth: 342,
+    defaultHeight: 164,
+    defaultLabel: "Auto-Layout Frame",
+    defaultSublabel: "Nested flex/grid container",
+    defaultVariant: "surface"
+  }
+];
+var DEFAULT_FRAME_TOKENS = {
+  previewMode: "light",
+  activeMode: "light",
+  density: "cozy",
+  radiusScale: 10,
+  spacingUnit: 8,
+  accentSwatch: "#d8e6f8",
+  modes: {
+    light: { ...DEFAULT_TOKEN_MODES.light },
+    dark: { ...DEFAULT_TOKEN_MODES.dark },
+    "high-contrast": { ...DEFAULT_TOKEN_MODES["high-contrast"] },
+    "warm-editorial": { ...DEFAULT_TOKEN_MODES["warm-editorial"] }
+  }
+};
+function snapToGrid(value, gridSize, enabled) {
+  if (!enabled || gridSize <= 1) return Math.round(value);
+  return Math.round(value / gridSize) * gridSize;
+}
+function createNodeFromKit(kitType, artboard, gridSize = 8) {
+  const def = UI_COMPONENT_KIT.find((k) => k.type === kitType) || UI_COMPONENT_KIT[0];
+  const innerWidth = Math.max(160, artboard.width - artboard.padding * 2);
+  const width = def.type === "icon" ? Math.min(def.defaultWidth, innerWidth) : def.type === "metric" ? Math.min(def.defaultWidth, Math.floor((innerWidth - 12) / 2)) : def.type === "button" ? Math.min(def.defaultWidth, innerWidth) : innerWidth;
+  const maxBottom = artboard.nodes.reduce(
+    (max, n) => Math.max(max, n.y + n.height),
+    artboard.padding - artboard.gap
+  );
+  const nextY = snapToGrid(
+    Math.min(
+      Math.max(artboard.padding, maxBottom + artboard.gap),
+      Math.max(artboard.padding, artboard.height - def.defaultHeight - artboard.padding)
+    ),
+    gridSize,
+    true
+  );
+  return {
+    id: `fn_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+    type: def.type,
+    label: def.defaultLabel,
+    sublabel: def.defaultSublabel,
+    x: artboard.padding,
+    y: nextY,
+    width,
+    height: def.defaultHeight,
+    variant: def.defaultVariant,
+    radius: def.type === "icon" ? 12 : 10,
+    padding: def.type === "icon" ? 8 : 14,
+    fontSize: def.type === "hero" ? 20 : def.type === "metric" ? 24 : 13,
+    fontWeight: def.type === "hero" || def.type === "button" || def.type === "metric" ? "semibold" : "medium",
+    fill: def.defaultVariant === "pastel" ? "#d8e6f8" : void 0,
+    items: def.defaultItems ? [...def.defaultItems] : void 0
+  };
+}
+function createDefaultFrameState(templateId) {
+  const isDesktopTemplate = templateId === "frame-saas-dashboard" || templateId === "saas-dashboard";
+  if (isDesktopTemplate) {
+    const ab1 = {
+      id: "ab_dash_main",
+      name: "01 \xB7 Analytics Overview",
+      preset: "desktop",
+      x: 40,
+      y: 40,
+      width: DEVICE_PRESETS.desktop.width,
+      height: DEVICE_PRESETS.desktop.height,
+      layoutMode: "free",
+      gap: 16,
+      padding: 24,
+      isStartScreen: true,
+      nodes: [
+        {
+          id: "fn_d_nav",
+          type: "navbar",
+          label: "Calque Analytics",
+          sublabel: "Overview \xB7 Revenue \xB7 Customers \xB7 Billing",
+          x: 24,
+          y: 24,
+          width: 1392,
+          height: 56,
+          variant: "surface",
+          radius: 10,
+          padding: 16,
+          fontSize: 14,
+          fontWeight: "semibold"
+        },
+        {
+          id: "fn_d_m1",
+          type: "metric",
+          label: "$148,200",
+          sublabel: "Monthly Recurring Revenue \xB7 +18%",
+          x: 24,
+          y: 104,
+          width: 448,
+          height: 104,
+          variant: "pastel",
+          fill: "#c8e6cd",
+          radius: 12,
+          padding: 16,
+          fontSize: 24,
+          fontWeight: "bold"
+        },
+        {
+          id: "fn_d_m2",
+          type: "metric",
+          label: "1,420",
+          sublabel: "Active Team Workspaces",
+          x: 496,
+          y: 104,
+          width: 448,
+          height: 104,
+          variant: "pastel",
+          fill: "#d8e6f8",
+          radius: 12,
+          padding: 16,
+          fontSize: 24,
+          fontWeight: "bold"
+        },
+        {
+          id: "fn_d_m3",
+          type: "metric",
+          label: "99.97%",
+          sublabel: "Sync Engine SLA \xB7 30d",
+          x: 968,
+          y: 104,
+          width: 448,
+          height: 104,
+          variant: "pastel",
+          fill: "#f4ecd6",
+          radius: 12,
+          padding: 16,
+          fontSize: 24,
+          fontWeight: "bold"
+        },
+        {
+          id: "fn_d_list",
+          type: "list",
+          label: "Active Enterprise Deployments",
+          x: 24,
+          y: 232,
+          width: 920,
+          height: 224,
+          variant: "surface",
+          radius: 12,
+          padding: 18,
+          fontSize: 13,
+          fontWeight: "medium",
+          items: [
+            "Northstar FinTech \xB7 120 seats \xB7 SSO Active",
+            "Vanguard Cloud Ops \xB7 84 seats \xB7 Audit Vault",
+            "Helios BioLabs \xB7 62 seats \xB7 Custom MCP"
+          ]
+        },
+        {
+          id: "fn_d_cta",
+          type: "button",
+          label: "Open Seat Upgrade Modal \u2192",
+          x: 968,
+          y: 232,
+          width: 448,
+          height: 52,
+          variant: "primary",
+          radius: 10,
+          padding: 14,
+          fontSize: 14,
+          fontWeight: "semibold"
+        }
+      ]
+    };
+    const ab2 = {
+      id: "ab_dash_modal",
+      name: "02 \xB7 Seat Upgrade Sheet",
+      preset: "mobile",
+      x: 1544,
+      y: 40,
+      width: DEVICE_PRESETS.mobile.width,
+      height: DEVICE_PRESETS.mobile.height,
+      layoutMode: "free",
+      gap: 16,
+      padding: 24,
+      nodes: [
+        {
+          id: "fn_dm_modal",
+          type: "modal",
+          label: "Add 25 Enterprise Seats",
+          sublabel: "Prorated automatically on your next monthly Stripe invoice with instant SSO sync.",
+          x: 24,
+          y: 48,
+          width: 342,
+          height: 184,
+          variant: "surface",
+          radius: 14,
+          padding: 18,
+          fontSize: 15,
+          fontWeight: "semibold"
+        },
+        {
+          id: "fn_dm_back",
+          type: "button",
+          label: "Confirm & Return to Overview",
+          x: 24,
+          y: 256,
+          width: 342,
+          height: 48,
+          variant: "primary",
+          radius: 10,
+          padding: 14,
+          fontSize: 14,
+          fontWeight: "semibold"
+        }
+      ]
+    };
+    return {
+      version: 1,
+      mode: "design",
+      gridSnap: true,
+      gridSize: 8,
+      showLayoutGrid: false,
+      zoom: 0.72,
+      tokens: { ...DEFAULT_FRAME_TOKENS },
+      artboards: [ab1, ab2],
+      edges: [
+        {
+          id: "pe_dash_1",
+          sourceArtboardId: ab1.id,
+          sourceNodeId: "fn_d_cta",
+          targetArtboardId: ab2.id,
+          trigger: "click",
+          transition: "modal-sheet"
+        },
+        {
+          id: "pe_dash_2",
+          sourceArtboardId: ab2.id,
+          sourceNodeId: "fn_dm_back",
+          targetArtboardId: ab1.id,
+          trigger: "click",
+          transition: "fade"
+        }
+      ],
+      comments: []
+    };
+  }
+  const screen1 = {
+    id: "ab_welcome",
+    name: "01 \xB7 Workspace Sign In",
+    preset: "mobile",
+    x: 40,
+    y: 40,
+    width: DEVICE_PRESETS.mobile.width,
+    height: DEVICE_PRESETS.mobile.height,
+    layoutMode: "free",
+    gap: 16,
+    padding: 24,
+    isStartScreen: true,
+    nodes: [
+      {
+        id: "fn_1_nav",
+        type: "navbar",
+        label: "Calque Mobile",
+        sublabel: "Help",
+        x: 24,
+        y: 24,
+        width: 342,
+        height: 48,
+        variant: "surface",
+        radius: 10,
+        padding: 12,
+        fontSize: 13,
+        fontWeight: "semibold"
+      },
+      {
+        id: "fn_1_hero",
+        type: "hero",
+        label: "Welcome back to your visual studio",
+        sublabel: "Sign in with SSO or work email to open synced boards offline and online.",
+        x: 24,
+        y: 96,
+        width: 342,
+        height: 136,
+        variant: "pastel",
+        fill: "#d8e6f8",
+        radius: 12,
+        padding: 16,
+        fontSize: 18,
+        fontWeight: "bold"
+      },
+      {
+        id: "fn_1_email",
+        type: "input",
+        label: "Work Email",
+        sublabel: "maya@acme-design.io",
+        x: 24,
+        y: 256,
+        width: 342,
+        height: 64,
+        variant: "surface",
+        radius: 10,
+        padding: 12,
+        fontSize: 13,
+        fontWeight: "medium"
+      },
+      {
+        id: "fn_1_cta",
+        type: "button",
+        label: "Continue to Workspace \u2192",
+        x: 24,
+        y: 344,
+        width: 342,
+        height: 48,
+        variant: "primary",
+        radius: 10,
+        padding: 14,
+        fontSize: 14,
+        fontWeight: "semibold"
+      },
+      {
+        id: "fn_1_secondary",
+        type: "button",
+        label: "Compare Team Plans",
+        x: 24,
+        y: 408,
+        width: 342,
+        height: 44,
+        variant: "secondary",
+        radius: 10,
+        padding: 12,
+        fontSize: 13,
+        fontWeight: "medium"
+      }
+    ]
+  };
+  const screen2 = {
+    id: "ab_home",
+    name: "02 \xB7 Studio Home",
+    preset: "mobile",
+    x: 496,
+    y: 40,
+    width: DEVICE_PRESETS.mobile.width,
+    height: DEVICE_PRESETS.mobile.height,
+    layoutMode: "free",
+    gap: 16,
+    padding: 24,
+    nodes: [
+      {
+        id: "fn_2_avatar",
+        type: "avatar",
+        label: "Maya Rodriguez",
+        sublabel: "Design Systems \xB7 14 Active Boards",
+        x: 24,
+        y: 24,
+        width: 342,
+        height: 64,
+        variant: "surface",
+        radius: 10,
+        padding: 12,
+        fontSize: 13,
+        fontWeight: "semibold"
+      },
+      {
+        id: "fn_2_tabs",
+        type: "tabs",
+        label: "Board Filter",
+        x: 24,
+        y: 104,
+        width: 342,
+        height: 44,
+        variant: "surface",
+        radius: 10,
+        padding: 8,
+        fontSize: 12,
+        fontWeight: "medium",
+        items: ["Recent", "Prototypes", "Shared"]
+      },
+      {
+        id: "fn_2_m1",
+        type: "metric",
+        label: "12",
+        sublabel: "Live Prototypes",
+        x: 24,
+        y: 168,
+        width: 164,
+        height: 92,
+        variant: "pastel",
+        fill: "#c8e6cd",
+        radius: 12,
+        padding: 14,
+        fontSize: 22,
+        fontWeight: "bold"
+      },
+      {
+        id: "fn_2_m2",
+        type: "metric",
+        label: "4",
+        sublabel: "Pending Reviews",
+        x: 202,
+        y: 168,
+        width: 164,
+        height: 92,
+        variant: "pastel",
+        fill: "#f4ecd6",
+        radius: 12,
+        padding: 14,
+        fontSize: 22,
+        fontWeight: "bold"
+      },
+      {
+        id: "fn_2_list",
+        type: "list",
+        label: "Sprint 14 Deliverables",
+        x: 24,
+        y: 280,
+        width: 342,
+        height: 152,
+        variant: "surface",
+        radius: 12,
+        padding: 14,
+        fontSize: 13,
+        fontWeight: "medium",
+        items: [
+          "Checkout Mobile Redesign",
+          "Token Contrast Audit \xB7 WCAG AA",
+          "Dev Handoff \xB7 React Tailwind"
+        ]
+      },
+      {
+        id: "fn_2_upgrade",
+        type: "button",
+        label: "Upgrade to Pro Team \u2192",
+        x: 24,
+        y: 456,
+        width: 342,
+        height: 48,
+        variant: "primary",
+        radius: 10,
+        padding: 14,
+        fontSize: 14,
+        fontWeight: "semibold"
+      },
+      {
+        id: "fn_2_signout",
+        type: "button",
+        label: "\u2190 Back to Sign In",
+        x: 24,
+        y: 520,
+        width: 342,
+        height: 44,
+        variant: "secondary",
+        radius: 10,
+        padding: 12,
+        fontSize: 13,
+        fontWeight: "medium"
+      }
+    ]
+  };
+  const screen3 = {
+    id: "ab_upgrade",
+    name: "03 \xB7 Plan Upgrade Modal",
+    preset: "mobile",
+    x: 952,
+    y: 40,
+    width: DEVICE_PRESETS.mobile.width,
+    height: DEVICE_PRESETS.mobile.height,
+    layoutMode: "free",
+    gap: 16,
+    padding: 24,
+    nodes: [
+      {
+        id: "fn_3_nav",
+        type: "navbar",
+        label: "Upgrade Workspace",
+        sublabel: "Step 2 of 2",
+        x: 24,
+        y: 24,
+        width: 342,
+        height: 48,
+        variant: "surface",
+        radius: 10,
+        padding: 12,
+        fontSize: 13,
+        fontWeight: "semibold"
+      },
+      {
+        id: "fn_3_card",
+        type: "card",
+        label: "Calque Suite Pro \xB7 $18 / seat",
+        sublabel: "All 8 visual studios, live clickable prototypes, Dev Inspect code export, and SSO.",
+        x: 24,
+        y: 96,
+        width: 342,
+        height: 128,
+        variant: "pastel",
+        fill: "#e4dcf7",
+        radius: 12,
+        padding: 16,
+        fontSize: 14,
+        fontWeight: "semibold"
+      },
+      {
+        id: "fn_3_modal",
+        type: "modal",
+        label: "Confirm Annual Billing",
+        sublabel: "Includes 14-day risk-free team trial and instant seat scaling.",
+        x: 24,
+        y: 248,
+        width: 342,
+        height: 148,
+        variant: "surface",
+        radius: 12,
+        padding: 16,
+        fontSize: 14,
+        fontWeight: "semibold"
+      },
+      {
+        id: "fn_3_confirm",
+        type: "button",
+        label: "Activate Pro & Return Home",
+        x: 24,
+        y: 420,
+        width: 342,
+        height: 48,
+        variant: "primary",
+        radius: 10,
+        padding: 14,
+        fontSize: 14,
+        fontWeight: "semibold"
+      }
+    ]
+  };
+  const seededMasterBtn = {
+    id: "cmp_primary_cta",
+    name: "Primary CTA Button",
+    type: "button",
+    sourceArtboardId: screen1.id,
+    sourceNodeId: "fn_1_cta",
+    variant: "primary",
+    stateVariant: "default",
+    sizeVariant: "md",
+    radius: 10,
+    shadow: "none",
+    fontSize: 14,
+    fontWeight: "semibold",
+    defaultLabel: "Continue \u2192",
+    defaultWidth: 342,
+    defaultHeight: 48,
+    codeConnect: '<Button variant="primary" size="md">Continue to Workspace</Button>'
+  };
+  screen1.devStatus = "ready-for-dev";
+  screen1.baselineSnapshot = {
+    capturedAt: "Baseline v1.0",
+    width: screen1.width,
+    height: screen1.height,
+    nodes: screen1.nodes.map((n) => ({ ...n }))
+  };
+  screen1.nodes = screen1.nodes.map(
+    (n) => n.id === "fn_1_cta" ? {
+      ...n,
+      isMaster: true,
+      masterId: seededMasterBtn.id,
+      codeConnect: seededMasterBtn.codeConnect,
+      devAnnotation: {
+        endpoint: "POST /api/auth/sso-session",
+        rule: "Validate work email format before triggering slide-left transition",
+        owner: "Frontend Core"
+      }
+    } : n
+  );
+  screen2.devStatus = "in-review";
+  screen2.nodes = screen2.nodes.map(
+    (n) => n.id === "fn_2_upgrade" ? { ...n, masterId: seededMasterBtn.id, codeConnect: seededMasterBtn.codeConnect } : n
+  );
+  screen3.devStatus = "draft";
+  screen3.nodes = screen3.nodes.map(
+    (n) => n.id === "fn_3_confirm" ? { ...n, masterId: seededMasterBtn.id, codeConnect: seededMasterBtn.codeConnect } : n
+  );
+  return {
+    version: 1,
+    mode: "design",
+    gridSnap: true,
+    gridSize: 8,
+    showLayoutGrid: false,
+    layoutGridStyle: "baseline",
+    showTabOrder: false,
+    visionSimulation: "none",
+    zoom: 0.85,
+    tokens: {
+      ...DEFAULT_FRAME_TOKENS,
+      modes: {
+        light: { ...DEFAULT_TOKEN_MODES.light },
+        dark: { ...DEFAULT_TOKEN_MODES.dark },
+        "high-contrast": { ...DEFAULT_TOKEN_MODES["high-contrast"] },
+        "warm-editorial": { ...DEFAULT_TOKEN_MODES["warm-editorial"] }
+      }
+    },
+    components: [seededMasterBtn],
+    prototypeVariables: [
+      { id: "pv_auth", name: "isSignedIn", type: "boolean", initialValue: false },
+      { id: "pv_plan", name: "isProTeam", type: "boolean", initialValue: false },
+      { id: "pv_seats", name: "teamSeats", type: "number", initialValue: 12 }
+    ],
+    artboards: [screen1, screen2, screen3],
+    edges: [
+      {
+        id: "pe_1",
+        sourceArtboardId: screen1.id,
+        sourceNodeId: "fn_1_cta",
+        targetArtboardId: screen2.id,
+        trigger: "click",
+        transition: "slide-left",
+        actionType: "navigate",
+        setVariable: { name: "isSignedIn", op: "set", value: true }
+      },
+      {
+        id: "pe_2",
+        sourceArtboardId: screen1.id,
+        sourceNodeId: "fn_1_secondary",
+        targetArtboardId: screen3.id,
+        trigger: "click",
+        transition: "modal-sheet",
+        actionType: "open-overlay"
+      },
+      {
+        id: "pe_3",
+        sourceArtboardId: screen2.id,
+        sourceNodeId: "fn_2_upgrade",
+        targetArtboardId: screen3.id,
+        trigger: "click",
+        transition: "modal-sheet",
+        actionType: "navigate"
+      },
+      {
+        id: "pe_4",
+        sourceArtboardId: screen2.id,
+        sourceNodeId: "fn_2_signout",
+        targetArtboardId: screen1.id,
+        trigger: "click",
+        transition: "fade",
+        actionType: "navigate",
+        setVariable: { name: "isSignedIn", op: "set", value: false }
+      },
+      {
+        id: "pe_5",
+        sourceArtboardId: screen3.id,
+        sourceNodeId: "fn_3_confirm",
+        targetArtboardId: screen2.id,
+        trigger: "click",
+        transition: "smart-morph",
+        actionType: "navigate",
+        setVariable: { name: "isProTeam", op: "set", value: true }
+      }
+    ],
+    comments: [
+      {
+        id: "fc_1",
+        artboardId: screen1.id,
+        xPct: 90,
+        yPct: 31,
+        author: "Alex T.",
+        text: "Check contrast on primary CTA in dark token preview.",
+        resolved: false,
+        createdAt: "2h ago"
+      }
+    ]
+  };
+}
+function normalizeSeededArtboards(artboards) {
+  const seenPrefixes = /* @__PURE__ */ new Set();
+  let nextFallbackNum = 1;
+  return artboards.map((ab) => {
+    const spec = DEVICE_PRESETS[ab.preset] || DEVICE_PRESETS.mobile;
+    let width = ab.width;
+    let height = ab.height;
+    if (ab.preset === "mobile") {
+      if (width === 390 || width === 375 || width === 360) width = spec.width;
+      if (height === 844 || height === 812 || height === 667) height = spec.height;
+    } else if (ab.preset === "tablet") {
+      if (width === 834 || width === 768) width = spec.width;
+      if (height === 1194 || height === 1024) height = spec.height;
+    } else if (ab.preset === "desktop") {
+      if (width === 1280) width = spec.width;
+      if (height === 720 || height === 800) height = spec.height;
+    }
+    let name = ab.name;
+    const prefixMatch = /^(\d{1,2})\s*·\s*(.+)$/.exec(ab.name.trim());
+    if (prefixMatch) {
+      const rawNum = parseInt(prefixMatch[1], 10);
+      const rest = prefixMatch[2].trim();
+      if (seenPrefixes.has(rawNum)) {
+        while (seenPrefixes.has(nextFallbackNum)) nextFallbackNum += 1;
+        seenPrefixes.add(nextFallbackNum);
+        name = `${String(nextFallbackNum).padStart(2, "0")} \xB7 ${rest}`;
+      } else {
+        seenPrefixes.add(rawNum);
+        nextFallbackNum = Math.max(nextFallbackNum, rawNum + 1);
+        name = `${String(rawNum).padStart(2, "0")} \xB7 ${rest}`;
+      }
+    }
+    return width !== ab.width || height !== ab.height || name !== ab.name ? { ...ab, width, height, name } : ab;
+  });
+}
+function hydrateFrameState(scene) {
+  const raw = scene.studioData?.frame;
+  if (!raw || !Array.isArray(raw.artboards) || raw.artboards.length === 0) {
+    return createDefaultFrameState();
+  }
+  const previewMode = raw.tokens?.previewMode === "dark" ? "dark" : "light";
+  const activeMode = raw.tokens?.activeMode === "light" || raw.tokens?.activeMode === "dark" || raw.tokens?.activeMode === "high-contrast" || raw.tokens?.activeMode === "warm-editorial" ? raw.tokens.activeMode : previewMode;
+  return {
+    version: 1,
+    mode: raw.mode === "design" || raw.mode === "prototype" || raw.mode === "inspect" ? raw.mode : "design",
+    gridSnap: typeof raw.gridSnap === "boolean" ? raw.gridSnap : true,
+    gridSize: raw.gridSize === 16 ? 16 : 8,
+    showLayoutGrid: Boolean(raw.showLayoutGrid),
+    layoutGridStyle: raw.layoutGridStyle === "columns-12" || raw.layoutGridStyle === "columns-4" ? raw.layoutGridStyle : "baseline",
+    showRulers: Boolean(raw.showRulers),
+    guides: Array.isArray(raw.guides) ? raw.guides : [],
+    showTabOrder: Boolean(raw.showTabOrder),
+    visionSimulation: raw.visionSimulation === "protanopia" || raw.visionSimulation === "deuteranopia" || raw.visionSimulation === "tritanopia" || raw.visionSimulation === "achromatopsia" ? raw.visionSimulation : "none",
+    zoom: typeof raw.zoom === "number" && raw.zoom >= 0.4 && raw.zoom <= 1.5 ? raw.zoom : 0.85,
+    tokens: {
+      previewMode,
+      activeMode,
+      density: raw.tokens?.density === "compact" ? "compact" : "cozy",
+      radiusScale: raw.tokens?.radiusScale === 4 || raw.tokens?.radiusScale === 16 ? raw.tokens.radiusScale : 10,
+      spacingUnit: raw.tokens?.spacingUnit === 16 ? 16 : 8,
+      accentSwatch: raw.tokens?.accentSwatch || "#d8e6f8",
+      modes: {
+        light: { ...DEFAULT_TOKEN_MODES.light, ...raw.tokens?.modes?.light || {} },
+        dark: { ...DEFAULT_TOKEN_MODES.dark, ...raw.tokens?.modes?.dark || {} },
+        "high-contrast": {
+          ...DEFAULT_TOKEN_MODES["high-contrast"],
+          ...raw.tokens?.modes?.["high-contrast"] || {}
+        },
+        "warm-editorial": {
+          ...DEFAULT_TOKEN_MODES["warm-editorial"],
+          ...raw.tokens?.modes?.["warm-editorial"] || {}
+        }
+      }
+    },
+    components: Array.isArray(raw.components) ? raw.components : [],
+    prototypeVariables: Array.isArray(raw.prototypeVariables) ? raw.prototypeVariables : [
+      { id: "pv_auth", name: "isSignedIn", type: "boolean", initialValue: false },
+      { id: "pv_plan", name: "isProTeam", type: "boolean", initialValue: false },
+      { id: "pv_seats", name: "teamSeats", type: "number", initialValue: 12 }
+    ],
+    artboards: normalizeSeededArtboards(raw.artboards),
+    edges: Array.isArray(raw.edges) ? raw.edges : [],
+    comments: Array.isArray(raw.comments) ? raw.comments : [],
+    ...Array.isArray(raw.pages) && raw.pages.length > 0 ? { pages: raw.pages } : {},
+    ...typeof raw.activePageId === "string" && raw.activePageId ? { activePageId: raw.activePageId } : {},
+    ...Array.isArray(raw.references) ? { references: raw.references } : {},
+    ...raw.designMd && typeof raw.designMd.markdown === "string" ? { designMd: raw.designMd } : {}
+  };
+}
+var TAILWIND_SPACING_MAP = {
+  0: "0",
+  2: "0.5",
+  4: "1",
+  6: "1.5",
+  8: "2",
+  10: "2.5",
+  12: "3",
+  14: "3.5",
+  16: "4",
+  20: "5",
+  24: "6",
+  28: "7",
+  32: "8",
+  40: "10",
+  48: "12"
+};
+function twSpacing(prefix, px) {
+  const rounded = Math.max(0, Math.round(px));
+  const step = TAILWIND_SPACING_MAP[rounded];
+  return step ? `${prefix}-${step}` : `${prefix}-[${rounded}px]`;
+}
+function twRadius(r, corners) {
+  if (corners) {
+    const { tl, tr, br, bl } = corners;
+    if (tl === tr && tr === br && br === bl) {
+      return twRadius(tl);
+    }
+    const fmt = (side, val) => val <= 0 ? `rounded-${side}-none` : `rounded-${side}-[${Math.round(val)}px]`;
+    return [fmt("tl", tl), fmt("tr", tr), fmt("br", br), fmt("bl", bl)].join(" ");
+  }
+  if (r <= 0) return "rounded-none";
+  if (r === 4) return "rounded";
+  if (r >= 9999) return "rounded-full";
+  return `rounded-[${Math.round(r)}px]`;
+}
+function twShadow(shadow, customShadow) {
+  if (customShadow) {
+    const { x, y, blur, spread } = customShadow;
+    if (x === 0 && y === 0 && blur === 0 && spread === 0) return "";
+    return `shadow-[${Math.round(x)}px_${Math.round(y)}px_${Math.round(blur)}px_${Math.round(spread)}px_rgba(0,0,0,0.14)]`;
+  }
+  if (!shadow || shadow === "none") return "";
+  if (shadow === "sm") return "shadow-sm";
+  if (shadow === "md") return "shadow-md";
+  return "shadow-lg";
+}
+function cssShadow(shadow, customShadow) {
+  if (customShadow) {
+    return `${Math.round(customShadow.x)}px ${Math.round(customShadow.y)}px ${Math.round(customShadow.blur)}px ${Math.round(customShadow.spread)}px rgba(0, 0, 0, 0.14)`;
+  }
+  if (!shadow || shadow === "none") return "none";
+  if (shadow === "sm") return "0 1px 3px rgba(0, 0, 0, 0.08)";
+  if (shadow === "md") return "0 6px 18px rgba(0, 0, 0, 0.12)";
+  return "0 14px 32px rgba(0, 0, 0, 0.18)";
+}
+function getNodeTailwindClasses(node, tokens) {
+  const r = node.radius ?? tokens.radiusScale;
+  const compactPad = tokens.density === "compact" ? 10 : 16;
+  const pad = node.padding ?? (node.type === "hero" ? 20 : compactPad);
+  const radiusClass = twRadius(r, node.cornerRadii);
+  const padClass = twSpacing("p", pad);
+  const shadowClass = twShadow(node.shadow, node.customShadow);
+  const dark = tokens.previewMode === "dark";
+  const disabledClass = node.stateVariant === "disabled" ? "opacity-45 cursor-not-allowed" : "";
+  const opacityClass = node.stateVariant !== "disabled" && node.opacity !== void 0 && node.opacity < 1 ? `opacity-[${Math.max(0, Math.min(1, Number(node.opacity.toFixed(2))))}]` : "";
+  const strokeClass = node.strokeColor && (node.strokeWidth ?? 1) > 0 ? `border-[${Math.round(node.strokeWidth ?? 1)}px] border-[${node.strokeColor}]` : "";
+  const fontClass = node.fontFamily && node.fontFamily !== "Inter" ? `font-['${node.fontFamily.replace(/\s+/g, "_")}']` : "";
+  const lhClass = node.lineHeight ? `leading-[${node.lineHeight}]` : "";
+  const lsClass = node.letterSpacing !== void 0 && node.letterSpacing !== 0 ? `tracking-[${node.letterSpacing}px]` : "";
+  const stickyClass = node.sticky && node.sticky !== "none" ? `sticky ${node.sticky === "bottom" ? "bottom-0" : "top-0"} z-20` : "";
+  const base = (() => {
+    switch (node.type) {
+      case "button":
+        return node.variant === "primary" ? `w-full h-[${node.height}px] ${radiusClass} ${padClass} ${dark ? "bg-white text-black" : "bg-black text-white"} text-[${node.fontSize || 14}px] font-semibold flex items-center justify-center hover:opacity-90 transition` : `w-full h-[${node.height}px] ${radiusClass} ${padClass} border ${dark ? "border-[#2a2a2e] text-white" : "border-[#e6e6e6] text-black"} text-[${node.fontSize || 13}px] font-medium flex items-center justify-center`;
+      case "input":
+        return `w-full h-[${node.height}px] ${radiusClass} ${padClass} border ${dark ? "border-[#2a2a2e] bg-[#1b1b1f] text-white" : "border-[#e6e6e6] bg-[#f7f7f5] text-black"} text-sm`;
+      case "metric":
+        return `${radiusClass} ${padClass} border ${dark ? "border-[#2a2a2e] bg-[#1b1b1f]" : "border-[#e6e6e6] bg-[#f7f7f5]"}`;
+      case "hero":
+        return `${radiusClass} ${padClass} border ${dark ? "border-[#2a2a2e] bg-[#1b1b1f]" : "border-[#e6e6e6] bg-[#d8e6f8]"}`;
+      case "icon":
+        return `w-[${node.width}px] h-[${node.height}px] ${radiusClass} ${padClass} border ${dark ? "border-[#2a2a2e] bg-[#141416] text-white" : "border-[#e6e6e6] bg-white text-black"} inline-flex items-center justify-center`;
+      case "list":
+        return `${radiusClass} ${padClass} border ${dark ? "border-[#2a2a2e] bg-[#141416]" : "border-[#e6e6e6] bg-white"} space-y-2`;
+      default:
+        return `${radiusClass} ${padClass} border ${dark ? "border-[#2a2a2e] bg-[#141416] text-white" : "border-[#e6e6e6] bg-white text-black"}`;
+    }
+  })();
+  return [base, strokeClass, fontClass, lhClass, lsClass, shadowClass, opacityClass, stickyClass, disabledClass].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+}
+function emitNodeReactTailwind(node, tokens) {
+  const r = node.radius ?? tokens.radiusScale;
+  const pad = node.padding ?? (node.type === "hero" ? 20 : 16);
+  const radiusClass = twRadius(r, node.cornerRadii);
+  const padClass = twSpacing("p", pad);
+  const shadowClass = twShadow(node.shadow, node.customShadow);
+  const classes = getNodeTailwindClasses(node, tokens);
+  const dark = tokens.previewMode === "dark";
+  switch (node.type) {
+    case "button":
+      return `<button type="button"${node.stateVariant === "disabled" ? " disabled" : ""} className="${classes}">
+  ${node.label}
+</button>`;
+    case "input":
+      return `<label className="block space-y-1.5">
+  <span className="text-xs font-medium opacity-70">${node.label}</span>
+  <input type="text" placeholder="${node.sublabel || ""}" className="w-full h-[${node.height}px] ${radiusClass} ${padClass} border ${dark ? "border-[#2a2a2e] bg-[#1b1b1f] text-white" : "border-[#e6e6e6] bg-[#f7f7f5] text-black"}${shadowClass ? ` ${shadowClass}` : ""} text-sm" />
+</label>`;
+    case "metric":
+      return `<div className="${classes}">
+  <div className="text-2xl font-bold tabular-nums">${node.label}</div>
+  <div className="text-xs opacity-65 mt-1">${node.sublabel || ""}</div>
+</div>`;
+    case "hero":
+      return `<section className="${classes}">
+  <h2 className="text-lg font-bold tracking-tight">${node.label}</h2>
+  <p className="text-xs opacity-75 mt-1.5">${node.sublabel || ""}</p>
+</section>`;
+    case "icon":
+      return `<span className="${classes}" aria-label="${node.label}">
+  {/* Vector Icon: ${node.sublabel || "star"} */}
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" /></svg>
+</span>`;
+    case "list":
+      return `<div className="${classes}">
+  <div className="text-xs font-mono uppercase opacity-60">${node.label}</div>
+  <ul className="space-y-1.5 text-sm">
+${(node.items || []).map((it) => `    <li>\u2022 ${it}</li>`).join("\n")}
+  </ul>
+</div>`;
+    default:
+      return `<div className="${classes}">
+  <div className="font-semibold text-sm">${node.label}</div>
+  ${node.sublabel ? `<p className="text-xs opacity-70 mt-1">${node.sublabel}</p>` : ""}
+</div>`;
+  }
+}
+function emitNodeHtmlCss(node, tokens) {
+  const r = node.radius ?? tokens.radiusScale;
+  const dark = tokens.previewMode === "dark";
+  const bg = node.variant === "primary" ? dark ? "#ffffff" : "#000000" : node.fill || (dark ? "#1b1b1f" : "#ffffff");
+  const fg = node.variant === "primary" ? dark ? "#000000" : "#ffffff" : dark && !node.fill ? "#ffffff" : "#000000";
+  const radiusCss = node.cornerRadii ? `${node.cornerRadii.tl}px ${node.cornerRadii.tr}px ${node.cornerRadii.br}px ${node.cornerRadii.bl}px` : `${r}px`;
+  const boxShadowLine = node.customShadow || node.shadow && node.shadow !== "none" ? `
+  box-shadow: ${cssShadow(node.shadow, node.customShadow)};` : "";
+  const opacityLine = node.stateVariant === "disabled" ? `
+  opacity: ${Math.min(0.45, node.opacity ?? 1)};` : node.opacity !== void 0 && node.opacity !== 1 ? `
+  opacity: ${node.opacity};` : "";
+  const strokeLine = `${node.strokeWidth ?? 1}px solid ${node.strokeColor || (dark ? "#2a2a2e" : "#e6e6e6")}`;
+  const fontLine = node.fontFamily ? `
+  font-family: '${node.fontFamily}', system-ui, sans-serif;` : "";
+  const lhLine = node.lineHeight ? `
+  line-height: ${node.lineHeight};` : "";
+  const lsLine = node.letterSpacing ? `
+  letter-spacing: ${node.letterSpacing}px;` : "";
+  const stickyLine = node.sticky && node.sticky !== "none" ? `
+  position: sticky;
+  ${node.sticky === "bottom" ? "bottom" : "top"}: 0;` : "";
+  return `/* ${node.label} (${node.type}) */
+.frame-node-${node.id.replace(/[^a-z0-9_-]/gi, "")} {
+  width: ${node.width}px;
+  height: ${node.height}px;
+  border-radius: ${radiusCss};
+  padding: ${node.padding ?? 14}px;
+  background: ${bg};
+  color: ${fg};
+  font-size: ${node.fontSize ?? 13}px;
+  font-weight: ${node.fontWeight === "bold" ? 700 : node.fontWeight === "semibold" ? 600 : 500};${fontLine}${lhLine}${lsLine}
+  border: ${strokeLine};${boxShadowLine}${opacityLine}${stickyLine}
+}`;
+}
+function emitArtboardReactTailwind(artboard, tokens) {
+  const componentName = artboard.name.replace(/[^a-zA-Z0-9]+/g, " ").trim().split(/\s+/).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join("").replace(/^[0-9]+/, "") || "FrameScreen";
+  const body = [...artboard.nodes].sort((a, b) => a.y - b.y || a.x - b.x).map(
+    (n) => emitNodeReactTailwind(n, tokens).split("\n").map((line) => `      ${line}`).join("\n")
+  ).join("\n\n");
+  const dark = tokens.previewMode === "dark";
+  const padClass = twSpacing("p", artboard.padding);
+  const gapClass = twSpacing("gap", artboard.gap);
+  const layoutClass = artboard.layoutMode === "auto-horizontal" ? `flex flex-wrap ${gapClass}` : artboard.layoutMode === "css-grid" ? `grid grid-cols-${artboard.gridColumns || 2} ${gapClass}` : `flex flex-col ${gapClass}`;
+  return `import React from 'react';
+
+export function ${componentName}() {
+  return (
+    <div className="mx-auto w-full max-w-[${artboard.width}px] min-h-[${artboard.height}px] ${padClass} ${layoutClass} ${dark ? "bg-[#0a0a0b] text-white" : "bg-white text-black"}">
+${body}
+    </div>
+  );
+}
+`;
+}
+function emitArtboardHtmlCss(artboard, tokens) {
+  const palette = resolveActiveTokenPalette(tokens);
+  const layoutRules = artboard.layoutMode === "auto-horizontal" ? `display: flex;
+  flex-wrap: wrap;
+  gap: ${artboard.gap}px;` : artboard.layoutMode === "css-grid" ? `display: grid;
+  grid-template-columns: repeat(${artboard.gridColumns || 2}, minmax(0, 1fr));
+  gap: ${artboard.gap}px;` : `display: flex;
+  flex-direction: column;
+  gap: ${artboard.gap}px;`;
+  const containerCss = `/* Screen: ${artboard.name} (${artboard.width}\xD7${artboard.height}px) */
+.screen-${artboard.id.replace(/[^a-z0-9_-]/gi, "")} {
+  max-width: ${artboard.width}px;
+  min-height: ${artboard.height}px;
+  padding: ${artboard.padding}px;
+  ${layoutRules}
+  background: ${palette.surface};
+  color: ${palette.textPrimary};
+}`;
+  const childRules = artboard.nodes.filter((n) => !n.hidden).map((n) => emitNodeHtmlCss(n, tokens)).join("\n\n");
+  return `${containerCss}
+
+${childRules}`;
+}
+function emitArtboardCssTokens(artboard, tokens) {
+  const header = `${exportTokensToCssVariables(tokens)}
+
+/* Artboard Layout Tokens \xB7 ${artboard.name} */
+.screen-${artboard.id.replace(/[^a-z0-9_-]/gi, "")} {
+  padding: ${artboard.padding}px;
+  gap: ${artboard.gap}px;
+  background: var(--calque-color-surface);
+  color: var(--calque-color-text-primary);
+}`;
+  const nodes = artboard.nodes.filter((n) => !n.hidden).map((n) => emitNodeCssTokens(n, tokens)).join("\n\n");
+  return `${header}
+
+${nodes}`;
+}
+function resolveActiveTokenPalette(tokens) {
+  const modeId = tokens.activeMode || tokens.previewMode || "light";
+  const custom = tokens.modes?.[modeId];
+  return {
+    ...DEFAULT_TOKEN_MODES[modeId],
+    ...custom || {}
+  };
+}
+function exportTokensToCssVariables(tokens) {
+  const modeId = tokens.activeMode || tokens.previewMode || "light";
+  const palette = resolveActiveTokenPalette(tokens);
+  const spacingMd = tokens.density === "compact" ? Math.max(4, tokens.spacingUnit - 2) : tokens.spacingUnit;
+  return `/* Calque Frame Design Tokens \xB7 Mode: ${modeId} */
+:root[data-theme="${modeId}"], :root {
+  --calque-color-surface: ${palette.surface};
+  --calque-color-surface-alt: ${palette.surfaceAlt};
+  --calque-color-text-primary: ${palette.textPrimary};
+  --calque-color-text-muted: ${palette.textMuted};
+  --calque-color-border: ${palette.border};
+  --calque-color-accent: ${palette.accent};
+  --calque-color-accent-text: ${palette.accentText};
+  --calque-radius-md: ${tokens.radiusScale}px;
+  --calque-spacing-unit: ${spacingMd}px;
+  --calque-swatch-highlight: ${tokens.accentSwatch};
+}`;
+}
+function exportTokensToW3cJson(tokens) {
+  const modeId = tokens.activeMode || tokens.previewMode || "light";
+  const palette = resolveActiveTokenPalette(tokens);
+  const payload = {
+    $schema: "https://tr.designtokens.org/format/",
+    $extensions: {
+      "calque.frame": {
+        activeMode: modeId,
+        density: tokens.density || "cozy"
+      }
+    },
+    color: {
+      surface: { $type: "color", $value: palette.surface },
+      surfaceAlt: { $type: "color", $value: palette.surfaceAlt },
+      textPrimary: { $type: "color", $value: palette.textPrimary },
+      textMuted: { $type: "color", $value: palette.textMuted },
+      border: { $type: "color", $value: palette.border },
+      accent: { $type: "color", $value: palette.accent },
+      accentText: { $type: "color", $value: palette.accentText },
+      highlightSwatch: { $type: "color", $value: tokens.accentSwatch }
+    },
+    dimension: {
+      radiusMd: { $type: "dimension", $value: `${tokens.radiusScale}px` },
+      spacingUnit: { $type: "dimension", $value: `${tokens.spacingUnit}px` }
+    }
+  };
+  return JSON.stringify(payload, null, 2);
+}
+function hexToRgb2(hex) {
+  const clean = hex.trim().replace(/^#/, "");
+  if (/^[0-9a-f]{3}$/i.test(clean)) {
+    return {
+      r: parseInt(clean[0] + clean[0], 16),
+      g: parseInt(clean[1] + clean[1], 16),
+      b: parseInt(clean[2] + clean[2], 16)
+    };
+  }
+  if (/^[0-9a-f]{6}$/i.test(clean)) {
+    return {
+      r: parseInt(clean.slice(0, 2), 16),
+      g: parseInt(clean.slice(2, 4), 16),
+      b: parseInt(clean.slice(4, 6), 16)
+    };
+  }
+  return null;
+}
+function relativeLuminance(hex) {
+  const rgb = hexToRgb2(hex);
+  if (!rgb) return 0;
+  const toLinear = (c) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * toLinear(rgb.r) + 0.7152 * toLinear(rgb.g) + 0.0722 * toLinear(rgb.b);
+}
+function computeContrastRatio(fgHex, bgHex) {
+  const l1 = relativeLuminance(fgHex);
+  const l2 = relativeLuminance(bgHex);
+  const lighter = Math.max(l1, l2);
+  const darker = Math.min(l1, l2);
+  const ratio = Math.round((lighter + 0.05) / (darker + 0.05) * 100) / 100;
+  const aaNormal = ratio >= 4.5;
+  const aaLarge = ratio >= 3;
+  const aaaNormal = ratio >= 7;
+  const aaaLarge = ratio >= 4.5;
+  const grade = aaaNormal ? "AAA" : aaNormal ? "AA" : aaLarge ? "AA Large" : "Fail";
+  return { ratio, aaNormal, aaLarge, aaaNormal, aaaLarge, grade };
+}
+function resolveNodeEffectiveColors(node, tokens) {
+  const palette = resolveActiveTokenPalette(tokens);
+  const isPastel = node.variant === "pastel" && Boolean(node.fill);
+  const bgHex = node.variant === "primary" ? palette.accent : isPastel ? node.fill : node.type === "input" || node.type === "tabs" ? palette.surfaceAlt : palette.surface;
+  const fgHex = node.textColor || (node.variant === "primary" ? palette.accentText : isPastel ? "#000000" : palette.textPrimary);
+  return { fgHex, bgHex };
+}
+function blendHexOverBackground(fgHex, bgHex, alpha) {
+  const fg = hexToRgb2(fgHex);
+  const bg = hexToRgb2(bgHex);
+  if (!fg || !bg) return fgHex;
+  const a = Math.max(0, Math.min(1, alpha));
+  const r = Math.round(fg.r * a + bg.r * (1 - a));
+  const g = Math.round(fg.g * a + bg.g * (1 - a));
+  const b = Math.round(fg.b * a + bg.b * (1 - a));
+  const toHex = (n) => n.toString(16).padStart(2, "0");
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+}
+function resolveNodeEffectiveContrast(node, tokens) {
+  const { fgHex, bgHex } = resolveNodeEffectiveColors(node, tokens);
+  const isDisabled = node.stateVariant === "disabled";
+  const alpha = isDisabled ? Math.min(0.45, node.opacity ?? 1) : node.opacity ?? 1;
+  const effectiveFgHex = alpha < 0.99 ? blendHexOverBackground(fgHex, bgHex, alpha) : fgHex;
+  const contrast = computeContrastRatio(effectiveFgHex, bgHex);
+  return {
+    ...contrast,
+    isDisabled,
+    effectiveFgHex,
+    bgHex
+  };
+}
+function auditArtboardAccessibility(artboard, tokens) {
+  const interactiveTypes = /* @__PURE__ */ new Set(["button", "input", "tabs", "tabbar"]);
+  const visibleNodes = artboard.nodes.filter((n) => !n.hidden);
+  let passCount = 0;
+  let warnCount = 0;
+  let failCount = 0;
+  const issues = visibleNodes.map((node) => {
+    const evaluated = resolveNodeEffectiveContrast(node, tokens);
+    const contrast = {
+      ratio: evaluated.ratio,
+      aaNormal: evaluated.aaNormal,
+      aaLarge: evaluated.aaLarge,
+      aaaNormal: evaluated.aaaNormal,
+      aaaLarge: evaluated.aaaLarge,
+      grade: evaluated.grade
+    };
+    const isLargeText = (node.fontSize ?? 13) >= 18;
+    const contrastPasses = evaluated.isDisabled || (isLargeText ? contrast.aaLarge : contrast.aaNormal);
+    const touchTargetOk = !interactiveTypes.has(node.type) || node.height >= 44;
+    let status = "pass";
+    let recommendation = evaluated.isDisabled ? `Disabled state (${contrast.ratio}:1 blended) \u2014 WCAG 1.4.3 exempt.` : `Contrast ${contrast.ratio}:1 (${contrast.grade}) meets WCAG 2.2 AA.`;
+    if (!contrastPasses) {
+      status = "fail";
+      recommendation = `Contrast ${contrast.ratio}:1 fails WCAG AA (needs ${isLargeText ? "3.0:1" : "4.5:1"}). Auto-fix ink color.`;
+      failCount += 1;
+    } else if (!touchTargetOk) {
+      status = "warn";
+      recommendation = `Interactive control height ${node.height}px is below 44px WCAG 2.2 touch target.`;
+      warnCount += 1;
+    } else {
+      passCount += 1;
+    }
+    return {
+      nodeId: node.id,
+      label: node.label,
+      type: node.type,
+      fgHex: evaluated.effectiveFgHex,
+      bgHex: evaluated.bgHex,
+      contrast,
+      touchTargetOk,
+      status,
+      recommendation
+    };
+  });
+  const total = Math.max(1, visibleNodes.length);
+  const score = Math.max(0, Math.round((passCount + warnCount * 0.5) / total * 100));
+  return {
+    artboardId: artboard.id,
+    score,
+    passCount,
+    warnCount,
+    failCount,
+    issues
+  };
+}
+function emitNodeCssTokens(node, tokens) {
+  const contrast = resolveNodeEffectiveContrast(node, tokens);
+  const r = node.radius ?? tokens.radiusScale;
+  const shadowLine = node.shadow && node.shadow !== "none" ? `
+  box-shadow: var(--calque-shadow-${node.shadow}, ${cssShadow(node.shadow)});` : "";
+  return `/* Tokenized CSS \xB7 WCAG ${contrast.ratio}:1 (${contrast.isDisabled ? "Disabled Exempt" : contrast.grade}) */
+.calque-${node.type}-${node.id.slice(-4)} {
+  width: ${node.width}px;
+  min-height: ${node.height}px;
+  padding: ${node.padding ?? tokens.spacingUnit}px;
+  border-radius: var(--calque-radius-md, ${r}px);
+  background: ${node.variant === "primary" ? "var(--calque-color-accent)" : "var(--calque-color-surface)"};
+  color: ${node.variant === "primary" ? "var(--calque-color-accent-text)" : "var(--calque-color-text-primary)"};
+  border: 1px solid var(--calque-color-border);${shadowLine}
+  opacity: ${node.stateVariant === "disabled" ? Math.min(0.45, node.opacity ?? 1) : node.opacity ?? 1};
+}`;
+}
+function emitNodeSwiftUi(node, tokens) {
+  const r = node.radius ?? tokens.radiusScale;
+  const swiftShadow = node.shadow === "sm" ? `
+.shadow(color: .black.opacity(0.08), radius: 3, x: 0, y: 1)` : node.shadow === "md" ? `
+.shadow(color: .black.opacity(0.12), radius: 9, x: 0, y: 4)` : node.shadow === "lg" ? `
+.shadow(color: .black.opacity(0.18), radius: 16, x: 0, y: 8)` : "";
+  if (node.type === "button") {
+    return `Button(action: { /* wired action */ }) {
+    Text("${node.label.replace(/"/g, '\\"')}")
+        .font(.system(size: ${node.fontSize ?? 14}, weight: .semibold))
+        .padding(${node.padding ?? 14})
+        .frame(maxWidth: .infinity, minHeight: ${node.height})
+}
+.buttonStyle(.borderedProminent)
+.cornerRadius(${r})${swiftShadow}`;
+  }
+  return `VStack(alignment: .leading, spacing: 6) {
+    Text("${node.label.replace(/"/g, '\\"')}")
+        .font(.system(size: ${node.fontSize ?? 14}, weight: .semibold))
+${node.sublabel ? `    Text("${node.sublabel.replace(/"/g, '\\"')}")
+        .font(.caption)
+        .foregroundStyle(.secondary)` : ""}
+}
+.padding(${node.padding ?? 14})
+.frame(width: ${node.width}, minHeight: ${node.height}, alignment: .leading)
+.cornerRadius(${r})${swiftShadow}`;
+}
+function emitNodeFlutter(node, tokens) {
+  const r = node.radius ?? tokens.radiusScale;
+  const { fgHex, bgHex } = resolveNodeEffectiveColors(node, tokens);
+  const toDartColor = (hex) => `Color(0xFF${hex.replace("#", "").slice(0, 6).toUpperCase()})`;
+  const flutterShadow = node.shadow && node.shadow !== "none" ? `
+    boxShadow: const [
+      BoxShadow(
+        color: Color(${node.shadow === "sm" ? "0x14000000" : node.shadow === "md" ? "0x1F000000" : "0x2E000000"}),
+        blurRadius: ${node.shadow === "sm" ? "3.0" : node.shadow === "md" ? "18.0" : "32.0"},
+        offset: Offset(0, ${node.shadow === "sm" ? "1" : node.shadow === "md" ? "6" : "14"}),
+      ),
+    ],` : "";
+  return `Container(
+  width: ${node.width}.0,
+  constraints: const BoxConstraints(minHeight: ${node.height}.0),
+  padding: const EdgeInsets.all(${node.padding ?? 14}.0),
+  decoration: BoxDecoration(
+    color: ${toDartColor(bgHex)},
+    borderRadius: BorderRadius.circular(${r}.0),${flutterShadow}
+  ),
+  child: Text(
+    '${node.label.replace(/'/g, "\\'")}',
+    style: const TextStyle(
+      fontSize: ${node.fontSize ?? 14}.0,
+      fontWeight: FontWeight.w600,
+      color: ${toDartColor(fgHex)},
+    ),
+  ),
+)`;
+}
+function emitArtboardSpecMarkdown(artboard, tokens) {
+  const a11y = auditArtboardAccessibility(artboard, tokens);
+  const lines = [
+    `# Dev Handoff Spec \u2014 ${artboard.name}`,
+    "",
+    `- **Status**: \`${artboard.devStatus || "draft"}\``,
+    `- **Viewport**: \`${DEVICE_PRESETS[artboard.preset].shortLabel}\` (${artboard.width} \xD7 ${artboard.height}px)`,
+    `- **Layout Engine**: \`${artboard.layoutMode}\`${artboard.layoutMode === "css-grid" ? ` (${artboard.gridColumns || 2} cols)` : ""}`,
+    `- **Token Mode**: \`${tokens.activeMode || tokens.previewMode}\` \xB7 Radius \`${tokens.radiusScale}px\` \xB7 Spacing \`${tokens.spacingUnit}px\``,
+    `- **WCAG 2.2 A11y Score**: **${a11y.score}%** (${a11y.passCount} pass / ${a11y.warnCount} warn / ${a11y.failCount} fail)`,
+    "",
+    "## Elements & Engineering Annotations",
+    ""
+  ];
+  for (const n of artboard.nodes) {
+    const { fgHex, bgHex } = resolveNodeEffectiveColors(n, tokens);
+    const c = computeContrastRatio(fgHex, bgHex);
+    lines.push(
+      `### ${n.label} (\`${n.type}\` \xB7 ${n.width}\xD7${n.height}px)`
+    );
+    lines.push(`- Variant: \`${n.variant || "surface"}\` \xB7 State: \`${n.stateVariant || "default"}\` \xB7 Contrast: \`${c.ratio}:1 (${c.grade})\``);
+    if (n.codeConnect) lines.push(`- Code Connect: \`${n.codeConnect}\``);
+    if (n.devAnnotation?.endpoint) lines.push(`- API Endpoint: \`${n.devAnnotation.endpoint}\``);
+    if (n.devAnnotation?.rule) lines.push(`- Interaction Rule: ${n.devAnnotation.rule}`);
+    lines.push("");
+  }
+  return lines.join("\n");
+}
+function emitArtboardSvg(artboard, tokens) {
+  const palette = resolveActiveTokenPalette(tokens);
+  const esc2 = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const nodeMarkup = artboard.nodes.filter((n) => !n.hidden).map((n) => {
+    const { fgHex, bgHex } = resolveNodeEffectiveColors(n, tokens);
+    const r = n.radius ?? tokens.radiusScale;
+    return `  <g transform="translate(${n.x}, ${n.y})">
+    <rect width="${n.width}" height="${n.height}" rx="${r}" fill="${bgHex}" stroke="${palette.border}" />
+    <text x="14" y="${Math.min(n.height - 10, 26)}" fill="${fgHex}" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="${n.fontSize ?? 13}" font-weight="600">${esc2(n.label)}</text>
+    ${n.sublabel ? `<text x="14" y="${Math.min(n.height - 8, 46)}" fill="${fgHex}" opacity="0.7" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="11">${esc2(n.sublabel.slice(0, 60))}</text>` : ""}
+  </g>`;
+  }).join("\n");
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${artboard.width}" height="${artboard.height}" viewBox="0 0 ${artboard.width} ${artboard.height}">
+  <rect width="${artboard.width}" height="${artboard.height}" rx="16" fill="${palette.surface}" stroke="${palette.border}" />
+${nodeMarkup}
+</svg>`;
+}
+
+// src/utils/frameMcpActions.ts
+var FRAME_MCP_WRITE_TOOLS = /* @__PURE__ */ new Set([
+  "frame_create_artboard",
+  "frame_upsert_node",
+  "frame_apply_text_style",
+  "frame_wire_prototype"
+]);
+var FRAME_MCP_READ_TOOLS = /* @__PURE__ */ new Set(["frame_audit_a11y", "frame_export_code"]);
+function isFrameMcpTool(tool) {
+  return FRAME_MCP_WRITE_TOOLS.has(tool) || FRAME_MCP_READ_TOOLS.has(tool);
+}
+var VALID_PRESETS = ["mobile", "tablet", "desktop"];
+var VALID_LAYOUTS = [
+  "free",
+  "auto-vertical",
+  "auto-horizontal",
+  "css-grid"
+];
+var VALID_TRIGGERS = ["click", "hover", "submit", "delay"];
+var VALID_TRANSITIONS = [
+  "instant",
+  "fade",
+  "slide-left",
+  "slide-up",
+  "modal-sheet",
+  "smart-morph"
+];
+var VALID_ACTIONS = ["navigate", "open-overlay", "back"];
+var VALID_BLEND_MODES = /* @__PURE__ */ new Set([
+  "normal",
+  "multiply",
+  "screen",
+  "overlay",
+  "darken",
+  "lighten"
+]);
+function readFrameStateFromScene(scene) {
+  const studioData = scene.studioData;
+  if (studioData?.frame) {
+    return hydrateFrameState({ studioData: { frame: studioData.frame } });
+  }
+  return createDefaultFrameState();
+}
+function attachFrameStateToScene(scene, nextFrame) {
+  const prevStudioData = scene.studioData && typeof scene.studioData === "object" && !Array.isArray(scene.studioData) ? scene.studioData : {};
+  return {
+    ...scene,
+    appType: "frame",
+    studioData: { ...prevStudioData, frame: nextFrame },
+    updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+  };
+}
+function executeFrameMcpTool(scene, tool, rawArgs = {}) {
+  if (!scene) {
+    return { ok: false, status: 404, error: "Frame board not found." };
+  }
+  const frame = readFrameStateFromScene(scene);
+  if (tool === "frame_create_artboard") {
+    const presetRaw = String(rawArgs.preset || "desktop").toLowerCase();
+    const preset = VALID_PRESETS.includes(presetRaw) ? presetRaw : "desktop";
+    const layoutRaw = String(rawArgs.layoutMode || "free");
+    const layoutMode = VALID_LAYOUTS.includes(layoutRaw) ? layoutRaw : "free";
+    const dims = DEVICE_PRESETS[preset];
+    const maxRight = frame.artboards.reduce((m, ab) => Math.max(m, ab.x + ab.width + 64), 40);
+    const id = typeof rawArgs.artboardId === "string" && rawArgs.artboardId.trim() ? rawArgs.artboardId.trim().slice(0, 64) : `ab_mcp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
+    const width = Number.isFinite(Number(rawArgs.width)) ? Math.max(240, Math.min(2560, Math.round(Number(rawArgs.width)))) : dims.width;
+    const height = Number.isFinite(Number(rawArgs.height)) ? Math.max(240, Math.min(4096, Math.round(Number(rawArgs.height)))) : dims.height;
+    const newAb = {
+      id,
+      name: String(rawArgs.name || `${preset[0].toUpperCase()}${preset.slice(1)} Artboard`).slice(
+        0,
+        100
+      ),
+      preset,
+      x: maxRight,
+      y: 44,
+      width,
+      height,
+      layoutMode,
+      gridColumns: Number.isFinite(Number(rawArgs.gridColumns)) ? Math.max(1, Math.min(4, Math.round(Number(rawArgs.gridColumns)))) : void 0,
+      gap: 16,
+      padding: 24,
+      nodes: []
+    };
+    const nextFrame = {
+      ...frame,
+      artboards: [...frame.artboards, newAb]
+    };
+    return {
+      ok: true,
+      mutated: true,
+      result: { artboard: newAb, artboardCount: nextFrame.artboards.length },
+      updatedScene: attachFrameStateToScene(scene, nextFrame)
+    };
+  }
+  if (tool === "frame_upsert_node") {
+    const artboardId = String(rawArgs.artboardId || frame.artboards[0]?.id || "").trim();
+    const abIdx = frame.artboards.findIndex((ab2) => ab2.id === artboardId);
+    if (abIdx === -1) {
+      return { ok: false, status: 404, error: `Artboard "${artboardId}" not found.` };
+    }
+    const ab = frame.artboards[abIdx];
+    const requestedNodeId = typeof rawArgs.nodeId === "string" ? rawArgs.nodeId.trim() : "";
+    const existingIdx = requestedNodeId ? ab.nodes.findIndex((n) => n.id === requestedNodeId) : -1;
+    const baseNode = existingIdx >= 0 ? { ...ab.nodes[existingIdx] } : createNodeFromKit(
+      String(rawArgs.type || "card") || "card",
+      ab,
+      frame.gridSize
+    );
+    if (requestedNodeId && existingIdx === -1) {
+      baseNode.id = requestedNodeId.slice(0, 64);
+    }
+    if (typeof rawArgs.type === "string") baseNode.type = rawArgs.type;
+    if (typeof rawArgs.label === "string") baseNode.label = rawArgs.label.slice(0, 240);
+    if (typeof rawArgs.sublabel === "string") baseNode.sublabel = rawArgs.sublabel.slice(0, 240);
+    if (Number.isFinite(Number(rawArgs.x))) baseNode.x = Math.round(Number(rawArgs.x));
+    if (Number.isFinite(Number(rawArgs.y))) baseNode.y = Math.round(Number(rawArgs.y));
+    if (Number.isFinite(Number(rawArgs.width)))
+      baseNode.width = Math.max(16, Math.min(2560, Math.round(Number(rawArgs.width))));
+    if (Number.isFinite(Number(rawArgs.height)))
+      baseNode.height = Math.max(16, Math.min(4096, Math.round(Number(rawArgs.height))));
+    if (Number.isFinite(Number(rawArgs.rotation)))
+      baseNode.rotation = Math.max(-180, Math.min(180, Math.round(Number(rawArgs.rotation))));
+    if (typeof rawArgs.blendMode === "string" && VALID_BLEND_MODES.has(rawArgs.blendMode)) {
+      baseNode.blendMode = rawArgs.blendMode;
+    }
+    if (typeof rawArgs.fixedOnScroll === "boolean") baseNode.fixedOnScroll = rawArgs.fixedOnScroll;
+    if (typeof rawArgs.fill === "string") baseNode.fill = rawArgs.fill.slice(0, 32);
+    if (typeof rawArgs.strokeColor === "string")
+      baseNode.strokeColor = rawArgs.strokeColor.slice(0, 32);
+    if (Number.isFinite(Number(rawArgs.radius)))
+      baseNode.radius = Math.max(0, Math.min(999, Math.round(Number(rawArgs.radius))));
+    if (typeof rawArgs.imageUrl === "string") {
+      const url = rawArgs.imageUrl.trim();
+      if (url === "" || /^(\/|https:\/\/)/i.test(url)) {
+        baseNode.imageUrl = url || void 0;
+      }
+    }
+    if (rawArgs.constraints && typeof rawArgs.constraints === "object") {
+      baseNode.constraints = rawArgs.constraints;
+    }
+    const nextNodes = existingIdx >= 0 ? ab.nodes.map((n, i) => i === existingIdx ? baseNode : n) : [...ab.nodes, baseNode];
+    const nextArtboards = frame.artboards.map(
+      (item, i) => i === abIdx ? { ...item, nodes: nextNodes } : item
+    );
+    return {
+      ok: true,
+      mutated: true,
+      result: { artboardId: ab.id, action: existingIdx >= 0 ? "updated" : "created", node: baseNode },
+      updatedScene: attachFrameStateToScene(scene, { ...frame, artboards: nextArtboards })
+    };
+  }
+  if (tool === "frame_apply_text_style") {
+    const styleId = String(rawArgs.style || rawArgs.textStyle || "");
+    const preset = FRAME_TEXT_STYLE_PRESETS.find((p) => p.id === styleId);
+    if (!preset) {
+      return {
+        ok: false,
+        status: 400,
+        error: `Unknown text style "${styleId}". Expected one of: ${FRAME_TEXT_STYLE_PRESETS.map((p) => p.id).join(", ")}.`
+      };
+    }
+    const artboardId = String(rawArgs.artboardId || "").trim();
+    const nodeId = String(rawArgs.nodeId || "").trim();
+    const abIdx = frame.artboards.findIndex((ab2) => ab2.id === artboardId);
+    if (abIdx === -1) {
+      return { ok: false, status: 404, error: `Artboard "${artboardId}" not found.` };
+    }
+    const ab = frame.artboards[abIdx];
+    const nIdx = ab.nodes.findIndex((n) => n.id === nodeId);
+    if (nIdx === -1) {
+      return { ok: false, status: 404, error: `Node "${nodeId}" not found in "${artboardId}".` };
+    }
+    const updatedNode = {
+      ...ab.nodes[nIdx],
+      textStyle: preset.id,
+      fontFamily: preset.fontFamily,
+      fontSize: preset.fontSize,
+      fontWeight: preset.fontWeight,
+      lineHeight: preset.lineHeight,
+      letterSpacing: preset.letterSpacing
+    };
+    const nextArtboards = frame.artboards.map(
+      (item, i) => i === abIdx ? { ...item, nodes: item.nodes.map((n, j) => j === nIdx ? updatedNode : n) } : item
+    );
+    return {
+      ok: true,
+      mutated: true,
+      result: { artboardId, nodeId, style: preset.id, node: updatedNode },
+      updatedScene: attachFrameStateToScene(scene, { ...frame, artboards: nextArtboards })
+    };
+  }
+  if (tool === "frame_wire_prototype") {
+    const sourceArtboardId = String(rawArgs.sourceArtboardId || "").trim();
+    const sourceNodeId = String(rawArgs.sourceNodeId || "").trim();
+    const targetArtboardId = String(rawArgs.targetArtboardId || "").trim();
+    const srcAb = frame.artboards.find((ab) => ab.id === sourceArtboardId);
+    const dstAb = frame.artboards.find((ab) => ab.id === targetArtboardId);
+    if (!srcAb || !dstAb) {
+      return { ok: false, status: 404, error: "Source or target artboard not found." };
+    }
+    if (!srcAb.nodes.some((n) => n.id === sourceNodeId)) {
+      return {
+        ok: false,
+        status: 404,
+        error: `Source node "${sourceNodeId}" not found in "${sourceArtboardId}".`
+      };
+    }
+    const triggerRaw = String(rawArgs.trigger || "click");
+    const transitionRaw = String(rawArgs.transition || "smart-morph");
+    const actionRaw = String(rawArgs.actionType || "navigate");
+    const edge = {
+      id: `edge_mcp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+      sourceArtboardId,
+      sourceNodeId,
+      targetArtboardId,
+      trigger: VALID_TRIGGERS.includes(triggerRaw) ? triggerRaw : "click",
+      transition: VALID_TRANSITIONS.includes(transitionRaw) ? transitionRaw : "smart-morph",
+      actionType: VALID_ACTIONS.includes(actionRaw) ? actionRaw : "navigate"
+    };
+    const nextFrame = {
+      ...frame,
+      edges: [
+        ...frame.edges.filter(
+          (e) => !(e.sourceArtboardId === sourceArtboardId && e.sourceNodeId === sourceNodeId && e.trigger === edge.trigger)
+        ),
+        edge
+      ]
+    };
+    return {
+      ok: true,
+      mutated: true,
+      result: { edge, edgeCount: nextFrame.edges.length },
+      updatedScene: attachFrameStateToScene(scene, nextFrame)
+    };
+  }
+  if (tool === "frame_audit_a11y") {
+    const requestedAbId = typeof rawArgs.artboardId === "string" ? rawArgs.artboardId.trim() : "";
+    const targets = requestedAbId ? frame.artboards.filter((ab) => ab.id === requestedAbId) : frame.artboards;
+    if (targets.length === 0) {
+      return { ok: false, status: 404, error: `Artboard "${requestedAbId}" not found.` };
+    }
+    const reports = targets.map((ab) => ({
+      name: ab.name,
+      ...auditArtboardAccessibility(ab, frame.tokens),
+      artboardId: ab.id
+    }));
+    const failCount = reports.reduce((sum, r) => sum + r.failCount, 0);
+    return {
+      ok: true,
+      mutated: false,
+      result: { artboardCount: reports.length, failCount, reports }
+    };
+  }
+  if (tool === "frame_export_code") {
+    const artboardId = String(rawArgs.artboardId || frame.artboards[0]?.id || "").trim();
+    const ab = frame.artboards.find((a) => a.id === artboardId);
+    if (!ab) {
+      return { ok: false, status: 404, error: `Artboard "${artboardId}" not found.` };
+    }
+    const target = String(rawArgs.target || "tailwind").toLowerCase();
+    let code = "";
+    if (target === "css") code = emitArtboardHtmlCss(ab, frame.tokens);
+    else if (target === "tokens") code = exportTokensToW3cJson(frame.tokens);
+    else if (target === "css-tokens") code = emitArtboardCssTokens(ab, frame.tokens);
+    else if (target === "svg") code = emitArtboardSvg(ab, frame.tokens);
+    else if (target === "design-md") code = emitArtboardSpecMarkdown(ab, frame.tokens);
+    else if (target === "swiftui")
+      code = ab.nodes.map((n) => emitNodeSwiftUi(n, frame.tokens)).join("\n\n");
+    else if (target === "flutter")
+      code = ab.nodes.map((n) => emitNodeFlutter(n, frame.tokens)).join("\n\n");
+    else code = emitArtboardReactTailwind(ab, frame.tokens);
+    return {
+      ok: true,
+      mutated: false,
+      result: { artboardId: ab.id, name: ab.name, target, code }
+    };
+  }
+  return { ok: false, status: 400, error: `Unsupported Frame MCP tool "${tool}".` };
+}
+
 // src/utils/cloudScannerEngine.ts
 function detectDriftBetweenInventoryAndDiagram(inventory, elements) {
   const activeNodes = elements.filter((e) => !e.isDeleted && e.type !== "arrow" && e.type !== "line");
@@ -21940,7 +23796,8 @@ ${JSON.stringify(contextSnippets)}`,
   });
   registerSchemaPlatformRoutes(app, {
     dataDir,
-    requireAuth
+    requireAuth,
+    mountMcp: false
   });
   registerCollabCoreRoutes(app, {
     appId: "hq",
@@ -22023,17 +23880,109 @@ ${JSON.stringify(contextSnippets)}`,
     });
     res.status(201).json({ ok: true, item: newItem });
   });
+  const buildUnifiedMcpTools = () => {
+    const seen = /* @__PURE__ */ new Set();
+    const merged = [];
+    for (const t of [...MCP_TOOL_DEFINITIONS, ...PLATFORM_MCP_TOOLS]) {
+      const name = String(t.name || "");
+      if (!name || seen.has(name)) continue;
+      seen.add(name);
+      merged.push(t);
+    }
+    return merged;
+  };
   app.get("/api/mcp", (_req, res) => {
     res.json({
       protocol: "mcp/1.0",
+      protocolVersion: "2024-11-05",
       server: "calque-workspace-mcp",
       suiteApps: SUPPORTED_SUITE_APP_TYPES.map((id) => ({ id, name: SUITE_APP_LABELS[id] })),
       auth: "Firebase ID token or Workspace API token (read / read-write / admin scopes enforced)",
-      tools: [...MCP_TOOL_DEFINITIONS, ...SCHEMA_GOVERNANCE_MCP_TOOLS]
+      tools: buildUnifiedMcpTools()
     });
   });
   app.post("/api/mcp", requireAuth("read"), async (req, res) => {
-    const { tool, args } = req.body || {};
+    const rawBody = req.body || {};
+    if (typeof rawBody.method === "string") {
+      const rpcId = rawBody.id ?? null;
+      if (rawBody.method === "initialize") {
+        res.json({
+          jsonrpc: "2.0",
+          id: rpcId,
+          result: {
+            protocolVersion: "2024-11-05",
+            capabilities: { tools: {} },
+            serverInfo: { name: "calque-workspace-mcp", version: "1.0.0" }
+          }
+        });
+        return;
+      }
+      if (rawBody.method === "tools/list") {
+        res.json({
+          jsonrpc: "2.0",
+          id: rpcId,
+          result: { tools: buildUnifiedMcpTools() }
+        });
+        return;
+      }
+      if (rawBody.method === "tools/call") {
+        const toolName = String(rawBody.params?.name || "");
+        const rpcArgs = rawBody.params?.arguments && typeof rawBody.params.arguments === "object" ? rawBody.params.arguments : {};
+        if (isFrameMcpTool(toolName)) {
+          if (FRAME_MCP_WRITE_TOOLS.has(toolName) && (!req.velumAuth || !scopeSatisfies(req.velumAuth.scope, "read-write"))) {
+            res.status(403).json({
+              jsonrpc: "2.0",
+              id: rpcId,
+              error: { code: -32001, message: `read-write or admin scope required for ${toolName}.` }
+            });
+            return;
+          }
+          const persistedRpc = await readPersistedWorkspace();
+          const scenesRpc = persistedRpc?.scenes || [];
+          const idx = scenesRpc.findIndex((s) => s.id === String(rpcArgs.boardId || "").trim());
+          const outcome = executeFrameMcpTool(idx >= 0 ? scenesRpc[idx] : void 0, toolName, rpcArgs);
+          if (!outcome.ok) {
+            res.json({
+              jsonrpc: "2.0",
+              id: rpcId,
+              error: { code: outcome.status, message: outcome.error }
+            });
+            return;
+          }
+          if (outcome.mutated && outcome.updatedScene && idx >= 0) {
+            scenesRpc[idx] = outcome.updatedScene;
+            await writePersistedWorkspace({
+              ...persistedRpc || { version: 1, folders: [], libraries: [] },
+              scenes: scenesRpc,
+              version: persistedRpc?.version || 1,
+              updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+            });
+          }
+          res.json({
+            jsonrpc: "2.0",
+            id: rpcId,
+            result: { content: [{ type: "text", text: JSON.stringify(outcome.result, null, 2) }] }
+          });
+          return;
+        }
+        const schemaOutcome = await executeSchemaMcpTool(dataDir, toolName, rpcArgs);
+        if (!schemaOutcome.ok) {
+          res.json({
+            jsonrpc: "2.0",
+            id: rpcId,
+            error: { code: schemaOutcome.code, message: schemaOutcome.message }
+          });
+          return;
+        }
+        res.json({
+          jsonrpc: "2.0",
+          id: rpcId,
+          result: { content: [{ type: "text", text: JSON.stringify(schemaOutcome.payload, null, 2) }] }
+        });
+        return;
+      }
+    }
+    const { tool, args } = rawBody;
     const persisted = await readPersistedWorkspace();
     const scenes = persisted?.scenes || [];
     if (tool === "list_boards") {
@@ -22352,8 +24301,45 @@ Drafted via MCP agent.`).slice(0, 2e4),
       });
       return;
     }
+    if (tool && isFrameMcpTool(tool)) {
+      if (FRAME_MCP_WRITE_TOOLS.has(tool) && (!req.velumAuth || !scopeSatisfies(req.velumAuth.scope, "read-write"))) {
+        res.status(403).json({ error: `read-write or admin scope required for ${tool}.` });
+        return;
+      }
+      const boardId = String(args?.boardId || "").trim();
+      const targetIdx = scenes.findIndex((s) => s.id === boardId);
+      const outcome = executeFrameMcpTool(
+        targetIdx >= 0 ? scenes[targetIdx] : void 0,
+        tool,
+        args || {}
+      );
+      if (!outcome.ok) {
+        res.status(outcome.status).json({ error: outcome.error });
+        return;
+      }
+      if (outcome.mutated && outcome.updatedScene && targetIdx >= 0) {
+        scenes[targetIdx] = outcome.updatedScene;
+        await writePersistedWorkspace({
+          ...persisted || { version: 1, folders: [], libraries: [] },
+          scenes,
+          version: persisted?.version || 1,
+          updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+        });
+      }
+      res.json({ ok: true, result: outcome.result });
+      return;
+    }
     res.status(400).json({ error: "Unsupported MCP tool." });
   });
+  const getOAuthCookieFlags = (pathValue) => {
+    const isSecure = process.env.NODE_ENV === "production" && getAppUrl().startsWith("https://");
+    return {
+      httpOnly: true,
+      secure: isSecure,
+      sameSite: isSecure ? "none" : "lax",
+      path: pathValue
+    };
+  };
   app.get("/api/oauth/status", (req, res) => {
     const sessionId = typeof req.cookies?.[OAUTH_SESSION_COOKIE_NAME] === "string" ? req.cookies[OAUTH_SESSION_COOKIE_NAME] : void 0;
     res.json({
@@ -22380,10 +24366,7 @@ Drafted via MCP agent.`).slice(0, 2e4),
     const usePkce = rawProvider === "jira" || rawProvider === "confluence";
     const { state, nonce, codeChallenge } = createOAuthState(rawProvider, { withPkce: usePkce });
     res.cookie(OAUTH_STATE_COOKIE_NAME, nonce, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production" && getAppUrl().startsWith("https://"),
-      sameSite: process.env.NODE_ENV === "production" && getAppUrl().startsWith("https://") ? "none" : "lax",
-      path: "/auth/callback",
+      ...getOAuthCookieFlags("/auth/callback"),
       maxAge: 10 * 60 * 1e3
     });
     const authUrl = new URL(cfg.authorizeUrl);
@@ -22412,12 +24395,7 @@ Drafted via MCP agent.`).slice(0, 2e4),
     const provider = rawProvider;
     const cfg = OAUTH_PROVIDER_CONFIGS[provider];
     const cookieNonce = typeof req.cookies?.[OAUTH_STATE_COOKIE_NAME] === "string" ? req.cookies[OAUTH_STATE_COOKIE_NAME] : void 0;
-    res.clearCookie(OAUTH_STATE_COOKIE_NAME, {
-      httpOnly: true,
-      secure: true,
-      sameSite: "none",
-      path: "/auth/callback"
-    });
+    res.clearCookie(OAUTH_STATE_COOKIE_NAME, getOAuthCookieFlags("/auth/callback"));
     const oauthError = typeof req.query.error === "string" ? req.query.error : "";
     const code = typeof req.query.code === "string" ? req.query.code : "";
     const state = typeof req.query.state === "string" ? req.query.state : void 0;
@@ -22556,10 +24534,7 @@ Drafted via MCP agent.`).slice(0, 2e4),
       });
       obsTracker.recordOAuthExchange();
       res.cookie(OAUTH_SESSION_COOKIE_NAME, sessionId, {
-        httpOnly: true,
-        secure: true,
-        sameSite: "none",
-        path: "/",
+        ...getOAuthCookieFlags("/"),
         maxAge: 7 * 24 * 60 * 60 * 1e3
       });
       res.status(200).send(renderOAuthCallbackHtml(true, provider));

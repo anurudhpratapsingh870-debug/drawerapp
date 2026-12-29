@@ -17265,7 +17265,7 @@ export function WhiteboardEditor({
         hasLegacySketchElements(visibleElements) && (
           <div
             data-testid="schema-crisp-vector-banner"
-            className="absolute top-3 right-[88px] z-20 inline-flex items-center gap-1 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--velum-surface)] px-2 py-1 shadow-[0_1px_3px_rgba(15,23,42,0.06)]"
+            className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 inline-flex items-center gap-1 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--velum-surface)] px-2 py-1 shadow-[0_1px_3px_rgba(15,23,42,0.06)]"
           >
             <button
               type="button"

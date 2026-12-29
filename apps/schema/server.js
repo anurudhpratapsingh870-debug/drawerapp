@@ -5301,7 +5301,7 @@ ${safeString(args.summary, 600)}`,
   return { ok: false, code: -32601, message: `Unsupported MCP tool: ${toolName || "unknown"}` };
 }
 function registerSchemaPlatformRoutes(app, opts) {
-  const { dataDir: dataDir2, requireAuth } = opts;
+  const { dataDir: dataDir2, requireAuth, mountMcp = true } = opts;
   app.get("/api/schema/status", requireAuth("read"), async (_req, res) => {
     try {
       const [platform, gov] = await Promise.all([
@@ -5648,7 +5648,8 @@ function registerSchemaPlatformRoutes(app, opts) {
       });
     }
   });
-  app.get("/api/mcp", (_req, res) => {
+  const mcpPaths = mountMcp ? ["/api/mcp", "/api/schema/mcp"] : ["/api/schema/mcp"];
+  app.get(mcpPaths, (_req, res) => {
     res.json({
       ok: true,
       name: "calque-schema-mcp",
@@ -5658,7 +5659,7 @@ function registerSchemaPlatformRoutes(app, opts) {
       tools: PLATFORM_MCP_TOOLS
     });
   });
-  app.post("/api/mcp", requireAuth("read"), async (req, res) => {
+  app.post(mcpPaths, requireAuth("read"), async (req, res) => {
     const body = req.body && typeof req.body === "object" ? req.body : {};
     const method = safeString(body.method, 64);
     const id = body.id ?? null;

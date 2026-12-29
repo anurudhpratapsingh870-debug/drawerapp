@@ -995,7 +995,11 @@ export function DeckPresenterModal({
                 </div>
                 {liveSession.qaQuestions
                   .slice()
-                  .sort((a, b) => b.upvotes - a.upvotes)
+                  .sort(
+                    (a, b) =>
+                      Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) ||
+                      b.upvotes - a.upvotes
+                  )
                   .map((q) => (
                     <div
                       key={q.id}
@@ -1010,7 +1014,7 @@ export function DeckPresenterModal({
                         <span>▲ {q.upvotes}</span>
                       </div>
                       <p className="text-[12.5px] leading-snug">{q.text}</p>
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() =>
@@ -1028,6 +1032,16 @@ export function DeckPresenterModal({
                           className="h-6 px-2 rounded border border-zinc-700 text-[11px] cursor-pointer"
                         >
                           {q.answered ? 'Reopen' : 'Mark Answered'}
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Remove question from ${q.author}`}
+                          onClick={() =>
+                            void handlePresenterOp({ op: 'delete-qa', questionId: q.id })
+                          }
+                          className="h-6 px-2 rounded border border-zinc-700 hover:border-red-500 hover:text-red-300 text-[11px] cursor-pointer"
+                        >
+                          Remove
                         </button>
                       </div>
                     </div>

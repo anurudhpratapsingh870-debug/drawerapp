@@ -15,6 +15,7 @@ export interface ServerDeckLiveSession {
     author: string;
     text: string;
     upvotes: number;
+    voterIds?: string[];
     pinned?: boolean;
     answered?: boolean;
     createdAt: string;
@@ -106,46 +107,68 @@ export function registerDeckLiveRoutes(
     await safeAtomicWriteFile(filePath, JSON.stringify(map, null, 2), 0o600);
   }
 
+  // Per-file promise mutex so concurrent audience Q&A/poll/reaction requests never clobber each other
+  const fileLocks = new Map<string, Promise<void>>();
+  async function withFileLock<T>(filePath: string, fn: () => Promise<T>): Promise<T> {
+    const prev = fileLocks.get(filePath) || Promise.resolve();
+    let release!: () => void;
+    const next = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    fileLocks.set(filePath, prev.then(() => next));
+    await prev;
+    try {
+      return await fn();
+    } finally {
+      release();
+      if (fileLocks.get(filePath) === next) fileLocks.delete(filePath);
+    }
+  }
+
   // Create or sync a live audience session
   app.post('/api/deck-live/sessions', async (req, res) => {
     try {
-      const sessions = await readJsonMap<ServerDeckLiveSession>(deckLiveFile);
-      const requestedId =
-        typeof req.body?.sessionId === 'string'
-          ? req.body.sessionId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48)
-          : '';
-      const sessionId =
-        requestedId ||
-        `live_${Math.random().toString(36).slice(2, 8)}`;
-      const existing = sessions[sessionId];
-      const next: ServerDeckLiveSession = {
-        sessionId,
-        deckSceneId: String(req.body?.deckSceneId || existing?.deckSceneId || 'scene_deck').slice(0, 120),
-        deckTitle: String(req.body?.deckTitle || existing?.deckTitle || 'Live Presentation').slice(0, 160),
-        activeSlideIndex: Number.isFinite(Number(req.body?.activeSlideIndex))
-          ? Math.max(0, Number(req.body.activeSlideIndex))
-          : existing?.activeSlideIndex || 0,
-        slides: Array.isArray(req.body?.slides)
-          ? req.body.slides.slice(0, 60)
-          : existing?.slides || [],
-        qaQuestions: existing?.qaQuestions || [
-          {
-            id: 'qa_seed_1',
-            author: 'Audience Moderator',
-            text: 'Welcome! Submit questions here or upvote existing questions for the presenter.',
-            upvotes: 1,
-            createdAt: new Date().toISOString(),
-          },
-        ],
-        reactions: existing?.reactions || [],
-        pollVotes: existing?.pollVotes || {},
-        participantCount: Math.max(1, existing?.participantCount || 1),
-        updatedAt: new Date().toISOString(),
-      };
-      sessions[sessionId] = next;
-      await writeJsonMap(deckLiveFile, sessions);
-      broadcastToRoom(`deck-live:${sessionId}`, { type: 'deck-live:update', session: next });
-      broadcastDeckLiveRoom(sessionId, { type: 'deck-live:update', session: next });
+      const next = await withFileLock(deckLiveFile, async () => {
+        const sessions = await readJsonMap<ServerDeckLiveSession>(deckLiveFile);
+        const requestedId =
+          typeof req.body?.sessionId === 'string'
+            ? req.body.sessionId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48)
+            : '';
+        const sessionId =
+          requestedId ||
+          `live_${Math.random().toString(36).slice(2, 8)}`;
+        const existing = sessions[sessionId];
+        const created: ServerDeckLiveSession = {
+          sessionId,
+          deckSceneId: String(req.body?.deckSceneId || existing?.deckSceneId || 'scene_deck').slice(0, 120),
+          deckTitle: String(req.body?.deckTitle || existing?.deckTitle || 'Live Presentation').slice(0, 160),
+          activeSlideIndex: Number.isFinite(Number(req.body?.activeSlideIndex))
+            ? Math.max(0, Number(req.body.activeSlideIndex))
+            : existing?.activeSlideIndex || 0,
+          slides: Array.isArray(req.body?.slides)
+            ? req.body.slides.slice(0, 60)
+            : existing?.slides || [],
+          qaQuestions: existing?.qaQuestions || [
+            {
+              id: 'qa_seed_1',
+              author: 'Audience Moderator',
+              text: 'Welcome! Submit questions here or upvote existing questions for the presenter.',
+              upvotes: 1,
+              voterIds: [],
+              createdAt: new Date().toISOString(),
+            },
+          ],
+          reactions: existing?.reactions || [],
+          pollVotes: existing?.pollVotes || {},
+          participantCount: Math.max(1, existing?.participantCount || 1),
+          updatedAt: new Date().toISOString(),
+        };
+        sessions[sessionId] = created;
+        await writeJsonMap(deckLiveFile, sessions);
+        return created;
+      });
+      broadcastToRoom(`deck-live:${next.sessionId}`, { type: 'deck-live:update', session: next });
+      broadcastDeckLiveRoom(next.sessionId, { type: 'deck-live:update', session: next });
       res.status(201).json({ ok: true, session: next });
     } catch (err) {
       res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to start live session.' });
@@ -165,218 +188,255 @@ export function registerDeckLiveRoutes(
 
   app.post('/api/deck-live/:sessionId/interact', async (req, res) => {
     const sessionId = String(req.params.sessionId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
-    const sessions = await readJsonMap<ServerDeckLiveSession>(deckLiveFile);
-    const session = sessions[sessionId];
-    if (!session) {
-      res.status(404).json({ ok: false, error: 'Live session not found.' });
-      return;
-    }
-
     const kind = typeof req.body?.kind === 'string' ? req.body.kind : '';
     const slideId = typeof req.body?.slideId === 'string' ? req.body.slideId : '';
 
-    let alreadyVoted = false;
-    if (kind === 'vote' && slideId && typeof req.body?.optionId === 'string') {
-      const optionId = req.body.optionId;
-      const voterId =
-        typeof req.body?.voterId === 'string' && req.body.voterId.trim()
-          ? req.body.voterId.trim().slice(0, 64)
-          : '';
-      session.pollVotes = session.pollVotes || {};
-      const slideVotes = session.pollVotes[slideId] || {};
-      const prevOptionId = voterId ? slideVotes[voterId] : undefined;
+    const outcome = await withFileLock(deckLiveFile, async () => {
+      const sessions = await readJsonMap<ServerDeckLiveSession>(deckLiveFile);
+      const session = sessions[sessionId];
+      if (!session) return { status: 404 as const, error: 'Live session not found.' };
 
-      if (voterId && prevOptionId === optionId) {
-        alreadyVoted = true;
-      } else {
-        if (voterId) {
-          slideVotes[voterId] = optionId;
-          session.pollVotes[slideId] = slideVotes;
+      let alreadyVoted = false;
+      if (kind === 'vote' && slideId && typeof req.body?.optionId === 'string') {
+        const optionId = req.body.optionId;
+        const voterId =
+          typeof req.body?.voterId === 'string' && req.body.voterId.trim()
+            ? req.body.voterId.trim().slice(0, 64)
+            : '';
+        session.pollVotes = session.pollVotes || {};
+        const slideVotes = session.pollVotes[slideId] || {};
+        const prevOptionId = voterId ? slideVotes[voterId] : undefined;
+
+        if (voterId && prevOptionId === optionId) {
+          alreadyVoted = true;
+        } else {
+          if (voterId) {
+            slideVotes[voterId] = optionId;
+            session.pollVotes[slideId] = slideVotes;
+          }
+          session.slides = session.slides.map((s) => {
+            if (s.id !== slideId || !s.poll || typeof s.poll !== 'object') return s;
+            const poll = s.poll as {
+              enabled?: boolean;
+              question?: string;
+              options?: Array<{ id: string; label: string; votes: number }>;
+              ratingScores?: number[];
+            };
+            const options = Array.isArray(poll.options) ? poll.options : [];
+            const optIdx = options.findIndex((o) => o.id === optionId);
+            const prevIdx = prevOptionId ? options.findIndex((o) => o.id === prevOptionId) : -1;
+            return {
+              ...s,
+              poll: {
+                ...poll,
+                options: options.map((o) => {
+                  if (o.id === optionId) return { ...o, votes: (Number(o.votes) || 0) + 1 };
+                  if (prevOptionId && o.id === prevOptionId) {
+                    return { ...o, votes: Math.max(0, (Number(o.votes) || 0) - 1) };
+                  }
+                  return o;
+                }),
+                ratingScores: Array.isArray(poll.ratingScores)
+                  ? poll.ratingScores.map((c, i) => {
+                      if (i === optIdx) return (Number(c) || 0) + 1;
+                      if (prevIdx >= 0 && i === prevIdx) return Math.max(0, (Number(c) || 0) - 1);
+                      return c;
+                    })
+                  : undefined,
+              },
+            };
+          });
         }
-        session.slides = session.slides.map((s) => {
-          if (s.id !== slideId || !s.poll || typeof s.poll !== 'object') return s;
-          const poll = s.poll as {
-            enabled?: boolean;
-            question?: string;
-            options?: Array<{ id: string; label: string; votes: number }>;
-            ratingScores?: number[];
-          };
-          const options = Array.isArray(poll.options) ? poll.options : [];
-          const optIdx = options.findIndex((o) => o.id === optionId);
-          const prevIdx = prevOptionId ? options.findIndex((o) => o.id === prevOptionId) : -1;
-          return {
-            ...s,
-            poll: {
-              ...poll,
-              options: options.map((o) => {
-                if (o.id === optionId) return { ...o, votes: (Number(o.votes) || 0) + 1 };
-                if (prevOptionId && o.id === prevOptionId) {
-                  return { ...o, votes: Math.max(0, (Number(o.votes) || 0) - 1) };
-                }
-                return o;
-              }),
-              ratingScores: Array.isArray(poll.ratingScores)
-                ? poll.ratingScores.map((c, i) => {
-                    if (i === optIdx) return (Number(c) || 0) + 1;
-                    if (prevIdx >= 0 && i === prevIdx) return Math.max(0, (Number(c) || 0) - 1);
-                    return c;
-                  })
-                : undefined,
+      } else if (kind === 'word' && slideId && typeof req.body?.word === 'string') {
+        const cleanWord = req.body.word.trim().replace(/\s+/g, ' ').slice(0, 32);
+        if (cleanWord) {
+          session.slides = session.slides.map((s) => {
+            if (s.id !== slideId) return s;
+            const entries = Array.isArray(s.wordCloudEntries)
+              ? (s.wordCloudEntries as Array<{ word: string; count: number; hidden?: boolean }>)
+              : [];
+            const existingIdx = entries.findIndex((e) => e.word.toLowerCase() === cleanWord.toLowerCase());
+            const nextEntries =
+              existingIdx >= 0
+                ? entries.map((e, i) => (i === existingIdx ? { ...e, count: (Number(e.count) || 0) + 1, hidden: false } : e))
+                : [...entries, { word: cleanWord, count: 1, hidden: false }];
+            return { ...s, wordCloudEntries: nextEntries };
+          });
+        }
+      } else if (kind === 'question' && typeof req.body?.text === 'string') {
+        const text = req.body.text.trim().slice(0, 240);
+        if (text) {
+          const author =
+            typeof req.body?.author === 'string' && req.body.author.trim()
+              ? req.body.author.trim().slice(0, 48)
+              : 'Anonymous Attendee';
+          const voterId =
+            typeof req.body?.voterId === 'string' && req.body.voterId.trim()
+              ? req.body.voterId.trim().slice(0, 64)
+              : '';
+          session.qaQuestions = [
+            {
+              id: `qa_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+              author,
+              text,
+              upvotes: 1,
+              voterIds: voterId ? [voterId] : [],
+              createdAt: new Date().toISOString(),
             },
+            ...session.qaQuestions,
+          ].slice(0, 80);
+        }
+      } else if (kind === 'upvote-question' && typeof req.body?.questionId === 'string') {
+        const qid = req.body.questionId;
+        const voterId =
+          typeof req.body?.voterId === 'string' && req.body.voterId.trim()
+            ? req.body.voterId.trim().slice(0, 64)
+            : '';
+        session.qaQuestions = session.qaQuestions.map((q) => {
+          if (q.id !== qid) return q;
+          if (!voterId) {
+            return { ...q, upvotes: (Number(q.upvotes) || 0) + 1 };
+          }
+          const prevVoters = Array.isArray(q.voterIds) ? q.voterIds : [];
+          if (prevVoters.includes(voterId)) {
+            return {
+              ...q,
+              upvotes: Math.max(0, (Number(q.upvotes) || 1) - 1),
+              voterIds: prevVoters.filter((v) => v !== voterId),
+            };
+          }
+          return {
+            ...q,
+            upvotes: (Number(q.upvotes) || 0) + 1,
+            voterIds: [...prevVoters, voterId].slice(-200),
           };
         });
+      } else if (kind === 'reaction' && typeof req.body?.emoji === 'string') {
+        const emoji = req.body.emoji.slice(0, 8);
+        const author = typeof req.body?.author === 'string' ? req.body.author.slice(0, 40) : 'Viewer';
+        session.reactions = [
+          ...session.reactions.filter((r) => Date.now() - r.createdAt < 12000),
+          { id: `rx_${Date.now().toString(36)}`, emoji, author, createdAt: Date.now() },
+        ].slice(-16);
+      } else if (kind === 'join') {
+        session.participantCount = (session.participantCount || 1) + 1;
+      } else {
+        return { status: 400 as const, error: 'Unsupported audience interaction payload.' };
       }
-    } else if (kind === 'word' && slideId && typeof req.body?.word === 'string') {
-      const cleanWord = req.body.word.trim().replace(/\s+/g, ' ').slice(0, 32);
-      if (cleanWord) {
-        session.slides = session.slides.map((s) => {
-          if (s.id !== slideId) return s;
-          const entries = Array.isArray(s.wordCloudEntries)
-            ? (s.wordCloudEntries as Array<{ word: string; count: number; hidden?: boolean }>)
-            : [];
-          const existingIdx = entries.findIndex((e) => e.word.toLowerCase() === cleanWord.toLowerCase());
-          const nextEntries =
-            existingIdx >= 0
-              ? entries.map((e, i) => (i === existingIdx ? { ...e, count: (Number(e.count) || 0) + 1, hidden: false } : e))
-              : [...entries, { word: cleanWord, count: 1, hidden: false }];
-          return { ...s, wordCloudEntries: nextEntries };
-        });
-      }
-    } else if (kind === 'question' && typeof req.body?.text === 'string') {
-      const text = req.body.text.trim().slice(0, 240);
-      if (text) {
-        const author =
-          typeof req.body?.author === 'string' && req.body.author.trim()
-            ? req.body.author.trim().slice(0, 48)
-            : 'Anonymous Attendee';
-        session.qaQuestions = [
-          {
-            id: `qa_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
-            author,
-            text,
-            upvotes: 1,
-            createdAt: new Date().toISOString(),
-          },
-          ...session.qaQuestions,
-        ].slice(0, 80);
-      }
-    } else if (kind === 'upvote-question' && typeof req.body?.questionId === 'string') {
-      const qid = req.body.questionId;
-      session.qaQuestions = session.qaQuestions.map((q) =>
-        q.id === qid ? { ...q, upvotes: (Number(q.upvotes) || 0) + 1 } : q
-      );
-    } else if (kind === 'reaction' && typeof req.body?.emoji === 'string') {
-      const emoji = req.body.emoji.slice(0, 8);
-      const author = typeof req.body?.author === 'string' ? req.body.author.slice(0, 40) : 'Viewer';
-      session.reactions = [
-        ...session.reactions.filter((r) => Date.now() - r.createdAt < 12000),
-        { id: `rx_${Date.now().toString(36)}`, emoji, author, createdAt: Date.now() },
-      ].slice(-16);
-    } else if (kind === 'join') {
-      session.participantCount = (session.participantCount || 1) + 1;
-    } else {
-      res.status(400).json({ ok: false, error: 'Unsupported audience interaction payload.' });
+
+      session.updatedAt = new Date().toISOString();
+      sessions[sessionId] = session;
+      await writeJsonMap(deckLiveFile, sessions);
+      return { status: 200 as const, alreadyVoted, session };
+    });
+
+    if (outcome.status !== 200) {
+      res.status(outcome.status).json({ ok: false, error: outcome.error });
       return;
     }
-
-    session.updatedAt = new Date().toISOString();
-    sessions[sessionId] = session;
-    await writeJsonMap(deckLiveFile, sessions);
-    broadcastToRoom(`deck-live:${sessionId}`, { type: 'deck-live:update', session });
-    broadcastDeckLiveRoom(sessionId, { type: 'deck-live:update', session });
-    res.json({ ok: true, alreadyVoted, session });
+    broadcastToRoom(`deck-live:${sessionId}`, { type: 'deck-live:update', session: outcome.session });
+    broadcastDeckLiveRoom(sessionId, { type: 'deck-live:update', session: outcome.session });
+    res.json({ ok: true, alreadyVoted: outcome.alreadyVoted, session: outcome.session });
   });
 
   app.post('/api/deck-live/:sessionId/presenter', async (req, res) => {
     const sessionId = String(req.params.sessionId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
-    const sessions = await readJsonMap<ServerDeckLiveSession>(deckLiveFile);
-    const session = sessions[sessionId];
-    if (!session) {
-      res.status(404).json({ ok: false, error: 'Live session not found.' });
-      return;
-    }
-
     const op = typeof req.body?.op === 'string' ? req.body.op : '';
-    if (op === 'set-slide' && Number.isFinite(Number(req.body?.activeSlideIndex))) {
-      session.activeSlideIndex = Math.max(
-        0,
-        Math.min(Math.max(0, session.slides.length - 1), Number(req.body.activeSlideIndex))
-      );
-    } else if (op === 'pin-qa' && typeof req.body?.questionId === 'string') {
-      const qid = req.body.questionId;
-      session.qaQuestions = session.qaQuestions.map((q) => ({
-        ...q,
-        pinned: q.id === qid ? !q.pinned : false,
-      }));
-    } else if (op === 'answer-qa' && typeof req.body?.questionId === 'string') {
-      const qid = req.body.questionId;
-      session.qaQuestions = session.qaQuestions.map((q) =>
-        q.id === qid ? { ...q, answered: !q.answered, pinned: false } : q
-      );
-    } else if (op === 'moderate-word' && typeof req.body?.slideId === 'string' && typeof req.body?.word === 'string') {
-      const targetWord = req.body.word.toLowerCase();
-      session.slides = session.slides.map((s) => {
-        if (s.id !== req.body.slideId || !Array.isArray(s.wordCloudEntries)) return s;
-        return {
-          ...s,
-          wordCloudEntries: (s.wordCloudEntries as Array<{ word: string; count: number; hidden?: boolean }>).map((w) =>
-            w.word.toLowerCase() === targetWord ? { ...w, hidden: !w.hidden } : w
-          ),
-        };
-      });
-    } else if (op === 'reveal-quiz' && typeof req.body?.slideId === 'string') {
-      session.slides = session.slides.map((s) => {
-        if (s.id !== req.body.slideId || !s.poll || typeof s.poll !== 'object') return s;
-        const poll = s.poll as Record<string, unknown>;
-        return { ...s, poll: { ...poll, revealed: !poll.revealed } };
-      });
-    } else if (op === 'launch-poll' && typeof req.body?.slideId === 'string') {
-      const question = String(req.body?.question || 'Quick Pulse: Where should we focus next?').trim().slice(0, 180);
-      const rawOptions = Array.isArray(req.body?.options) ? req.body.options : ['Velocity', 'Reliability', 'Ecosystem'];
-      const cleanOpts = rawOptions
-        .map((o: unknown, idx: number) => ({
-          id: `lp_${Date.now().toString(36)}_${idx}`,
-          label: String(o || `Option ${idx + 1}`).trim().slice(0, 80),
-          votes: 0,
-        }))
-        .filter((o: { label: string }) => Boolean(o.label))
-        .slice(0, 5);
-      if (cleanOpts.length >= 2) {
-        session.pollVotes = session.pollVotes || {};
-        delete session.pollVotes[req.body.slideId];
+
+    const outcome = await withFileLock(deckLiveFile, async () => {
+      const sessions = await readJsonMap<ServerDeckLiveSession>(deckLiveFile);
+      const session = sessions[sessionId];
+      if (!session) return { status: 404 as const, error: 'Live session not found.' };
+
+      if (op === 'set-slide' && Number.isFinite(Number(req.body?.activeSlideIndex))) {
+        session.activeSlideIndex = Math.max(
+          0,
+          Math.min(Math.max(0, session.slides.length - 1), Number(req.body.activeSlideIndex))
+        );
+      } else if (op === 'pin-qa' && typeof req.body?.questionId === 'string') {
+        const qid = req.body.questionId;
+        session.qaQuestions = session.qaQuestions.map((q) => ({
+          ...q,
+          pinned: q.id === qid ? !q.pinned : false,
+        }));
+      } else if (op === 'answer-qa' && typeof req.body?.questionId === 'string') {
+        const qid = req.body.questionId;
+        session.qaQuestions = session.qaQuestions.map((q) =>
+          q.id === qid ? { ...q, answered: !q.answered, pinned: false } : q
+        );
+      } else if (op === 'delete-qa' && typeof req.body?.questionId === 'string') {
+        const qid = req.body.questionId;
+        session.qaQuestions = session.qaQuestions.filter((q) => q.id !== qid);
+      } else if (op === 'moderate-word' && typeof req.body?.slideId === 'string' && typeof req.body?.word === 'string') {
+        const targetWord = req.body.word.toLowerCase();
         session.slides = session.slides.map((s) => {
-          if (s.id !== req.body.slideId) return s;
+          if (s.id !== req.body.slideId || !Array.isArray(s.wordCloudEntries)) return s;
           return {
             ...s,
-            layout: 'comparison',
-            leftColumnTitle: (s.leftColumnTitle as string) || 'Approach A',
-            leftColumnBullets: Array.isArray(s.leftColumnBullets) && s.leftColumnBullets.length > 0
-              ? s.leftColumnBullets
-              : ['Fast initial rollout', 'Lower upfront cost'],
-            rightColumnTitle: (s.rightColumnTitle as string) || 'Approach B',
-            rightColumnBullets: Array.isArray(s.rightColumnBullets) && s.rightColumnBullets.length > 0
-              ? s.rightColumnBullets
-              : ['Higher long-term scale', 'Enterprise ready'],
-            poll: {
-              enabled: true,
-              kind: 'multiple',
-              question,
-              options: cleanOpts,
-            },
+            wordCloudEntries: (s.wordCloudEntries as Array<{ word: string; count: number; hidden?: boolean }>).map((w) =>
+              w.word.toLowerCase() === targetWord ? { ...w, hidden: !w.hidden } : w
+            ),
           };
         });
+      } else if (op === 'reveal-quiz' && typeof req.body?.slideId === 'string') {
+        session.slides = session.slides.map((s) => {
+          if (s.id !== req.body.slideId || !s.poll || typeof s.poll !== 'object') return s;
+          const poll = s.poll as Record<string, unknown>;
+          return { ...s, poll: { ...poll, revealed: !poll.revealed } };
+        });
+      } else if (op === 'launch-poll' && typeof req.body?.slideId === 'string') {
+        const question = String(req.body?.question || 'Quick Pulse: Where should we focus next?').trim().slice(0, 180);
+        const rawOptions = Array.isArray(req.body?.options) ? req.body.options : ['Velocity', 'Reliability', 'Ecosystem'];
+        const cleanOpts = rawOptions
+          .map((o: unknown, idx: number) => ({
+            id: `lp_${Date.now().toString(36)}_${idx}`,
+            label: String(o || `Option ${idx + 1}`).trim().slice(0, 80),
+            votes: 0,
+          }))
+          .filter((o: { label: string }) => Boolean(o.label))
+          .slice(0, 5);
+        if (cleanOpts.length >= 2) {
+          session.pollVotes = session.pollVotes || {};
+          delete session.pollVotes[req.body.slideId];
+          session.slides = session.slides.map((s) => {
+            if (s.id !== req.body.slideId) return s;
+            return {
+              ...s,
+              layout: 'comparison',
+              leftColumnTitle: (s.leftColumnTitle as string) || 'Approach A',
+              leftColumnBullets: Array.isArray(s.leftColumnBullets) && s.leftColumnBullets.length > 0
+                ? s.leftColumnBullets
+                : ['Fast initial rollout', 'Lower upfront cost'],
+              rightColumnTitle: (s.rightColumnTitle as string) || 'Approach B',
+              rightColumnBullets: Array.isArray(s.rightColumnBullets) && s.rightColumnBullets.length > 0
+                ? s.rightColumnBullets
+                : ['Higher long-term scale', 'Enterprise ready'],
+              poll: {
+                enabled: true,
+                kind: 'multiple',
+                question,
+                options: cleanOpts,
+              },
+            };
+          });
+        }
+      } else {
+        return { status: 400 as const, error: 'Unsupported presenter operation.' };
       }
-    } else {
-      res.status(400).json({ ok: false, error: 'Unsupported presenter operation.' });
+
+      session.updatedAt = new Date().toISOString();
+      sessions[sessionId] = session;
+      await writeJsonMap(deckLiveFile, sessions);
+      return { status: 200 as const, session };
+    });
+
+    if (outcome.status !== 200) {
+      res.status(outcome.status).json({ ok: false, error: outcome.error });
       return;
     }
-
-    session.updatedAt = new Date().toISOString();
-    sessions[sessionId] = session;
-    await writeJsonMap(deckLiveFile, sessions);
-    broadcastToRoom(`deck-live:${sessionId}`, { type: 'deck-live:update', session });
-    broadcastDeckLiveRoom(sessionId, { type: 'deck-live:update', session });
-    res.json({ ok: true, session });
+    broadcastToRoom(`deck-live:${sessionId}`, { type: 'deck-live:update', session: outcome.session });
+    broadcastDeckLiveRoom(sessionId, { type: 'deck-live:update', session: outcome.session });
+    res.json({ ok: true, session: outcome.session });
   });
 
   // Slide-by-slide Viewer Analytics

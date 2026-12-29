@@ -40,8 +40,8 @@ function DeckChartVisual({
   isInk: boolean;
 }) {
   const palette = isInk ? CHART_PALETTE_DARK : CHART_PALETTE_LIGHT;
-  const rows = chart.rows.slice(0, 8);
-  const series = chart.seriesNames.slice(0, 4);
+  const rows = (chart.rows || []).slice(0, 8);
+  const series = (chart.seriesNames || []).slice(0, 4);
   const maxSingle = Math.max(
     1,
     ...rows.flatMap((r) => r.values.map((v) => Math.max(0, v)))
@@ -375,21 +375,25 @@ export function DeckSlideStage({
     return stepIndex <= presenterBuildStep;
   };
 
-  const pollTotalVotes = slide.poll?.options.reduce((s, o) => s + o.votes, 0) || 0;
+  const safeBullets = Array.isArray(slide.bullets) ? slide.bullets : [];
+  const safeMetrics = Array.isArray(slide.metrics) ? slide.metrics : [];
+  const safeTitle = typeof slide.title === 'string' ? slide.title : 'Untitled Slide';
+  const safePollOptions = Array.isArray(slide.poll?.options) ? slide.poll!.options : [];
+  const pollTotalVotes = safePollOptions.reduce((s, o) => s + (Number(o.votes) || 0), 0);
   const ratingAverage = useMemo(() => {
     if (slide.poll?.kind !== 'rating') return null;
-    const opts = slide.poll.options;
+    const opts = Array.isArray(slide.poll.options) ? slide.poll.options : [];
     let sum = 0;
     let total = 0;
     opts.forEach((o, i) => {
-      sum += (i + 1) * o.votes;
-      total += o.votes;
+      sum += (i + 1) * (Number(o.votes) || 0);
+      total += Number(o.votes) || 0;
     });
     return total > 0 ? (sum / total).toFixed(2) : '—';
   }, [slide.poll]);
 
   // Automatic readability font-scale guardrail when bullets exceed 4 lines
-  const denseBullets = slide.bullets.length > 4 || slide.title.length > 68;
+  const denseBullets = safeBullets.length > 4 || safeTitle.length > 68;
   const containerSizingClass =
     viewFormat === 'fluid'
       ? 'min-h-[420px] h-auto'
@@ -515,9 +519,9 @@ export function DeckSlideStage({
                 {slide.subtitle}
               </p>
             )}
-            {slide.bullets.length > 0 && (
+            {safeBullets.length > 0 && (
               <ul className="pt-3 flex flex-col gap-1.5 text-[13.5px] font-medium tracking-[-0.005em] opacity-80">
-                {slide.bullets.map((b, i) => (
+                {safeBullets.map((b, i) => (
                   <li key={i} className="flex items-start gap-2.5 leading-snug">
                     <span
                       aria-hidden="true"
@@ -543,7 +547,7 @@ export function DeckSlideStage({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              {slide.metrics.slice(0, 3).map((m, idx) => (
+              {safeMetrics.slice(0, 3).map((m, idx) => (
                 <div
                   key={m.id}
                   className={`rounded-[8px] border p-4 transition-opacity ${subtleBorder} ${cardBg} ${
@@ -561,9 +565,9 @@ export function DeckSlideStage({
               ))}
             </div>
 
-            {slide.bullets.length > 0 && (
+            {safeBullets.length > 0 && (
               <ul className="space-y-1 text-[13px] opacity-80 list-disc pl-5">
-                {slide.bullets.slice(0, 2).map((b, i) => (
+                {safeBullets.slice(0, 2).map((b, i) => (
                   <li key={i}>{b}</li>
                 ))}
               </ul>
@@ -896,12 +900,12 @@ export function DeckSlideStage({
                 </div>
                 <div
                   className={`grid gap-2 ${
-                    slide.poll.options.length >= 5
+                    safePollOptions.length >= 5
                       ? 'grid-cols-2 sm:grid-cols-5'
                       : 'grid-cols-1 sm:grid-cols-3'
                   }`}
                 >
-                  {slide.poll.options.map((opt) => {
+                  {safePollOptions.map((opt) => {
                     const pct =
                       pollTotalVotes > 0 ? Math.round((opt.votes / pollTotalVotes) * 100) : 0;
                     const isQuizCorrect =
@@ -993,9 +997,9 @@ export function DeckSlideStage({
                 {slide.subtitle}
               </p>
             )}
-            {slide.bullets.length > 0 && (
+            {safeBullets.length > 0 && (
               <ul className={`pt-2 ${denseBullets ? 'space-y-1.5' : 'space-y-2.5'}`}>
-                {slide.bullets.map((b, idx) => (
+                {safeBullets.map((b, idx) => (
                   <li
                     key={idx}
                     className={`flex items-start gap-3 transition-opacity ${
@@ -1014,7 +1018,7 @@ export function DeckSlideStage({
         )}
 
         {/* Structured Data Table Block (Audit #6) */}
-        {slide.tableData && slide.tableData.headers.length > 0 && (
+        {slide.tableData && Array.isArray(slide.tableData.headers) && slide.tableData.headers.length > 0 && (
           <div
             data-testid="deck-slide-table"
             className={`mt-4 rounded-[8px] border overflow-hidden ${subtleBorder} ${cardBg}`}
@@ -1030,7 +1034,7 @@ export function DeckSlideStage({
                 </tr>
               </thead>
               <tbody>
-                {slide.tableData.rows.map((row, ri) => (
+                {(slide.tableData.rows || []).map((row, ri) => (
                   <tr key={ri} className={ri > 0 ? `border-t ${subtleBorder}` : ''}>
                     {row.map((cell, ci) => (
                       <td key={ci} className={`px-3 py-1.5 ${ci === 0 ? 'font-semibold' : 'opacity-85'}`}>
@@ -1061,7 +1065,8 @@ export function DeckSlideStage({
         </span>
         <span className="shrink-0">
           {slide.owner ? `${slide.owner} · ` : ''}
-          {slide.stepBuildEnabled ? 'Step-build' : 'Single reveal'} · {slide.transition}
+          {slide.stepBuildEnabled ? 'Step-build' : 'Single reveal'}
+          {slide.transition ? ` · ${slide.transition}` : ''}
         </span>
       </div>
     </div>
