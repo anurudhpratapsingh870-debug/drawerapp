@@ -2,10 +2,12 @@ import type { Express, RequestHandler } from 'express';
 import type { WebSocket } from 'ws';
 import fs from 'fs/promises';
 import path from 'path';
+import crypto from 'node:crypto';
 import { safeAtomicWriteFile } from '../../src/utils/serverAtomicWrite.ts';
 
 export interface ServerDeckLiveSession {
   sessionId: string;
+  ownerToken?: string;
   deckSceneId: string;
   deckTitle: string;
   activeSlideIndex: number;
@@ -138,8 +140,10 @@ export function registerDeckLiveRoutes(
           requestedId ||
           `live_${Math.random().toString(36).slice(2, 8)}`;
         const existing = sessions[sessionId];
+        const ownerToken = existing?.ownerToken || crypto.randomBytes(18).toString('hex');
         const created: ServerDeckLiveSession = {
           sessionId,
+          ownerToken,
           deckSceneId: String(req.body?.deckSceneId || existing?.deckSceneId || 'scene_deck').slice(0, 120),
           deckTitle: String(req.body?.deckTitle || existing?.deckTitle || 'Live Presentation').slice(0, 160),
           activeSlideIndex: Number.isFinite(Number(req.body?.activeSlideIndex))
@@ -167,9 +171,10 @@ export function registerDeckLiveRoutes(
         await writeJsonMap(deckLiveFile, sessions);
         return created;
       });
-      broadcastToRoom(`deck-live:${next.sessionId}`, { type: 'deck-live:update', session: next });
-      broadcastDeckLiveRoom(next.sessionId, { type: 'deck-live:update', session: next });
-      res.status(201).json({ ok: true, session: next });
+      const { ownerToken, ...publicSession } = next;
+      broadcastToRoom(`deck-live:${next.sessionId}`, { type: 'deck-live:update', session: publicSession });
+      broadcastDeckLiveRoom(next.sessionId, { type: 'deck-live:update', session: publicSession });
+      res.status(201).json({ ok: true, ownerToken, session: publicSession });
     } catch (err) {
       res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to start live session.' });
     }
@@ -183,7 +188,9 @@ export function registerDeckLiveRoutes(
       res.status(404).json({ ok: false, error: 'Live session not found or has ended.' });
       return;
     }
-    res.json({ ok: true, session: found });
+    const { ownerToken: _omit, ...publicSession } = found;
+    void _omit;
+    res.json({ ok: true, session: publicSession });
   });
 
   app.post('/api/deck-live/:sessionId/interact', async (req, res) => {
@@ -334,19 +341,32 @@ export function registerDeckLiveRoutes(
       res.status(outcome.status).json({ ok: false, error: outcome.error });
       return;
     }
-    broadcastToRoom(`deck-live:${sessionId}`, { type: 'deck-live:update', session: outcome.session });
-    broadcastDeckLiveRoom(sessionId, { type: 'deck-live:update', session: outcome.session });
-    res.json({ ok: true, alreadyVoted: outcome.alreadyVoted, session: outcome.session });
+    const { ownerToken: _omitInteract, ...publicInteractSession } = outcome.session;
+    void _omitInteract;
+    broadcastToRoom(`deck-live:${sessionId}`, { type: 'deck-live:update', session: publicInteractSession });
+    broadcastDeckLiveRoom(sessionId, { type: 'deck-live:update', session: publicInteractSession });
+    res.json({ ok: true, alreadyVoted: outcome.alreadyVoted, session: publicInteractSession });
   });
 
   app.post('/api/deck-live/:sessionId/presenter', async (req, res) => {
     const sessionId = String(req.params.sessionId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
     const op = typeof req.body?.op === 'string' ? req.body.op : '';
+    const suppliedToken = String(req.header('x-deck-owner-token') || req.body?.ownerToken || '').trim();
 
     const outcome = await withFileLock(deckLiveFile, async () => {
       const sessions = await readJsonMap<ServerDeckLiveSession>(deckLiveFile);
       const session = sessions[sessionId];
       if (!session) return { status: 404 as const, error: 'Live session not found.' };
+      if (session.ownerToken) {
+        const expectedBuf = Buffer.from(session.ownerToken, 'utf8');
+        const providedBuf = Buffer.from(suppliedToken, 'utf8');
+        const okMatch =
+          expectedBuf.length === providedBuf.length &&
+          crypto.timingSafeEqual(expectedBuf, providedBuf);
+        if (!okMatch) {
+          return { status: 403 as const, error: 'Presenter owner token required.' };
+        }
+      }
 
       if (op === 'set-slide' && Number.isFinite(Number(req.body?.activeSlideIndex))) {
         session.activeSlideIndex = Math.max(
@@ -434,9 +454,11 @@ export function registerDeckLiveRoutes(
       res.status(outcome.status).json({ ok: false, error: outcome.error });
       return;
     }
-    broadcastToRoom(`deck-live:${sessionId}`, { type: 'deck-live:update', session: outcome.session });
-    broadcastDeckLiveRoom(sessionId, { type: 'deck-live:update', session: outcome.session });
-    res.json({ ok: true, session: outcome.session });
+    const { ownerToken: _omitPresenter, ...publicPresenterSession } = outcome.session;
+    void _omitPresenter;
+    broadcastToRoom(`deck-live:${sessionId}`, { type: 'deck-live:update', session: publicPresenterSession });
+    broadcastDeckLiveRoom(sessionId, { type: 'deck-live:update', session: publicPresenterSession });
+    res.json({ ok: true, session: publicPresenterSession });
   });
 
   // Slide-by-slide Viewer Analytics

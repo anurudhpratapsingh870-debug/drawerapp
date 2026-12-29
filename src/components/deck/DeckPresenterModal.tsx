@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { EyeOff, LayoutGrid, Maximize2, Minimize2, Sparkles } from 'lucide-react';
+import { Clock, EyeOff, ExternalLink, LayoutGrid, Maximize2, Minimize2, Pause, Play, Sparkles } from 'lucide-react';
 import { SceneDocument } from '../../types/excalidraw';
 import {
   DeckBrandKit,
@@ -86,6 +86,12 @@ export function DeckPresenterModal({
   const [showNotes, setShowNotes] = useState(true);
   const [presenterGridOpen, setPresenterGridOpen] = useState(false);
   const [blackoutActive, setBlackoutActive] = useState(false);
+  const [whiteoutActive, setWhiteoutActive] = useState(false);
+  const [autoplayActive, setAutoplayActive] = useState(false);
+  const [rehearsalOpen, setRehearsalOpen] = useState(false);
+  const [slideTimings, setSlideTimings] = useState<Record<string, number>>({});
+  const ownerTokenRef = useRef<string>('');
+  const channelRef = useRef<BroadcastChannel | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [laserLatched, setLaserLatched] = useState(false);
   const [laserHeld, setLaserHeld] = useState(false);
@@ -210,9 +216,93 @@ export function DeckPresenterModal({
 
   useEffect(() => {
     if (!timerRunning) return;
-    const id = window.setInterval(() => setElapsedSec((s) => s + 1), 1000);
+    const id = window.setInterval(() => {
+      setElapsedSec((s) => s + 1);
+      const sid = presentable[slideIdxRef.current]?.id;
+      if (sid) {
+        setSlideTimings((prev) => ({ ...prev, [sid]: (prev[sid] || 0) + 1 }));
+      }
+    }, 1000);
     return () => window.clearInterval(id);
-  }, [timerRunning]);
+  }, [presentable, timerRunning]);
+
+  // Autoplay / Loop timer
+  useEffect(() => {
+    if (!autoplayActive || presentable.length <= 1) return;
+    const durMs = Math.max(2, presentable[slideIdx]?.sceneDurationSec || 5) * 1000;
+    const tid = window.setTimeout(() => {
+      const nextIdx = (slideIdx + 1) % presentable.length;
+      setSlideDirection('forward');
+      setSlideIdx(nextIdx);
+      setBuildStep(1);
+    }, durMs);
+    return () => window.clearTimeout(tid);
+  }, [autoplayActive, presentable, slideIdx]);
+
+  // Broadcast current slide state to separate audience popup window
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') return;
+    const ch = new BroadcastChannel(`calque_deck_audience_${deckId}`);
+    channelRef.current = ch;
+    return () => {
+      ch.close();
+      channelRef.current = null;
+    };
+  }, [deckId]);
+
+  useEffect(() => {
+    const sl = presentable[slideIdx];
+    channelRef.current?.postMessage({
+      title: sl?.title || '',
+      subtitle: sl?.subtitle || '',
+      kicker: sl?.kicker || `${slideIdx + 1} / ${presentable.length}`,
+      bullets: sl?.bullets || [],
+      bg: sl?.backgroundColor || (sl?.surface === 'ink' ? '#09090b' : '#ffffff'),
+      ink: sl?.surface === 'ink' ? '#f8fafc' : '#181a1f',
+      blackout: blackoutActive,
+      whiteout: whiteoutActive,
+    });
+  }, [blackoutActive, presentable, slideIdx, whiteoutActive]);
+
+  const openAudienceWindow = useCallback(() => {
+    const win = window.open('', `calque_audience_${deckId}`, 'width=1280,height=720');
+    if (!win) return;
+    const sl = presentable[slideIdx];
+    win.document.write(`<!doctype html><html><head><title>${title} — Audience View</title>
+      <style>html,body{margin:0;height:100%;font-family:system-ui,-apple-system,sans-serif;overflow:hidden}
+      #stage{height:100%;display:flex;flex-direction:column;justify-content:center;padding:8vh 8vw;box-sizing:border-box;transition:background .2s,color .2s}
+      #k{text-transform:uppercase;letter-spacing:.12em;font-size:14px;opacity:.65;margin-bottom:18px}
+      #t{font-size:clamp(36px,5.2vw,72px);font-weight:700;line-height:1.06;margin:0 0 18px}
+      #s{font-size:clamp(18px,2.2vw,30px);opacity:.78;margin:0 0 28px;max-width:52ch}
+      #b{font-size:clamp(16px,1.8vw,24px);line-height:1.6;padding-left:24px}</style></head>
+      <body><div id="stage"><div id="k"></div><h1 id="t"></h1><p id="s"></p><ul id="b"></ul></div>
+      <script>
+        function paint(d){
+          var st=document.getElementById('stage');
+          if(d.blackout){st.style.background='#000';st.style.color='#000';return;}
+          if(d.whiteout){st.style.background='#fff';st.style.color='#fff';return;}
+          st.style.background=d.bg||'#fff';st.style.color=d.ink||'#181a1f';
+          document.getElementById('k').textContent=d.kicker||'';
+          document.getElementById('t').textContent=d.title||'';
+          document.getElementById('s').textContent=d.subtitle||'';
+          var ul=document.getElementById('b');ul.innerHTML='';
+          (d.bullets||[]).forEach(function(x){var li=document.createElement('li');li.textContent=x;ul.appendChild(li);});
+        }
+        paint(${JSON.stringify({
+          title: sl?.title || '',
+          subtitle: sl?.subtitle || '',
+          kicker: sl?.kicker || `${slideIdx + 1} / ${presentable.length}`,
+          bullets: sl?.bullets || [],
+          bg: sl?.backgroundColor || (sl?.surface === 'ink' ? '#09090b' : '#ffffff'),
+          ink: sl?.surface === 'ink' ? '#f8fafc' : '#181a1f',
+          blackout: blackoutActive,
+          whiteout: whiteoutActive,
+        })});
+        var ch=new BroadcastChannel(${JSON.stringify(`calque_deck_audience_${deckId}`)});
+        ch.onmessage=function(e){paint(e.data);};
+      </script></body></html>`);
+    win.document.close();
+  }, [blackoutActive, deckId, presentable, slideIdx, title, whiteoutActive]);
 
   // Fade out SVG laser trail smoothly over 750ms
   useEffect(() => {
@@ -320,7 +410,10 @@ export function DeckPresenterModal({
         if (liveSession) {
           void fetch(`/api/deck-live/${encodeURIComponent(liveSession.sessionId)}/presenter`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+              'Content-Type': 'application/json',
+              ...(ownerTokenRef.current ? { 'x-deck-owner-token': ownerTokenRef.current } : {}),
+            },
             body: JSON.stringify({ op: 'set-slide', activeSlideIndex: next.slideIdx }),
           }).catch(() => undefined);
         }
@@ -343,7 +436,10 @@ export function DeckPresenterModal({
       if (liveSession) {
         void fetch(`/api/deck-live/${encodeURIComponent(liveSession.sessionId)}/presenter`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...(ownerTokenRef.current ? { 'x-deck-owner-token': ownerTokenRef.current } : {}),
+          },
           body: JSON.stringify({ op: 'set-slide', activeSlideIndex: clamped }),
         }).catch(() => undefined);
       }
@@ -374,23 +470,31 @@ export function DeckPresenterModal({
       if (typing) return;
 
       if (e.key === 'Escape') {
+        if (rehearsalOpen) { setRehearsalOpen(false); return; }
         if (presenterGridOpen) { setPresenterGridOpen(false); return; }
         if (blackoutActive) { setBlackoutActive(false); return; }
+        if (whiteoutActive) { setWhiteoutActive(false); return; }
         onClose();
       } else if (e.key === 'ArrowRight' || e.key === ' ') {
         e.preventDefault();
         setBlackoutActive(false);
+        setWhiteoutActive(false);
         stepBy(1);
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         setBlackoutActive(false);
+        setWhiteoutActive(false);
         stepBy(-1);
       } else if (e.key.toLowerCase() === 'n') {
         setShowNotes((v) => !v);
       } else if (e.key.toLowerCase() === 'g') {
         setPresenterGridOpen((v) => !v);
       } else if (e.key.toLowerCase() === 'b') {
+        setWhiteoutActive(false);
         setBlackoutActive((v) => !v);
+      } else if (e.key.toLowerCase() === 'w') {
+        setBlackoutActive(false);
+        setWhiteoutActive((v) => !v);
       } else if (e.key.toLowerCase() === 'f') {
         toggleFullscreen();
       } else if (e.key.toLowerCase() === 'l' && !e.repeat) {
@@ -423,7 +527,7 @@ export function DeckPresenterModal({
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [blackoutActive, onClose, presenterGridOpen, stepBy, toggleFullscreen]);
+  }, [blackoutActive, onClose, presenterGridOpen, rehearsalOpen, stepBy, toggleFullscreen, whiteoutActive]);
 
   const handleToggleLiveSession = async () => {
     if (liveSession) {
@@ -444,9 +548,11 @@ export function DeckPresenterModal({
       });
       const payload = (await resp.json().catch(() => ({}))) as {
         ok?: boolean;
+        ownerToken?: string;
         session?: DeckLiveSessionState;
       };
       if (resp.ok && payload.ok && payload.session) {
+        if (payload.ownerToken) ownerTokenRef.current = payload.ownerToken;
         setLiveSession(payload.session);
         setLiveDrawerOpen(true);
       }
@@ -459,7 +565,10 @@ export function DeckPresenterModal({
     if (!liveSession) return;
     const resp = await fetch(`/api/deck-live/${encodeURIComponent(liveSession.sessionId)}/presenter`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(ownerTokenRef.current ? { 'x-deck-owner-token': ownerTokenRef.current } : {}),
+      },
       body: JSON.stringify(body),
     });
     const payload = (await resp.json().catch(() => ({}))) as {
@@ -1159,17 +1268,77 @@ export function DeckPresenterModal({
         )}
       </div>
 
-      {/* Blackout Screen Curtain (B key / quick button) */}
-      {blackoutActive && (
+      {/* Blackout & Whiteout Screen Curtains (B / W keys) */}
+      {(blackoutActive || whiteoutActive) && (
         <div
           role="dialog"
-          aria-label="Screen blacked out"
-          onClick={() => setBlackoutActive(false)}
-          className="fixed inset-0 z-[70] bg-black flex flex-col items-center justify-center gap-3 text-zinc-400 cursor-pointer"
+          aria-label={whiteoutActive ? 'White screen active' : 'Screen blacked out'}
+          onClick={() => { setBlackoutActive(false); setWhiteoutActive(false); }}
+          className={`fixed inset-0 z-[70] flex flex-col items-center justify-center gap-3 cursor-pointer ${
+            whiteoutActive ? 'bg-white text-zinc-600' : 'bg-black text-zinc-400'
+          }`}
         >
           <EyeOff className="w-6 h-6 opacity-60" />
-          <p className="text-[13px] font-medium">Screen hidden for audience focus</p>
-          <span className="text-[11.5px] opacity-60">Click anywhere or press B / Esc to resume</span>
+          <p className="text-[13px] font-medium">
+            {whiteoutActive ? 'White screen pause for audience focus' : 'Screen hidden for audience focus'}
+          </p>
+          <span className="text-[11.5px] opacity-60">Click anywhere or press {whiteoutActive ? 'W' : 'B'} / Esc to resume</span>
+        </div>
+      )}
+
+      {/* Rehearsal Timing Report Overlay */}
+      {rehearsalOpen && (
+        <div
+          role="dialog"
+          aria-label="Rehearsal timing report"
+          className="fixed inset-x-0 top-14 bottom-16 z-[66] bg-zinc-950/95 backdrop-blur-md p-6 overflow-y-auto velum-thin-scroll"
+        >
+          <div className="max-w-3xl mx-auto space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h2 className="text-[15px] font-semibold text-zinc-100">Rehearsal timing report</h2>
+                <p className="text-[12px] text-zinc-400 tabular-nums">
+                  Total elapsed: {formatTimer(elapsedSec)} across {presentable.length} slides
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRehearsalOpen(false)}
+                className="h-7 px-3 rounded-[7px] border border-zinc-700 text-[12px] text-zinc-200 hover:border-white cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+            <div className="rounded-[10px] border border-zinc-800 overflow-hidden bg-zinc-900/70">
+              <table className="w-full text-left border-collapse text-[12.5px]">
+                <thead>
+                  <tr className="border-b border-zinc-800 text-[11px] uppercase tracking-[0.06em] text-zinc-400">
+                    <th className="px-3 py-2 font-medium">Slide</th>
+                    <th className="px-3 py-2 font-medium text-right">Target</th>
+                    <th className="px-3 py-2 font-medium text-right">Actual</th>
+                    <th className="px-3 py-2 font-medium text-right">Delta</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-800/80 text-zinc-200">
+                  {presentable.map((sl, idx) => {
+                    const target = Math.max(1, Math.round(sl.sceneDurationSec || 5));
+                    const actual = slideTimings[sl.id] || 0;
+                    const delta = actual - target;
+                    return (
+                      <tr key={sl.id}>
+                        <td className="px-3 py-2 truncate max-w-[280px]">{idx + 1}. {sl.title || 'Untitled'}</td>
+                        <td className="px-3 py-2 text-right tabular-nums text-zinc-400">{target}s</td>
+                        <td className="px-3 py-2 text-right tabular-nums">{actual}s</td>
+                        <td className={`px-3 py-2 text-right tabular-nums ${actual === 0 ? 'text-zinc-500' : delta > 0 ? 'text-amber-400' : 'text-emerald-400'}`}>
+                          {actual === 0 ? '—' : `${delta > 0 ? '+' : ''}${delta}s`}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
       )}
 
@@ -1312,7 +1481,7 @@ export function DeckPresenterModal({
               aria-pressed={blackoutActive}
               title="Blackout screen (B)"
               aria-label="Blackout screen"
-              onClick={() => setBlackoutActive((v) => !v)}
+              onClick={() => { setWhiteoutActive(false); setBlackoutActive((v) => !v); }}
               className={`h-8 px-2.5 rounded-[7px] border inline-flex items-center gap-1.5 text-[11.5px] font-medium cursor-pointer transition-colors ${
                 blackoutActive
                   ? 'border-white bg-white text-black'
@@ -1321,6 +1490,57 @@ export function DeckPresenterModal({
             >
               <EyeOff className="w-3.5 h-3.5" />
               <span className="hidden lg:inline">Blank</span>
+            </button>
+            <button
+              type="button"
+              data-testid="deck-presenter-whiteout-btn"
+              aria-pressed={whiteoutActive}
+              title="White screen (W)"
+              aria-label="White screen"
+              onClick={() => { setBlackoutActive(false); setWhiteoutActive((v) => !v); }}
+              className={`h-8 px-2 rounded-[7px] border text-[11px] font-semibold cursor-pointer transition-colors ${
+                whiteoutActive
+                  ? 'border-white bg-white text-black'
+                  : 'border-zinc-700 bg-zinc-900 text-zinc-200 hover:border-zinc-400'
+              }`}
+            >
+              W
+            </button>
+            <button
+              type="button"
+              data-testid="deck-presenter-autoplay-btn"
+              aria-pressed={autoplayActive}
+              title="Autoplay & loop slides"
+              aria-label={autoplayActive ? 'Pause autoplay' : 'Start autoplay'}
+              onClick={() => setAutoplayActive((v) => !v)}
+              className={`h-8 w-8 rounded-[7px] border inline-flex items-center justify-center cursor-pointer transition-colors ${
+                autoplayActive
+                  ? 'border-indigo-400 bg-indigo-500/20 text-indigo-200'
+                  : 'border-zinc-700 bg-zinc-900 text-zinc-200 hover:border-zinc-400'
+              }`}
+            >
+              {autoplayActive ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+            </button>
+            <button
+              type="button"
+              data-testid="deck-presenter-rehearsal-btn"
+              aria-pressed={rehearsalOpen}
+              title="Rehearsal timing report"
+              aria-label="Rehearsal timing report"
+              onClick={() => setRehearsalOpen((v) => !v)}
+              className="h-8 w-8 rounded-[7px] border border-zinc-700 bg-zinc-900 text-zinc-200 hover:border-zinc-400 inline-flex items-center justify-center cursor-pointer transition-colors"
+            >
+              <Clock className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              data-testid="deck-presenter-popup-btn"
+              title="Open separate audience display window"
+              aria-label="Open audience window"
+              onClick={openAudienceWindow}
+              className="h-8 w-8 rounded-[7px] border border-zinc-700 bg-zinc-900 text-zinc-200 hover:border-zinc-400 inline-flex items-center justify-center cursor-pointer transition-colors"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
             </button>
             <button
               type="button"

@@ -13,7 +13,7 @@ import {
 import { buildQrSvgString } from '../../utils/qrCodeSvg';
 import { DECK_VECTOR_ICON_MAP } from './DeckVectorIcons';
 
-const MINI_COLORS = ['#181a1f', '#3b4be0', '#16a34a', '#d97706'];
+const MINI_COLORS = ['#181a1f', '#3b4be0', '#16a34a', '#b45309'];
 
 function MiniChart({ chartData }: { chartData: NonNullable<DeckCanvasElement['chartData']> }) {
   const rows = chartData.rows.slice(0, 6);

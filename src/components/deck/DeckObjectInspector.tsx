@@ -15,12 +15,14 @@ import {
   ArrowUpToLine,
   Check,
   ChevronDown,
+  ChevronRight,
   ClipboardPaste,
   Copy,
   Eye,
   EyeOff,
   Film,
   FlipHorizontal2,
+  Folder,
   Highlighter,
   Link2,
   List,
@@ -35,6 +37,7 @@ import {
   RotateCcw,
   Sparkles,
   Trash2,
+  Ungroup,
   Unlock,
   Upload,
   X,
@@ -164,6 +167,7 @@ const ENTER_OPTIONS: { value: DeckEnterAnimation; label: string }[] = [
   { value: 'slide-left', label: 'Slide left' },
   { value: 'slide-right', label: 'Slide right' },
   { value: 'blur-in', label: 'Blur in' },
+  { value: 'typewriter', label: 'Typewriter' },
 ];
 const EMPHASIS_OPTIONS: { value: DeckEmphasisAnimation; label: string }[] = [
   { value: 'none', label: 'None' },
@@ -196,8 +200,13 @@ const CHART_OPTIONS: { value: DeckChartType; label: string }[] = [
   { value: 'bar', label: 'Bar' },
   { value: 'stacked_bar', label: 'Stacked bar' },
   { value: 'line', label: 'Line' },
+  { value: 'area', label: 'Area' },
+  { value: 'pie', label: 'Pie' },
   { value: 'donut', label: 'Donut' },
+  { value: 'scatter', label: 'Scatter' },
+  { value: 'radar', label: 'Radar' },
   { value: 'funnel', label: 'Funnel' },
+  { value: 'waterfall', label: 'Waterfall' },
 ];
 
 function FontFamilyPicker({
@@ -341,6 +350,9 @@ export function DeckObjectInspector({
   const [renameDraft, setRenameDraft] = useState('');
   const [dragLayerId, setDragLayerId] = useState<string | null>(null);
   const [dragOverLayerId, setDragOverLayerId] = useState<string | null>(null);
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+  const toggleGroupCollapse = (gid: string) =>
+    setCollapsedGroups((prev) => ({ ...prev, [gid]: !prev[gid] }));
 
   useEffect(() => {
     setCustomW(String(canvasWidth));
@@ -531,79 +543,138 @@ export function DeckObjectInspector({
               <p className="text-[12px] text-[var(--velum-ink-muted)] px-1 py-4 text-center">
                 No layers yet. Add text, shapes, images, or QR codes from the toolbar.
               </p>
-            ) : (
-              layerItems.map((el) => {
+            ) : (() => {
+              const seenGroups = new Set<string>();
+              const groupCounts = new Map<string, DeckCanvasElement[]>();
+              for (const item of layerItems) {
+                if (item.groupId) {
+                  groupCounts.set(item.groupId, [...(groupCounts.get(item.groupId) || []), item]);
+                }
+              }
+              return layerItems.map((el) => {
+                const gid = el.groupId;
+                const members = gid ? groupCounts.get(gid) || [] : [];
+                const isGroup = Boolean(gid && members.length >= 2);
+                const renderGroupHeader = isGroup && gid && !seenGroups.has(gid);
+                if (isGroup && gid) seenGroups.add(gid);
+                const isCollapsed = Boolean(gid && collapsedGroups[gid]);
+                const allLocked = isGroup && members.every((m) => m.locked);
+                const allHidden = isGroup && members.every((m) => m.hidden);
                 const isSelected = selectedElement?.id === el.id;
                 const isRenaming = renamingId === el.id;
                 return (
-                  <div
-                    key={el.id}
-                    draggable={Boolean(onMoveLayerToTarget)}
-                    onDragStart={(e) => { setDragLayerId(el.id); e.dataTransfer.effectAllowed = 'move'; }}
-                    onDragOver={(e) => { if (!dragLayerId || dragLayerId === el.id) return; e.preventDefault(); setDragOverLayerId(el.id); }}
-                    onDragLeave={() => { if (dragOverLayerId === el.id) setDragOverLayerId(null); }}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      if (dragLayerId && dragLayerId !== el.id) onMoveLayerToTarget?.(dragLayerId, el.id);
-                      setDragLayerId(null);
-                      setDragOverLayerId(null);
-                    }}
-                    onDragEnd={() => { setDragLayerId(null); setDragOverLayerId(null); }}
-                    data-testid={`deck-layer-row-${el.id}`}
-                    onClick={() => onSelectElement?.(el.id)}
-                    className={`group rounded-[7px] px-2 py-1.5 border flex items-center gap-1.5 cursor-grab active:cursor-grabbing transition-colors ${
-                      dragOverLayerId === el.id
-                        ? 'border-[var(--velum-accent-brand)] bg-[var(--velum-accent-brand-soft)]/60'
-                        : isSelected
-                          ? 'bg-[var(--velum-accent-brand-soft)] border-[var(--velum-accent-brand)]/40 text-[var(--velum-ink)]'
-                          : 'border-transparent hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
-                    } ${el.hidden ? 'opacity-50' : ''}`}
-                  >
-                    <div className="min-w-0 flex-1">
-                      {isRenaming ? (
-                        <input
-                          autoFocus
-                          value={renameDraft}
-                          onChange={(e) => setRenameDraft(e.target.value)}
-                          onClick={(e) => e.stopPropagation()}
-                          onBlur={() => {
-                            onUpdateElement(el.id, { name: renameDraft.trim() || undefined });
-                            setRenamingId(null);
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur();
-                            if (e.key === 'Escape') setRenamingId(null);
-                          }}
-                          className="w-full h-5 px-1 rounded bg-[var(--velum-surface)] border border-[var(--velum-accent-brand)] text-[12px] outline-none"
-                        />
-                      ) : (
-                        <div
-                          onDoubleClick={(e) => {
-                            e.stopPropagation();
-                            setRenamingId(el.id);
-                            setRenameDraft(getElementDisplayName(el));
-                          }}
-                          className="text-[12px] font-medium truncate"
-                          title="Click to select · Double-click to rename"
+                  <React.Fragment key={el.id}>
+                    {renderGroupHeader && gid && (
+                      <div className="rounded-[7px] px-1.5 py-1 bg-[var(--velum-surface-muted)]/70 border border-[var(--velum-border)] flex items-center gap-1 text-[11.5px]">
+                        <button
+                          type="button"
+                          aria-label={isCollapsed ? 'Expand group' : 'Collapse group'}
+                          onClick={() => toggleGroupCollapse(gid)}
+                          className="h-5 w-5 rounded flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer shrink-0"
                         >
-                          {getElementDisplayName(el)}
-                        </div>
-                      )}
-                      <div className="text-[10.5px] text-[var(--velum-ink-muted)] capitalize">
-                        {el.kind}
+                          {isCollapsed ? <ChevronRight className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                        </button>
+                        <Folder className="w-3.5 h-3.5 text-[var(--velum-accent-brand)] shrink-0" />
+                        <span className="font-medium truncate flex-1">
+                          Group <span className="text-[var(--velum-ink-muted)] tabular-nums">({members.length})</span>
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={allHidden ? 'Show group' : 'Hide group'}
+                          onClick={() => members.forEach((m) => onUpdateElement(m.id, { hidden: !allHidden }))}
+                          className="h-5 w-5 rounded flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
+                        >
+                          {allHidden ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={allLocked ? 'Unlock group' : 'Lock group'}
+                          onClick={() => members.forEach((m) => onUpdateElement(m.id, { locked: !allLocked }))}
+                          className="h-5 w-5 rounded flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
+                        >
+                          {allLocked ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Ungroup layers"
+                          title="Ungroup"
+                          onClick={() => members.forEach((m) => onUpdateElement(m.id, { groupId: undefined }))}
+                          className="h-5 w-5 rounded flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
+                        >
+                          <Ungroup className="w-3 h-3" />
+                        </button>
                       </div>
-                    </div>
-                    <div className="flex items-center gap-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-                      <button type="button" aria-label="Bring forward" title="Move up" onClick={() => onReorderElement(el.id, 'forward')} className="h-5 w-5 rounded flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface)] hover:text-[var(--velum-ink)] cursor-pointer"><ArrowUp className="w-3 h-3" /></button>
-                      <button type="button" aria-label="Send backward" title="Move down" onClick={() => onReorderElement(el.id, 'backward')} className="h-5 w-5 rounded flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface)] hover:text-[var(--velum-ink)] cursor-pointer"><ArrowDown className="w-3 h-3" /></button>
-                      <button type="button" aria-label={el.hidden ? 'Show layer' : 'Hide layer'} title={el.hidden ? 'Show' : 'Hide'} onClick={() => onUpdateElement(el.id, { hidden: !el.hidden })} className="h-5 w-5 rounded flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface)] hover:text-[var(--velum-ink)] cursor-pointer">{el.hidden ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}</button>
-                      <button type="button" aria-label={el.locked ? 'Unlock layer' : 'Lock layer'} title={el.locked ? 'Unlock' : 'Lock'} onClick={() => onUpdateElement(el.id, { locked: !el.locked })} className="h-5 w-5 rounded flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface)] hover:text-[var(--velum-ink)] cursor-pointer">{el.locked ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}</button>
-                      <button type="button" aria-label="Delete layer" title="Delete" onClick={() => onDeleteElement(el.id)} className="h-5 w-5 rounded flex items-center justify-center text-[var(--velum-danger)] hover:bg-[var(--velum-danger)]/10 cursor-pointer"><Trash2 className="w-3 h-3" /></button>
-                    </div>
-                  </div>
+                    )}
+                    {(!isGroup || !isCollapsed) && (
+                      <div
+                        draggable={Boolean(onMoveLayerToTarget) && !el.locked}
+                        onDragStart={(e) => { setDragLayerId(el.id); e.dataTransfer.effectAllowed = 'move'; }}
+                        onDragOver={(e) => { if (!dragLayerId || dragLayerId === el.id) return; e.preventDefault(); setDragOverLayerId(el.id); }}
+                        onDragLeave={() => { if (dragOverLayerId === el.id) setDragOverLayerId(null); }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          if (dragLayerId && dragLayerId !== el.id) onMoveLayerToTarget?.(dragLayerId, el.id);
+                          setDragLayerId(null);
+                          setDragOverLayerId(null);
+                        }}
+                        onDragEnd={() => { setDragLayerId(null); setDragOverLayerId(null); }}
+                        data-testid={`deck-layer-row-${el.id}`}
+                        onClick={() => onSelectElement?.(el.id)}
+                        className={`group rounded-[7px] px-2 py-1.5 border flex items-center gap-1.5 ${el.locked ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'} transition-colors ${isGroup ? 'ml-4' : ''} ${
+                          dragOverLayerId === el.id
+                            ? 'border-[var(--velum-accent-brand)] bg-[var(--velum-accent-brand-soft)]/60'
+                            : isSelected
+                              ? 'bg-[var(--velum-accent-brand-soft)] border-[var(--velum-accent-brand)]/40 text-[var(--velum-ink)]'
+                              : 'border-transparent hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
+                        } ${el.hidden ? 'opacity-50' : ''}`}
+                      >
+                        <div className="min-w-0 flex-1">
+                          {isRenaming ? (
+                            <input
+                              autoFocus
+                              value={renameDraft}
+                              onChange={(e) => setRenameDraft(e.target.value)}
+                              onClick={(e) => e.stopPropagation()}
+                              onBlur={() => {
+                                onUpdateElement(el.id, { name: renameDraft.trim() || undefined });
+                                setRenamingId(null);
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur();
+                                if (e.key === 'Escape') setRenamingId(null);
+                              }}
+                              className="w-full h-5 px-1 rounded bg-[var(--velum-surface)] border border-[var(--velum-accent-brand)] text-[12px] outline-none"
+                            />
+                          ) : (
+                            <div
+                              onDoubleClick={(e) => {
+                                e.stopPropagation();
+                                setRenamingId(el.id);
+                                setRenameDraft(getElementDisplayName(el));
+                              }}
+                              className="text-[12px] font-medium truncate"
+                              title="Click to select · Double-click to rename"
+                            >
+                              {getElementDisplayName(el)}
+                            </div>
+                          )}
+                          <div className="text-[10.5px] text-[var(--velum-ink-muted)] capitalize">
+                            {el.kind}{el.alt ? ' · Alt set' : ''}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                          <button type="button" aria-label="Bring forward" title="Move up" onClick={() => onReorderElement(el.id, 'forward')} className="h-5 w-5 rounded flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface)] hover:text-[var(--velum-ink)] cursor-pointer"><ArrowUp className="w-3 h-3" /></button>
+                          <button type="button" aria-label="Send backward" title="Move down" onClick={() => onReorderElement(el.id, 'backward')} className="h-5 w-5 rounded flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface)] hover:text-[var(--velum-ink)] cursor-pointer"><ArrowDown className="w-3 h-3" /></button>
+                          <button type="button" aria-label={el.hidden ? 'Show layer' : 'Hide layer'} title={el.hidden ? 'Show' : 'Hide'} onClick={() => onUpdateElement(el.id, { hidden: !el.hidden })} className="h-5 w-5 rounded flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface)] hover:text-[var(--velum-ink)] cursor-pointer">{el.hidden ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}</button>
+                          <button type="button" aria-label={el.locked ? 'Unlock layer' : 'Lock layer'} title={el.locked ? 'Unlock' : 'Lock'} onClick={() => onUpdateElement(el.id, { locked: !el.locked })} className="h-5 w-5 rounded flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface)] hover:text-[var(--velum-ink)] cursor-pointer">{el.locked ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}</button>
+                          <button type="button" aria-label="Delete layer" title="Delete" onClick={() => onDeleteElement(el.id)} className="h-5 w-5 rounded flex items-center justify-center text-[var(--velum-danger)] hover:bg-[var(--velum-danger)]/10 cursor-pointer"><Trash2 className="w-3 h-3" /></button>
+                        </div>
+                      </div>
+                    )}
+                  </React.Fragment>
                 );
-              })
-            )}
+              });
+            })()}
           </div>
         ) : tab === 'animate' ? (
           /* ================= ANIMATE TAB ================= */
@@ -1137,8 +1208,18 @@ export function DeckObjectInspector({
                   </div>
                   {selectedElement.kind === 'text' && (
                     <div className="inline-flex rounded-[7px] border border-[var(--velum-border)] p-0.5 gap-0.5">
-                      <button type="button" aria-label="Toggle bullet list" title="Bullet list" onClick={() => onUpdateElement(selectedElement.id, { text: toggleListPrefix(selectedElement.text || '', 'bullet') })} className="h-6 w-8 rounded-[5px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] cursor-pointer"><List className="w-3.5 h-3.5" /></button>
-                      <button type="button" aria-label="Toggle numbered list" title="Numbered list" onClick={() => onUpdateElement(selectedElement.id, { text: toggleListPrefix(selectedElement.text || '', 'number') })} className="h-6 w-8 rounded-[5px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] cursor-pointer"><ListOrdered className="w-3.5 h-3.5" /></button>
+                      <button type="button" aria-label="Toggle bullet list" title="Bullet list" onClick={() => onUpdateElement(selectedElement.id, { text: toggleListPrefix(selectedElement.text || '', 'bullet') })} className="h-6 w-7 rounded-[5px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] cursor-pointer"><List className="w-3.5 h-3.5" /></button>
+                      <button type="button" aria-label="Toggle numbered list" title="Numbered list" onClick={() => onUpdateElement(selectedElement.id, { text: toggleListPrefix(selectedElement.text || '', 'number') })} className="h-6 w-7 rounded-[5px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] cursor-pointer"><ListOrdered className="w-3.5 h-3.5" /></button>
+                      <button
+                        type="button"
+                        aria-label="Toggle right-to-left text direction"
+                        aria-pressed={selectedElement.direction === 'rtl'}
+                        title="RTL / LTR direction"
+                        onClick={() => onUpdateElement(selectedElement.id, { direction: selectedElement.direction === 'rtl' ? 'ltr' : 'rtl' })}
+                        className={`h-6 px-1.5 rounded-[5px] text-[10px] font-semibold cursor-pointer ${selectedElement.direction === 'rtl' ? 'bg-[var(--velum-ink)] text-[var(--velum-surface)]' : 'text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'}`}
+                      >
+                        {selectedElement.direction === 'rtl' ? 'RTL' : 'LTR'}
+                      </button>
                     </div>
                   )}
                 </div>
@@ -1262,6 +1343,33 @@ export function DeckObjectInspector({
                         <input type="number" min={0} max={8} value={selectedElement.textEffects?.outlineWidth ?? 0} onChange={(e) => patchTextEffects({ outlineWidth: Math.max(0, Math.min(8, Number(e.target.value) || 0)) })} className="h-7 w-14 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 px-2 text-right tabular-nums text-[var(--velum-ink)]" />
                       </label>
                       <DeckColorPicker ariaLabel="Outline color" value={selectedElement.textEffects?.outlineColor || '#181a1f'} onChange={(hex) => patchTextEffects({ outlineColor: hex })} documentColors={documentColors} compact />
+                    </div>
+                    <DeckSliderField
+                      label="Curved text arc"
+                      value={selectedElement.textEffects?.curve ?? 0}
+                      min={-100}
+                      max={100}
+                      step={5}
+                      defaultValue={0}
+                      onCommitStart={onCommitHistory}
+                      onChange={(v) => patchTextEffects({ curve: v })}
+                    />
+                    {selectedElement.fontFamily && !DECK_CURATED_FONTS.some((f) => f.name === selectedElement.fontFamily) && (
+                      <div className="rounded-[6px] border border-[var(--velum-brass)]/40 bg-[var(--velum-surface-muted)] px-2 py-1.5 text-[11px] text-[var(--velum-ink-secondary)]">
+                        Font &ldquo;{selectedElement.fontFamily}&rdquo; isn&apos;t bundled; falling back to DM Sans until replaced.
+                      </div>
+                    )}
+                    <div className="space-y-1 pt-1 border-t border-[var(--velum-border)]">
+                      <label className="block text-[11.5px] text-[var(--velum-ink-muted)]">
+                        Accessibility description (alt text)
+                        <input
+                          type="text"
+                          value={selectedElement.alt || ''}
+                          placeholder="Optional screen-reader summary…"
+                          onChange={(e) => onUpdateElement(selectedElement.id, { alt: e.target.value || undefined })}
+                          className={`${fieldInputCls} mt-1`}
+                        />
+                      </label>
                     </div>
                   </div>
                 )}
@@ -1423,6 +1531,30 @@ export function DeckObjectInspector({
                       </button>
                     ))}
                   </div>
+                  <div className="flex flex-wrap items-center gap-1 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => onUpdateElement(selectedElement.id, { filters: { grayscale: 100, sepia: 55, hueRotate: 195, contrast: 118, brightness: 104 } })}
+                      className="h-6 px-2 rounded-[5px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:border-[var(--velum-accent-brand)] text-[10.5px] font-medium cursor-pointer"
+                    >
+                      Duotone Cobalt
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onUpdateElement(selectedElement.id, { filters: { grayscale: 100, sepia: 60, hueRotate: 315, contrast: 115, brightness: 102 } })}
+                      className="h-6 px-2 rounded-[5px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:border-[var(--velum-accent-brand)] text-[10.5px] font-medium cursor-pointer"
+                    >
+                      Duotone Rose
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={Boolean(selectedElement.shadow)}
+                      onClick={() => onUpdateElement(selectedElement.id, { shadow: !selectedElement.shadow })}
+                      className={`h-6 px-2 rounded-[5px] border text-[10.5px] font-medium cursor-pointer ${selectedElement.shadow ? 'border-[var(--velum-accent-brand)] bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)]' : 'border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60'}`}
+                    >
+                      Drop Shadow
+                    </button>
+                  </div>
                   {(
                     [
                       { key: 'brightness', label: 'Brightness', min: 50, max: 160, def: 100, unit: '%' },
@@ -1533,9 +1665,46 @@ export function DeckObjectInspector({
                   align="right"
                 />
                 <Textarea rows={4} aria-label="Chart CSV data" value={csvDraft} onChange={(e) => setCsvDraft(e.target.value)} className="font-mono text-[11px] min-h-[96px]" />
-                <Button variant="secondary" size="xs" className="w-full" onClick={() => { const parsed = parseChartCsv(csvDraft, selectedElement.chartData!.chartType); onUpdateElement(selectedElement.id, { chartData: { ...parsed, unit: selectedElement.chartData!.unit } }); onNotify?.('Chart data updated'); }}>
+                <Button variant="secondary" size="xs" className="w-full" onClick={() => { const parsed = parseChartCsv(csvDraft, selectedElement.chartData!.chartType); onUpdateElement(selectedElement.id, { chartData: { ...parsed, unit: selectedElement.chartData!.unit, seriesColors: selectedElement.chartData!.seriesColors, showLegend: selectedElement.chartData!.showLegend, showLabels: selectedElement.chartData!.showLabels } }); onNotify?.('Chart data updated'); }}>
                   Apply chart data
                 </Button>
+                <div className="space-y-1.5 pt-2 border-t border-[var(--velum-border)]">
+                  <span className="text-[11px] font-medium text-[var(--velum-ink-muted)]">Series colors</span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {selectedElement.chartData.seriesNames.slice(0, 4).map((sn, si) => {
+                      const defaults = ['#181a1f', '#3b4be0', '#16a34a', '#b45309'];
+                      const col = selectedElement.chartData?.seriesColors?.[si] || defaults[si % defaults.length];
+                      return (
+                        <label key={sn} className="inline-flex items-center gap-1 text-[11px] text-[var(--velum-ink-secondary)]">
+                          <input
+                            type="color"
+                            aria-label={`${sn} series color`}
+                            value={col}
+                            onChange={(ev) => {
+                              const nextCols = [...(selectedElement.chartData?.seriesColors || defaults.slice(0, selectedElement.chartData!.seriesNames.length))];
+                              nextCols[si] = ev.target.value;
+                              onUpdateElement(selectedElement.id, {
+                                chartData: { ...selectedElement.chartData!, seriesColors: nextCols },
+                              });
+                            }}
+                            className="h-6 w-6 rounded border border-[var(--velum-border)] cursor-pointer bg-transparent p-0"
+                          />
+                          <span className="max-w-[68px] truncate">{sn}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                  <div className="flex items-center gap-3 pt-1">
+                    <label className="inline-flex items-center gap-1.5 text-[11.5px] cursor-pointer">
+                      <input type="checkbox" checked={selectedElement.chartData.showLegend !== false} onChange={(e) => onUpdateElement(selectedElement.id, { chartData: { ...selectedElement.chartData!, showLegend: e.target.checked } })} className="accent-[var(--velum-accent-brand)]" />
+                      <span>Legend</span>
+                    </label>
+                    <label className="inline-flex items-center gap-1.5 text-[11.5px] cursor-pointer">
+                      <input type="checkbox" checked={selectedElement.chartData.showLabels !== false} onChange={(e) => onUpdateElement(selectedElement.id, { chartData: { ...selectedElement.chartData!, showLabels: e.target.checked } })} className="accent-[var(--velum-accent-brand)]" />
+                      <span>Data labels</span>
+                    </label>
+                  </div>
+                </div>
               </div>
             )}
 
@@ -1563,6 +1732,30 @@ export function DeckObjectInspector({
                   <input type="checkbox" checked={Boolean(selectedElement.tableStriped)} onChange={(e) => onUpdateElement(selectedElement.id, { tableStriped: e.target.checked })} className="accent-[var(--velum-accent-brand)]" />
                   <span>Alternating row stripes</span>
                 </label>
+                <div className="space-y-1 pt-2 border-t border-[var(--velum-border)]">
+                  <label className="block text-[11px] text-[var(--velum-ink-muted)]">Import CSV rows</label>
+                  <textarea
+                    rows={3}
+                    placeholder={'Name, Q1, Q2\nCore, 120, 180'}
+                    onBlur={(e) => {
+                      const raw = e.target.value.trim();
+                      if (!raw) return;
+                      const lines = raw.split(/\r?\n/).map((l) => l.split(',').map((c) => c.trim()));
+                      if (lines.length >= 2 && lines[0].length >= 1) {
+                        const cols = lines[0].length;
+                        onUpdateElement(selectedElement.id, {
+                          tableData: {
+                            headers: lines[0],
+                            rows: lines.slice(1).map((r) => Array.from({ length: cols }, (_, ci) => r[ci] ?? '')),
+                          },
+                        });
+                        e.target.value = '';
+                        onNotify?.(`Imported ${lines.length - 1} table rows from CSV`);
+                      }
+                    }}
+                    className="w-full rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 p-2 text-[11.5px] font-mono text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent-brand)]"
+                  />
+                </div>
               </div>
             )}
 

@@ -139,7 +139,11 @@ import { StudioFileNavigation } from '../ui/StudioFileNavigation';
 import {
   Button,
   Dialog,
+  DialogBody,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
   DialogTitle,
   DropdownMenu,
   DropdownMenuContent,
@@ -147,6 +151,8 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  Field,
+  Input,
   Slider,
 } from '@/src/components/ui';
 import { DeckSlideStage } from './DeckSlideStage';
@@ -167,6 +173,21 @@ import {
   DeckReadabilityModal,
   DeckSlashCommandModal,
 } from './DeckModalsAndPanels';
+import { DeckProjectTabs } from './DeckProjectTabs';
+import { DeckOutlineView } from './DeckOutlineView';
+import { DeckAssetsDrawer } from './DeckAssetsDrawer';
+import {
+  type DeckTabsStorage,
+  type DeckWorkspaceMode,
+  closeOpenDeckTab,
+  loadDeckPanelWidths,
+  loadDeckTabs,
+  reopenLastClosedDeckTab,
+  reorderOpenDeckTabs,
+  saveDeckPanelWidths,
+  saveDeckTabs,
+  upsertOpenDeckTab,
+} from '../../utils/deckWorkspace';
 import { DeckAiCommandBar } from './DeckAiCommandBar';
 import { StudioBrandGraphButton } from '../studio/StudioBrandGraphButton';
 import { authorizedFetch } from '../../services/clientAuth';
@@ -333,6 +354,55 @@ export function DeckStudioApp({
   const [focusEditing, setFocusEditing] = useState(false);
   const [compactSlides,setCompactSlides] = useState(false);
   const [showAssistant, setShowAssistant] = useState(false);
+  const [tabsState, setTabsState] = useState<DeckTabsStorage>(() =>
+    upsertOpenDeckTab(loadDeckTabs(), {
+      sceneId: scene.id,
+      title: scene.title,
+      activeSlideId: hydrateDeckState(scene).slides[0]?.id || '',
+    })
+  );
+  const [panelWidths, setPanelWidths] = useState(() => loadDeckPanelWidths());
+  const [selectedSlideIds, setSelectedSlideIds] = useState<string[]>([]);
+  const [bulkSectionDraft, setBulkSectionDraft] = useState('');
+  const [sectionDialogOpen, setSectionDialogOpen] = useState(false);
+  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
+  const [outlineOpen, setOutlineOpen] = useState(false);
+  const [assetsOpen, setAssetsOpen] = useState(false);
+
+  const activeWorkspaceMode: DeckWorkspaceMode = focusEditing
+    ? 'focus'
+    : deckState.mode === 'grid'
+      ? 'organize'
+      : timelineOpen
+        ? 'motion'
+        : 'design';
+
+  const startPanelResize = useCallback(
+    (side: 'left' | 'right', startEvent: React.PointerEvent) => {
+      startEvent.preventDefault();
+      const startX = startEvent.clientX;
+      const startW = panelWidths[side];
+      const onMove = (ev: PointerEvent) => {
+        const delta = side === 'left' ? ev.clientX - startX : startX - ev.clientX;
+        const clamped =
+          side === 'left'
+            ? Math.max(152, Math.min(320, startW + delta))
+            : Math.max(248, Math.min(420, startW + delta));
+        setPanelWidths((prev) => ({ ...prev, [side]: clamped }));
+      };
+      const onUp = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        setPanelWidths((latest) => {
+          saveDeckPanelWidths(latest);
+          return latest;
+        });
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+    },
+    [panelWidths]
+  );
 
   // Team Master Slides
   const [masters, setMasters] = useState<TeamMasterSlide[]>(() => loadTeamMasterSlides());
@@ -442,9 +512,22 @@ export function DeckStudioApp({
     if (sceneIdRef.current !== scene.id) {
       sceneIdRef.current = scene.id;
       const hydrated = hydrateDeckState(scene);
-      setDeckState({ ...hydrated, mode: 'edit' });
+      const savedTab = loadDeckTabs().open.find((t) => t.sceneId === scene.id);
+      const restoredSlideId =
+        savedTab?.activeSlideId && hydrated.slides.some((s) => s.id === savedTab.activeSlideId)
+          ? savedTab.activeSlideId
+          : hydrated.slides[0]?.id || '';
+      const restoredMode = savedTab?.workspaceMode || 'design';
+      setDeckState({ ...hydrated, mode: restoredMode === 'organize' ? 'grid' : 'edit' });
+      setFocusEditing(restoredMode === 'focus');
+      setTimelineOpen(restoredMode === 'motion');
+      if (savedTab?.zoomPct) {
+        setAutoFitZoom(false);
+        setSlideZoomPct(savedTab.zoomPct);
+      }
+      setSelectedSlideIds([]);
       setTitleDraft(scene.title);
-      setActiveSlideId(hydrated.slides[0]?.id || '');
+      setActiveSlideId(restoredSlideId);
       setIsRecording(false);
       setRecordSeconds(0);
       setIsPlayingAll(false);
@@ -458,8 +541,32 @@ export function DeckStudioApp({
   }, [scene, titleDraft]);
 
   useEffect(() => {
+    setTabsState((prev) => {
+      const next = upsertOpenDeckTab(prev, {
+        sceneId: scene.id,
+        title: scene.title,
+        activeSlideId,
+        zoomPct: slideZoomPct,
+        workspaceMode: activeWorkspaceMode,
+      });
+      saveDeckTabs(next);
+      return next;
+    });
+  }, [activeSlideId, activeWorkspaceMode, scene.id, scene.title, slideZoomPct]);
+
+  useEffect(() => {
     document.title = `Calque Deck — ${scene.title}`;
   }, [scene.title]);
+
+  useEffect(() => {
+    if (localSaveStatus !== 'saving') return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [localSaveStatus]);
 
   useEffect(() => {
     if (!isRecording) return;
@@ -1350,9 +1457,120 @@ export function DeckStudioApp({
     : 0;
   const estSeconds = Math.max(15, Math.round((notesWordCount / 130) * 60));
 
+  const applyWorkspaceMode = useCallback(
+    (nextMode: DeckWorkspaceMode) => {
+      setOutlineOpen(false);
+      if (nextMode === 'focus') setAssetsOpen(false);
+      if (nextMode === 'design') {
+        setFocusEditing(false);
+        setTimelineOpen(false);
+        setIsMotionPlaying(false);
+        setIsMotionScrubbing(false);
+        commitDeckState({ ...deckStateRef.current, mode: 'edit' }, undefined, { skipHistory: true });
+      } else if (nextMode === 'motion') {
+        setFocusEditing(false);
+        setTimelineOpen(true);
+        setInspectorOpen(true);
+        setRequestedInspectorTab({ tab: 'animate', nonce: Date.now() });
+        commitDeckState({ ...deckStateRef.current, mode: 'edit' }, undefined, { skipHistory: true });
+      } else if (nextMode === 'organize') {
+        setFocusEditing(false);
+        setTimelineOpen(false);
+        setIsMotionPlaying(false);
+        setIsMotionScrubbing(false);
+        commitDeckState({ ...deckStateRef.current, mode: 'grid' }, undefined, { skipHistory: true });
+      } else {
+        setTimelineOpen(false);
+        setIsMotionPlaying(false);
+        setIsMotionScrubbing(false);
+        setInspectorOpen(false);
+        setFocusEditing(true);
+        commitDeckState({ ...deckStateRef.current, mode: 'edit' }, undefined, { skipHistory: true });
+      }
+    },
+    [commitDeckState]
+  );
+
+  const toggleSlideBulkSelect = useCallback((slideId: string) => {
+    setSelectedSlideIds((prev) =>
+      prev.includes(slideId) ? prev.filter((id) => id !== slideId) : [...prev, slideId]
+    );
+  }, []);
+
+  const handleBulkHideSlides = useCallback(
+    (hidden: boolean) => {
+      if (!selectedSlideIds.length) return;
+      const idSet = new Set(selectedSlideIds);
+      commitDeckState({
+        ...deckStateRef.current,
+        slides: deckStateRef.current.slides.map((s) => (idSet.has(s.id) ? { ...s, hidden } : s)),
+      });
+      showToast(`${hidden ? 'Hidden' : 'Shown'} ${selectedSlideIds.length} slides`);
+      setSelectedSlideIds([]);
+    },
+    [commitDeckState, selectedSlideIds, showToast]
+  );
+
+  const handleBulkDuplicateSlides = useCallback(() => {
+    if (!selectedSlideIds.length) return;
+    const idSet = new Set(selectedSlideIds);
+    const nextSlides: DeckSlide[] = [];
+    for (const sl of deckStateRef.current.slides) {
+      nextSlides.push(sl);
+      if (idSet.has(sl.id)) {
+        nextSlides.push({
+          ...structuredClone(sl),
+          id: `sl_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+          title: sl.title ? `${sl.title} (copy)` : 'Untitled copy',
+        });
+      }
+    }
+    commitDeckState({ ...deckStateRef.current, slides: nextSlides });
+    showToast(`Duplicated ${selectedSlideIds.length} slides`);
+    setSelectedSlideIds([]);
+  }, [commitDeckState, selectedSlideIds, showToast]);
+
+  const handleBulkDeleteSlides = useCallback(() => {
+    if (!selectedSlideIds.length) return;
+    const idSet = new Set(selectedSlideIds);
+    const remaining = deckStateRef.current.slides.filter((s) => !idSet.has(s.id));
+    if (remaining.length === 0) {
+      showToast('Keep at least 1 slide in your deck');
+      return;
+    }
+    commitDeckState({ ...deckStateRef.current, slides: remaining });
+    if (idSet.has(activeSlideId)) setActiveSlideId(remaining[0].id);
+    showToast(`Deleted ${selectedSlideIds.length} slides (⌘Z to undo)`);
+    setSelectedSlideIds([]);
+  }, [activeSlideId, commitDeckState, selectedSlideIds, showToast]);
+
+  const handleBulkApplySection = useCallback(
+    (sectionTitle: string) => {
+      if (!selectedSlideIds.length) return;
+      const idSet = new Set(selectedSlideIds);
+      commitDeckState({
+        ...deckStateRef.current,
+        slides: deckStateRef.current.slides.map((s) =>
+          idSet.has(s.id) ? { ...s, sectionTitle: sectionTitle.trim() || undefined } : s
+        ),
+      });
+      showToast(sectionTitle.trim() ? `Assigned section "${sectionTitle.trim()}"` : 'Cleared section label');
+      setSelectedSlideIds([]);
+      setSectionDialogOpen(false);
+      setBulkSectionDraft('');
+    },
+    [commitDeckState, selectedSlideIds, showToast]
+  );
+
   return (
     <div
       data-testid="deck-studio-app"
+      style={
+        {
+          '--deck-strip-width': `${panelWidths.left}px`,
+          '--deck-inspector-width': `${panelWidths.right}px`,
+        } as React.CSSProperties
+      }
       className="deck-studio-precision deck-workbench h-dvh w-full overflow-hidden flex flex-col bg-[var(--velum-bg)] text-[var(--velum-ink)]"
     >
       {/* CALM 48px CALQUE DECK TOP BAR */}
@@ -1479,7 +1697,22 @@ export function DeckStudioApp({
             {!compactHeader && syncIndicator}
           </>
         }
-        center={undefined}
+        center={
+          <div className="hidden lg:inline-flex">
+            <StudioSegmentedControl
+              ariaLabel="Deck workspace mode"
+              size="sm"
+              value={activeWorkspaceMode}
+              onChange={applyWorkspaceMode}
+              options={[
+                { id: 'design', label: 'Design', testId: 'deck-ws-mode-design' },
+                { id: 'motion', label: 'Motion', testId: 'deck-ws-mode-motion' },
+                { id: 'organize', label: 'Organize', testId: 'deck-ws-mode-organize' },
+                { id: 'focus', label: 'Focus', testId: 'deck-ws-mode-focus' },
+              ]}
+            />
+          </div>
+        }
         right={
           <>
             <div className="hidden lg:inline-flex items-center gap-0.5">
@@ -1543,8 +1776,31 @@ export function DeckStudioApp({
                 <DropdownMenuItem onSelect={() => { setMoreMenuOpen(false); commitDeckState({ ...deckState, mode: deckState.mode === 'grid' ? 'edit' : 'grid' }); }} className="px-2.5 py-2 text-[12px]">
                   {deckState.mode === 'grid' ? 'Back to Slide Editor' : 'Slide Sorter Grid (G)'}
                 </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => { setMoreMenuOpen(false); commitDeckState({ ...deckState, mode: deckState.mode === 'notes' ? 'edit' : 'notes' }); }} className="px-2.5 py-2 text-[12px]">
+                <DropdownMenuItem onSelect={() => { setMoreMenuOpen(false); setOutlineOpen(false); commitDeckState({ ...deckState, mode: deckState.mode === 'notes' ? 'edit' : 'notes' }); }} className="px-2.5 py-2 text-[12px]">
                   {deckState.mode === 'notes' ? 'Back to Slide Editor' : 'Full Notes & Audio'}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  data-testid="deck-more-assets-btn"
+                  onSelect={() => {
+                    setMoreMenuOpen(false);
+                    setFocusEditing(false);
+                    setOutlineOpen(false);
+                    setAssetsOpen((v) => !v);
+                  }}
+                  className="px-2.5 py-2 text-[12px]"
+                >
+                  {assetsOpen ? 'Hide Creative Library' : 'Open Creative Library'}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  data-testid="deck-more-outline-btn"
+                  onSelect={() => {
+                    setMoreMenuOpen(false);
+                    setFocusEditing(false);
+                    setOutlineOpen((v) => !v);
+                  }}
+                  className="px-2.5 py-2 text-[12px]"
+                >
+                  {outlineOpen ? 'Close Deck Outline' : 'Deck Outline Editor'}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
@@ -1701,6 +1957,39 @@ export function DeckStudioApp({
         }
       />
 
+      {/* Internal Multiple Project Tabs */}
+      {!focusEditing && (
+        <DeckProjectTabs
+          openTabs={tabsState.open}
+          closedTabs={tabsState.closed}
+          activeSceneId={scene.id}
+          availableDecks={deckBoards}
+          onSwitchTab={onSwitchScene}
+          onCloseTab={(id) => {
+            const res = closeOpenDeckTab(tabsState, id);
+            setTabsState(res.tabs);
+            saveDeckTabs(res.tabs);
+            if (id === scene.id) {
+              if (res.nextActiveSceneId) onSwitchScene(res.nextActiveSceneId);
+              else onBackToWorkspace();
+            }
+          }}
+          onReorderTabs={(from, to) => {
+            const next = reorderOpenDeckTabs(tabsState, from, to);
+            setTabsState(next);
+            saveDeckTabs(next);
+          }}
+          onReopenClosed={() => {
+            const res = reopenLastClosedDeckTab(tabsState);
+            setTabsState(res.tabs);
+            saveDeckTabs(res.tabs);
+            if (res.reopened) onSwitchScene(res.reopened.sceneId);
+          }}
+          onCreateNewDeck={onCreateDeckBoard}
+          onOpenHub={onBackToWorkspace}
+        />
+      )}
+
       {/* Mobile mode strip (only < 1024px) */}
       <div className="deck-mobile-mode-strip deck-no-print">
         <StudioSegmentedControl
@@ -1736,7 +2025,39 @@ export function DeckStudioApp({
 
       <main className="deck-no-print deck-workbench-main" data-mode={deckState.mode} data-focus-editing={focusEditing}>
         <h1 className="sr-only">Calque Deck — {scene.title}</h1>
-        {deckState.mode === 'analytics' ? (
+        {outlineOpen ? (
+          <DeckOutlineView
+            title={scene.title}
+            slides={deckState.slides}
+            activeSlideId={activeSlide?.id || ''}
+            onSelectAndOpen={(sid) => {
+              setActiveSlideId(sid);
+              setOutlineOpen(false);
+              commitDeckState({ ...deckState, mode: 'edit' }, undefined, { skipHistory: true });
+            }}
+            onUpdateSlide={(sid, patch) => {
+              const target = deckState.slides.find((s) => s.id === sid);
+              if (target && target.elements && target.elements.length > 0 && (patch.title !== undefined || patch.subtitle !== undefined)) {
+                const syncedEls = target.elements.map((el) => {
+                  if (patch.title !== undefined && el.kind === 'text' && (el.role === 'display' || el.role === 'heading')) {
+                    return { ...el, text: patch.title };
+                  }
+                  if (patch.subtitle !== undefined && el.kind === 'text' && el.role === 'body' && (el.y > 160 && el.y < 460)) {
+                    return { ...el, text: patch.subtitle };
+                  }
+                  return el;
+                });
+                commitDeckState(updateDeckSlide(deckState, sid, { ...patch, elements: syncedEls }));
+              } else {
+                commitDeckState(updateDeckSlide(deckState, sid, patch));
+              }
+            }}
+            onAddSlideAfter={(sid) => {
+              setActiveSlideId(sid);
+              handleAddSlide('split');
+            }}
+          />
+        ) : deckState.mode === 'analytics' ? (
           <DeckAnalyticsAndRoomView
             scene={scene}
             deckState={deckState}
@@ -1787,6 +2108,37 @@ export function DeckStudioApp({
                   ))}
                 </div>
               </div>
+
+              {selectedSlideIds.length > 0 && (
+                <div
+                  data-testid="deck-organize-bulk-bar"
+                  className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-[10px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] shadow-[var(--shadow-l1)]"
+                >
+                  <span className="text-[12.5px] font-medium tabular-nums">
+                    {selectedSlideIds.length} slides selected
+                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Button variant="secondary" size="xs" onClick={handleBulkDuplicateSlides}>
+                      Duplicate
+                    </Button>
+                    <Button variant="secondary" size="xs" onClick={() => handleBulkHideSlides(true)}>
+                      Hide
+                    </Button>
+                    <Button variant="secondary" size="xs" onClick={() => handleBulkHideSlides(false)}>
+                      Show
+                    </Button>
+                    <Button variant="secondary" size="xs" onClick={() => setSectionDialogOpen(true)}>
+                      Set section
+                    </Button>
+                    <Button variant="danger" size="xs" onClick={handleBulkDeleteSlides}>
+                      Delete
+                    </Button>
+                    <Button variant="ghost" size="xs" onClick={() => setSelectedSlideIds([])}>
+                      Clear
+                    </Button>
+                  </div>
+                </div>
+              )}
 
               {filteredGridSlides.length === 0 ? (
                 <EmptyState
@@ -1855,6 +2207,27 @@ export function DeckStudioApp({
                         <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-[5px] bg-black/65 text-white text-[10.5px] font-medium tabular-nums">
                           #{idx + 1}
                         </span>
+                        <button
+                          type="button"
+                          aria-label={selectedSlideIds.includes(slide.id) ? `Deselect slide ${idx + 1}` : `Select slide ${idx + 1}`}
+                          aria-pressed={selectedSlideIds.includes(slide.id)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleSlideBulkSelect(slide.id);
+                          }}
+                          className={`absolute top-1.5 right-1.5 h-6 w-6 rounded-[5px] border flex items-center justify-center text-[11px] font-bold cursor-pointer transition-colors ${
+                            selectedSlideIds.includes(slide.id)
+                              ? 'bg-[var(--velum-accent-brand)] border-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)]'
+                              : 'bg-white/90 border-black/25 text-black hover:bg-white'
+                          }`}
+                        >
+                          {selectedSlideIds.includes(slide.id) ? '✓' : ''}
+                        </button>
+                        {slide.sectionTitle && (
+                          <span className="absolute bottom-1.5 left-1.5 max-w-[85%] truncate px-1.5 py-0.5 rounded-[5px] bg-[var(--velum-ink)]/80 text-[var(--velum-surface)] text-[10px] font-medium">
+                            {slide.sectionTitle}
+                          </span>
+                        )}
                       </div>
 
                       <div
@@ -2006,14 +2379,33 @@ export function DeckStudioApp({
                     dropInsertIdx === idx &&
                     srcIdx !== idx &&
                     srcIdx !== idx - 1;
+                  const prevSection = idx > 0 ? deckState.slides[idx - 1].sectionTitle : undefined;
+                  const startsSection = Boolean(slide.sectionTitle && slide.sectionTitle !== prevSection);
+                  const isSectionCollapsed = Boolean(slide.sectionTitle && collapsedSections[slide.sectionTitle]);
                   return (
                     <React.Fragment key={slide.id}>
+                      {startsSection && slide.sectionTitle && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCollapsedSections((prev) => ({
+                              ...prev,
+                              [slide.sectionTitle!]: !prev[slide.sectionTitle!],
+                            }))
+                          }
+                          className="w-full px-1.5 py-1 mt-1 first:mt-0 rounded-[5px] text-left flex items-center justify-between gap-1 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                        >
+                          <span className="truncate">{slide.sectionTitle}</span>
+                          <span className="shrink-0">{isSectionCollapsed ? '▸' : '▾'}</span>
+                        </button>
+                      )}
                       {showBarBefore && (
                         <div
                           data-testid="deck-thumb-drop-indicator"
                           className="deck-filmstrip-drop"
                         />
                       )}
+                      {!isSectionCollapsed && (
                       <div className="group/thumb relative">
                         <button
                           type="button"
@@ -2078,6 +2470,7 @@ export function DeckStudioApp({
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </div>
+                      )}
                     </React.Fragment>
                   );
                 })}
@@ -2101,6 +2494,55 @@ export function DeckStudioApp({
                 </button>
               </div>
             </aside>
+            {!focusEditing && (
+              <div
+                role="separator"
+                aria-orientation="vertical"
+                aria-label="Resize slides panel"
+                onPointerDown={(e) => startPanelResize('left', e)}
+                className="hidden lg:block w-[4px] -mx-[2px] z-20 cursor-col-resize hover:bg-[var(--velum-accent-brand)]/40 active:bg-[var(--velum-accent-brand)]/60 transition-colors shrink-0"
+              />
+            )}
+            {activeSlide && deckState.mode === 'edit' && !focusEditing && (
+              <DeckAssetsDrawer
+                open={assetsOpen}
+                deckState={deckState}
+                activeSlide={activeSlide}
+                selectedElements={(activeSlide.elements || []).filter((e) => selectedElIds.includes(e.id))}
+                canvasWidth={canvasW}
+                canvasHeight={canvasH}
+                onClose={() => setAssetsOpen(false)}
+                onInsertElements={(els, label) => {
+                  handleUpdateSlideByFn((sl) => ({ ...sl, elements: [...(sl.elements || []), ...els] }));
+                  setSelectedElIds(els.map((e) => e.id));
+                  showToast(label);
+                }}
+                onInsertChart={(chartType) => {
+                  const base = createDeckCanvasElement('chart', {
+                    x: Math.round(canvasW * 0.14),
+                    y: Math.round(canvasH * 0.2),
+                    width: Math.min(820, Math.round(canvasW * 0.72)),
+                    height: Math.min(400, Math.round(canvasH * 0.56)),
+                  });
+                  if (base.chartData) base.chartData.chartType = chartType;
+                  handleInsertCanvasElement(base);
+                  showToast(`Added ${chartType.replace('_', ' ')} chart`);
+                }}
+                onInsertSlideFromTemplate={(newSlide, matched) => {
+                  const idx = deckState.slides.findIndex((s) => s.id === activeSlide.id);
+                  const nextSlides = [...deckState.slides];
+                  nextSlides.splice(Math.max(0, idx + 1), 0, newSlide);
+                  commitDeckState({ ...deckState, slides: nextSlides });
+                  setActiveSlideId(newSlide.id);
+                  showToast(matched ? 'Inserted slide matching deck style' : 'Inserted template slide');
+                }}
+                onApplyDeckState={(next, label) => {
+                  commitDeckState(next);
+                  showToast(label);
+                }}
+                onNotify={showToast}
+              />
+            )}
 
             {!activeSlide && (
               <EmptyState title="No slides yet" description="Add a slide to start your presentation." actionLabel="Add slide" onAction={() => handleAddSlide('title')} />
@@ -2108,7 +2550,7 @@ export function DeckStudioApp({
             {activeSlide && (
               <section className="deck-editor" aria-label="Selected slide">
               {/* Canva-style instant contextual formatting strip */}
-              {deckState.mode === 'edit' && (
+              {deckState.mode === 'edit' && !focusEditing && (
                 <DeckCanvaToolbar
                   slide={activeSlide}
                   selectedElement={selectedElement}
@@ -2272,6 +2714,7 @@ export function DeckStudioApp({
                     <button type="button" data-testid="deck-tool-table" onClick={() => { handleInsertCanvasElement(createDeckCanvasElement('table')); showToast('Added editable table'); }} title="Insert table on slide" aria-label="Insert table"><Table2 size={18} strokeWidth={1.75} aria-hidden="true" /><span>Table</span></button>
                     <button type="button" data-testid="deck-tool-audio" onClick={() => setAudioModalOpen(true)} title="Attach slide audio" aria-label="Attach slide audio"><Mic size={18} strokeWidth={1.75} aria-hidden="true" /><span>Audio</span></button>
                     <button type="button" data-testid="deck-tool-link" onClick={() => { if (selectedElement) { setInspectorOpen(true); showToast('Use Link in the right inspector'); } else { handleInsertCanvasElement(createDeckCanvasElement('link')); showToast('Added clickable link button'); } }} title="Add link or slide jump" aria-label="Add link"><Link2 size={18} strokeWidth={1.75} aria-hidden="true" /><span>Link</span></button>
+                    <button type="button" data-testid="deck-tool-library" aria-pressed={assetsOpen} onClick={() => setAssetsOpen((v) => !v)} title="Templates, diagrams, charts, blocks & brand kits" aria-label="Creative library" className={assetsOpen ? 'is-active' : ''}><Blocks size={18} strokeWidth={1.75} aria-hidden="true" /><span>Library</span></button>
                   </div>
                 </div>
               )}
@@ -2385,6 +2828,24 @@ export function DeckStudioApp({
                     onGroupSelected={() => { handleUpdateSlideByFn((sl) => groupElementsOnSlide(sl, selectedElIds).slide); showToast('Grouped elements'); }}
                     onUngroupSelected={() => { handleUpdateSlideByFn((sl) => ungroupElementsOnSlide(sl, selectedElIds)); showToast('Ungrouped elements'); }}
                     onDistributeSelected={(axis) => { handleUpdateSlideByFn((sl) => distributeElementsOnSlide(sl, selectedElIds, axis)); showToast(`Distributed evenly (${axis})`); }}
+                    onAltDragDuplicate={(elId) => {
+                      let clonedEl: DeckCanvasElement | null = null;
+                      handleUpdateSlideByFn((sl) => {
+                        const r = duplicateElementsOnSlide(sl, [elId]);
+                        const found = r.slide.elements?.find((x) => x.id === r.newIds[0]) || null;
+                        if (found) {
+                          const orig = sl.elements?.find((x) => x.id === elId);
+                          const inPlace = orig ? { ...found, x: orig.x, y: orig.y } : found;
+                          clonedEl = inPlace;
+                          return {
+                            ...r.slide,
+                            elements: r.slide.elements?.map((x) => (x.id === inPlace.id ? inPlace : x)),
+                          };
+                        }
+                        return r.slide;
+                      });
+                      return clonedEl;
+                    }}
                     onCommitElementHistory={rememberCanvasEdit}
                     onUpdateSlide={(patch) => commitDeckState(updateDeckSlide(deckState, activeSlide.id, patch))}
                     onConvertLegacyToCanvas={() => { handleUpdateSlideByFn((sl) => convertSlideToFreeCanvas(sl, deckState.brandKit.headingFont === 'editorial' ? 'Instrument Serif' : 'DM Sans')); showToast('Converted slide to free-form editable canvas'); }}
@@ -2801,8 +3262,17 @@ export function DeckStudioApp({
             )}
 
             {/* Slide inspector */}
+            {deckState.mode === 'edit' && activeSlide && inspectorOpen && !focusEditing && (
+              <div
+                role="separator"
+                aria-orientation="vertical"
+                aria-label="Resize inspector panel"
+                onPointerDown={(e) => startPanelResize('right', e)}
+                className="hidden lg:block w-[4px] -mx-[2px] z-20 cursor-col-resize hover:bg-[var(--velum-accent-brand)]/40 active:bg-[var(--velum-accent-brand)]/60 transition-colors shrink-0"
+              />
+            )}
             {deckState.mode === 'edit' && activeSlide && (
-              <div ref={inspectorRef} id="deck-slide-inspector" className="deck-inspector-shell" hidden={!inspectorOpen}>
+              <div ref={inspectorRef} id="deck-slide-inspector" className="deck-inspector-shell" hidden={!inspectorOpen || focusEditing}>
                 <DeckObjectInspector
                   slide={activeSlide}
                   allSlides={deckState.slides}
@@ -2860,6 +3330,77 @@ export function DeckStudioApp({
           </div>
         )}
       </main>
+
+      {/* FULL-SCREEN FOCUS EXIT BAR */}
+      {focusEditing && activeSlide && (
+        <div
+          data-testid="deck-focus-floating-bar"
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 h-9 px-2.5 rounded-full border border-[var(--velum-border-strong)] bg-[var(--velum-surface-elevated)] backdrop-blur-md shadow-[var(--shadow-l2)] flex items-center gap-2 text-[12px]"
+        >
+          <button
+            type="button"
+            aria-label="Previous slide"
+            disabled={activeSlideIndex <= 0}
+            onClick={() => setActiveSlideId(deckState.slides[activeSlideIndex - 1].id)}
+            className="h-7 w-7 rounded-full hover:bg-[var(--velum-surface-muted)] disabled:opacity-35 flex items-center justify-center cursor-pointer"
+          >
+            <ChevronLeft size={14} />
+          </button>
+          <span className="tabular-nums min-w-[44px] text-center font-medium">
+            {activeSlideIndex + 1} / {deckState.slides.length}
+          </span>
+          <button
+            type="button"
+            aria-label="Next slide"
+            disabled={activeSlideIndex >= deckState.slides.length - 1}
+            onClick={() => setActiveSlideId(deckState.slides[activeSlideIndex + 1].id)}
+            className="h-7 w-7 rounded-full hover:bg-[var(--velum-surface-muted)] disabled:opacity-35 flex items-center justify-center cursor-pointer"
+          >
+            <ChevronRight size={14} />
+          </button>
+          <span className="w-px h-4 bg-[var(--velum-border)]" aria-hidden="true" />
+          <Button variant="ghost" size="xs" onClick={() => setFocusEditing(false)}>
+            Exit focus
+          </Button>
+        </div>
+      )}
+
+      {/* Bulk Set Section Dialog */}
+      <Dialog open={sectionDialogOpen} onOpenChange={setSectionDialogOpen}>
+        <DialogContent size="sm">
+          <DialogHeader>
+            <DialogTitle>Assign section</DialogTitle>
+            <DialogDescription>
+              Group {selectedSlideIds.length} selected slides under a chapter or section heading.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleBulkApplySection(bulkSectionDraft);
+            }}
+          >
+            <DialogBody>
+              <Field label="Section name" hint="Leave blank to clear the section label.">
+                <Input
+                  autoFocus
+                  value={bulkSectionDraft}
+                  placeholder="e.g., Executive Summary, Roadmap"
+                  onChange={(e) => setBulkSectionDraft(e.target.value)}
+                />
+              </Field>
+            </DialogBody>
+            <DialogFooter>
+              <Button type="button" variant="secondary" size="sm" onClick={() => setSectionDialogOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" size="sm">
+                Apply section
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* FULL-SCREEN LIVE PRESENTER VIEW */}
       {presenterOpen && (

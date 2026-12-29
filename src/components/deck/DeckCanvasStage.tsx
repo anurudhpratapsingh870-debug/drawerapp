@@ -63,6 +63,7 @@ export interface DeckCanvasStageProps {
   onGroupSelected?: () => void;
   onUngroupSelected?: () => void;
   onDistributeSelected?: (axis: 'horizontal' | 'vertical') => void;
+  onAltDragDuplicate?: (elId: string) => DeckCanvasElement | null;
   onCommitElementHistory?: () => void;
   onUpdateSlide: (patch: Partial<DeckSlide>) => void;
   onConvertLegacyToCanvas: () => void;
@@ -75,13 +76,181 @@ export interface DeckCanvasStageProps {
   onContextAction?: (action: 'duplicate' | 'copy-style' | 'paste-style' | 'forward' | 'backward' | 'lock' | 'delete', elId: string) => void;
 }
 
-const CHART_PALETTE = ['#181a1f', '#3b4be0', '#16a34a', '#d97706', '#be123c'];
+const CHART_PALETTE = ['#181a1f', '#3b4be0', '#16a34a', '#b45309', '#be123c'];
 
 function CanvasChartSvg({ chart }: { chart: NonNullable<DeckCanvasElement['chartData']> }) {
+  const palette = chart.seriesColors && chart.seriesColors.length > 0 ? chart.seriesColors : CHART_PALETTE;
   const rows = chart.rows.slice(0, 8);
   const series = chart.seriesNames.slice(0, 4);
   const maxVal = Math.max(1, ...rows.flatMap((r) => r.values.map((v) => Math.max(0, v))));
   const maxStack = Math.max(1, ...rows.map((r) => r.values.reduce((s, v) => s + Math.max(0, v), 0)));
+
+  if (chart.chartType === 'pie') {
+    const totals = rows.map((r) => Math.max(0, r.values[0] || 0));
+    const sum = Math.max(1, totals.reduce((a, b) => a + b, 0));
+    let acc = 0;
+    const toXY = (pct: number) => [90 + 74 * Math.cos(2 * Math.PI * pct - Math.PI / 2), 90 + 74 * Math.sin(2 * Math.PI * pct - Math.PI / 2)];
+    return (
+      <div className="w-full h-full flex items-center justify-center gap-10 p-6">
+        <svg viewBox="0 0 180 180" className="h-[85%] max-w-[46%] shrink-0">
+          {rows.map((row, i) => {
+            const val = Math.max(0, row.values[0] || 0);
+            const startPct = acc;
+            const slicePct = val / sum;
+            acc += slicePct;
+            const [x1, y1] = toXY(startPct);
+            const [x2, y2] = toXY(acc);
+            const large = slicePct > 0.5 ? 1 : 0;
+            const d = `M 90 90 L ${x1} ${y1} A 74 74 0 ${large} 1 ${x2} ${y2} Z`;
+            return (
+              <path key={row.label} d={d} fill={palette[i % palette.length]} stroke="#ffffff" strokeWidth="2">
+                <title>{`${row.label}: ${val.toLocaleString()} (${Math.round(slicePct * 100)}%)`}</title>
+              </path>
+            );
+          })}
+        </svg>
+        <div className="space-y-2 min-w-0">
+          {rows.map((row, i) => (
+            <div key={row.label} className="flex items-center gap-2.5 text-[15px] text-[#181a1f]">
+              <span className="w-3 h-3 rounded-[3px] shrink-0" style={{ backgroundColor: palette[i % CHART_PALETTE.length] }} />
+              <span className="font-medium truncate">{row.label}</span>
+              <span className="text-[#5d6370] tabular-nums ml-auto">{Math.round(((row.values[0] || 0) / sum) * 100)}%</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (chart.chartType === 'area') {
+    const w = 620; const h = 230; const padX = 36; const padY = 26;
+    const plotW = w - padX * 2; const plotH = h - padY * 2;
+    return (
+      <div className="w-full h-full flex flex-col p-6 gap-2">
+        <svg viewBox={`0 0 ${w} ${h}`} className="flex-1 w-full">
+          {[0, 0.25, 0.5, 0.75, 1].map((t) => <line key={t} x1={padX} x2={w - padX} y1={padY + plotH * t} y2={padY + plotH * t} stroke="#e5e7eb" strokeWidth="1" />)}
+          {series.map((sName, sIdx) => {
+            const pts = rows.map((r, ri) => ({
+              x: rows.length === 1 ? padX + plotW / 2 : padX + (ri / (rows.length - 1)) * plotW,
+              y: padY + plotH - (Math.max(0, r.values[sIdx] ?? 0) / maxVal) * plotH,
+              label: r.label,
+              val: r.values[sIdx] ?? 0,
+            }));
+            const lineD = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
+            const areaD = `${lineD} L ${pts[pts.length - 1]?.x ?? padX} ${padY + plotH} L ${pts[0]?.x ?? padX} ${padY + plotH} Z`;
+            const col = palette[sIdx % CHART_PALETTE.length];
+            return (
+              <g key={sName}>
+                <path d={areaD} fill={col} fillOpacity="0.18" />
+                <path d={lineD} fill="none" stroke={col} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                {pts.map((p, pi) => (
+                  <g key={pi}>
+                    <circle cx={p.x} cy={p.y} r="4.5" fill={col}><title>{`${sName} · ${p.label}: ${p.val}`}</title></circle>
+                    {sIdx === 0 && <text x={p.x} y={h - 4} textAnchor="middle" fontSize="13" fill="#5d6370">{p.label}</text>}
+                  </g>
+                ))}
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+    );
+  }
+
+  if (chart.chartType === 'scatter') {
+    const w = 620; const h = 230; const padX = 42; const padY = 26;
+    const plotW = w - padX * 2; const plotH = h - padY * 2;
+    return (
+      <div className="w-full h-full flex flex-col p-6">
+        <svg viewBox={`0 0 ${w} ${h}`} className="flex-1 w-full">
+          {[0, 0.25, 0.5, 0.75, 1].map((t) => (
+            <g key={t}>
+              <line x1={padX} x2={w - padX} y1={padY + plotH * t} y2={padY + plotH * t} stroke="#e5e7eb" strokeWidth="1" />
+              <line x1={padX + plotW * t} x2={padX + plotW * t} y1={padY} y2={padY + plotH} stroke="#f1f5f9" strokeWidth="1" />
+            </g>
+          ))}
+          {series.map((sName, sIdx) =>
+            rows.map((r, ri) => {
+              const cx = padX + ((ri + 0.5) / Math.max(1, rows.length)) * plotW + (sIdx - (series.length - 1) / 2) * 14;
+              const val = Math.max(0, r.values[sIdx] ?? 0);
+              const cy = padY + plotH - (val / maxVal) * plotH;
+              return (
+                <circle key={`${sName}-${ri}`} cx={cx} cy={cy} r={8 + (val / maxVal) * 8} fill={palette[sIdx % CHART_PALETTE.length]} fillOpacity="0.8">
+                  <title>{`${sName} · ${r.label}: ${val}`}</title>
+                </circle>
+              );
+            })
+          )}
+          {rows.map((r, ri) => (
+            <text key={r.label} x={padX + ((ri + 0.5) / Math.max(1, rows.length)) * plotW} y={h - 4} textAnchor="middle" fontSize="13" fill="#5d6370">{r.label}</text>
+          ))}
+        </svg>
+      </div>
+    );
+  }
+
+  if (chart.chartType === 'radar') {
+    const cx = 120; const cy = 110; const maxR = 78;
+    const count = Math.max(3, rows.length);
+    const pt = (idx: number, ratio: number) => {
+      const ang = (Math.PI * 2 * idx) / count - Math.PI / 2;
+      return [cx + Math.cos(ang) * maxR * ratio, cy + Math.sin(ang) * maxR * ratio];
+    };
+    return (
+      <div className="w-full h-full flex items-center justify-center p-4">
+        <svg viewBox="0 0 240 220" className="h-full max-w-full">
+          {[0.25, 0.5, 0.75, 1].map((lvl) => (
+            <polygon key={lvl} points={Array.from({ length: count }, (_, i) => pt(i, lvl).join(',')).join(' ')} fill="none" stroke="#e2e8f0" strokeWidth="1" />
+          ))}
+          {rows.map((r, i) => {
+            const [lx, ly] = pt(i, 1.18);
+            const [ax, ay] = pt(i, 1);
+            return (
+              <g key={r.label}>
+                <line x1={cx} y1={cy} x2={ax} y2={ay} stroke="#e2e8f0" strokeWidth="1" />
+                <text x={lx} y={ly + 4} textAnchor="middle" fontSize="10" fill="#475569">{r.label}</text>
+              </g>
+            );
+          })}
+          {series.map((sName, sIdx) => {
+            const pts = rows.map((r, i) => pt(i, Math.max(0.05, Math.min(1, (r.values[sIdx] ?? 0) / maxVal))).join(',')).join(' ');
+            const col = palette[sIdx % CHART_PALETTE.length];
+            return <polygon key={sName} points={pts} fill={col} fillOpacity="0.22" stroke={col} strokeWidth="2"><title>{sName}</title></polygon>;
+          })}
+        </svg>
+      </div>
+    );
+  }
+
+  if (chart.chartType === 'waterfall') {
+    const vals = rows.map((r) => r.values[0] ?? 0);
+    let running = 0;
+    const bars = vals.map((v, i) => {
+      const start = i === 0 ? 0 : running;
+      const end = start + v;
+      running = end;
+      return { label: rows[i].label, delta: v, start, end };
+    });
+    const peak = Math.max(1, ...bars.map((b) => Math.max(b.start, b.end, 0)));
+    return (
+      <div className="w-full h-full flex flex-col p-6 gap-2">
+        <div className="flex-1 flex items-end gap-3 min-h-0">
+          {bars.map((b, i) => {
+            const botPct = (Math.min(b.start, b.end) / peak) * 85;
+            const hPct = Math.max(6, (Math.abs(b.end - b.start) / peak) * 85);
+            const col = i === 0 ? '#181a1f' : b.delta >= 0 ? '#15803d' : '#b91c1c';
+            return (
+              <div key={b.label} className="flex-1 h-full flex flex-col justify-end items-center relative">
+                <span className="text-[11px] tabular-nums text-[#475569] mb-1">{b.delta >= 0 && i > 0 ? `+${b.delta}` : b.delta}</span>
+                <div className="w-full max-w-[54px] rounded-[5px]" style={{ height: `${hPct}%`, marginBottom: `${botPct}%`, backgroundColor: col }} title={`${b.label}: ${b.delta} (total ${b.end})`} />
+                <span className="text-[12px] text-[#434853] truncate max-w-full mt-1">{b.label}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
 
   if (chart.chartType === 'donut') {
     const totals = rows.map((r) => Math.max(0, r.values[0] || 0));
@@ -97,7 +266,7 @@ function CanvasChartSvg({ chart }: { chart: NonNullable<DeckCanvasElement['chart
             const len = (val / sum) * circ;
             const dashOffset = -offsetAcc;
             offsetAcc += len;
-            return <circle key={row.label} cx="90" cy="90" r={radius} fill="none" stroke={CHART_PALETTE[i % CHART_PALETTE.length]} strokeWidth="22" strokeDasharray={`${len} ${circ - len}`} strokeDashoffset={dashOffset} transform="rotate(-90 90 90)" />;
+            return <circle key={row.label} cx="90" cy="90" r={radius} fill="none" stroke={palette[i % CHART_PALETTE.length]} strokeWidth="22" strokeDasharray={`${len} ${circ - len}`} strokeDashoffset={dashOffset} transform="rotate(-90 90 90)" />;
           })}
           <text x="90" y="88" textAnchor="middle" fontSize="24" fontWeight="600" fill="#181a1f">{sum.toLocaleString()}</text>
           <text x="90" y="109" textAnchor="middle" fontSize="13" fill="#6b7280">{chart.unit || 'total'}</text>
@@ -105,7 +274,7 @@ function CanvasChartSvg({ chart }: { chart: NonNullable<DeckCanvasElement['chart
         <div className="space-y-2.5 min-w-0">
           {rows.map((row, i) => (
             <div key={row.label} className="flex items-center gap-3 text-[16px] text-[#181a1f]">
-              <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: CHART_PALETTE[i % CHART_PALETTE.length] }} />
+              <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: palette[i % CHART_PALETTE.length] }} />
               <span className="font-medium truncate">{row.label}</span>
               <span className="text-[#5d6370] tabular-nums ml-auto">{(row.values[0] || 0).toLocaleString()}</span>
             </div>
@@ -128,7 +297,7 @@ function CanvasChartSvg({ chart }: { chart: NonNullable<DeckCanvasElement['chart
                 <span className="tabular-nums text-[#5d6370]">{val.toLocaleString()} ({Math.round((val / top) * 100)}%)</span>
               </div>
               <div className="w-full flex justify-center">
-                <div className="h-7 rounded-[6px]" style={{ width: `${Math.max(16, Math.round((val / top) * 100))}%`, backgroundColor: CHART_PALETTE[i % CHART_PALETTE.length] }} />
+                <div className="h-7 rounded-[6px]" style={{ width: `${Math.max(16, Math.round((val / top) * 100))}%`, backgroundColor: palette[i % CHART_PALETTE.length] }} />
               </div>
             </div>
           );
@@ -152,10 +321,10 @@ function CanvasChartSvg({ chart }: { chart: NonNullable<DeckCanvasElement['chart
             }));
             return (
               <g key={sName}>
-                <path d={pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ')} fill="none" stroke={CHART_PALETTE[sIdx % CHART_PALETTE.length]} strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+                <path d={pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ')} fill="none" stroke={palette[sIdx % CHART_PALETTE.length]} strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
                 {pts.map((p, pi) => (
                   <g key={pi}>
-                    <circle cx={p.x} cy={p.y} r="5" fill={CHART_PALETTE[sIdx % CHART_PALETTE.length]} />
+                    <circle cx={p.x} cy={p.y} r="5" fill={palette[sIdx % CHART_PALETTE.length]} />
                     {sIdx === 0 && <text x={p.x} y={h - 4} textAnchor="middle" fontSize="13" fill="#5d6370">{p.label}</text>}
                   </g>
                 ))}
@@ -178,7 +347,7 @@ function CanvasChartSvg({ chart }: { chart: NonNullable<DeckCanvasElement['chart
             {isStacked ? (
               <div className="w-full max-w-[68px] flex-1 flex flex-col justify-end rounded-t-[6px] overflow-hidden">
                 {series.map((sName, sIdx) => (
-                  <div key={sName} style={{ height: `${(Math.max(0, row.values[sIdx] ?? 0) / denom) * 100}%`, backgroundColor: CHART_PALETTE[sIdx % CHART_PALETTE.length] }} />
+                  <div key={sName} style={{ height: `${(Math.max(0, row.values[sIdx] ?? 0) / denom) * 100}%`, backgroundColor: palette[sIdx % CHART_PALETTE.length] }} />
                 ))}
               </div>
             ) : (
@@ -188,7 +357,7 @@ function CanvasChartSvg({ chart }: { chart: NonNullable<DeckCanvasElement['chart
                   return (
                     <div key={sName} className="flex-1 max-w-[40px] h-full flex flex-col justify-end items-center gap-1">
                       <span className="text-[12px] text-[#525866] tabular-nums">{v.toLocaleString()}</span>
-                      <div className="w-full rounded-t-[6px]" style={{ height: `${Math.max(5, Math.round((v / denom) * 100)) * 0.85}%`, backgroundColor: CHART_PALETTE[sIdx % CHART_PALETTE.length] }} />
+                      <div className="w-full rounded-t-[6px]" style={{ height: `${Math.max(5, Math.round((v / denom) * 100)) * 0.85}%`, backgroundColor: palette[sIdx % CHART_PALETTE.length] }} />
                     </div>
                   );
                 })}
@@ -201,7 +370,7 @@ function CanvasChartSvg({ chart }: { chart: NonNullable<DeckCanvasElement['chart
       <div className="flex items-center justify-center gap-5 text-[14px] text-[#525866] shrink-0">
         {series.map((name, i) => (
           <span key={name} className="inline-flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-[3px]" style={{ backgroundColor: CHART_PALETTE[i % CHART_PALETTE.length] }} />
+            <span className="w-2.5 h-2.5 rounded-[3px]" style={{ backgroundColor: palette[i % CHART_PALETTE.length] }} />
             {name}
           </span>
         ))}
@@ -262,6 +431,7 @@ export function DeckCanvasStage({
   onGroupSelected,
   onUngroupSelected,
   onDistributeSelected,
+  onAltDragDuplicate,
   onCommitElementHistory,
   onUpdateSlide,
   onConvertLegacyToCanvas,
@@ -398,6 +568,14 @@ export function DeckCanvasStage({
       onSelectIds(selectedIds.includes(el.id) ? selectedIds.filter((id) => id !== el.id) : [...selectedIds, el.id]);
       return;
     }
+    if (e.altKey && onAltDragDuplicate && !el.locked) {
+      const cloned = onAltDragDuplicate(el.id);
+      if (cloned) {
+        onSelectIds([cloned.id]);
+        setDragState({ mode: 'move', elementId: cloned.id, startClientX: e.clientX, startClientY: e.clientY, startX: cloned.x, startY: cloned.y, startW: cloned.width, startH: cloned.height, startRot: cloned.rotation || 0, centerX: 0, centerY: 0, multiOrigins: [{ id: cloned.id, x: cloned.x, y: cloned.y }] });
+        return;
+      }
+    }
     const alreadyInMulti = selectedIds.length > 1 && selectedIds.includes(el.id);
     const groupSiblings = el.groupId ? elements.filter((x) => x.groupId === el.groupId).map((x) => x.id) : [el.id];
     const nextSelected = alreadyInMulti ? selectedIds : groupSiblings;
@@ -491,14 +669,52 @@ export function DeckCanvasStage({
           ...transitionAnim,
         }}
       >
-        {/* Optional Rule-of-Thirds & Safe Margin Guides */}
+        {/* Optional Rule-of-Thirds, Safe Margin & User Custom Draggable Guides */}
         {showGuides && !interactiveMode && (
-          <div className="pointer-events-none absolute inset-0 z-[990]">
+          <div className="absolute inset-0 z-[990] pointer-events-none">
             <div className="absolute border border-dashed border-[#3b4be0]/45" style={{ inset: `${Math.round(canvasHeight * 0.06)}px ${Math.round(canvasWidth * 0.05)}px` }} />
             <div className="absolute top-0 bottom-0 left-1/3 w-px bg-[#3b4be0]/25" />
             <div className="absolute top-0 bottom-0 left-2/3 w-px bg-[#3b4be0]/25" />
             <div className="absolute left-0 right-0 top-1/3 h-px bg-[#3b4be0]/25" />
             <div className="absolute left-0 right-0 top-2/3 h-px bg-[#3b4be0]/25" />
+            {(slide.customGuides || []).map((g) => (
+              <div
+                key={g.id}
+                role="separator"
+                aria-orientation={g.axis === 'x' ? 'vertical' : 'horizontal'}
+                title="Drag to move guide · Double-click to remove"
+                onPointerDown={(ev) => {
+                  ev.stopPropagation();
+                  const startPos = g.pos;
+                  const startClient = g.axis === 'x' ? ev.clientX : ev.clientY;
+                  const onMove = (me: PointerEvent) => {
+                    const delta = ((g.axis === 'x' ? me.clientX : me.clientY) - startClient) / Math.max(0.1, scale);
+                    const nextPos = Math.round(Math.max(0, Math.min(g.axis === 'x' ? canvasWidth : canvasHeight, startPos + delta)));
+                    onUpdateSlide({
+                      customGuides: (slide.customGuides || []).map((item) =>
+                        item.id === g.id ? { ...item, pos: nextPos } : item
+                      ),
+                    });
+                  };
+                  const onUp = () => {
+                    window.removeEventListener('pointermove', onMove);
+                    window.removeEventListener('pointerup', onUp);
+                  };
+                  window.addEventListener('pointermove', onMove);
+                  window.addEventListener('pointerup', onUp);
+                }}
+                onDoubleClick={(ev) => {
+                  ev.stopPropagation();
+                  onUpdateSlide({
+                    customGuides: (slide.customGuides || []).filter((item) => item.id !== g.id),
+                  });
+                }}
+                className={`pointer-events-auto absolute ${g.axis === 'x' ? 'top-0 bottom-0 w-[5px] -ml-[2px] cursor-col-resize' : 'left-0 right-0 h-[5px] -mt-[2px] cursor-row-resize'} flex items-center justify-center group`}
+                style={g.axis === 'x' ? { left: `${g.pos}px` } : { top: `${g.pos}px` }}
+              >
+                <span className={`${g.axis === 'x' ? 'w-px h-full' : 'h-px w-full'} bg-[#e11d48]/80 group-hover:bg-[#e11d48]`} />
+              </div>
+            ))}
           </div>
         )}
 
@@ -614,9 +830,44 @@ export function DeckCanvasStage({
                   paddingInline: '2px',
                   boxSizing: 'border-box',
                 };
+                const curveVal = eff?.curve || 0;
+                const useCurve = !isEditing && Math.abs(curveVal) >= 5;
+                if (useCurve) {
+                  const midX = el.width / 2;
+                  const midY = el.height / 2;
+                  const bend = (curveVal / 100) * Math.max(40, el.width * 0.42);
+                  const pathD = `M 16 ${midY} Q ${midX} ${midY - bend} ${Math.max(32, el.width - 16)} ${midY}`;
+                  const pathId = `curve_${el.id}`;
+                  return (
+                    <svg className="w-full h-full overflow-visible" viewBox={`0 0 ${Math.max(40, el.width)} ${Math.max(40, el.height)}`}>
+                      <defs>
+                        <path id={pathId} d={pathD} fill="none" />
+                      </defs>
+                      <text
+                        fill={eff?.hollow ? 'transparent' : el.color || '#181a1f'}
+                        stroke={eff?.hollow ? el.color || '#181a1f' : eff?.outlineWidth ? eff.outlineColor || '#181a1f' : undefined}
+                        strokeWidth={eff?.hollow ? 1.5 : eff?.outlineWidth || 0}
+                        fontFamily={fontStack(el.fontFamily)}
+                        fontSize={el.fontSize || 36}
+                        fontWeight={el.fontWeight || 400}
+                        fontStyle={el.italic ? 'italic' : 'normal'}
+                        direction={el.direction || 'ltr'}
+                        textAnchor={el.align === 'left' ? 'start' : el.align === 'right' ? 'end' : 'middle'}
+                      >
+                        <textPath
+                          href={`#${pathId}`}
+                          startOffset={el.align === 'left' ? '0%' : el.align === 'right' ? '100%' : '50%'}
+                        >
+                          {(el.text || '').replace(/\n+/g, ' ')}
+                        </textPath>
+                      </text>
+                    </svg>
+                  );
+                }
                 return isEditing ? (
                   <textarea
                     autoFocus
+                    dir={el.direction || 'ltr'}
                     data-testid={`deck-el-textarea-${el.id}`}
                     value={el.text || ''}
                     onChange={(e) => onUpdateElement(el.id, { text: e.target.value })}
@@ -626,8 +877,17 @@ export function DeckCanvasStage({
                     style={{ ...sharedTextStyle, color: el.color || '#181a1f', WebkitBackgroundClip: undefined, backgroundImage: undefined }}
                   />
                 ) : (
-                  <div className="w-full h-full overflow-visible whitespace-pre-wrap break-words" style={sharedTextStyle}>
-                    {el.text || 'Double-click to type'}
+                  <div dir={el.direction || 'ltr'} className="w-full h-full overflow-visible whitespace-pre-wrap break-words" style={sharedTextStyle}>
+                    {(() => {
+                      const rawText = el.text || 'Double-click to type';
+                      if (motionPlayheadSec !== null && el.animation?.enter === 'typewriter') {
+                        const startS = el.animation.startSec ?? 0;
+                        const durS = Math.max(0.25, (el.animation.durationMs || 900) / 1000);
+                        const progress = Math.max(0, Math.min(1, (motionPlayheadSec - startS) / durS));
+                        return rawText.slice(0, Math.round(rawText.length * progress));
+                      }
+                      return rawText;
+                    })()}
                   </div>
                 );
               })()}
@@ -846,19 +1106,43 @@ export function DeckCanvasStage({
         )}
       </div>
 
-      {/* Canvas Pixel Rulers when Guides are active */}
+      {/* Interactive Pixel Rulers — click to add custom draggable guides */}
       {showGuides && !interactiveMode && (
         <>
-          <div className="pointer-events-none absolute -top-4 left-0 right-0 h-4 border-b border-[var(--velum-border-strong)] bg-[var(--velum-surface)]/95 flex items-end overflow-hidden z-[985]">
+          <div
+            title="Click ruler to add a horizontal guide"
+            onPointerDown={(ev) => {
+              ev.stopPropagation();
+              const rect = ev.currentTarget.getBoundingClientRect();
+              const relY = Math.round(((ev.clientX - rect.left) / Math.max(1, rect.width)) * canvasHeight);
+              const guideId = `gx_${Date.now().toString(36)}`;
+              onUpdateSlide({
+                customGuides: [...(slide.customGuides || []), { id: guideId, axis: 'x', pos: Math.round(((ev.clientX - rect.left) / Math.max(1, rect.width)) * canvasWidth) }],
+              });
+              void relY;
+            }}
+            className="absolute -top-4 left-0 right-0 h-4 border-b border-[var(--velum-border-strong)] bg-[var(--velum-surface)]/95 flex items-end overflow-hidden z-[985] cursor-copy"
+          >
             {Array.from({ length: Math.floor(canvasWidth / 200) + 1 }, (_, i) => i * 200).map((px) => (
-              <span key={`rx-${px}`} className="absolute bottom-0 border-l border-[var(--velum-ink-muted)]/60 pl-0.5 text-[9px] font-mono tabular-nums text-[var(--velum-ink-muted)] leading-none pb-0.5" style={{ left: `${Math.round(px * scale)}px` }}>
+              <span key={`rx-${px}`} className="pointer-events-none absolute bottom-0 border-l border-[var(--velum-ink-muted)]/60 pl-0.5 text-[9px] font-mono tabular-nums text-[var(--velum-ink-muted)] leading-none pb-0.5" style={{ left: `${Math.round(px * scale)}px` }}>
                 {px}
               </span>
             ))}
           </div>
-          <div className="pointer-events-none absolute top-0 bottom-0 -left-7 w-7 border-r border-[var(--velum-border-strong)] bg-[var(--velum-surface)]/95 overflow-hidden z-[985]">
+          <div
+            title="Click ruler to add a vertical guide"
+            onPointerDown={(ev) => {
+              ev.stopPropagation();
+              const rect = ev.currentTarget.getBoundingClientRect();
+              const guideId = `gy_${Date.now().toString(36)}`;
+              onUpdateSlide({
+                customGuides: [...(slide.customGuides || []), { id: guideId, axis: 'y', pos: Math.round(((ev.clientY - rect.top) / Math.max(1, rect.height)) * canvasHeight) }],
+              });
+            }}
+            className="absolute top-0 bottom-0 -left-7 w-7 border-r border-[var(--velum-border-strong)] bg-[var(--velum-surface)]/95 overflow-hidden z-[985] cursor-copy"
+          >
             {Array.from({ length: Math.floor(canvasHeight / 200) + 1 }, (_, i) => i * 200).map((px) => (
-              <span key={`ry-${px}`} className="absolute right-0.5 border-t border-[var(--velum-ink-muted)]/60 pt-0.5 text-[9px] font-mono tabular-nums text-[var(--velum-ink-muted)] leading-none" style={{ top: `${Math.round(px * scale)}px` }}>
+              <span key={`ry-${px}`} className="pointer-events-none absolute right-0.5 border-t border-[var(--velum-ink-muted)]/60 pt-0.5 text-[9px] font-mono tabular-nums text-[var(--velum-ink-muted)] leading-none" style={{ top: `${Math.round(px * scale)}px` }}>
                 {px}
               </span>
             ))}

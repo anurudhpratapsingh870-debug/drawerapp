@@ -52,7 +52,7 @@ export type DeckShapeType =
   | 'arrow'
   | 'divider';
 export type DeckFontFamily = string;
-export type DeckEnterAnimation = 'none' | 'fade' | 'rise' | 'pop' | 'scale' | 'slide-left' | 'slide-right' | 'blur-in';
+export type DeckEnterAnimation = 'none' | 'fade' | 'rise' | 'pop' | 'scale' | 'slide-left' | 'slide-right' | 'blur-in' | 'typewriter';
 export type DeckEmphasisAnimation = 'none' | 'pulse' | 'float' | 'ken-burns' | 'spin' | 'wiggle';
 export type DeckExitAnimation = 'none' | 'fade' | 'sink' | 'scale-out' | 'slide-out';
 export type DeckTransitionEase = 'out' | 'in-out' | 'linear' | 'crisp';
@@ -103,6 +103,7 @@ export interface DeckImageFilters {
 export interface DeckTextEffects {
   shadow?: boolean;
   shadowColor?: string;
+  curve?: number; // -100..100 SVG textPath arc intensity
   lift?: boolean;
   hollow?: boolean;
   echo?: boolean;
@@ -177,6 +178,7 @@ export interface DeckCanvasElement {
   strikethrough?: boolean;
   color?: string;
   align?: 'left' | 'center' | 'right';
+  direction?: 'ltr' | 'rtl';
   lineHeight?: number;
   letterSpacing?: number;
   bgFill?: string;

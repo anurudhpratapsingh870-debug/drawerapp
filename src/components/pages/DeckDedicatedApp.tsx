@@ -2,24 +2,40 @@ import React, { useMemo, useRef, useState } from 'react';
 import {
   Archive,
   ArrowLeft,
+  ArrowUpDown,
   BarChart3,
+  BookmarkPlus,
   Check,
+  CheckSquare,
   Copy,
   ExternalLink,
   FilePlus2,
   FolderOpen,
   LayoutGrid,
   LayoutTemplate,
+  List,
   MoreHorizontal,
   Play,
   Plus,
   RotateCcw,
   Search,
   Sparkles,
+  Square,
   Star,
   Trash2,
   Upload,
 } from 'lucide-react';
+import {
+  type CustomDeckTemplate,
+  type DeckHubViewLayout,
+  type DeckSortOption,
+  deleteCustomDeckTemplate,
+  loadCustomDeckTemplates,
+  loadDeckHubPrefs,
+  saveCustomDeckTemplate,
+  saveDeckHubPrefs,
+  sortDeckScenes,
+} from '../../utils/deckWorkspace';
 import type {
   WorkspaceRouterContext,
   WorkspaceSharedActions,
@@ -34,6 +50,10 @@ import {
   importPptxBytesToDeck,
   syncDeckToPreviewElements,
 } from '../../utils/deckEngine';
+import {
+  DECK_TEMPLATE_COLLECTIONS,
+  buildDeckStateFromCollection,
+} from '../../utils/deckTemplates';
 import { resolveSceneSubApp } from '../../utils/subAppEngine';
 import { StudioSymbol } from '../icons/StudioSymbol';
 import { DeckScaledSlideThumb } from '../deck/DeckScaledSlideThumb';
@@ -104,8 +124,17 @@ export function DeckDedicatedApp({
       : 'files'
   ) as DeckHubTab;
 
+  const initialPrefs = useMemo(() => loadDeckHubPrefs(), []);
   const [query, setQuery] = useState('');
-  const [filterScope, setFilterScope] = useState<'all' | 'starred'>('all');
+  const [filterScope, setFilterScope] = useState<'all' | 'starred' | 'recent'>('all');
+  const [folderFilter, setFolderFilter] = useState<string>('all');
+  const [viewLayout, setViewLayout] = useState<DeckHubViewLayout>(initialPrefs.viewLayout);
+  const [sortBy, setSortBy] = useState<DeckSortOption>(initialPrefs.sortBy);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [customTemplates, setCustomTemplates] = useState<CustomDeckTemplate[]>(() => loadCustomDeckTemplates());
+  const [saveTplTarget, setSaveTplTarget] = useState<SceneDocument | null>(null);
+  const [saveTplName, setSaveTplName] = useState('');
+  const [saveTplCat, setSaveTplCat] = useState('Custom');
   const [templateCat, setTemplateCat] = useState<string>('All');
   const [previewTemplateId, setPreviewTemplateId] = useState<string | null>(null);
   const [previewSlideIdx, setPreviewSlideIdx] = useState(0);
@@ -114,6 +143,18 @@ export function DeckDedicatedApp({
   const [deleteTarget, setDeleteTarget] = useState<SceneDocument | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const importInputRef = useRef<HTMLInputElement | null>(null);
+
+  const updateViewLayout = (next: DeckHubViewLayout) => {
+    setViewLayout(next);
+    saveDeckHubPrefs({ viewLayout: next, sortBy });
+  };
+  const updateSortBy = (next: DeckSortOption) => {
+    setSortBy(next);
+    saveDeckHubPrefs({ viewLayout, sortBy: next });
+  };
+  const toggleSelected = (id: string) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
 
   const deckScenes = useMemo(
     () =>
@@ -133,14 +174,70 @@ export function DeckDedicatedApp({
     [deckScenes]
   );
 
+  const activeFolders = useMemo(() => {
+    const usedIds = new Set(activeDecks.map((d) => d.folderId || 'unfiled'));
+    const list: { id: string; name: string }[] = [];
+    for (const f of data.folders) {
+      if (usedIds.has(f.id)) list.push({ id: f.id, name: f.name });
+    }
+    if (usedIds.has('unfiled') || usedIds.has('')) list.push({ id: 'unfiled', name: 'Workspace' });
+    return list;
+  }, [activeDecks, data.folders]);
+
   const visibleDecks = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return activeDecks.filter((s) => {
+    const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    const filtered = activeDecks.filter((s) => {
       if (filterScope === 'starred' && !s.isFavorite) return false;
+      if (filterScope === 'recent') {
+        const ts = Date.parse(s.updatedAt || '');
+        if (!Number.isFinite(ts) || ts < weekAgo) return false;
+      }
+      if (folderFilter !== 'all') {
+        const sid = s.folderId || 'unfiled';
+        if (folderFilter === 'unfiled' ? sid !== 'unfiled' && sid !== '' && data.folders.some((f) => f.id === sid) : sid !== folderFilter) {
+          return false;
+        }
+      }
       if (q && !(s.title || '').toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [activeDecks, filterScope, query]);
+    return sortDeckScenes(filtered, sortBy);
+  }, [activeDecks, data.folders, filterScope, folderFilter, query, sortBy]);
+
+  const handleBulkStar = (star: boolean) => {
+    const idSet = new Set(selectedIds);
+    activeDecks.forEach((d) => {
+      if (idSet.has(d.id) && Boolean(d.isFavorite) !== star) actions.onToggleFavorite(d.id);
+    });
+    emitCalqueToast({
+      title: star ? `Starred ${selectedIds.length} decks` : `Removed star from ${selectedIds.length} decks`,
+      tone: 'success',
+    });
+    setSelectedIds([]);
+  };
+
+  const handleBulkTrash = () => {
+    const count = selectedIds.length;
+    selectedIds.forEach((id) => actions.onTrashScene(id));
+    emitCalqueToast({ title: `Moved ${count} decks to Trash`, tone: 'info' });
+    setSelectedIds([]);
+  };
+
+  const handleSaveCustomTemplateSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!saveTplTarget) return;
+    const deck = hydrateDeckState(saveTplTarget);
+    const next = saveCustomDeckTemplate(
+      saveTplName.trim() || saveTplTarget.title,
+      `Reusable template from ${saveTplTarget.title} (${deck.slides.length} slides)`,
+      saveTplCat,
+      deck
+    );
+    setCustomTemplates(next);
+    setSaveTplTarget(null);
+    emitCalqueToast({ title: 'Saved reusable template', description: saveTplName.trim() || saveTplTarget.title, tone: 'success' });
+  };
 
   const templatePreviews = useMemo(() => {
     const order = [
@@ -167,14 +264,42 @@ export function DeckDedicatedApp({
       .filter((item): item is NonNullable<typeof item> => Boolean(item));
   }, []);
 
+  const allTemplates = useMemo(() => {
+    const builtIn = templatePreviews;
+    const collections = DECK_TEMPLATE_COLLECTIONS.map((col) => ({
+      id: `col_${col.id}`,
+      label: col.label,
+      description: col.description,
+      category: col.category,
+      state: buildDeckStateFromCollection(col),
+      isCustom: false as const,
+      isCollection: true as const,
+    }));
+    const saved = customTemplates.map((ct) => ({
+      id: ct.id,
+      label: ct.label,
+      description: ct.description,
+      category: ct.category || 'Custom',
+      state: ct.state,
+      isCustom: true as const,
+      isCollection: false as const,
+    }));
+    return [
+      ...saved,
+      ...builtIn.map((b) => ({ ...b, isCustom: false as const, isCollection: false as const })),
+      ...collections,
+    ];
+  }, [customTemplates, templatePreviews]);
+
   const filteredTemplates = useMemo(() => {
-    if (templateCat === 'All') return templatePreviews;
-    return templatePreviews.filter((t) => t.category === templateCat);
-  }, [templateCat, templatePreviews]);
+    if (templateCat === 'All') return allTemplates;
+    if (templateCat === 'Custom') return allTemplates.filter((t) => t.isCustom);
+    return allTemplates.filter((t) => t.category === templateCat);
+  }, [allTemplates, templateCat]);
 
   const activePreviewTemplate = useMemo(
-    () => templatePreviews.find((t) => t.id === previewTemplateId) || null,
-    [previewTemplateId, templatePreviews]
+    () => allTemplates.find((t) => t.id === previewTemplateId) || null,
+    [allTemplates, previewTemplateId]
   );
 
   const handleCreateFromTemplate = (templateId: string, label?: string) => {
@@ -258,7 +383,7 @@ export function DeckDedicatedApp({
 
   const navItems: { id: DeckHubTab; label: string; icon: React.ReactNode; count?: number }[] = [
     { id: 'files', label: 'All decks', icon: <LayoutGrid className="w-4 h-4" strokeWidth={1.6} />, count: activeDecks.length },
-    { id: 'templates', label: 'Templates', icon: <LayoutTemplate className="w-4 h-4" strokeWidth={1.6} />, count: templatePreviews.length },
+    { id: 'templates', label: 'Templates', icon: <LayoutTemplate className="w-4 h-4" strokeWidth={1.6} />, count: allTemplates.length },
     { id: 'rooms', label: 'Review rooms', icon: <BarChart3 className="w-4 h-4" strokeWidth={1.6} />, count: activeDecks.length },
     { id: 'archive', label: 'Archive & trash', icon: <Archive className="w-4 h-4" strokeWidth={1.6} />, count: archivedDecks.length || undefined },
   ];
@@ -538,69 +663,328 @@ export function DeckDedicatedApp({
                   </div>
                 </section>
 
-                {/* Filter + Deck Grid */}
+                {/* Filter + Sort + View + Bulk Bar */}
                 <section className="space-y-4">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="flex items-center gap-1.5">
-                      {(['all', 'starred'] as const).map((scope) => (
-                        <button
-                          key={scope}
-                          type="button"
-                          onClick={() => setFilterScope(scope)}
-                          className={cn(
-                            'h-8 px-3 rounded-[7px] text-[12.5px] font-medium cursor-pointer transition-colors capitalize',
-                            filterScope === scope
-                              ? 'bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] text-[var(--velum-ink)]'
-                              : 'text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
-                          )}
-                        >
-                          {scope === 'all' ? `All (${activeDecks.length})` : 'Starred'}
-                        </button>
-                      ))}
+                  <div className="flex flex-col gap-3">
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {(['all', 'starred', 'recent'] as const).map((scope) => (
+                          <button
+                            key={scope}
+                            type="button"
+                            onClick={() => setFilterScope(scope)}
+                            className={cn(
+                              'h-8 px-3 rounded-[7px] text-[12.5px] font-medium cursor-pointer transition-colors capitalize',
+                              filterScope === scope
+                                ? 'bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] text-[var(--velum-ink)]'
+                                : 'text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+                            )}
+                          >
+                            {scope === 'all' ? `All (${activeDecks.length})` : scope === 'recent' ? 'Recent (7d)' : 'Starred'}
+                          </button>
+                        ))}
+                        {activeFolders.length > 1 && (
+                          <span className="h-4 w-px bg-[var(--velum-border)] mx-1" aria-hidden="true" />
+                        )}
+                        {activeFolders.length > 1 && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => setFolderFilter('all')}
+                              className={cn(
+                                'h-7 px-2.5 rounded-[6px] text-[12px] cursor-pointer transition-colors',
+                                folderFilter === 'all'
+                                  ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] font-medium'
+                                  : 'text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)]'
+                              )}
+                            >
+                              All folders
+                            </button>
+                            {activeFolders.slice(0, 6).map((f) => (
+                              <button
+                                key={f.id}
+                                type="button"
+                                onClick={() => setFolderFilter(f.id)}
+                                className={cn(
+                                  'h-7 px-2.5 rounded-[6px] text-[12px] cursor-pointer transition-colors max-w-[140px] truncate',
+                                  folderFilter === f.id
+                                    ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] font-medium'
+                                    : 'text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)]'
+                                )}
+                              >
+                                {f.name}
+                              </button>
+                            ))}
+                          </>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <div className="relative flex-1 sm:flex-none sm:w-56">
+                          <Search className="w-3.5 h-3.5 text-[var(--velum-ink-muted)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          <Input
+                            type="search"
+                            aria-label="Filter decks"
+                            placeholder="Filter decks…"
+                            value={query}
+                            onChange={(e) => setQuery(e.target.value)}
+                            className="h-8 min-h-[32px] pl-8 text-[12.5px]"
+                          />
+                        </div>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="secondary" size="sm" data-testid="deck-hub-sort-btn" className="h-8 whitespace-nowrap shrink-0">
+                              <ArrowUpDown className="w-3.5 h-3.5" />
+                              <span className="hidden sm:inline">
+                                {sortBy === 'updated' ? 'Recent' : sortBy === 'oldest' ? 'Oldest' : sortBy === 'title' ? 'Title A–Z' : 'Slides'}
+                              </span>
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-44">
+                            {([
+                              ['updated', 'Recently edited'],
+                              ['oldest', 'Oldest edited'],
+                              ['title', 'Title (A–Z)'],
+                              ['slides', 'Most slides'],
+                            ] as const).map(([val, label]) => (
+                              <DropdownMenuItem
+                                key={val}
+                                onSelect={() => updateSortBy(val)}
+                                className={sortBy === val ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] font-medium' : ''}
+                              >
+                                {label}
+                              </DropdownMenuItem>
+                            ))}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                        <div className="inline-flex items-center rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-0.5 shrink-0" role="group" aria-label="View layout">
+                          <button
+                            type="button"
+                            data-testid="deck-hub-view-grid"
+                            aria-label="Grid view"
+                            aria-pressed={viewLayout === 'grid'}
+                            onClick={() => updateViewLayout('grid')}
+                            className={cn(
+                              'h-7 w-7 rounded-[5px] flex items-center justify-center cursor-pointer transition-colors',
+                              viewLayout === 'grid' ? 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]' : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
+                            )}
+                          >
+                            <LayoutGrid className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            data-testid="deck-hub-view-list"
+                            aria-label="List view"
+                            aria-pressed={viewLayout === 'list'}
+                            onClick={() => updateViewLayout('list')}
+                            className={cn(
+                              'h-7 w-7 rounded-[5px] flex items-center justify-center cursor-pointer transition-colors',
+                              viewLayout === 'list' ? 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]' : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
+                            )}
+                          >
+                            <List className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
                     </div>
-                    <div className="relative w-full sm:w-64">
-                      <Search className="w-3.5 h-3.5 text-[var(--velum-ink-muted)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <Input
-                        type="search"
-                        aria-label="Filter decks"
-                        placeholder="Filter decks…"
-                        value={query}
-                        onChange={(e) => setQuery(e.target.value)}
-                        className="h-8 min-h-[32px] pl-8 text-[12.5px]"
-                      />
-                    </div>
+
+                    {selectedIds.length > 0 && (
+                      <div
+                        data-testid="deck-hub-bulk-bar"
+                        className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-[10px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] shadow-[var(--shadow-l1)]"
+                      >
+                        <span className="text-[12.5px] font-medium text-[var(--velum-ink)] tabular-nums">
+                          {selectedIds.length} selected
+                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Button variant="secondary" size="xs" onClick={() => handleBulkStar(true)}>
+                            <Star className="w-3.5 h-3.5" />
+                            <span>Star</span>
+                          </Button>
+                          <Button variant="secondary" size="xs" onClick={() => handleBulkStar(false)}>
+                            <span>Unstar</span>
+                          </Button>
+                          <Button variant="danger" size="xs" onClick={handleBulkTrash}>
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Move to Trash</span>
+                          </Button>
+                          <Button variant="ghost" size="xs" onClick={() => setSelectedIds([])}>
+                            Clear
+                          </Button>
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {visibleDecks.length === 0 ? (
                     <EmptyState
                       icon={<LayoutGrid className="w-5 h-5" />}
-                      title={query || filterScope === 'starred' ? 'No matching decks' : 'No presentations yet'}
+                      title={query || filterScope !== 'all' || folderFilter !== 'all' ? 'No matching decks' : 'No presentations yet'}
                       description={
-                        query || filterScope === 'starred'
+                        query || filterScope !== 'all' || folderFilter !== 'all'
                           ? 'Try clearing your search or switching back to All decks.'
                           : 'Start with a blank 16:9 canvas or open the editorial showcase.'
                       }
-                      actionLabel={query || filterScope === 'starred' ? 'Clear filters' : 'New deck'}
+                      actionLabel={query || filterScope !== 'all' || folderFilter !== 'all' ? 'Clear filters' : 'New deck'}
                       onAction={() => {
-                        if (query || filterScope === 'starred') {
+                        if (query || filterScope !== 'all' || folderFilter !== 'all') {
                           setQuery('');
                           setFilterScope('all');
+                          setFolderFilter('all');
                         } else {
                           handleCreateFromTemplate('blank');
                         }
                       }}
                     />
+                  ) : viewLayout === 'list' ? (
+                    <div
+                      data-testid="deck-hub-list-table"
+                      className="rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface)] overflow-x-auto"
+                    >
+                      <table className="w-full text-left border-collapse text-[13px]">
+                        <thead>
+                          <tr className="border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[12px] text-[var(--velum-ink-muted)]">
+                            <th className="w-10 px-3 py-2.5">
+                              <button
+                                type="button"
+                                aria-label="Select all visible decks"
+                                onClick={() =>
+                                  setSelectedIds(
+                                    selectedIds.length === visibleDecks.length ? [] : visibleDecks.map((d) => d.id)
+                                  )
+                                }
+                                className="flex items-center justify-center cursor-pointer"
+                              >
+                                {selectedIds.length === visibleDecks.length && visibleDecks.length > 0 ? (
+                                  <CheckSquare className="w-4 h-4 text-[var(--velum-accent-brand)]" />
+                                ) : (
+                                  <Square className="w-4 h-4" />
+                                )}
+                              </button>
+                            </th>
+                            <th className="px-3 py-2.5 font-medium">Deck</th>
+                            <th className="px-3 py-2.5 font-medium">Folder</th>
+                            <th className="px-3 py-2.5 font-medium text-right">Slides</th>
+                            <th className="px-3 py-2.5 font-medium text-right">Updated</th>
+                            <th className="px-3 py-2.5 font-medium text-right">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[var(--velum-border)]">
+                          {visibleDecks.map((scene) => {
+                            const deck = hydrateDeckState(scene);
+                            const isChecked = selectedIds.includes(scene.id);
+                            return (
+                              <tr key={scene.id} className="hover:bg-[var(--velum-surface-muted)]/40">
+                                <td className="px-3 py-2.5">
+                                  <button
+                                    type="button"
+                                    aria-label={`Select ${scene.title}`}
+                                    aria-pressed={isChecked}
+                                    onClick={() => toggleSelected(scene.id)}
+                                    className="flex items-center justify-center cursor-pointer"
+                                  >
+                                    {isChecked ? (
+                                      <CheckSquare className="w-4 h-4 text-[var(--velum-accent-brand)]" />
+                                    ) : (
+                                      <Square className="w-4 h-4 text-[var(--velum-ink-muted)]" />
+                                    )}
+                                  </button>
+                                </td>
+                                <td className="px-3 py-2.5 max-w-[300px]">
+                                  <button
+                                    type="button"
+                                    onClick={() => router.navigate('editor', { subApp: 'deck', sceneId: scene.id })}
+                                    className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer group"
+                                  >
+                                    <StudioSymbol studio="deck" size={16} className="shrink-0" />
+                                    <span className="font-medium text-[var(--velum-ink)] group-hover:text-[var(--velum-accent-brand)] truncate">
+                                      {scene.title}
+                                    </span>
+                                  </button>
+                                </td>
+                                <td className="px-3 py-2.5 text-[var(--velum-ink-muted)] truncate max-w-[140px]">
+                                  {folderNameById.get(scene.folderId) || 'Workspace'}
+                                </td>
+                                <td className="px-3 py-2.5 text-right tabular-nums text-[var(--velum-ink-muted)]">
+                                  {deck.slides.length}
+                                </td>
+                                <td className="px-3 py-2.5 text-right tabular-nums text-[var(--velum-ink-muted)] whitespace-nowrap">
+                                  {formatRelative(scene.updatedAt)}
+                                </td>
+                                <td className="px-3 py-2.5">
+                                  <div className="flex items-center justify-end gap-1">
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      aria-label={scene.isFavorite ? 'Remove star' : 'Star deck'}
+                                      onClick={() => actions.onToggleFavorite(scene.id)}
+                                      className="h-7 w-7 min-h-[28px] min-w-[28px]"
+                                    >
+                                      <Star
+                                        className={cn(
+                                          'w-3.5 h-3.5',
+                                          scene.isFavorite ? 'fill-amber-400 text-amber-500' : 'text-[var(--velum-ink-muted)]'
+                                        )}
+                                      />
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="xs"
+                                      aria-label={`Save ${scene.title} as template`}
+                                      data-testid={`deck-hub-save-tpl-${scene.id}`}
+                                      onClick={() => {
+                                        setSaveTplTarget(scene);
+                                        setSaveTplName(scene.title);
+                                        setSaveTplCat('Custom');
+                                      }}
+                                    >
+                                      <BookmarkPlus className="w-3.5 h-3.5" />
+                                      <span className="hidden xl:inline">Template</span>
+                                    </Button>
+                                    <Button
+                                      variant="secondary"
+                                      size="xs"
+                                      onClick={() => router.navigate('editor', { subApp: 'deck', sceneId: scene.id })}
+                                    >
+                                      Open
+                                    </Button>
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
                   ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-5 gap-y-6">
                       {visibleDecks.map((scene) => {
                         const deck = hydrateDeckState(scene);
                         const cover = deck.slides[0];
+                        const isChecked = selectedIds.includes(scene.id);
                         return (
                           <div
                             key={scene.id}
                             data-testid={`deck-hub-card-${scene.id}`}
-                            className="group flex flex-col gap-2 min-w-0"
+                            className="group flex flex-col gap-2 min-w-0 relative"
                           >
+                            <button
+                              type="button"
+                              aria-label={isChecked ? `Deselect ${scene.title}` : `Select ${scene.title}`}
+                              aria-pressed={isChecked}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                toggleSelected(scene.id);
+                              }}
+                              className={cn(
+                                'absolute top-2 left-2 z-10 h-6 w-6 rounded-[6px] border bg-[var(--velum-surface)]/95 flex items-center justify-center cursor-pointer transition-opacity',
+                                isChecked
+                                  ? 'opacity-100 border-[var(--velum-accent-brand)] text-[var(--velum-accent-brand)]'
+                                  : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 border-[var(--velum-border-strong)] text-[var(--velum-ink-muted)]'
+                              )}
+                            >
+                              {isChecked ? <Check className="w-3.5 h-3.5" strokeWidth={2.4} /> : null}
+                            </button>
                             <button
                               type="button"
                               onClick={() => router.navigate('editor', { subApp: 'deck', sceneId: scene.id })}
@@ -683,6 +1067,16 @@ export function DeckDedicatedApp({
                                       <span>Duplicate</span>
                                     </DropdownMenuItem>
                                     <DropdownMenuItem
+                                      onSelect={() => {
+                                        setSaveTplTarget(scene);
+                                        setSaveTplName(scene.title);
+                                        setSaveTplCat('Custom');
+                                      }}
+                                    >
+                                      <BookmarkPlus className="w-3.5 h-3.5" />
+                                      <span>Save as template</span>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
                                       onSelect={() =>
                                         handleCopyUrl(
                                           `${window.location.origin}/app/deck/files/${encodeURIComponent(scene.id)}`,
@@ -726,7 +1120,7 @@ export function DeckDedicatedApp({
             {activeTab === 'templates' && (
               <section className="space-y-5">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  {['All', 'Editorial', 'Print', 'Social', 'Video', 'Product', 'Metrics', 'All-Hands', 'Design Review'].map((cat) => (
+                  {['All', ...(customTemplates.length > 0 ? ['Custom'] : []), 'Startups', 'Business', 'Consulting', 'Finance', 'Marketing', 'Sales', 'Technology', 'Education', 'HR', 'Events', 'Creative', 'Editorial', 'Print', 'Social', 'Video', 'Product', 'Metrics', 'All-Hands', 'Design Review'].map((cat) => (
                     <button
                       key={cat}
                       type="button"
@@ -774,9 +1168,23 @@ export function DeckDedicatedApp({
                         </div>
                         <div className="flex items-center justify-between gap-2 pt-1">
                           <span className="text-[12px] text-[var(--velum-ink-muted)] tabular-nums">
-                            {tpl.state.slides.length} slides · {tpl.category}
+                            {tpl.state.slides.length} {tpl.state.slides.length === 1 ? 'slide' : 'slides'} · {tpl.category}
                           </span>
                           <div className="flex items-center gap-1.5">
+                            {tpl.isCustom && (
+                              <Button
+                                variant="ghost"
+                                size="xs"
+                                aria-label={`Delete template ${tpl.label}`}
+                                onClick={() => {
+                                  setCustomTemplates(deleteCustomDeckTemplate(tpl.id));
+                                  emitCalqueToast({ title: 'Removed custom template', tone: 'info' });
+                                }}
+                                className="text-[var(--velum-danger)]"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </Button>
+                            )}
                             <Button
                               variant="secondary"
                               size="xs"
@@ -790,7 +1198,16 @@ export function DeckDedicatedApp({
                             <Button
                               variant="secondary"
                               size="xs"
-                              onClick={() => handleCreateFromTemplate(tpl.id, tpl.label)}
+                              onClick={() => {
+                                if (tpl.isCustom || tpl.isCollection) {
+                                  onCreateDeckFromState(
+                                    tpl.label,
+                                    JSON.parse(JSON.stringify(tpl.state))
+                                  );
+                                } else {
+                                  handleCreateFromTemplate(tpl.id, tpl.label);
+                                }
+                              }}
                             >
                               Use
                             </Button>
@@ -999,13 +1416,55 @@ export function DeckDedicatedApp({
                 onClick={() => {
                   const tpl = activePreviewTemplate;
                   setPreviewTemplateId(null);
-                  handleCreateFromTemplate(tpl.id, tpl.label);
+                  if (tpl.isCustom || tpl.isCollection) {
+                    onCreateDeckFromState(tpl.label, JSON.parse(JSON.stringify(tpl.state)));
+                  } else {
+                    handleCreateFromTemplate(tpl.id, tpl.label);
+                  }
                 }}
               >
                 Use template
               </Button>
             )}
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Save as Reusable Template Dialog */}
+      <Dialog open={Boolean(saveTplTarget)} onOpenChange={(o) => { if (!o) setSaveTplTarget(null); }}>
+        <DialogContent size="sm">
+          <DialogHeader>
+            <DialogTitle>Save as reusable template</DialogTitle>
+            <DialogDescription>
+              Keep this deck&apos;s slides, theme, and layout inside your Templates tab.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSaveCustomTemplateSubmit}>
+            <DialogBody className="space-y-3">
+              <Field label="Template name" required>
+                <Input
+                  autoFocus
+                  value={saveTplName}
+                  onChange={(e) => setSaveTplName(e.target.value)}
+                />
+              </Field>
+              <Field label="Category">
+                <Input
+                  value={saveTplCat}
+                  onChange={(e) => setSaveTplCat(e.target.value)}
+                  placeholder="Custom, Sales, Strategy…"
+                />
+              </Field>
+            </DialogBody>
+            <DialogFooter>
+              <Button type="button" variant="secondary" size="sm" onClick={() => setSaveTplTarget(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" size="sm">
+                Save template
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 

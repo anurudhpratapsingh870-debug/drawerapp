@@ -44,7 +44,12 @@
   background: var(--velum-surface);
 }
 
-.deck-workbench-main[data-mode="edit"][data-focus-editing="true"] .deck-filmstrip {
+.deck-workbench-main[data-mode="edit"][data-focus-editing="true"] .deck-filmstrip,
+.deck-workbench-main[data-mode="edit"][data-focus-editing="true"] .deck-bottom-bar,
+.deck-workbench-main[data-mode="edit"][data-focus-editing="true"] .deck-floating-toolbar-wrap,
+.deck-workbench-main[data-mode="edit"][data-focus-editing="true"] .deck-stage-toolbar,
+.deck-workbench-main[data-mode="edit"][data-focus-editing="true"] .deck-assistant-trigger,
+.deck-workbench-main[data-mode="edit"][data-focus-editing="true"] [data-testid="deck-motion-timeline"] {
   display: none;
 }
 
@@ -890,4 +895,26 @@
     scroll-snap-type: x proximity;
     scroll-padding-inline: 12px;
   }
+}
+
+/* Wave 1 fix: prevent bottom command bar overlap on 390px phones */
+.deck-workbench .deck-bottom-bar {
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
+}
+.deck-workbench .deck-bottom-bar::-webkit-scrollbar { display: none; }
+.deck-workbench .deck-bottom-bar-group { flex: none; white-space: nowrap; }
+@media (max-width: 639px) {
+  .deck-workbench .deck-bottom-bar { justify-content: flex-start; gap: 10px; padding-inline: 10px; }
+}
+
+/* Hide floating AI trigger while Timeline is open on narrow screens so it never overlaps Motion/Add controls */
+.deck-editor:has([data-testid="deck-motion-timeline"]) .deck-assistant-trigger {
+  display: none;
+}
+/* Optimize 100+ slide filmstrip scrolling */
+.deck-filmstrip-slide {
+  content-visibility: auto;
+  contain-intrinsic-size: 96px;
 }

@@ -21,7 +21,17 @@ export type DeckSlideLayout =
 export type DeckSlideTransition = 'fade' | 'slide' | 'push' | 'scale';
 export type DeckSlideSurface = 'paper' | 'cream' | 'ink';
 export type DeckSlideStatus = 'draft' | 'review' | 'approved';
-export type DeckChartType = 'bar' | 'stacked_bar' | 'line' | 'donut' | 'funnel';
+export type DeckChartType =
+  | 'bar'
+  | 'stacked_bar'
+  | 'line'
+  | 'area'
+  | 'pie'
+  | 'donut'
+  | 'scatter'
+  | 'radar'
+  | 'funnel'
+  | 'waterfall';
 
 export interface DeckMetricCard {
   id: string;
@@ -56,6 +66,9 @@ export interface DeckChartData {
   unit?: string;
   seriesNames: string[];
   rows: DeckChartRow[];
+  seriesColors?: string[];
+  showLegend?: boolean;
+  showLabels?: boolean;
 }
 
 export interface DeckWordCloudEntry {
@@ -148,6 +161,7 @@ export interface DeckSlide {
   speakerNotes: string;
   stepBuildEnabled: boolean;
   hidden?: boolean;
+  customGuides?: { id: string; axis: 'x' | 'y'; pos: number }[];
 }
 
 export interface DeckWalkthroughChapter {

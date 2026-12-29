@@ -88,6 +88,22 @@ export function DeckAiCommandBar({
       label: flaggedCount > 0 ? `Auto-Fix Dense (${flaggedCount})` : 'Auto-Fix Dense',
       onClick: onAutoCondense,
     },
+    {
+      id: 'translate-es',
+      label: 'Translate (ES)',
+      onClick: () =>
+        onSubmitPrompt(
+          `Translate the headline, subtitle, and bullets on "${activeSlideTitle || 'current slide'}" into crisp executive Spanish while preserving layout length and tone.`
+        ),
+    },
+    {
+      id: 'critique',
+      label: 'Design Critique',
+      onClick: () =>
+        onSubmitPrompt(
+          `Critique "${activeSlideTitle || 'current slide'}" for hierarchy, clutter, readability, and missing data evidence, then rewrite weak copy cleanly.`
+        ),
+    },
   ];
 
   const deltaItems = pendingPatch

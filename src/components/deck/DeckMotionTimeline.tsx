@@ -452,6 +452,30 @@ export function DeckMotionTimeline({
                 );
               })
             )}
+
+            {/* Audio Narration Waveform Track */}
+            {slide.narration && (
+              <div className="grid grid-cols-[136px_1fr] items-center gap-2 pt-1.5 mt-1 border-t border-[var(--velum-border)]/70">
+                <span className="text-[11px] font-medium text-[var(--velum-ink-muted)] truncate flex items-center gap-1">
+                  <span>Audio</span>
+                  <span className="tabular-nums opacity-75">({Math.round(slide.narration.durationSec || 0)}s)</span>
+                </span>
+                <div className="relative h-7 rounded-[6px] border border-[var(--velum-accent-brand)]/30 bg-[var(--velum-accent-brand-soft)]/50 px-2 flex items-center gap-[3px] overflow-hidden">
+                  {Array.from({ length: 48 }, (_, i) => {
+                    const seed = Math.abs(Math.sin((i + 1) * 1.37 + (slide.narration?.durationSec || 5)));
+                    const barH = Math.max(20, Math.round(22 + seed * 72));
+                    return (
+                      <span
+                        key={`wf-${i}`}
+                        className="flex-1 min-w-[2px] rounded-full bg-[var(--velum-accent-brand)]/75"
+                        style={{ height: `${barH}%` }}
+                      />
+                    );
+                  })}
+                  <div className="pointer-events-none absolute top-0 bottom-0 w-[1.5px] bg-[var(--velum-accent-brand)]" style={{ left: `${playheadPct}%` }} />
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

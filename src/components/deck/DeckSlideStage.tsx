@@ -29,7 +29,7 @@ interface DeckSlideStageProps {
   onUpdateSlide?: (patch: Partial<DeckSlide>) => void;
 }
 
-const CHART_PALETTE_LIGHT = ['#000000', '#52525b', '#16a34a', '#d97706'];
+const CHART_PALETTE_LIGHT = ['#000000', '#52525b', '#16a34a', '#b45309'];
 const CHART_PALETTE_DARK = ['#ffffff', '#a1a1aa', '#22c55e', '#f59e0b'];
 
 function DeckChartVisual({
