@@ -424,15 +424,69 @@ export const DECK_THEME_PRESETS: DeckThemePreset[] = [
   { id: 'butter', name: 'Butter Cream', swatch: '#fff0bc', background: '#fff0bc', ink: '#181a1f', muted: '#5e5640', accent: '#181a1f', secondary: '#f5e19d', surface: '#fff9e0', headingFont: 'Instrument Serif', bodyFont: 'DM Sans' },
 ];
 
-export function isDarkHex(hex: string): boolean {
+function hexToRgb(hex: string): [number, number, number] | null {
   const clean = (hex || '').trim().replace('#', '');
-  if (clean.length !== 3 && clean.length !== 6) return false;
+  if (clean.length !== 3 && clean.length !== 6) return null;
   const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
   const r = parseInt(full.slice(0, 2), 16);
   const g = parseInt(full.slice(2, 4), 16);
   const b = parseInt(full.slice(4, 6), 16);
-  if ([r, g, b].some(Number.isNaN)) return false;
-  const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  if ([r, g, b].some(Number.isNaN)) return null;
+  return [r, g, b];
+}
+
+function relativeLuminance(hex: string): number {
+  const rgb = hexToRgb(hex);
+  if (!rgb) return 1;
+  const toLinear = (c: number) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * toLinear(rgb[0]) + 0.7152 * toLinear(rgb[1]) + 0.0722 * toLinear(rgb[2]);
+}
+
+export function getContrastRatio(hexA: string, hexB: string): number {
+  const l1 = relativeLuminance(hexA);
+  const l2 = relativeLuminance(hexB);
+  const lighter = Math.max(l1, l2);
+  const darker = Math.min(l1, l2);
+  return Math.round(((lighter + 0.05) / (darker + 0.05)) * 100) / 100;
+}
+
+export function getWcagBadge(ratio: number): 'AAA' | 'AA' | 'AA Large' | 'Low' {
+  if (ratio >= 7) return 'AAA';
+  if (ratio >= 4.5) return 'AA';
+  if (ratio >= 3) return 'AA Large';
+  return 'Low';
+}
+
+export function pickBestContrastInk(bgHex: string): string {
+  const lightInk = '#f4f6fb';
+  const darkInk = '#181a1f';
+  return getContrastRatio(lightInk, bgHex) >= getContrastRatio(darkInk, bgHex) ? lightInk : darkInk;
+}
+
+export function shuffleDeckPalette(state: DeckState): { state: DeckState; preset: DeckThemePreset } {
+  const currentBg = (state.slides[0]?.backgroundColor || '').toLowerCase();
+  const idx = DECK_THEME_PRESETS.findIndex((p) => p.background.toLowerCase() === currentBg);
+  const nextPreset = DECK_THEME_PRESETS[(idx + 1) % DECK_THEME_PRESETS.length];
+  return {
+    preset: nextPreset,
+    state: {
+      ...state,
+      brandKit: {
+        ...state.brandKit,
+        accentColor: nextPreset.accent,
+      },
+      slides: state.slides.map((sl) => applyThemePresetToSlide(sl, nextPreset)),
+    },
+  };
+}
+
+export function isDarkHex(hex: string): boolean {
+  const rgb = hexToRgb(hex);
+  if (!rgb) return false;
+  const lum = (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255;
   return lum < 0.45;
 }
 
@@ -1502,8 +1556,8 @@ export function createBlankDeckState(title = 'Untitled deck', formatId = 'presen
       id: nextDeckElId('sl'), layout: 'title', surface: 'paper', backgroundColor: '#ffffff', transition: 'fade', transitionDurationSec: 0.35, transitionEase: 'out', sceneDurationSec: 5,
       status: 'draft', owner: 'You', kicker: '', title, subtitle: 'Add a subtitle', bullets: [], metrics: [], speakerNotes: '', stepBuildEnabled: false,
       elements: [
-        createDeckCanvasElement('text', { x: Math.round(w * 0.08), y: Math.round(h * 0.32), width: Math.round(w * 0.84), height: Math.round(h * 0.2), zIndex: 2, text: title, role: 'display', fontFamily: 'Instrument Serif', fontSize: Math.round(Math.min(w, h) * 0.14), fontWeight: 400, color: '#181a1f', align: 'center', lineHeight: 1.0 }),
-        createDeckCanvasElement('text', { x: Math.round(w * 0.2), y: Math.round(h * 0.56), width: Math.round(w * 0.6), height: 54, zIndex: 3, text: 'Add a subtitle', role: 'body', fontFamily: 'DM Sans', fontSize: Math.max(18, Math.round(Math.min(w, h) * 0.03)), fontWeight: 400, color: '#6b7280', align: 'center' }),
+        createDeckCanvasElement('text', { x: Math.round(w * 0.14), y: Math.round(h * 0.32), width: Math.round(w * 0.72), height: Math.round(h * 0.2), zIndex: 2, text: title, role: 'display', fontFamily: 'Instrument Serif', fontSize: Math.round(Math.min(w, h) * 0.14), fontWeight: 400, color: '#181a1f', align: 'center', lineHeight: 1.0 }),
+        createDeckCanvasElement('text', { x: Math.round(w * 0.22), y: Math.round(h * 0.56), width: Math.round(w * 0.56), height: 54, zIndex: 3, text: 'Add a subtitle', role: 'body', fontFamily: 'DM Sans', fontSize: Math.max(18, Math.round(Math.min(w, h) * 0.03)), fontWeight: 400, color: '#6b7280', align: 'center' }),
       ],
     }],
     walkthroughChapters: [], aspectRatio: '16:9',

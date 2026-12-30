@@ -77,9 +77,12 @@ import {
   type DeckSlideTransition,
   type DeckTransitionEase,
   compileDeckImageFilter,
+  getContrastRatio,
   getElementDisplayName,
   getSlideBgColor,
+  getWcagBadge,
   parseChartCsv,
+  pickBestContrastInk,
   serializeChartCsv,
 } from '../../utils/deckEngine';
 import { uploadBlobToServer } from '../../services/workspaceApi';
@@ -2071,30 +2074,68 @@ export function DeckObjectInspector({
                   </div>
                 )}
 
-                {/* Text Color + Highlight Swatches */}
-                <div className="grid grid-cols-[1fr_auto] gap-1.5 items-center">
-                  <DeckColorPicker
-                    ariaLabel="Text color"
-                    value={selectedElement.color || '#181a1f'}
-                    onChange={(hex) => onUpdateElement(selectedElement.id, { color: hex })}
-                    documentColors={documentColors}
-                  />
-                  {selectedElement.kind === 'text' && (
+                {/* Text Color + Highlight Swatches + Live WCAG Contrast Guard */}
+                <div className="space-y-1.5">
+                  <div className="grid grid-cols-[1fr_auto] gap-1.5 items-center">
                     <DeckColorPicker
-                      ariaLabel="Text highlight"
-                      value={selectedElement.bgFill || 'transparent'}
-                      onChange={(hex) => onUpdateElement(selectedElement.id, { bgFill: hex === 'transparent' ? undefined : hex })}
-                      onClear={() => onUpdateElement(selectedElement.id, { bgFill: undefined })}
-                      allowClear
-                      compact
+                      ariaLabel="Text color"
+                      value={selectedElement.color || '#181a1f'}
+                      onChange={(hex) => onUpdateElement(selectedElement.id, { color: hex })}
                       documentColors={documentColors}
-                      swatchPreview={
-                        <span className="w-full h-full rounded-[4px] flex items-center justify-center" style={{ backgroundColor: selectedElement.bgFill || 'transparent' }}>
-                          <Highlighter className="w-3.5 h-3.5 text-[var(--velum-ink-secondary)]" />
-                        </span>
-                      }
                     />
-                  )}
+                    {selectedElement.kind === 'text' && (
+                      <DeckColorPicker
+                        ariaLabel="Text highlight"
+                        value={selectedElement.bgFill || 'transparent'}
+                        onChange={(hex) => onUpdateElement(selectedElement.id, { bgFill: hex === 'transparent' ? undefined : hex })}
+                        onClear={() => onUpdateElement(selectedElement.id, { bgFill: undefined })}
+                        allowClear
+                        compact
+                        documentColors={documentColors}
+                        swatchPreview={
+                          <span className="w-full h-full rounded-[4px] flex items-center justify-center" style={{ backgroundColor: selectedElement.bgFill || 'transparent' }}>
+                            <Highlighter className="w-3.5 h-3.5 text-[var(--velum-ink-secondary)]" />
+                          </span>
+                        }
+                      />
+                    )}
+                  </div>
+                  {(() => {
+                    const bg = selectedElement.bgFill || getSlideBgColor(slide);
+                    const fg = selectedElement.color || '#181a1f';
+                    const ratio = getContrastRatio(fg, bg);
+                    const badge = getWcagBadge(ratio);
+                    const isLow = badge === 'Low';
+                    return (
+                      <div
+                        data-testid="deck-contrast-indicator"
+                        className="flex items-center justify-between gap-2 text-[11px] px-2 py-1 rounded-[6px] bg-[var(--velum-surface-muted)]/60"
+                      >
+                        <span className="inline-flex items-center gap-1.5 tabular-nums text-[var(--velum-ink-secondary)]">
+                          <span
+                            className={`px-1.5 py-0.5 rounded-[4px] font-semibold leading-none ${
+                              isLow
+                                ? 'bg-[var(--velum-danger)]/15 text-[var(--velum-danger)]'
+                                : 'bg-[var(--velum-pine)]/15 text-[var(--velum-pine)]'
+                            }`}
+                          >
+                            {badge}
+                          </span>
+                          <span>{ratio.toFixed(1)}:1 contrast</span>
+                        </span>
+                        {isLow && (
+                          <button
+                            type="button"
+                            data-testid="deck-fix-contrast-btn"
+                            onClick={() => onUpdateElement(selectedElement.id, { color: pickBestContrastInk(bg) })}
+                            className="font-semibold text-[var(--velum-accent-brand)] hover:underline cursor-pointer"
+                          >
+                            Fix
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 {/* Spacing Sliders */}

@@ -23,6 +23,7 @@ import { safeAtomicWriteFile } from './src/utils/serverAtomicWrite.ts';
 import { registerStudioAiRoutes } from './server/routes/studioAiRoutes.ts';
 import { registerCreativeAiRoutes } from './server/routes/creativeAiRoutes.ts';
 import { registerWorkspaceAiRoutes } from './server/routes/workspaceAiRoutes.ts';
+import { DECK_MCP_TOOLS, executeDeckMcpToolCall } from './src/utils/deckMcpTools.ts';
 import {
   getCooledDownGeminiModels,
   isGeminiTransientError,
@@ -4517,6 +4518,42 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
     analyticsResetLimiter,
     broadcastDeckLiveRoom,
     broadcastToRoom,
+  });
+
+  // Calque Deck MCP discovery & typed command execution endpoint (shared Command Bus)
+  app.get('/api/mcp/deck/tools', (_req, res) => {
+    res.json({ ok: true, protocol: 'mcp-2025-11', toolCount: DECK_MCP_TOOLS.length, tools: DECK_MCP_TOOLS });
+  });
+
+  app.post('/api/mcp/deck/call', requireAuth('read-write'), (req: AuthedRequest, res) => {
+    try {
+      const { toolName, args, state } = (req.body || {}) as {
+        toolName?: string;
+        args?: Record<string, unknown>;
+        state?: unknown;
+      };
+      if (!toolName || typeof toolName !== 'string') {
+        res.status(400).json({ ok: false, error: 'Missing required "toolName" string.' });
+        return;
+      }
+      if (!state || typeof state !== 'object' || !Array.isArray((state as { slides?: unknown[] }).slides)) {
+        res.status(400).json({ ok: false, error: 'Missing valid DeckState "state" payload.' });
+        return;
+      }
+      const result = executeDeckMcpToolCall(
+        state as Parameters<typeof executeDeckMcpToolCall>[0],
+        toolName,
+        args && typeof args === 'object' ? args : {},
+        { actor: req.velumAuth?.actor || 'mcp-agent' }
+      );
+      if (!result.ok) {
+        res.status(400).json({ ok: false, error: result.error });
+        return;
+      }
+      res.json({ ok: true, toolName, result: result.result, state: result.state });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'MCP execution failed.' });
+    }
   });
 
   // Return JSON 404 for unknown /api/* routes instead of falling through to SPA HTML

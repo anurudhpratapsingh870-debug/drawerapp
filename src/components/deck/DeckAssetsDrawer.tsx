@@ -17,6 +17,7 @@ import {
   QrCode,
   Search,
   Shapes,
+  Shuffle,
   Sparkles,
   Star,
   Table2,
@@ -29,6 +30,7 @@ import {
   DECK_STARTER_MEDIA,
   DECK_THEME_PRESETS,
   createDeckCanvasElement,
+  shuffleDeckPalette,
   type DeckCanvasElement,
   type DeckChartType,
   type DeckFontFamily,
@@ -976,16 +978,31 @@ export function DeckAssetsDrawer({
                           </div>
 
                           <div className="space-y-2">
-                            <span className="text-[12px] font-semibold text-[var(--velum-ink)]">Theme palette</span>
-                            <div className="grid grid-cols-6 gap-1.5">
-                              {DECK_THEME_PRESETS.slice(0, 6).map((t) => (
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[12px] font-semibold text-[var(--velum-ink)]">Theme palette</span>
+                              <button
+                                type="button"
+                                data-testid="deck-shuffle-palette-btn"
+                                onClick={() => {
+                                  const res = shuffleDeckPalette(deckState);
+                                  onApplyDeckState(res.state, `Shuffled to ${res.preset.name} theme`);
+                                }}
+                                className="inline-flex items-center gap-1 h-6 px-2 rounded-[6px] bg-[var(--velum-surface-muted)]/75 hover:bg-[var(--velum-accent-brand-soft)] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-accent-brand)] cursor-pointer transition-colors"
+                              >
+                                <Shuffle className="w-3 h-3" />
+                                <span>Shuffle</span>
+                              </button>
+                            </div>
+                            <div className="grid grid-cols-5 gap-1.5">
+                              {DECK_THEME_PRESETS.map((t) => (
                                 <button
                                   key={t.id}
                                   type="button"
+                                  data-testid={`deck-theme-preset-${t.id}`}
                                   title={`Apply ${t.name} theme`}
                                   aria-label={`Apply ${t.name} theme`}
                                   onClick={() => onApplyThemePreset(t.id)}
-                                  className="h-8 rounded-full border border-black/10 cursor-pointer hover:scale-105 transition-transform"
+                                  className="h-7 rounded-[6px] border border-black/10 cursor-pointer hover:scale-105 transition-transform"
                                   style={{ backgroundColor: t.swatch }}
                                 />
                               ))}

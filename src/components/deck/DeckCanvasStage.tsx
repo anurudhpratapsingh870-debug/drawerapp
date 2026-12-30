@@ -33,8 +33,10 @@ import {
   evaluateElementMotionAtTime,
   findOpenCanvasPosition,
   getImageMaskClipPath,
+  getSlideBgColor,
   getSlideBgCss,
   getSlideTransitionStyle,
+  isDarkHex,
   resolveEffectiveSlide,
   resolveLivePortalSummary,
   sanitizeDeckSvg,
@@ -2622,18 +2624,26 @@ export function DeckCanvasStage({
                   );
                 })()}
 
-              {el.kind === 'chart' && el.chartData && (
-                <div
-                  className="w-full h-full overflow-hidden"
-                  style={{
-                    backgroundColor: el.fill || '#ffffff',
-                    border: `${el.strokeWidth ?? 1}px solid ${el.stroke || '#e2e4e8'}`,
-                    borderRadius: `${el.borderRadius ?? 14}px`,
-                  }}
-                >
-                  <CanvasChartSvg chart={el.chartData} />
-                </div>
-              )}
+              {el.kind === 'chart' && el.chartData && (() => {
+                const darkSlide = isDarkHex(getSlideBgColor(slide));
+                const rawFill = (el.fill || '').trim().toLowerCase();
+                const isDefaultLight = !rawFill || rawFill === '#ffffff' || rawFill === '#fff';
+                const adaptiveDark = darkSlide && isDefaultLight;
+                return (
+                  <div
+                    className={`w-full h-full overflow-hidden ${adaptiveDark ? 'deck-chart-dark' : ''}`}
+                    style={{
+                      backgroundColor: adaptiveDark ? 'rgba(255, 255, 255, 0.06)' : (el.fill || '#ffffff'),
+                      border: adaptiveDark
+                        ? '1px solid rgba(255, 255, 255, 0.14)'
+                        : `${el.strokeWidth ?? 1}px solid ${el.stroke || '#e2e4e8'}`,
+                      borderRadius: `${el.borderRadius ?? 14}px`,
+                    }}
+                  >
+                    <CanvasChartSvg chart={el.chartData} />
+                  </div>
+                );
+              })()}
 
               {el.kind === 'video' && (
                 <div

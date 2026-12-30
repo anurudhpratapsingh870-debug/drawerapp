@@ -71,6 +71,7 @@ export interface UseDeckShortcutsOptions {
   onOpenLayersPanel: () => void;
   onToggleGuides: () => void;
   onToggleGuidesLocked: () => void;
+  onToggleDesignMode?: () => void;
   onOpenPresenter: () => void;
   onEscapeTopmost: () => boolean;
   onNotify: (msg: string) => void;
@@ -107,6 +108,7 @@ export function useDeckShortcuts({
   onOpenLayersPanel,
   onToggleGuides,
   onToggleGuidesLocked,
+  onToggleDesignMode,
   onOpenPresenter,
   onEscapeTopmost,
   onNotify,
@@ -201,6 +203,11 @@ export function useDeckShortcuts({
       if (e.shiftKey && !mod && !e.altKey && keyLower === 'r') {
         e.preventDefault();
         onToggleGuides();
+        return;
+      }
+      if (e.shiftKey && !mod && !e.altKey && keyLower === 'd' && onToggleDesignMode && !isEditingText && !inWidget) {
+        e.preventDefault();
+        onToggleDesignMode();
         return;
       }
 

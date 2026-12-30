@@ -2335,6 +2335,11 @@ var DECK_FORMAT_PRESETS = [
   { id: "social-banner", label: "Social Header Banner", shortLabel: "Banner", category: "social", width: 1500, height: 500, ratioLabel: "3:1" },
   { id: "youtube-thumb", label: "YouTube Thumbnail", shortLabel: "YT Thumb", category: "video", width: 1280, height: 720, ratioLabel: "16:9" }
 ];
+function getDeckCanvasSize(state) {
+  const width = Math.max(200, Math.round(state?.canvasWidth || DECK_CANVAS_WIDTH));
+  const height = Math.max(200, Math.round(state?.canvasHeight || DECK_CANVAS_HEIGHT));
+  return { width, height };
+}
 var DECK_THEME_PRESETS = [
   { id: "obsidian", name: "Graphite", swatch: "#1c1d21", background: "#ffffff", ink: "#181a1f", muted: "#5d6370", accent: "#181a1f", secondary: "#eceef2", surface: "#f6f7f9", headingFont: "DM Sans", bodyFont: "DM Sans" },
   { id: "midnight-cobalt", name: "Midnight Cobalt", swatch: "#11162a", background: "#0e1324", ink: "#f4f6fb", muted: "#a9b3c9", accent: "#8090ff", secondary: "#1b2340", surface: "#141a31", headingFont: "DM Sans", bodyFont: "DM Sans" },
@@ -2347,6 +2352,76 @@ var DECK_THEME_PRESETS = [
   { id: "mist", name: "Periwinkle", swatch: "#e1e7fb", background: "#eef2fc", ink: "#181e30", muted: "#525b78", accent: "#3b4be0", secondary: "#dbe3f9", surface: "#ffffff", headingFont: "Instrument Serif", bodyFont: "DM Sans" },
   { id: "butter", name: "Butter Cream", swatch: "#fff0bc", background: "#fff0bc", ink: "#181a1f", muted: "#5e5640", accent: "#181a1f", secondary: "#f5e19d", surface: "#fff9e0", headingFont: "Instrument Serif", bodyFont: "DM Sans" }
 ];
+function hexToRgb(hex) {
+  const clean = (hex || "").trim().replace("#", "");
+  if (clean.length !== 3 && clean.length !== 6) return null;
+  const full = clean.length === 3 ? clean.split("").map((c) => c + c).join("") : clean;
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  if ([r, g, b].some(Number.isNaN)) return null;
+  return [r, g, b];
+}
+function relativeLuminance(hex) {
+  const rgb = hexToRgb(hex);
+  if (!rgb) return 1;
+  const toLinear = (c) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * toLinear(rgb[0]) + 0.7152 * toLinear(rgb[1]) + 0.0722 * toLinear(rgb[2]);
+}
+function getContrastRatio(hexA, hexB) {
+  const l1 = relativeLuminance(hexA);
+  const l2 = relativeLuminance(hexB);
+  const lighter = Math.max(l1, l2);
+  const darker = Math.min(l1, l2);
+  return Math.round((lighter + 0.05) / (darker + 0.05) * 100) / 100;
+}
+function pickBestContrastInk(bgHex) {
+  const lightInk = "#f4f6fb";
+  const darkInk = "#181a1f";
+  return getContrastRatio(lightInk, bgHex) >= getContrastRatio(darkInk, bgHex) ? lightInk : darkInk;
+}
+function shuffleDeckPalette(state) {
+  const currentBg = (state.slides[0]?.backgroundColor || "").toLowerCase();
+  const idx = DECK_THEME_PRESETS.findIndex((p) => p.background.toLowerCase() === currentBg);
+  const nextPreset = DECK_THEME_PRESETS[(idx + 1) % DECK_THEME_PRESETS.length];
+  return {
+    preset: nextPreset,
+    state: {
+      ...state,
+      brandKit: {
+        ...state.brandKit,
+        accentColor: nextPreset.accent
+      },
+      slides: state.slides.map((sl) => applyThemePresetToSlide(sl, nextPreset))
+    }
+  };
+}
+function isDarkHex(hex) {
+  const rgb = hexToRgb(hex);
+  if (!rgb) return false;
+  const lum = (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255;
+  return lum < 0.45;
+}
+function adaptSlideInkToBackground(elements, nextBgHex) {
+  if (!elements) return elements;
+  const darkBg = isDarkHex(nextBgHex);
+  return elements.map((el) => {
+    if (el.kind !== "text") return el;
+    const inkDark = isDarkHex(el.color || (darkBg ? "#181a1f" : "#f4f6fb"));
+    if (darkBg && inkDark) {
+      const isMuted = el.role === "caption" || el.role === "kicker" || (el.color || "").toLowerCase() === "#6b7280" || (el.color || "").toLowerCase() === "#5d6370";
+      return { ...el, color: isMuted ? "#b8becb" : "#f4f6fb" };
+    }
+    if (!darkBg && !inkDark) {
+      const isMuted = el.role === "caption" || el.role === "kicker";
+      return { ...el, color: isMuted ? "#5d6370" : "#181a1f" };
+    }
+    return el;
+  });
+}
 function nextDeckElId(prefix = "del") {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
 }
@@ -2580,6 +2655,259 @@ function createDeckCanvasElement(kind, overrides = {}) {
       };
   }
 }
+function getMaxElementZ(elements) {
+  return elements.reduce((max, el, idx) => Math.max(max, el.zIndex ?? idx + 1), 0);
+}
+function updateElementOnSlide(slide, elementId, patch) {
+  const normalizedPatch = patch.text !== void 0 && patch.richSpans === void 0 ? { ...patch, richSpans: void 0 } : patch;
+  return {
+    ...slide,
+    elements: (slide.elements || []).map((el) => el.id === elementId ? { ...el, ...normalizedPatch } : el)
+  };
+}
+function findOpenCanvasPosition(existing, width, height, canvasWidth, canvasHeight, preferred) {
+  const baseX = preferred?.x ?? Math.round(Math.max(40, (canvasWidth - width) / 2));
+  const baseY = preferred?.y ?? Math.round(Math.max(40, (canvasHeight - height) / 2));
+  const overlaps = (cx, cy) => existing.some(
+    (el) => !el.hidden && cx < el.x + el.width - 12 && cx + width > el.x + 12 && cy < el.y + el.height - 12 && cy + height > el.y + 12
+  );
+  if (!overlaps(baseX, baseY)) return { x: baseX, y: baseY };
+  const rightX = Math.max(24, canvasWidth - width - 56);
+  const midX = Math.max(24, Math.round((canvasWidth - width) / 2));
+  const midY = Math.max(24, Math.round((canvasHeight - height) / 2));
+  const botY = Math.max(24, canvasHeight - height - 48);
+  const candidates = [
+    { x: rightX, y: midY },
+    { x: rightX, y: 56 },
+    { x: rightX, y: botY },
+    { x: midX, y: botY },
+    { x: 56, y: midY },
+    { x: 56, y: botY },
+    { x: 56, y: 56 },
+    { x: midX, y: 56 }
+  ];
+  for (const c of candidates) {
+    if (!overlaps(c.x, c.y)) return c;
+  }
+  for (let step = 1; step <= 8; step++) {
+    const cx = Math.min(Math.max(24, canvasWidth - width - 24), baseX + step * 36);
+    const cy = Math.min(Math.max(24, canvasHeight - height - 24), baseY + step * 36);
+    if (!overlaps(cx, cy)) return { x: cx, y: cy };
+  }
+  const offset = existing.length % 6 * 28;
+  return {
+    x: Math.min(Math.max(24, canvasWidth - width - 24), baseX + offset),
+    y: Math.min(Math.max(24, canvasHeight - height - 24), baseY + offset)
+  };
+}
+function tidyUpElementsOnSlide(slide, ids, canvasWidth, canvasHeight) {
+  const list = slide.elements || [];
+  const targets = list.filter((el) => ids.includes(el.id) && !el.locked && !el.positionLocked);
+  if (targets.length < 2) return slide;
+  const minX = Math.min(...targets.map((t) => t.x));
+  const maxX = Math.max(...targets.map((t) => t.x + t.width));
+  const minY = Math.min(...targets.map((t) => t.y));
+  const maxY = Math.max(...targets.map((t) => t.y + t.height));
+  const horizontal = maxX - minX >= maxY - minY;
+  const sorted = [...targets].sort((a, b) => horizontal ? a.x - b.x : a.y - b.y);
+  const gap = 24;
+  const patches = /* @__PURE__ */ new Map();
+  if (horizontal) {
+    const avgCy = Math.round(targets.reduce((s, t) => s + t.y + t.height / 2, 0) / targets.length);
+    let cursorX = Math.max(32, Math.min(canvasWidth - 64, minX));
+    for (const el of sorted) {
+      patches.set(el.id, {
+        x: Math.round(cursorX),
+        y: Math.round(Math.max(24, Math.min(canvasHeight - el.height - 24, avgCy - el.height / 2)))
+      });
+      cursorX += el.width + gap;
+    }
+  } else {
+    const avgCx = Math.round(targets.reduce((s, t) => s + t.x + t.width / 2, 0) / targets.length);
+    let cursorY = Math.max(32, Math.min(canvasHeight - 64, minY));
+    for (const el of sorted) {
+      patches.set(el.id, {
+        x: Math.round(Math.max(24, Math.min(canvasWidth - el.width - 24, avgCx - el.width / 2))),
+        y: Math.round(cursorY)
+      });
+      cursorY += el.height + gap;
+    }
+  }
+  return {
+    ...slide,
+    elements: list.map((el) => patches.has(el.id) ? { ...el, ...patches.get(el.id) } : el)
+  };
+}
+function deleteElementsFromSlide(slide, elementIds) {
+  const ids = new Set(elementIds);
+  return { ...slide, elements: (slide.elements || []).filter((el) => !ids.has(el.id)) };
+}
+function duplicateElementsOnSlide(slide, elementIds) {
+  const existing = slide.elements || [];
+  const ids = new Set(elementIds);
+  let maxZ = getMaxElementZ(existing);
+  const copies = [];
+  const newIds = [];
+  for (const el of existing) {
+    if (!ids.has(el.id)) continue;
+    const copyId = nextDeckElId(el.kind);
+    maxZ += 1;
+    copies.push({ ...structuredClone(el), id: copyId, x: el.x + 28, y: el.y + 28, zIndex: maxZ });
+    newIds.push(copyId);
+  }
+  return { slide: { ...slide, elements: [...existing, ...copies] }, newIds };
+}
+function reorderElementZ(slide, elementId, direction) {
+  const sorted = [...slide.elements || []].sort((a, b) => (a.zIndex ?? 0) - (b.zIndex ?? 0));
+  const idx = sorted.findIndex((el) => el.id === elementId);
+  if (idx === -1) return slide;
+  const [item] = sorted.splice(idx, 1);
+  if (direction === "front") sorted.push(item);
+  else if (direction === "back") sorted.unshift(item);
+  else if (direction === "forward") sorted.splice(Math.min(sorted.length, idx + 1), 0, item);
+  else sorted.splice(Math.max(0, idx - 1), 0, item);
+  return { ...slide, elements: sorted.map((el, i) => ({ ...el, zIndex: i + 1 })) };
+}
+function alignElementOnSlide(slide, elementId, alignment, canvasW = DECK_CANVAS_WIDTH, canvasH = DECK_CANVAS_HEIGHT) {
+  const pad = Math.round(Math.min(canvasW, canvasH) * 0.06);
+  return {
+    ...slide,
+    elements: (slide.elements || []).map((el) => {
+      if (el.id !== elementId) return el;
+      switch (alignment) {
+        case "left":
+          return { ...el, x: pad };
+        case "center-h":
+          return { ...el, x: Math.round((canvasW - el.width) / 2) };
+        case "right":
+          return { ...el, x: Math.round(canvasW - el.width - pad) };
+        case "top":
+          return { ...el, y: pad };
+        case "center-v":
+          return { ...el, y: Math.round((canvasH - el.height) / 2) };
+        case "bottom":
+          return { ...el, y: Math.round(canvasH - el.height - pad) };
+      }
+    })
+  };
+}
+function groupElementsOnSlide(slide, elementIds) {
+  if (elementIds.length < 2) return { slide, groupId: null };
+  const gid = nextDeckElId("grp");
+  const set = new Set(elementIds);
+  return {
+    groupId: gid,
+    slide: {
+      ...slide,
+      elements: (slide.elements || []).map((el) => set.has(el.id) ? { ...el, groupId: gid } : el)
+    }
+  };
+}
+function ungroupElementsOnSlide(slide, elementIds) {
+  const gids = new Set(
+    (slide.elements || []).filter((el) => elementIds.includes(el.id) && el.groupId).map((el) => el.groupId)
+  );
+  if (gids.size === 0) return slide;
+  return {
+    ...slide,
+    elements: (slide.elements || []).map(
+      (el) => el.groupId && gids.has(el.groupId) ? { ...el, groupId: void 0 } : el
+    )
+  };
+}
+function distributeElementsOnSlide(slide, elementIds, axis) {
+  if (elementIds.length < 3) return slide;
+  const items = (slide.elements || []).filter((el) => elementIds.includes(el.id) && !el.locked).sort((a, b) => axis === "horizontal" ? a.x - b.x : a.y - b.y);
+  if (items.length < 3) return slide;
+  const first = items[0];
+  const last = items[items.length - 1];
+  const span = axis === "horizontal" ? last.x + last.width - first.x : last.y + last.height - first.y;
+  const totalItemSize = items.reduce((sum, el) => sum + (axis === "horizontal" ? el.width : el.height), 0);
+  const gap = (span - totalItemSize) / (items.length - 1);
+  const posById = /* @__PURE__ */ new Map();
+  let cursor = axis === "horizontal" ? first.x : first.y;
+  for (const item of items) {
+    posById.set(item.id, Math.round(cursor));
+    cursor += (axis === "horizontal" ? item.width : item.height) + gap;
+  }
+  return {
+    ...slide,
+    elements: (slide.elements || []).map((el) => {
+      const nextPos = posById.get(el.id);
+      if (nextPos === void 0) return el;
+      return axis === "horizontal" ? { ...el, x: nextPos } : { ...el, y: nextPos };
+    })
+  };
+}
+function alignMultipleElementsOnSlide(slide, elementIds, alignment, canvasW = DECK_CANVAS_WIDTH, canvasH = DECK_CANVAS_HEIGHT) {
+  if (elementIds.length <= 1) {
+    return elementIds[0] ? alignElementOnSlide(slide, elementIds[0], alignment, canvasW, canvasH) : slide;
+  }
+  const set = new Set(elementIds);
+  const selected = (slide.elements || []).filter((el) => set.has(el.id));
+  if (selected.length === 0) return slide;
+  const minX = Math.min(...selected.map((e) => e.x));
+  const maxX = Math.max(...selected.map((e) => e.x + e.width));
+  const minY = Math.min(...selected.map((e) => e.y));
+  const maxY = Math.max(...selected.map((e) => e.y + e.height));
+  const midX = (minX + maxX) / 2;
+  const midY = (minY + maxY) / 2;
+  return {
+    ...slide,
+    elements: (slide.elements || []).map((el) => {
+      if (!set.has(el.id) || el.locked) return el;
+      switch (alignment) {
+        case "left":
+          return { ...el, x: Math.round(minX) };
+        case "center-h":
+          return { ...el, x: Math.round(midX - el.width / 2) };
+        case "right":
+          return { ...el, x: Math.round(maxX - el.width) };
+        case "top":
+          return { ...el, y: Math.round(minY) };
+        case "center-v":
+          return { ...el, y: Math.round(midY - el.height / 2) };
+        case "bottom":
+          return { ...el, y: Math.round(maxY - el.height) };
+      }
+    })
+  };
+}
+function findAndReplaceInDeck(state, query, replacement, caseSensitive = false) {
+  const q = query;
+  if (!q) return { state, count: 0 };
+  const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = new RegExp(escaped, caseSensitive ? "g" : "gi");
+  let count = 0;
+  const swap = (val) => {
+    if (!val) return val;
+    const matches = val.match(re);
+    if (!matches) return val;
+    count += matches.length;
+    return val.replace(re, replacement);
+  };
+  const slides = state.slides.map((sl) => ({
+    ...sl,
+    title: swap(sl.title) ?? sl.title,
+    subtitle: swap(sl.subtitle) ?? sl.subtitle,
+    bullets: sl.bullets.map((b) => swap(b) ?? b),
+    elements: sl.elements?.map((el) => {
+      const nextText = el.text !== void 0 ? swap(el.text) : void 0;
+      const textMutated = el.text !== void 0 && nextText !== el.text;
+      return {
+        ...el,
+        text: nextText,
+        ...textMutated ? { richSpans: void 0 } : {},
+        label: el.label !== void 0 ? swap(el.label) : void 0,
+        tableData: el.tableData ? {
+          headers: el.tableData.headers.map((h) => swap(h) ?? h),
+          rows: el.tableData.rows.map((r) => r.map((c) => swap(c) ?? c))
+        } : void 0
+      };
+    })
+  }));
+  return { state: { ...state, slides }, count };
+}
 function convertSlideToFreeCanvas(slide, headingFont = "DM Sans") {
   if (slide.elements && slide.elements.length > 0) return slide;
   const isDark = slide.surface === "ink";
@@ -2622,6 +2950,21 @@ function convertSlideToFreeCanvas(slide, headingFont = "DM Sans") {
     if (slide.mediaUrl) elements.push(createDeckCanvasElement("image", { x: 740, y: 240, width: 456, height: 390, zIndex: z++, src: slide.mediaUrl, alt: slide.title, objectFit: "contain", borderRadius: 16 }));
   }
   return { ...slide, backgroundColor: getSlideBgColor(slide), elements };
+}
+function applyThemePresetToSlide(slide, preset) {
+  const nextEls = slide.elements?.map((el) => {
+    if (el.kind === "text") {
+      const isDisplay = el.role === "display" || el.role === "heading";
+      const isMuted = el.role === "caption" || el.role === "kicker";
+      return { ...el, color: isMuted ? preset.muted : preset.ink, fontFamily: isDisplay ? preset.headingFont : el.role === "body" ? preset.bodyFont : el.fontFamily };
+    }
+    if (el.kind === "shape" && el.shapeType !== "line" && el.shapeType !== "arrow" && el.shapeType !== "divider") {
+      return { ...el, fill: preset.secondary };
+    }
+    if (el.kind === "link") return { ...el, fill: preset.accent, color: "#ffffff" };
+    return el;
+  });
+  return { ...slide, backgroundColor: preset.background, backgroundGradient: null, surface: isDarkHex(preset.background) ? "ink" : "paper", elements: nextEls };
 }
 function makeEditorialHeader(brandLabel, section, num, color) {
   return [
@@ -2980,8 +3323,8 @@ function createBlankDeckState(title = "Untitled deck", formatId = "presentation-
       speakerNotes: "",
       stepBuildEnabled: false,
       elements: [
-        createDeckCanvasElement("text", { x: Math.round(w * 0.08), y: Math.round(h * 0.32), width: Math.round(w * 0.84), height: Math.round(h * 0.2), zIndex: 2, text: title, role: "display", fontFamily: "Instrument Serif", fontSize: Math.round(Math.min(w, h) * 0.14), fontWeight: 400, color: "#181a1f", align: "center", lineHeight: 1 }),
-        createDeckCanvasElement("text", { x: Math.round(w * 0.2), y: Math.round(h * 0.56), width: Math.round(w * 0.6), height: 54, zIndex: 3, text: "Add a subtitle", role: "body", fontFamily: "DM Sans", fontSize: Math.max(18, Math.round(Math.min(w, h) * 0.03)), fontWeight: 400, color: "#6b7280", align: "center" })
+        createDeckCanvasElement("text", { x: Math.round(w * 0.14), y: Math.round(h * 0.32), width: Math.round(w * 0.72), height: Math.round(h * 0.2), zIndex: 2, text: title, role: "display", fontFamily: "Instrument Serif", fontSize: Math.round(Math.min(w, h) * 0.14), fontWeight: 400, color: "#181a1f", align: "center", lineHeight: 1 }),
+        createDeckCanvasElement("text", { x: Math.round(w * 0.22), y: Math.round(h * 0.56), width: Math.round(w * 0.56), height: 54, zIndex: 3, text: "Add a subtitle", role: "body", fontFamily: "DM Sans", fontSize: Math.max(18, Math.round(Math.min(w, h) * 0.03)), fontWeight: 400, color: "#6b7280", align: "center" })
       ]
     }],
     walkthroughChapters: [],
@@ -3656,6 +3999,17 @@ var SUB_APP_ORDER = [
 var ALL_VALID_SUB_APPS = new Set(SUB_APP_ORDER);
 
 // src/utils/deckEngine.ts
+var DECK_LAYOUT_META = [
+  { id: "title", label: "Title Cover", description: "Editorial cover with kicker and key theme" },
+  { id: "split", label: "Split Narrative", description: "Key points paired with live visual or bullets" },
+  { id: "metrics", label: "Metric Grid", description: "Three tabular KPI cards with summary narrative" },
+  { id: "chart", label: "Data Chart", description: "SVG Bar, Line, Donut, or Funnel chart from CSV/table" },
+  { id: "portal", label: "Live Portal Stage", description: "Full live zoomable frame from any Calque board" },
+  { id: "comparison", label: "Comparison & Poll", description: "Side-by-side trade-offs with Poll, Rating, or Quiz" },
+  { id: "word-cloud", label: "Word Cloud", description: "Live audience-fed word cloud with frequency scaling" },
+  { id: "code-quote", label: "Quote / Code & Media", description: "Executive pull-quote, syntax block, or uploaded visual" },
+  { id: "closing", label: "Closing CTA", description: "Decisions, owners, and immediate next steps" }
+];
 var DEFAULT_BRAND_KIT = {
   locked: false,
   footerText: "Calque Deck \xB7 Live Workspace Presentation",
@@ -4080,6 +4434,129 @@ function createDefaultDeckState(templateId) {
       }
     ],
     aspectRatio: "16:9"
+  };
+}
+function buildSlideTemplateDefaults(layout, indexNum) {
+  const id = `ds_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
+  return {
+    id,
+    layout,
+    surface: layout === "closing" ? "ink" : layout === "metrics" || layout === "chart" ? "cream" : "paper",
+    transition: "fade",
+    status: "draft",
+    owner: "Team",
+    kicker: `${String(indexNum).padStart(2, "0")} \xB7 ${DECK_LAYOUT_META.find((m) => m.id === layout)?.label || "New Slide"}`,
+    title: layout === "portal" ? "Live Calque Board Portal" : layout === "metrics" ? "Key Outcomes & Targets" : layout === "chart" ? "Quarterly Performance Breakdown" : layout === "word-cloud" ? "Live Audience Word Cloud" : layout === "code-quote" ? "Executive Principle & Architecture Note" : layout === "comparison" ? "Option A vs. Option B" : layout === "closing" ? "Decisions & Next Steps" : "Key Narrative Point",
+    subtitle: "Add supporting context or link a live board from your Calque workspace.",
+    bullets: layout === "chart" || layout === "word-cloud" || layout === "code-quote" ? [] : ["Primary insight or takeaway", "Supporting evidence or milestone"],
+    metrics: layout === "metrics" ? [
+      { id: `${id}_m1`, label: "Metric 01", value: "98%", delta: "+12% MoM" },
+      { id: `${id}_m2`, label: "Metric 02", value: "4.8\xD7", delta: "Throughput" },
+      { id: `${id}_m3`, label: "Metric 03", value: "14d", delta: "Lead time" }
+    ] : [],
+    leftColumnTitle: layout === "comparison" ? "Approach A" : void 0,
+    leftColumnBullets: layout === "comparison" ? ["Fast initial rollout", "Lower upfront cost"] : void 0,
+    rightColumnTitle: layout === "comparison" ? "Approach B" : void 0,
+    rightColumnBullets: layout === "comparison" ? ["Higher long-term scale", "Enterprise ready"] : void 0,
+    portal: layout === "portal" ? { sceneId: "", caption: "Select a workspace board in the inspector", zoomPct: 100 } : null,
+    poll: null,
+    chartData: layout === "chart" ? {
+      chartType: "bar",
+      unit: "K",
+      seriesNames: ["Target", "Actual"],
+      rows: [
+        { label: "Q1", values: [40, 44] },
+        { label: "Q2", values: [55, 62] },
+        { label: "Q3", values: [70, 81] },
+        { label: "Q4", values: [90, 96] }
+      ]
+    } : null,
+    wordCloudPrompt: layout === "word-cloud" ? "What single theme matters most for next quarter?" : void 0,
+    wordCloudEntries: layout === "word-cloud" ? [
+      { word: "Reliability", count: 8 },
+      { word: "Speed", count: 6 },
+      { word: "Simplicity", count: 5 },
+      { word: "Multiplayer", count: 4 },
+      { word: "Trust", count: 3 }
+    ] : void 0,
+    codeBlock: layout === "code-quote" ? {
+      language: "ts",
+      code: `export async function publishRelease(tag: string) {
+  await verifySlos(tag);
+  return { status: 'shipped', tag };
+}`
+    } : null,
+    quoteCallout: layout === "code-quote" ? {
+      quote: "Clarity at the review table turns multi-week debates into same-day execution.",
+      author: "Principal Product Lead"
+    } : null,
+    speakerNotes: "",
+    stepBuildEnabled: layout !== "chart" && layout !== "word-cloud"
+  };
+}
+function addDeckSlide(state, layout = "split", insertAfterId) {
+  const slides = [...state.slides];
+  const afterIdx = insertAfterId ? slides.findIndex((s) => s.id === insertAfterId) : -1;
+  const insertAt = afterIdx >= 0 ? afterIdx + 1 : slides.length;
+  const newSlide = buildSlideTemplateDefaults(layout, insertAt + 1);
+  if (afterIdx >= 0) {
+    slides.splice(insertAt, 0, newSlide);
+  } else {
+    slides.push(newSlide);
+  }
+  return { state: { ...state, slides }, newSlideId: newSlide.id };
+}
+function duplicateDeckSlide(state, slideId) {
+  const index = state.slides.findIndex((s) => s.id === slideId);
+  if (index < 0) return { state, newSlideId: slideId };
+  const source = state.slides[index];
+  const newSlideId = `ds_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
+  const copy = {
+    ...source,
+    id: newSlideId,
+    title: `${source.title} (Copy)`,
+    bullets: [...source.bullets],
+    metrics: source.metrics.map((m, i) => ({ ...m, id: `${newSlideId}_m${i}` })),
+    portal: source.portal ? { ...source.portal } : null,
+    poll: source.poll ? {
+      ...source.poll,
+      options: source.poll.options.map((o) => ({ ...o })),
+      ratingScores: source.poll.ratingScores ? [...source.poll.ratingScores] : void 0
+    } : null,
+    chartData: source.chartData ? {
+      ...source.chartData,
+      seriesNames: [...source.chartData.seriesNames],
+      rows: source.chartData.rows.map((r) => ({ label: r.label, values: [...r.values] }))
+    } : null,
+    wordCloudEntries: source.wordCloudEntries ? source.wordCloudEntries.map((e) => ({ ...e })) : void 0,
+    codeBlock: source.codeBlock ? { ...source.codeBlock } : null,
+    quoteCallout: source.quoteCallout ? { ...source.quoteCallout } : null
+  };
+  const slides = [...state.slides];
+  slides.splice(index + 1, 0, copy);
+  return { state: { ...state, slides }, newSlideId };
+}
+function deleteDeckSlide(state, slideId) {
+  if (state.slides.length <= 1) return state;
+  return {
+    ...state,
+    slides: state.slides.filter((s) => s.id !== slideId)
+  };
+}
+function moveDeckSlideToIndex(state, slideId, targetIndex) {
+  const fromIdx = state.slides.findIndex((s) => s.id === slideId);
+  if (fromIdx < 0) return state;
+  const boundedTarget = Math.max(0, Math.min(state.slides.length - 1, targetIndex));
+  if (fromIdx === boundedTarget) return state;
+  const slides = [...state.slides];
+  const [moved] = slides.splice(fromIdx, 1);
+  slides.splice(boundedTarget, 0, moved);
+  return { ...state, slides };
+}
+function updateDeckSlide(state, slideId, patch) {
+  return {
+    ...state,
+    slides: state.slides.map((s) => s.id === slideId ? { ...s, ...patch } : s)
   };
 }
 
@@ -4743,7 +5220,7 @@ function parseHexRgb(hex) {
   }
   return null;
 }
-function relativeLuminance([r, g, b]) {
+function relativeLuminance2([r, g, b]) {
   const toLin = (c) => {
     const s = c / 255;
     return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
@@ -4754,8 +5231,8 @@ function contrastRatio(hexA, hexB) {
   const rgbA = parseHexRgb(hexA);
   const rgbB = parseHexRgb(hexB);
   if (!rgbA || !rgbB) return null;
-  const l1 = relativeLuminance(rgbA);
-  const l2 = relativeLuminance(rgbB);
+  const l1 = relativeLuminance2(rgbA);
+  const l2 = relativeLuminance2(rgbB);
   const bright = Math.max(l1, l2);
   const dark = Math.min(l1, l2);
   return (bright + 0.05) / (dark + 0.05);
@@ -8388,6 +8865,1097 @@ ${prompt}`;
   );
 }
 
+// src/utils/deckDiagrams.ts
+function buildDeckDiagramElements(id, canvasWidth = 1280, canvasHeight = 720, baseZ = 10) {
+  const groupId = nextDeckElId("diag");
+  const cx = Math.round(canvasWidth / 2);
+  const cy = Math.round(canvasHeight / 2);
+  const out = [];
+  let z = baseZ;
+  const push = (el) => {
+    out.push({ ...el, groupId, zIndex: z++ });
+  };
+  if (id === "swot") {
+    const startX2 = Math.max(40, cx - 500);
+    const startY = Math.max(96, cy - 210);
+    const cardW = 486;
+    const cardH = 210;
+    const gap = 28;
+    const quads = [
+      { title: "STRENGTHS", body: "\u2022 Clear local-first speed\n\u2022 Unified 8-studio suite\n\u2022 Low switching friction", fill: "#edf7f1", border: "#b7dfc5", accent: "#166534", col: 0, row: 0 },
+      { title: "WEAKNESSES", body: "\u2022 Template depth still growing\n\u2022 Offline sync edge cases\n\u2022 Onboarding tour needed", fill: "#fdf0f1", border: "#f0c4c8", accent: "#991b1b", col: 1, row: 0 },
+      { title: "OPPORTUNITIES", body: "\u2022 AI-native slide workflows\n\u2022 Enterprise review rooms\n\u2022 Cross-studio embeds", fill: "#eef2ff", border: "#c5d0f7", accent: "#3730a3", col: 0, row: 1 },
+      { title: "THREATS", body: "\u2022 Incumbent suite bundling\n\u2022 Pricing pressure\n\u2022 Format lock-in expectations", fill: "#fdf8e8", border: "#ebd99f", accent: "#92400e", col: 1, row: 1 }
+    ];
+    for (const q of quads) {
+      const x = startX2 + q.col * (cardW + gap);
+      const y2 = startY + q.row * (cardH + gap);
+      push(createDeckCanvasElement("shape", { x, y: y2, width: cardW, height: cardH, shapeType: "rounded", fill: q.fill, stroke: q.border, strokeWidth: 1, borderRadius: 12, name: `SWOT ${q.title}` }));
+      push(createDeckCanvasElement("text", { x: x + 24, y: y2 + 20, width: cardW - 48, height: 28, text: q.title, fontSize: 14, fontWeight: 700, color: q.accent, letterSpacing: 0.08, name: `SWOT ${q.title} Title` }));
+      push(createDeckCanvasElement("text", { x: x + 24, y: y2 + 58, width: cardW - 48, height: 130, text: q.body, fontSize: 18, fontWeight: 400, color: "#181a1f", lineHeight: 1.55, name: `SWOT ${q.title} Items` }));
+    }
+    return out;
+  }
+  if (id === "bmc") {
+    const startX2 = Math.max(36, cx - 560);
+    const startY = Math.max(88, cy - 230);
+    const colW = 212;
+    const gap = 14;
+    const blocks = [
+      { title: "Key Partners", body: "\u2022 Cloud providers\n\u2022 Design partners", x: startX2, y: startY, w: colW, h: 310, fill: "#f1f5f9" },
+      { title: "Key Activities", body: "\u2022 Product R&D\n\u2022 Template curation", x: startX2 + (colW + gap), y: startY, w: colW, h: 148, fill: "#eef2ff" },
+      { title: "Key Resources", body: "\u2022 Canvas engine\n\u2022 Brand community", x: startX2 + (colW + gap), y: startY + 162, w: colW, h: 148, fill: "#eef2ff" },
+      { title: "Value Props", body: "\u2022 Fast visual work\n\u2022 AI-ready slides\n\u2022 Live rooms", x: startX2 + 2 * (colW + gap), y: startY, w: colW, h: 310, fill: "#fef3c7" },
+      { title: "Relationships", body: "\u2022 Self-serve onboarding\n\u2022 Team workspaces", x: startX2 + 3 * (colW + gap), y: startY, w: colW, h: 148, fill: "#ecfdf5" },
+      { title: "Channels", body: "\u2022 Web app & PWA\n\u2022 Partner galleries", x: startX2 + 3 * (colW + gap), y: startY + 162, w: colW, h: 148, fill: "#ecfdf5" },
+      { title: "Segments", body: "\u2022 Product teams\n\u2022 Educators\n\u2022 Founders", x: startX2 + 4 * (colW + gap), y: startY, w: colW, h: 310, fill: "#f3e8ff" },
+      { title: "Cost Structure", body: "\u2022 Compute & storage \xB7 Engineering \xB7 Marketing", x: startX2, y: startY + 324, w: colW * 2.5 + gap * 1.5, h: 112, fill: "#fee2e2" },
+      { title: "Revenue Streams", body: "\u2022 Pro subscriptions \xB7 Team seats \xB7 Enterprise SSO", x: startX2 + colW * 2.5 + gap * 2.5, y: startY + 324, w: colW * 2.5 + gap * 1.5, h: 112, fill: "#dcfce7" }
+    ];
+    for (const b of blocks) {
+      push(createDeckCanvasElement("shape", { x: b.x, y: b.y, width: b.w, height: b.h, shapeType: "rounded", fill: b.fill, stroke: "#cbd5e1", strokeWidth: 1, borderRadius: 10, name: `BMC ${b.title}` }));
+      push(createDeckCanvasElement("text", { x: b.x + 14, y: b.y + 12, width: b.w - 28, height: 26, text: b.title, fontSize: 15, fontWeight: 700, color: "#181a1f" }));
+      push(createDeckCanvasElement("text", { x: b.x + 14, y: b.y + 42, width: b.w - 28, height: b.h - 52, text: b.body, fontSize: 15, fontWeight: 400, color: "#334155", lineHeight: 1.45 }));
+    }
+    return out;
+  }
+  if (id === "org-chart") {
+    const topY = Math.max(96, cy - 200);
+    push(createDeckCanvasElement("shape", { x: cx - 125, y: topY, width: 250, height: 82, shapeType: "rounded", fill: "#181a1f", borderRadius: 12, label: "Chief Executive\nLeadership", color: "#ffffff", name: "Org CEO" }));
+    push(createDeckCanvasElement("shape", { x: cx - 2, y: topY + 82, width: 4, height: 64, shapeType: "rect", fill: "#94a3b8", name: "Org Stem" }));
+    push(createDeckCanvasElement("shape", { x: cx - 340, y: topY + 144, width: 680, height: 3, shapeType: "rect", fill: "#94a3b8", name: "Org Crossbar" }));
+    const vps = [
+      { label: "VP Product\nDesign & Roadmap", x: cx - 445, fill: "#eef2ff", stroke: "#3b4be0" },
+      { label: "VP Engineering\nPlatform & AI", x: cx - 115, fill: "#ecfdf5", stroke: "#15803d" },
+      { label: "VP Growth\nSales & Brand", x: cx + 215, fill: "#fff7ed", stroke: "#c2410c" }
+    ];
+    for (const vp of vps) {
+      push(createDeckCanvasElement("shape", { x: vp.x + 113, y: topY + 146, width: 3, height: 36, shapeType: "rect", fill: "#94a3b8" }));
+      push(createDeckCanvasElement("shape", { x: vp.x, y: topY + 182, width: 230, height: 92, shapeType: "rounded", fill: vp.fill, stroke: vp.stroke, strokeWidth: 2, borderRadius: 12, label: vp.label, color: "#181a1f", name: vp.label.split("\n")[0] }));
+    }
+    return out;
+  }
+  if (id === "venn") {
+    const r = 240;
+    const baseY = Math.max(90, cy - 170);
+    push(createDeckCanvasElement("shape", { x: cx - 210, y: baseY, width: r, height: r, shapeType: "circle", fill: "#3b4be0", opacity: 38, borderRadius: 999, name: "Venn Left" }));
+    push(createDeckCanvasElement("shape", { x: cx - 30, y: baseY, width: r, height: r, shapeType: "circle", fill: "#15803d", opacity: 38, borderRadius: 999, name: "Venn Right" }));
+    push(createDeckCanvasElement("shape", { x: cx - 120, y: baseY + 125, width: r, height: r, shapeType: "circle", fill: "#d97706", opacity: 38, borderRadius: 999, name: "Venn Bottom" }));
+    push(createDeckCanvasElement("text", { x: cx - 190, y: baseY + 75, width: 140, height: 42, text: "Desirable", fontSize: 22, fontWeight: 700, align: "center", color: "#1e1b4b" }));
+    push(createDeckCanvasElement("text", { x: cx + 52, y: baseY + 75, width: 140, height: 42, text: "Feasible", fontSize: 22, fontWeight: 700, align: "center", color: "#14532d" }));
+    push(createDeckCanvasElement("text", { x: cx - 70, y: baseY + 260, width: 140, height: 42, text: "Viable", fontSize: 22, fontWeight: 700, align: "center", color: "#78350f" }));
+    push(createDeckCanvasElement("text", { x: cx - 64, y: baseY + 146, width: 128, height: 34, text: "Sweet Spot", fontSize: 16, fontWeight: 700, align: "center", color: "#181a1f" }));
+    return out;
+  }
+  if (id === "pyramid") {
+    const startY = Math.max(88, cy - 210);
+    const tiers2 = [
+      { label: "1. Vision & North Star", w: 280, fill: "#3b4be0", color: "#ffffff" },
+      { label: "2. Strategic Pillars", w: 460, fill: "#4f46e5", color: "#ffffff" },
+      { label: "3. Quarterly Initiatives", w: 660, fill: "#c7d2fe", color: "#1e1b4b" },
+      { label: "4. Daily Execution & Metrics", w: 860, fill: "#e0e7ff", color: "#1e1b4b" }
+    ];
+    tiers2.forEach((t, i) => {
+      push(createDeckCanvasElement("shape", { x: cx - t.w / 2, y: startY + i * 102, width: t.w, height: 88, shapeType: "rounded", fill: t.fill, borderRadius: 10, label: t.label, color: t.color, name: `Pyramid Tier ${i + 1}` }));
+    });
+    return out;
+  }
+  if (id === "roadmap") {
+    const startX2 = Math.max(70, cx - 510);
+    const axisY = cy + 8;
+    push(createDeckCanvasElement("shape", { x: startX2, y: axisY, width: 1020, height: 6, shapeType: "rounded", fill: "#181a1f", borderRadius: 99, name: "Roadmap Axis" }));
+    const quarters = [
+      { q: "Q1", title: "Discovery", desc: "Research & specs", color: "#3b4be0" },
+      { q: "Q2", title: "Foundation", desc: "Core editor & API", color: "#15803d" },
+      { q: "Q3", title: "Beta Launch", desc: "Pilot teams live", color: "#b45309" },
+      { q: "Q4", title: "Scale", desc: "Enterprise rollout", color: "#be123c" }
+    ];
+    quarters.forEach((m, i) => {
+      const x = startX2 + 70 + i * 255;
+      push(createDeckCanvasElement("shape", { x: x + 46, y: axisY - 19, width: 44, height: 44, shapeType: "circle", fill: m.color, label: m.q, color: "#ffffff", name: `Milestone ${m.q}` }));
+      const cardY = i % 2 === 0 ? axisY - 165 : axisY + 46;
+      push(createDeckCanvasElement("shape", { x: x - 20, y: cardY, width: 185, height: 112, shapeType: "rounded", fill: "#f8fafc", stroke: m.color, strokeWidth: 1.5, borderRadius: 12, name: `${m.q} Card` }));
+      push(createDeckCanvasElement("text", { x: x - 4, y: cardY + 18, width: 155, height: 30, text: m.title, fontSize: 21, fontWeight: 700, color: "#181a1f" }));
+      push(createDeckCanvasElement("text", { x: x - 4, y: cardY + 54, width: 155, height: 42, text: m.desc, fontSize: 16, fontWeight: 400, color: "#475569" }));
+    });
+    return out;
+  }
+  if (id === "process") {
+    const startX2 = Math.max(56, cx - 530);
+    const y2 = cy - 90;
+    const steps = [
+      { n: "01", title: "Plan", desc: "Define audience & goal", fill: "#eef2ff", stroke: "#3b4be0" },
+      { n: "02", title: "Draft", desc: "Structure outline & flow", fill: "#ecfdf5", stroke: "#15803d" },
+      { n: "03", title: "Design", desc: "Polish visuals & charts", fill: "#fef3c7", stroke: "#b45309" },
+      { n: "04", title: "Present", desc: "Deliver live with Q&A", fill: "#fce7f3", stroke: "#be185d" }
+    ];
+    steps.forEach((st, i) => {
+      const x = startX2 + i * 276;
+      push(createDeckCanvasElement("shape", { x, y: y2, width: 224, height: 180, shapeType: "rounded", fill: st.fill, stroke: st.stroke, strokeWidth: 1.8, borderRadius: 14, name: `Step ${st.n}` }));
+      push(createDeckCanvasElement("text", { x: x + 20, y: y2 + 20, width: 80, height: 28, text: st.n, fontSize: 16, fontWeight: 700, color: st.stroke }));
+      push(createDeckCanvasElement("text", { x: x + 20, y: y2 + 54, width: 184, height: 36, text: st.title, fontSize: 28, fontWeight: 700, color: "#181a1f" }));
+      push(createDeckCanvasElement("text", { x: x + 20, y: y2 + 102, width: 184, height: 58, text: st.desc, fontSize: 17, fontWeight: 400, color: "#334155", lineHeight: 1.35 }));
+      if (i < steps.length - 1) {
+        push(createDeckCanvasElement("shape", { x: x + 228, y: y2 + 76, width: 44, height: 26, shapeType: "arrow", stroke: "#64748b", strokeWidth: 3, fill: "#64748b" }));
+      }
+    });
+    return out;
+  }
+  if (id === "decision-tree") {
+    const topY = Math.max(84, cy - 220);
+    push(createDeckCanvasElement("shape", { x: cx - 150, y: topY, width: 300, height: 84, shapeType: "diamond", fill: "#eef2ff", stroke: "#3b4be0", strokeWidth: 2, label: "Meets target\nROI?", color: "#1e1b4b", name: "Decision Root" }));
+    push(createDeckCanvasElement("shape", { x: cx - 260, y: topY + 110, width: 220, height: 3, shapeType: "rect", fill: "#15803d", name: "Yes Branch" }));
+    push(createDeckCanvasElement("shape", { x: cx + 40, y: topY + 110, width: 220, height: 3, shapeType: "rect", fill: "#b91c1c", name: "No Branch" }));
+    push(createDeckCanvasElement("text", { x: cx - 210, y: topY + 80, width: 64, height: 24, text: "YES", fontSize: 13, fontWeight: 700, color: "#15803d", align: "center" }));
+    push(createDeckCanvasElement("text", { x: cx + 146, y: topY + 80, width: 64, height: 24, text: "NO", fontSize: 13, fontWeight: 700, color: "#b91c1c", align: "center" }));
+    push(createDeckCanvasElement("shape", { x: cx - 390, y: topY + 140, width: 260, height: 100, shapeType: "rounded", fill: "#dcfce7", stroke: "#15803d", strokeWidth: 1.8, borderRadius: 12, label: "Proceed to Pilot\nAllocate Q2 budget", color: "#14532d", name: "Yes Outcome" }));
+    push(createDeckCanvasElement("shape", { x: cx + 130, y: topY + 140, width: 260, height: 100, shapeType: "rounded", fill: "#fee2e2", stroke: "#b91c1c", strokeWidth: 1.8, borderRadius: 12, label: "Refine Scope\nRe-evaluate in 30 days", color: "#7f1d1d", name: "No Outcome" }));
+    push(createDeckCanvasElement("shape", { x: cx - 262, y: topY + 240, width: 3, height: 42, shapeType: "rect", fill: "#15803d" }));
+    push(createDeckCanvasElement("shape", { x: cx - 390, y: topY + 282, width: 260, height: 78, shapeType: "rounded", fill: "#f8fafc", stroke: "#cbd5e1", strokeWidth: 1.5, borderRadius: 10, label: "Measure weekly adoption", color: "#181a1f", name: "Next Step" }));
+    return out;
+  }
+  const startX = Math.max(56, cx - 505);
+  const y = Math.max(96, cy - 200);
+  const tiers = [
+    { name: "Starter", price: "$0", desc: "\u2022 Solo creators\n\u2022 3 active decks\n\u2022 PNG & PDF export", fill: "#f8fafc", stroke: "#cbd5e1", badge: false },
+    { name: "Pro Team", price: "$18 / seat", desc: "\u2022 Unlimited decks\n\u2022 Live Q&A & polls\n\u2022 Custom brand kits", fill: "#eef2ff", stroke: "#3b4be0", badge: true },
+    { name: "Enterprise", price: "Custom", desc: "\u2022 SSO & SAML\n\u2022 Audit logs\n\u2022 Dedicated support", fill: "#f8fafc", stroke: "#cbd5e1", badge: false }
+  ];
+  tiers.forEach((tier, i) => {
+    const x = startX + i * 348;
+    push(createDeckCanvasElement("shape", { x, y, width: 318, height: 390, shapeType: "rounded", fill: tier.fill, stroke: tier.stroke, strokeWidth: tier.badge ? 2.5 : 1.5, borderRadius: 16, name: `Tier ${tier.name}` }));
+    push(createDeckCanvasElement("text", { x: x + 28, y: y + 28, width: 262, height: 34, text: tier.name, fontSize: 22, fontWeight: 700, color: tier.badge ? "#3b4be0" : "#181a1f" }));
+    push(createDeckCanvasElement("text", { x: x + 28, y: y + 76, width: 262, height: 54, text: tier.price, fontSize: 38, fontWeight: 700, color: "#181a1f" }));
+    push(createDeckCanvasElement("text", { x: x + 28, y: y + 158, width: 262, height: 196, text: tier.desc, fontSize: 20, fontWeight: 400, color: "#334155", lineHeight: 1.7 }));
+  });
+  return out;
+}
+
+// src/utils/deckCommandBus.ts
+function isAllowedColor(hex, ctx) {
+  if (!hex || !ctx?.enforceBrandLock || !ctx.allowedColors?.length) return true;
+  const target = hex.trim().toLowerCase();
+  return ctx.allowedColors.some((c) => c.trim().toLowerCase() === target);
+}
+function isAllowedFont(font, ctx) {
+  if (!font || !ctx?.enforceBrandLock || !ctx.allowedFonts?.length) return true;
+  return ctx.allowedFonts.includes(font);
+}
+function executeDeckCommand(state, cmd, ctx) {
+  const { width: canvasW, height: canvasH } = getDeckCanvasSize(state);
+  const enforceLock = Boolean(ctx?.enforceBrandLock ?? state.brandKit?.locked);
+  const checkBrandPatch = (patch) => {
+    if (!patch || !enforceLock) return null;
+    if (patch.color && !isAllowedColor(patch.color, { ...ctx, enforceBrandLock: true })) {
+      return `Brand lock rejected color "${patch.color}".`;
+    }
+    if (patch.fill && !isAllowedColor(patch.fill, { ...ctx, enforceBrandLock: true })) {
+      return `Brand lock rejected fill "${patch.fill}".`;
+    }
+    if (patch.fontFamily && !isAllowedFont(patch.fontFamily, { ...ctx, enforceBrandLock: true })) {
+      return `Brand lock rejected font "${patch.fontFamily}".`;
+    }
+    return null;
+  };
+  switch (cmd.type) {
+    case "deck.get_outline":
+      return {
+        ok: true,
+        state,
+        result: {
+          slideCount: state.slides.length,
+          canvasWidth: canvasW,
+          canvasHeight: canvasH,
+          slides: state.slides.map((sl, index) => ({
+            id: sl.id,
+            index,
+            layout: sl.layout,
+            title: sl.title,
+            backgroundColor: getSlideBgColor(sl),
+            elementCount: sl.elements?.length || 0,
+            hidden: Boolean(sl.hidden),
+            status: sl.status
+          }))
+        }
+      };
+    case "deck.set_aspect": {
+      const width = Math.max(320, Math.min(4096, Math.round(cmd.width)));
+      const height = Math.max(240, Math.min(4096, Math.round(cmd.height)));
+      return {
+        ok: true,
+        state: { ...state, canvasWidth: width, canvasHeight: height, formatId: cmd.formatId || state.formatId },
+        result: { width, height }
+      };
+    }
+    case "deck.find_replace": {
+      if (!cmd.find) return { ok: false, state, error: "Search query cannot be empty." };
+      const { state: next, count } = findAndReplaceInDeck(state, cmd.find, cmd.replace, Boolean(cmd.matchCase));
+      return { ok: true, state: next, result: { replaced: count } };
+    }
+    case "deck.shuffle_palette": {
+      const { state: next, preset } = shuffleDeckPalette(state);
+      return { ok: true, state: next, result: { presetId: preset.id, name: preset.name } };
+    }
+    case "deck.apply_theme": {
+      const preset = DECK_THEME_PRESETS.find((p) => p.id === cmd.presetId);
+      if (!preset) return { ok: false, state, error: `Unknown theme preset "${cmd.presetId}".` };
+      if (cmd.applyAll !== false) {
+        return {
+          ok: true,
+          state: {
+            ...state,
+            brandKit: { ...state.brandKit, accentColor: preset.accent },
+            slides: state.slides.map((sl) => applyThemePresetToSlide(sl, preset))
+          },
+          result: { presetId: preset.id, slidesUpdated: state.slides.length }
+        };
+      }
+      const targetId = cmd.slideId || state.slides[0]?.id;
+      const target = state.slides.find((s) => s.id === targetId);
+      if (!target) return { ok: false, state, error: `Slide "${targetId}" not found.` };
+      const nextSlides = state.slides.map((sl) => sl.id === targetId ? applyThemePresetToSlide(sl, preset) : sl);
+      return { ok: true, state: { ...state, slides: nextSlides }, result: { presetId: preset.id, slideId: targetId } };
+    }
+    case "slide.add": {
+      const refSlide = (cmd.afterSlideId ? state.slides.find((s) => s.id === cmd.afterSlideId) : void 0) || state.slides[state.slides.length - 1];
+      const { state: added, newSlideId } = addDeckSlide(state, cmd.layout || "split", cmd.afterSlideId);
+      const next = cmd.blank ? updateDeckSlide(added, newSlideId, {
+        kicker: "",
+        title: "",
+        subtitle: "",
+        bullets: [],
+        elements: [],
+        backgroundColor: refSlide?.backgroundColor || "#ffffff",
+        backgroundGradient: refSlide?.backgroundGradient ?? null,
+        surface: refSlide?.surface || "paper"
+      }) : added;
+      return { ok: true, state: next, result: { slideId: newSlideId } };
+    }
+    case "slide.duplicate": {
+      if (!state.slides.some((s) => s.id === cmd.slideId)) {
+        return { ok: false, state, error: `Slide "${cmd.slideId}" not found.` };
+      }
+      const { state: next, newSlideId } = duplicateDeckSlide(state, cmd.slideId);
+      return { ok: true, state: next, result: { slideId: newSlideId } };
+    }
+    case "slide.delete": {
+      if (state.slides.length <= 1) {
+        return { ok: false, state, error: "Cannot delete the last remaining slide." };
+      }
+      if (!state.slides.some((s) => s.id === cmd.slideId)) {
+        return { ok: false, state, error: `Slide "${cmd.slideId}" not found.` };
+      }
+      return { ok: true, state: deleteDeckSlide(state, cmd.slideId), result: { deletedSlideId: cmd.slideId } };
+    }
+    case "slide.reorder": {
+      if (!state.slides.some((s) => s.id === cmd.slideId)) {
+        return { ok: false, state, error: `Slide "${cmd.slideId}" not found.` };
+      }
+      const idx = Math.max(0, Math.min(state.slides.length - 1, Math.round(cmd.targetIndex)));
+      return { ok: true, state: moveDeckSlideToIndex(state, cmd.slideId, idx), result: { targetIndex: idx } };
+    }
+    case "slide.update": {
+      if (!state.slides.some((s) => s.id === cmd.slideId)) {
+        return { ok: false, state, error: `Slide "${cmd.slideId}" not found.` };
+      }
+      return { ok: true, state: updateDeckSlide(state, cmd.slideId, cmd.patch), result: { slideId: cmd.slideId } };
+    }
+    case "slide.set_background": {
+      const dark = isDarkHex(cmd.backgroundColor);
+      const nextSlides = state.slides.map((sl) => {
+        if (!cmd.applyAll && sl.id !== cmd.slideId) return sl;
+        return {
+          ...sl,
+          backgroundColor: cmd.backgroundColor,
+          backgroundGradient: null,
+          surface: dark ? "ink" : "paper",
+          elements: cmd.autoContrast !== false ? adaptSlideInkToBackground(sl.elements, cmd.backgroundColor) : sl.elements
+        };
+      });
+      return { ok: true, state: { ...state, slides: nextSlides }, result: { backgroundColor: cmd.backgroundColor, isDark: dark } };
+    }
+    case "element.create": {
+      const slide = state.slides.find((s) => s.id === cmd.slideId);
+      if (!slide) return { ok: false, state, error: `Slide "${cmd.slideId}" not found.` };
+      const brandErr = checkBrandPatch(cmd.props);
+      if (brandErr) return { ok: false, state, error: brandErr };
+      const draft = createDeckCanvasElement(cmd.kind, {
+        ...cmd.props,
+        zIndex: cmd.props?.zIndex ?? (slide.elements?.length || 0) + 1
+      });
+      if (cmd.autoPlace !== false && cmd.props?.x === void 0 && cmd.props?.y === void 0) {
+        const pos = findOpenCanvasPosition(slide.elements || [], draft.width, draft.height, canvasW, canvasH);
+        draft.x = pos.x;
+        draft.y = pos.y;
+      }
+      const nextSlides = state.slides.map(
+        (sl) => sl.id === cmd.slideId ? { ...sl, elements: [...sl.elements || [], draft] } : sl
+      );
+      return { ok: true, state: { ...state, slides: nextSlides }, result: { elementId: draft.id, x: draft.x, y: draft.y } };
+    }
+    case "element.update": {
+      const slide = state.slides.find((s) => s.id === cmd.slideId);
+      if (!slide) return { ok: false, state, error: `Slide "${cmd.slideId}" not found.` };
+      if (!(slide.elements || []).some((el) => el.id === cmd.elementId)) {
+        return { ok: false, state, error: `Element "${cmd.elementId}" not found.` };
+      }
+      const brandErr = checkBrandPatch(cmd.patch);
+      if (brandErr) return { ok: false, state, error: brandErr };
+      const updatedSlide = updateElementOnSlide(slide, cmd.elementId, cmd.patch);
+      return {
+        ok: true,
+        state: { ...state, slides: state.slides.map((s) => s.id === cmd.slideId ? updatedSlide : s) },
+        result: { elementId: cmd.elementId }
+      };
+    }
+    case "element.delete": {
+      const slide = state.slides.find((s) => s.id === cmd.slideId);
+      if (!slide) return { ok: false, state, error: `Slide "${cmd.slideId}" not found.` };
+      const updatedSlide = deleteElementsFromSlide(slide, cmd.elementIds);
+      return {
+        ok: true,
+        state: { ...state, slides: state.slides.map((s) => s.id === cmd.slideId ? updatedSlide : s) },
+        result: { deletedCount: cmd.elementIds.length }
+      };
+    }
+    case "element.duplicate": {
+      const slide = state.slides.find((s) => s.id === cmd.slideId);
+      if (!slide) return { ok: false, state, error: `Slide "${cmd.slideId}" not found.` };
+      const { slide: updatedSlide, newIds } = duplicateElementsOnSlide(slide, cmd.elementIds);
+      return {
+        ok: true,
+        state: { ...state, slides: state.slides.map((s) => s.id === cmd.slideId ? updatedSlide : s) },
+        result: { newIds }
+      };
+    }
+    case "element.reorder_z": {
+      const slide = state.slides.find((s) => s.id === cmd.slideId);
+      if (!slide) return { ok: false, state, error: `Slide "${cmd.slideId}" not found.` };
+      const updatedSlide = reorderElementZ(slide, cmd.elementId, cmd.dir);
+      return {
+        ok: true,
+        state: { ...state, slides: state.slides.map((s) => s.id === cmd.slideId ? updatedSlide : s) },
+        result: { elementId: cmd.elementId, dir: cmd.dir }
+      };
+    }
+    case "layout.align": {
+      const slide = state.slides.find((s) => s.id === cmd.slideId);
+      if (!slide) return { ok: false, state, error: `Slide "${cmd.slideId}" not found.` };
+      const updatedSlide = alignMultipleElementsOnSlide(slide, cmd.elementIds, cmd.align, canvasW, canvasH);
+      return {
+        ok: true,
+        state: { ...state, slides: state.slides.map((s) => s.id === cmd.slideId ? updatedSlide : s) }
+      };
+    }
+    case "layout.distribute": {
+      const slide = state.slides.find((s) => s.id === cmd.slideId);
+      if (!slide) return { ok: false, state, error: `Slide "${cmd.slideId}" not found.` };
+      const updatedSlide = distributeElementsOnSlide(slide, cmd.elementIds, cmd.axis);
+      return {
+        ok: true,
+        state: { ...state, slides: state.slides.map((s) => s.id === cmd.slideId ? updatedSlide : s) }
+      };
+    }
+    case "layout.tidy_up": {
+      const slide = state.slides.find((s) => s.id === cmd.slideId);
+      if (!slide) return { ok: false, state, error: `Slide "${cmd.slideId}" not found.` };
+      const ids = cmd.elementIds?.length ? cmd.elementIds : (slide.elements || []).map((e) => e.id);
+      const updatedSlide = tidyUpElementsOnSlide(slide, ids, canvasW, canvasH);
+      return {
+        ok: true,
+        state: { ...state, slides: state.slides.map((s) => s.id === cmd.slideId ? updatedSlide : s) }
+      };
+    }
+    case "layout.group": {
+      const slide = state.slides.find((s) => s.id === cmd.slideId);
+      if (!slide) return { ok: false, state, error: `Slide "${cmd.slideId}" not found.` };
+      const res = groupElementsOnSlide(slide, cmd.elementIds);
+      return {
+        ok: true,
+        state: { ...state, slides: state.slides.map((s) => s.id === cmd.slideId ? res.slide : s) },
+        result: { groupId: res.groupId }
+      };
+    }
+    case "layout.ungroup": {
+      const slide = state.slides.find((s) => s.id === cmd.slideId);
+      if (!slide) return { ok: false, state, error: `Slide "${cmd.slideId}" not found.` };
+      const updatedSlide = ungroupElementsOnSlide(slide, cmd.elementIds);
+      return {
+        ok: true,
+        state: { ...state, slides: state.slides.map((s) => s.id === cmd.slideId ? updatedSlide : s) }
+      };
+    }
+    case "text.set_content":
+      return executeDeckCommand(state, {
+        type: "element.update",
+        slideId: cmd.slideId,
+        elementId: cmd.elementId,
+        patch: { text: cmd.text }
+      }, ctx);
+    case "text.set_style": {
+      const patch = {};
+      if (cmd.fontFamily) patch.fontFamily = cmd.fontFamily;
+      if (cmd.fontSize !== void 0) patch.fontSize = Math.max(10, Math.min(320, cmd.fontSize));
+      if (cmd.fontWeight !== void 0) patch.fontWeight = cmd.fontWeight;
+      if (cmd.color) patch.color = cmd.color;
+      if (cmd.align) patch.align = cmd.align;
+      return executeDeckCommand(state, {
+        type: "element.update",
+        slideId: cmd.slideId,
+        elementId: cmd.elementId,
+        patch
+      }, ctx);
+    }
+    case "chart.create": {
+      const slide = state.slides.find((s) => s.id === cmd.slideId);
+      if (!slide) return { ok: false, state, error: `Slide "${cmd.slideId}" not found.` };
+      const w = Math.min(580, Math.round(canvasW * 0.5));
+      const h = Math.min(350, Math.round(canvasH * 0.5));
+      const pos = findOpenCanvasPosition(slide.elements || [], w, h, canvasW, canvasH, { x: Math.round(canvasW * 0.45), y: Math.round(canvasH * 0.24) });
+      const el = createDeckCanvasElement("chart", {
+        x: pos.x,
+        y: pos.y,
+        width: w,
+        height: h,
+        name: cmd.title || `${cmd.chartType.toUpperCase()} Chart`
+      });
+      if (el.chartData) {
+        el.chartData.chartType = cmd.chartType;
+        if (cmd.seriesNames?.length) el.chartData.seriesNames = cmd.seriesNames;
+        if (cmd.rows?.length) el.chartData.rows = cmd.rows;
+      }
+      const nextSlides = state.slides.map(
+        (s) => s.id === cmd.slideId ? { ...s, elements: [...s.elements || [], el] } : s
+      );
+      return { ok: true, state: { ...state, slides: nextSlides }, result: { elementId: el.id } };
+    }
+    case "diagram.create": {
+      const slide = state.slides.find((s) => s.id === cmd.slideId);
+      if (!slide) return { ok: false, state, error: `Slide "${cmd.slideId}" not found.` };
+      const built = buildDeckDiagramElements(cmd.diagramId, canvasW, canvasH, (slide.elements?.length || 0) + 1);
+      const nextSlides = state.slides.map(
+        (s) => s.id === cmd.slideId ? { ...s, elements: [...s.elements || [], ...built] } : s
+      );
+      return { ok: true, state: { ...state, slides: nextSlides }, result: { elementIds: built.map((b) => b.id) } };
+    }
+    case "motion.set_transition":
+      return executeDeckCommand(state, {
+        type: "slide.update",
+        slideId: cmd.slideId,
+        patch: {
+          transition: cmd.transition,
+          ...cmd.durationSec !== void 0 ? { transitionDurationSec: Math.max(0.1, Math.min(2, cmd.durationSec)) } : {}
+        }
+      }, ctx);
+    case "motion.set_animation": {
+      const slide = state.slides.find((s) => s.id === cmd.slideId);
+      if (!slide) return { ok: false, state, error: `Slide "${cmd.slideId}" not found.` };
+      const el = (slide.elements || []).find((e) => e.id === cmd.elementId);
+      if (!el) return { ok: false, state, error: `Element "${cmd.elementId}" not found.` };
+      const prev = el.animation;
+      return executeDeckCommand(state, {
+        type: "element.update",
+        slideId: cmd.slideId,
+        elementId: cmd.elementId,
+        patch: {
+          animation: {
+            enter: cmd.enter,
+            emphasis: prev?.emphasis || "none",
+            exit: prev?.exit || "none",
+            order: cmd.order ?? prev?.order ?? 1,
+            durationMs: cmd.durationMs ?? prev?.durationMs ?? 520,
+            delayMs: prev?.delayMs ?? 0,
+            startSec: prev?.startSec ?? 0,
+            endSec: prev?.endSec ?? (slide.sceneDurationSec || 5)
+          }
+        }
+      }, ctx);
+    }
+    case "comment.add": {
+      const comment = {
+        id: `cmt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+        slideId: cmd.slideId,
+        xPct: Math.max(0, Math.min(100, cmd.xPct ?? 50)),
+        yPct: Math.max(0, Math.min(100, cmd.yPct ?? 50)),
+        author: cmd.author || ctx?.actor || "AI Director",
+        text: cmd.text,
+        assignee: cmd.assignee,
+        resolved: false,
+        createdAt: (/* @__PURE__ */ new Date()).toISOString()
+      };
+      return {
+        ok: true,
+        state: { ...state, comments: [...state.comments || [], comment] },
+        result: { commentId: comment.id }
+      };
+    }
+    case "approval.set_status": {
+      const entry = {
+        status: cmd.status,
+        actor: cmd.actor || ctx?.actor || "Reviewer",
+        note: cmd.note,
+        ts: (/* @__PURE__ */ new Date()).toISOString()
+      };
+      const prevLog = state.approval?.log || [];
+      return {
+        ok: true,
+        state: {
+          ...state,
+          approval: {
+            status: cmd.status,
+            reviewer: entry.actor,
+            updatedAt: entry.ts,
+            log: [...prevLog, entry]
+          }
+        },
+        result: { status: cmd.status }
+      };
+    }
+    case "contrast.fix_slide": {
+      const slide = state.slides.find((s) => s.id === cmd.slideId);
+      if (!slide) return { ok: false, state, error: `Slide "${cmd.slideId}" not found.` };
+      const bg = getSlideBgColor(slide);
+      const best = pickBestContrastInk(bg);
+      let fixed = 0;
+      const nextEls = (slide.elements || []).map((el) => {
+        if (el.kind !== "text") return el;
+        const curr = el.color || "#181a1f";
+        if (isDarkHex(bg) && isDarkHex(curr) || !isDarkHex(bg) && !isDarkHex(curr)) {
+          fixed += 1;
+          return { ...el, color: best };
+        }
+        return el;
+      });
+      return {
+        ok: true,
+        state: { ...state, slides: state.slides.map((s) => s.id === cmd.slideId ? { ...s, elements: nextEls } : s) },
+        result: { fixedCount: fixed, ink: best }
+      };
+    }
+  }
+}
+
+// src/utils/deckMcpTools.ts
+var DECK_MCP_TOOLS = [
+  {
+    name: "deck_get_outline",
+    domain: "deck",
+    description: "List all slides, dimensions, backgrounds, and layer counts without dumping raw image blobs.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false }
+  },
+  {
+    name: "deck_set_aspect",
+    domain: "deck",
+    description: "Resize deck canvas dimensions (e.g. 1280x720, 1080x1080, 1080x1920).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        width: { type: "number", minimum: 320, maximum: 4096 },
+        height: { type: "number", minimum: 240, maximum: 4096 },
+        formatId: { type: "string" }
+      },
+      required: ["width", "height"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "deck_find_replace",
+    domain: "deck",
+    description: "Find and replace text across every slide in the presentation.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        find: { type: "string", minLength: 1 },
+        replace: { type: "string" },
+        matchCase: { type: "boolean" }
+      },
+      required: ["find", "replace"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "deck_shuffle_palette",
+    domain: "theme",
+    description: "Cycle to the next balanced light/dark editorial color & typography theme across all slides.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false }
+  },
+  {
+    name: "deck_apply_theme",
+    domain: "theme",
+    description: "Apply a curated Deck theme preset to one slide or the entire deck.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        presetId: { type: "string" },
+        applyAll: { type: "boolean" },
+        slideId: { type: "string" }
+      },
+      required: ["presetId"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "slide_add",
+    domain: "slide",
+    description: "Insert a new slide (blank matching deck theme, or a named layout).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        layout: { type: "string" },
+        afterSlideId: { type: "string" },
+        blank: { type: "boolean" }
+      },
+      additionalProperties: false
+    }
+  },
+  {
+    name: "slide_duplicate",
+    domain: "slide",
+    description: "Duplicate an existing slide including elements, transitions, and notes.",
+    inputSchema: {
+      type: "object",
+      properties: { slideId: { type: "string" } },
+      required: ["slideId"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "slide_delete",
+    domain: "slide",
+    description: "Remove a slide from the deck (blocks deleting the last remaining slide).",
+    inputSchema: {
+      type: "object",
+      properties: { slideId: { type: "string" } },
+      required: ["slideId"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "slide_reorder",
+    domain: "slide",
+    description: "Move a slide to a target 0-indexed position.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        slideId: { type: "string" },
+        targetIndex: { type: "number", minimum: 0 }
+      },
+      required: ["slideId", "targetIndex"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "slide_set_background",
+    domain: "theme",
+    description: "Set slide background color and optionally auto-adapt text ink for WCAG contrast.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        slideId: { type: "string" },
+        backgroundColor: { type: "string" },
+        applyAll: { type: "boolean" },
+        autoContrast: { type: "boolean" }
+      },
+      required: ["slideId", "backgroundColor"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "element_create",
+    domain: "element",
+    description: "Create a text, shape, image, qr, link, table, or video element on a slide with smart open-space placement.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        slideId: { type: "string" },
+        kind: { type: "string", enum: ["text", "shape", "image", "video", "qr", "link", "chart", "table"] },
+        props: { type: "object" },
+        autoPlace: { type: "boolean" }
+      },
+      required: ["slideId", "kind"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "element_update",
+    domain: "element",
+    description: "Update position, size, opacity, rotation, text, fill, stroke, or mask of an element.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        slideId: { type: "string" },
+        elementId: { type: "string" },
+        patch: { type: "object" }
+      },
+      required: ["slideId", "elementId", "patch"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "element_delete",
+    domain: "element",
+    description: "Delete one or more elements from a slide.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        slideId: { type: "string" },
+        elementIds: { type: "array", items: { type: "string" } }
+      },
+      required: ["slideId", "elementIds"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "element_duplicate",
+    domain: "element",
+    description: "Duplicate selected elements with a positional offset.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        slideId: { type: "string" },
+        elementIds: { type: "array", items: { type: "string" } }
+      },
+      required: ["slideId", "elementIds"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "element_reorder_z",
+    domain: "layout",
+    description: "Change element stacking order (front, back, forward, backward).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        slideId: { type: "string" },
+        elementId: { type: "string" },
+        dir: { type: "string", enum: ["front", "back", "forward", "backward"] }
+      },
+      required: ["slideId", "elementId", "dir"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "layout_align",
+    domain: "layout",
+    description: "Align one or more elements horizontally or vertically.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        slideId: { type: "string" },
+        elementIds: { type: "array", items: { type: "string" } },
+        align: { type: "string", enum: ["left", "center-h", "right", "top", "center-v", "bottom"] }
+      },
+      required: ["slideId", "elementIds", "align"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "layout_distribute",
+    domain: "layout",
+    description: "Distribute 3+ elements evenly along horizontal or vertical axis.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        slideId: { type: "string" },
+        elementIds: { type: "array", items: { type: "string" } },
+        axis: { type: "string", enum: ["horizontal", "vertical"] }
+      },
+      required: ["slideId", "elementIds", "axis"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "layout_tidy_up",
+    domain: "layout",
+    description: "Evenly align and space elements inside slide margins.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        slideId: { type: "string" },
+        elementIds: { type: "array", items: { type: "string" } }
+      },
+      required: ["slideId"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "layout_group",
+    domain: "layout",
+    description: "Group multiple elements into a unified movable selection.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        slideId: { type: "string" },
+        elementIds: { type: "array", items: { type: "string" } }
+      },
+      required: ["slideId", "elementIds"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "layout_ungroup",
+    domain: "layout",
+    description: "Detach elements from their group.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        slideId: { type: "string" },
+        elementIds: { type: "array", items: { type: "string" } }
+      },
+      required: ["slideId", "elementIds"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "text_set_content",
+    domain: "text",
+    description: "Replace the text copy inside a text or link element.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        slideId: { type: "string" },
+        elementId: { type: "string" },
+        text: { type: "string" }
+      },
+      required: ["slideId", "elementId", "text"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "text_set_style",
+    domain: "text",
+    description: "Update font family, size, weight, color, or alignment of a text element.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        slideId: { type: "string" },
+        elementId: { type: "string" },
+        fontFamily: { type: "string" },
+        fontSize: { type: "number", minimum: 10, maximum: 320 },
+        fontWeight: { type: "number", enum: [400, 500, 600, 700] },
+        color: { type: "string" },
+        align: { type: "string", enum: ["left", "center", "right"] }
+      },
+      required: ["slideId", "elementId"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "contrast_fix_slide",
+    domain: "theme",
+    description: "Automatically fix low-contrast text ink colors against the slide background.",
+    inputSchema: {
+      type: "object",
+      properties: { slideId: { type: "string" } },
+      required: ["slideId"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "chart_create",
+    domain: "data",
+    description: "Insert a live editable chart with optional custom rows and series names.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        slideId: { type: "string" },
+        chartType: { type: "string", enum: ["bar", "stacked_bar", "line", "area", "pie", "donut", "scatter", "radar", "funnel", "waterfall"] },
+        title: { type: "string" },
+        seriesNames: { type: "array", items: { type: "string" } },
+        rows: { type: "array" }
+      },
+      required: ["slideId", "chartType"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "diagram_create",
+    domain: "data",
+    description: "Insert a structured smart business diagram (swot, bmc, org-chart, venn, pyramid, roadmap).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        slideId: { type: "string" },
+        diagramId: { type: "string" }
+      },
+      required: ["slideId", "diagramId"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "motion_set_transition",
+    domain: "motion",
+    description: "Set slide-to-slide transition preset and duration.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        slideId: { type: "string" },
+        transition: { type: "string", enum: ["fade", "slide", "push", "scale", "match-move"] },
+        durationSec: { type: "number", minimum: 0.1, maximum: 2 }
+      },
+      required: ["slideId", "transition"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "motion_set_animation",
+    domain: "motion",
+    description: "Apply an entrance animation preset, duration, and build order to an element.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        slideId: { type: "string" },
+        elementId: { type: "string" },
+        enter: { type: "string" },
+        durationMs: { type: "number", minimum: 150, maximum: 3e3 },
+        order: { type: "number", minimum: 0, maximum: 30 }
+      },
+      required: ["slideId", "elementId", "enter"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "comment_add",
+    domain: "collab",
+    description: "Pin a review comment or @mention task onto a slide coordinate.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        slideId: { type: "string" },
+        text: { type: "string", minLength: 1 },
+        xPct: { type: "number", minimum: 0, maximum: 100 },
+        yPct: { type: "number", minimum: 0, maximum: 100 },
+        assignee: { type: "string" }
+      },
+      required: ["slideId", "text"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "approval_set_status",
+    domain: "collab",
+    description: "Update the deck approval status (draft, in_review, approved, needs_changes).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        status: { type: "string", enum: ["draft", "in_review", "approved", "needs_changes"] },
+        note: { type: "string" }
+      },
+      required: ["status"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "critic_inspect_slide",
+    domain: "critic",
+    description: "Run deterministic geometry, contrast, bleed, density, and accessibility audit returning auto-fix commands.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        slideId: { type: "string" }
+      },
+      required: ["slideId"],
+      additionalProperties: false
+    }
+  }
+];
+function runDeterministicSlideCritic(slide, canvasW, canvasH) {
+  const issues = [];
+  const fixCommands = [];
+  const els = (slide.elements || []).filter((e) => !e.hidden);
+  const bg = getSlideBgColor(slide);
+  let hasContrastFix = false;
+  for (const el of els) {
+    if (el.x < -4 || el.y < -4 || el.x + el.width > canvasW + 4 || el.y + el.height > canvasH + 4) {
+      issues.push({
+        code: "out-of-bounds",
+        severity: "warning",
+        elementId: el.id,
+        message: `"${el.name || el.kind}" extends outside slide bounds.`
+      });
+      const clampedX = Math.max(16, Math.min(canvasW - el.width - 16, el.x));
+      const clampedY = Math.max(16, Math.min(canvasH - el.height - 16, el.y));
+      fixCommands.push({
+        type: "element.update",
+        slideId: slide.id,
+        elementId: el.id,
+        patch: { x: Math.round(clampedX), y: Math.round(clampedY) }
+      });
+    }
+    if (el.kind === "text") {
+      const ratio = getContrastRatio(el.color || "#181a1f", bg);
+      if (ratio < 3) {
+        issues.push({
+          code: "low-contrast",
+          severity: "error",
+          elementId: el.id,
+          message: `Text contrast ${ratio}:1 against background ${bg} fails WCAG AA.`
+        });
+        if (!hasContrastFix) {
+          hasContrastFix = true;
+          fixCommands.push({ type: "contrast.fix_slide", slideId: slide.id });
+        }
+      }
+      const words = (el.text || "").trim().split(/\s+/).filter(Boolean).length;
+      if (words > 48) {
+        issues.push({
+          code: "dense-text",
+          severity: "warning",
+          elementId: el.id,
+          message: `Text block has ${words} words \u2014 trim or split across slides for readability.`
+        });
+      }
+    }
+    if (el.kind === "image" && !el.alt?.trim()) {
+      issues.push({
+        code: "missing-alt",
+        severity: "warning",
+        elementId: el.id,
+        message: "Image is missing accessibility alt text."
+      });
+    }
+  }
+  const contentEls = els.filter((e) => e.kind === "text" || e.kind === "chart" || e.kind === "table" || e.kind === "image");
+  const overlaps = (a, b) => !(a.groupId && a.groupId === b.groupId) && a.x < b.x + b.width - 14 && a.x + a.width > b.x + 14 && a.y < b.y + b.height - 14 && a.y + a.height > b.y + 14;
+  for (let i = 0; i < contentEls.length; i++) {
+    for (let j = i + 1; j < contentEls.length; j++) {
+      if (overlaps(contentEls[i], contentEls[j])) {
+        issues.push({
+          code: "overlap",
+          severity: "warning",
+          elementId: contentEls[j].id,
+          message: `"${contentEls[j].name || contentEls[j].kind}" overlaps "${contentEls[i].name || contentEls[i].kind}".`
+        });
+      }
+    }
+  }
+  const penalty = issues.reduce((acc, iss) => acc + (iss.severity === "error" ? 18 : 8), 0);
+  const score = Math.max(0, 100 - penalty);
+  return { slideId: slide.id, score, issues, fixCommands };
+}
+function executeDeckMcpToolCall(state, toolName, args = {}, ctx) {
+  if (toolName === "critic_inspect_slide") {
+    const slideId = String(args.slideId || state.slides[0]?.id || "");
+    const slide = state.slides.find((s) => s.id === slideId);
+    if (!slide) return { ok: false, state, error: `Slide "${slideId}" not found.` };
+    const report = runDeterministicSlideCritic(slide, state.canvasWidth || 1280, state.canvasHeight || 720);
+    return {
+      ok: true,
+      state,
+      result: {
+        ...report,
+        recommendedInk: pickBestContrastInk(getSlideBgColor(slide))
+      }
+    };
+  }
+  const mapped = toolName.replace("_", ".");
+  if (!DECK_MCP_TOOLS.some((t) => t.name === toolName)) {
+    return { ok: false, state, error: `Unknown Deck MCP tool "${toolName}".` };
+  }
+  const cmd = { type: mapped, ...args };
+  return executeDeckCommand(state, cmd, ctx);
+}
+
 // server/routes/deckLiveRoutes.ts
 import fs6 from "fs/promises";
 import path6 from "path";
@@ -11572,7 +13140,7 @@ var DARK_PALETTE = {
   gray: { stroke: "#94a3b8", fill: "#1e293b", groupFill: "rgba(30,41,59,0.42)", text: "#e2e8f0" },
   lightblue: { stroke: "#38bdf8", fill: "#082f49", groupFill: "rgba(8,47,73,0.45)", text: "#bae6fd" }
 };
-function hexToRgb(hex) {
+function hexToRgb2(hex) {
   const clean = hex.trim().replace(/^#/, "");
   const full = clean.length === 3 ? clean.split("").map((c) => c + c).join("") : clean.length === 6 ? clean : null;
   if (!full || !/^[0-9a-fA-F]{6}$/.test(full)) return null;
@@ -11590,7 +13158,7 @@ function resolveDiagramColor(color, theme = "light") {
   const key = (color || "white").trim().toLowerCase();
   const palette = theme === "dark" ? DARK_PALETTE : LIGHT_PALETTE;
   if (key in palette) return palette[key];
-  const rgb = hexToRgb(key);
+  const rgb = hexToRgb2(key);
   if (rgb) {
     const [r, g, b] = rgb;
     if (theme === "dark") {
@@ -25021,7 +26589,7 @@ function exportTokensToW3cJson(tokens) {
   };
   return JSON.stringify(payload, null, 2);
 }
-function hexToRgb2(hex) {
+function hexToRgb3(hex) {
   const clean = hex.trim().replace(/^#/, "");
   if (/^[0-9a-f]{3}$/i.test(clean)) {
     return {
@@ -25039,8 +26607,8 @@ function hexToRgb2(hex) {
   }
   return null;
 }
-function relativeLuminance2(hex) {
-  const rgb = hexToRgb2(hex);
+function relativeLuminance3(hex) {
+  const rgb = hexToRgb3(hex);
   if (!rgb) return 0;
   const toLinear = (c) => {
     const s = c / 255;
@@ -25049,8 +26617,8 @@ function relativeLuminance2(hex) {
   return 0.2126 * toLinear(rgb.r) + 0.7152 * toLinear(rgb.g) + 0.0722 * toLinear(rgb.b);
 }
 function computeContrastRatio(fgHex, bgHex) {
-  const l1 = relativeLuminance2(fgHex);
-  const l2 = relativeLuminance2(bgHex);
+  const l1 = relativeLuminance3(fgHex);
+  const l2 = relativeLuminance3(bgHex);
   const lighter = Math.max(l1, l2);
   const darker = Math.min(l1, l2);
   const ratio = Math.round((lighter + 0.05) / (darker + 0.05) * 100) / 100;
@@ -25069,8 +26637,8 @@ function resolveNodeEffectiveColors(node, tokens) {
   return { fgHex, bgHex };
 }
 function blendHexOverBackground(fgHex, bgHex, alpha) {
-  const fg = hexToRgb2(fgHex);
-  const bg = hexToRgb2(bgHex);
+  const fg = hexToRgb3(fgHex);
+  const bg = hexToRgb3(bgHex);
   if (!fg || !bg) return fgHex;
   const a = Math.max(0, Math.min(1, alpha));
   const r = Math.round(fg.r * a + bg.r * (1 - a));
@@ -29356,6 +30924,35 @@ Drafted via MCP agent.`).slice(0, 2e4),
     analyticsResetLimiter,
     broadcastDeckLiveRoom,
     broadcastToRoom
+  });
+  app.get("/api/mcp/deck/tools", (_req, res) => {
+    res.json({ ok: true, protocol: "mcp-2025-11", toolCount: DECK_MCP_TOOLS.length, tools: DECK_MCP_TOOLS });
+  });
+  app.post("/api/mcp/deck/call", requireAuth("read-write"), (req, res) => {
+    try {
+      const { toolName, args, state } = req.body || {};
+      if (!toolName || typeof toolName !== "string") {
+        res.status(400).json({ ok: false, error: 'Missing required "toolName" string.' });
+        return;
+      }
+      if (!state || typeof state !== "object" || !Array.isArray(state.slides)) {
+        res.status(400).json({ ok: false, error: 'Missing valid DeckState "state" payload.' });
+        return;
+      }
+      const result = executeDeckMcpToolCall(
+        state,
+        toolName,
+        args && typeof args === "object" ? args : {},
+        { actor: req.velumAuth?.actor || "mcp-agent" }
+      );
+      if (!result.ok) {
+        res.status(400).json({ ok: false, error: result.error });
+        return;
+      }
+      res.json({ ok: true, toolName, result: result.result, state: result.state });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : "MCP execution failed." });
+    }
   });
   app.use("/api", (_req, res) => {
     res.status(404).json({ ok: false, error: "API route not found." });

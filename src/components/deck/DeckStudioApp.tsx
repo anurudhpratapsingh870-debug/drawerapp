@@ -1473,6 +1473,13 @@ export function DeckStudioApp({
         return next;
       });
     },
+    onToggleDesignMode: () => {
+      setInspectorOpen((open) => {
+        const next = !open;
+        showToast(next ? 'Design Mode (Shift+D)' : 'Slides Mode (Shift+D)');
+        return next;
+      });
+    },
     onOpenPresenter: () => setPresenterOpen(true),
     onEscapeTopmost: handleEscapeTopmost,
     onNotify: showToast,

@@ -695,42 +695,76 @@ export function DeckCanvaToolbar({
                 >
                   U
                 </button>
-                <button
-                  type="button"
-                  aria-label="Strikethrough"
-                  onMouseDown={preserveSelectionMouseDown}
-                  onClick={() => {
-                    const next = !selectedElement.strikethrough;
-                    applyRichOrElement(
-                      selectedElement.id,
-                      { strikethrough: next },
-                      { strikethrough: next }
-                    );
-                  }}
-                  className={`${iconBtnCls} line-through text-[12.5px] ${
-                    selectedElement.strikethrough ? activeBtnCls : ''
-                  }`}
-                >
-                  S
-                </button>
-                <button
-                  type="button"
-                  aria-label="Uppercase"
-                  onMouseDown={preserveSelectionMouseDown}
-                  onClick={() =>
-                    onUpdateElement(selectedElement.id, {
-                      textEffects: {
-                        ...(selectedElement.textEffects || {}),
-                        uppercase: !selectedElement.textEffects?.uppercase,
-                      },
-                    })
-                  }
-                  className={`${iconBtnCls} text-[11px] font-semibold ${
-                    selectedElement.textEffects?.uppercase ? activeBtnCls : ''
-                  }`}
-                >
-                  AA
-                </button>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <button
+                      type="button"
+                      aria-label="More text style options"
+                      title="Strikethrough, uppercase, bullets"
+                      data-testid="deck-toolbar-more-text-btn"
+                      onMouseDown={preserveSelectionMouseDown}
+                      className={`${iconBtnCls} text-[11px] font-semibold ${
+                        selectedElement.strikethrough || selectedElement.textEffects?.uppercase ? activeBtnCls : ''
+                      }`}
+                    >
+                      Aa
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent align="center" className="w-44 p-1.5 space-y-0.5">
+                    <button
+                      type="button"
+                      onMouseDown={preserveSelectionMouseDown}
+                      onClick={() => {
+                        const next = !selectedElement.strikethrough;
+                        applyRichOrElement(selectedElement.id, { strikethrough: next }, { strikethrough: next });
+                      }}
+                      className={`w-full h-8 px-2.5 rounded-[6px] flex items-center justify-between text-[12px] cursor-pointer ${
+                        selectedElement.strikethrough
+                          ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)]'
+                          : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
+                      }`}
+                    >
+                      <span className="line-through">Strikethrough</span>
+                      <span className="text-[11px] text-[var(--velum-ink-muted)]">S</span>
+                    </button>
+                    <button
+                      type="button"
+                      onMouseDown={preserveSelectionMouseDown}
+                      onClick={() =>
+                        onUpdateElement(selectedElement.id, {
+                          textEffects: {
+                            ...(selectedElement.textEffects || {}),
+                            uppercase: !selectedElement.textEffects?.uppercase,
+                          },
+                        })
+                      }
+                      className={`w-full h-8 px-2.5 rounded-[6px] flex items-center justify-between text-[12px] cursor-pointer ${
+                        selectedElement.textEffects?.uppercase
+                          ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)]'
+                          : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
+                      }`}
+                    >
+                      <span>Uppercase</span>
+                      <span className="text-[11px] text-[var(--velum-ink-muted)]">AA</span>
+                    </button>
+                    {selectedElement.kind === 'text' && (
+                      <button
+                        type="button"
+                        onMouseDown={preserveSelectionMouseDown}
+                        onClick={() => {
+                          onFormatRichSpan?.(selectedElement.id, { listKind: 'bullet' });
+                          onUpdateElement(selectedElement.id, {
+                            text: toggleBullets(selectedElement.text || ''),
+                          });
+                        }}
+                        className="w-full h-8 px-2.5 rounded-[6px] flex items-center justify-between text-[12px] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] cursor-pointer"
+                      >
+                        <span>Bullet list</span>
+                        <List className="w-3.5 h-3.5 text-[var(--velum-ink-muted)]" />
+                      </button>
+                    )}
+                  </PopoverContent>
+                </Popover>
                 {sep}
                 <button
                   type="button"
@@ -758,21 +792,6 @@ export function DeckCanvaToolbar({
                 </button>
                 {selectedElement.kind === 'text' && (
                   <>
-                    <button
-                      type="button"
-                      aria-label="Toggle bullets"
-                      title="Bullets"
-                      onMouseDown={preserveSelectionMouseDown}
-                      onClick={() => {
-                        onFormatRichSpan?.(selectedElement.id, { listKind: 'bullet' });
-                        onUpdateElement(selectedElement.id, {
-                          text: toggleBullets(selectedElement.text || ''),
-                        });
-                      }}
-                      className={iconBtnCls}
-                    >
-                      <List className="w-3.5 h-3.5" />
-                    </button>
 
                     {/* Rich Link Popover */}
                     <Popover
