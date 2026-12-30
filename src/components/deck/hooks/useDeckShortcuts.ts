@@ -150,7 +150,7 @@ export function useDeckShortcuts({
         return;
       }
 
-      if (mod && !e.shiftKey && !e.altKey && keyLower === 'j' && onOpenAiDirector) {
+      if (e.altKey && !mod && !e.shiftKey && keyLower === 'j' && onOpenAiDirector) {
         e.preventDefault();
         onOpenAiDirector();
         return;

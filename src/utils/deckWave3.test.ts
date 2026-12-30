@@ -16,8 +16,8 @@ import {
 } from './deckMediaCatalog';
 import { getSlideBuildStepCount } from './deckEngine';
 
-test('all 9 smart diagrams generate editable grouped canvas elements', () => {
-  assert.equal(DECK_DIAGRAM_CATALOG.length, 9);
+test('all 14 smart diagrams generate editable grouped canvas elements', () => {
+  assert.equal(DECK_DIAGRAM_CATALOG.length, 14);
   for (const meta of DECK_DIAGRAM_CATALOG) {
     const els = buildDeckDiagramElements(meta.id, 1280, 720, 5);
     assert.ok(els.length >= 4, `${meta.id} should create multiple editable elements`);

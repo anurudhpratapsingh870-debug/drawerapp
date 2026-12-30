@@ -213,6 +213,7 @@ import {
 } from '../../utils/deckMediaCatalog';
 import { applyStyleToRange } from '../../utils/deckRichText';
 import { requestInlineRewrite } from '../../utils/deckAiDesign';
+import { recordDeckSlideDwell, saveDeckRecoverySnapshot } from '../../utils/deckOfflineQueue';
 import {
   type DeckTabsStorage,
   type DeckWorkspaceMode,
@@ -331,6 +332,19 @@ export function DeckStudioApp({
   const [activeSlideId, setActiveSlideId] = useState<string>(
     () => hydrateDeckState(scene).slides[0]?.id || ''
   );
+  const slideEnteredAtRef = useRef<number>(Date.now());
+  useEffect(() => {
+    const enteredAt = Date.now();
+    slideEnteredAtRef.current = enteredAt;
+    const currentSlideId = activeSlideId;
+    const currentSceneId = scene.id;
+    return () => {
+      const elapsedSec = (Date.now() - enteredAt) / 1000;
+      if (currentSlideId && elapsedSec >= 0.5) {
+        recordDeckSlideDwell(currentSceneId, currentSlideId, elapsedSec);
+      }
+    };
+  }, [scene.id, activeSlideId]);
   const [slideZoomPct, setSlideZoomPct] = useState(72);
   const [autoFitZoom, setAutoFitZoom] = useState(true);
   const stageScrollerRef = useRef<HTMLDivElement | null>(null);
@@ -695,6 +709,7 @@ export function DeckStudioApp({
       } catch {
         // ignore quota errors
       }
+      saveDeckRecoverySnapshot(latestScene.id, nextTitle, { ...nextState, snapshots: [] });
       onUpdateScene({
         ...latestScene,
         title: nextTitle,
@@ -2226,7 +2241,7 @@ export function DeckStudioApp({
                   }}
                   className="px-2.5 py-2 text-[12px]"
                 >
-                  AI Director · Bulk (⌘J)
+                  AI Director · Bulk (⌥J)
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onSelect={() => {

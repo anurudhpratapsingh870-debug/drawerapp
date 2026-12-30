@@ -33,6 +33,7 @@ import {
   xlsxSheetToChartData,
 } from '../../utils/deckXlsxImport';
 import { buildVectorPrintPdfHtml } from '../../utils/deckPrintPdf';
+import { auditDeckAccessibility, exportDeckAccessibleMarkdown } from '../../utils/deckA11yAudit';
 import { DeckPagePicker } from './DeckPagePicker';
 import { DeckScaledSlideThumb } from './DeckScaledSlideThumb';
 import {
@@ -548,27 +549,46 @@ export function DeckExportModal({
                         <span>Include speaker notes</span>
                       </label>
                     </div>
-                    <button
-                      type="button"
-                      data-testid="deck-export-vector-pdf-btn"
-                      onClick={() => {
-                        const html = buildVectorPrintPdfHtml(exportState, {
-                          title: sceneTitle,
-                          showCropMarks: printCropMarks,
-                          bleedMm: 3,
-                          includeNotes: printIncludeNotes,
-                        });
-                        triggerDownload(`${slug}-print.html`, html, 'text/html;charset=utf-8');
-                        onNotify('Downloaded Vector Print PDF HTML — open & press Print → Save as PDF');
-                      }}
-                      className="calque-btn-secondary !rounded-md !shadow-none w-full !h-9 !px-3 justify-between !text-[12.5px]"
-                    >
-                      <span className="flex items-center gap-2">
-                        <Printer size={14} className="text-[var(--velum-ink-secondary)]" />
-                        Download Vector Print PDF (.html)
-                      </span>
-                      <IconDownload size={13} />
-                    </button>
+                  <button
+                    type="button"
+                    data-testid="deck-export-vector-pdf-btn"
+                    onClick={() => {
+                      const html = buildVectorPrintPdfHtml(exportState, {
+                        title: sceneTitle,
+                        showCropMarks: printCropMarks,
+                        bleedMm: 3,
+                        includeNotes: printIncludeNotes,
+                      });
+                      triggerDownload(`${slug}-print.html`, html, 'text/html;charset=utf-8');
+                      onNotify('Downloaded Vector Print PDF HTML — open & press Print → Save as PDF');
+                    }}
+                    className="calque-btn-secondary !rounded-md !shadow-none w-full !h-9 !px-3 justify-between !text-[12.5px]"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Printer size={14} className="text-[var(--velum-ink-secondary)]" />
+                      Download Vector Print PDF (.html)
+                    </span>
+                    <IconDownload size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="deck-export-a11y-md-btn"
+                    onClick={() => {
+                      const md = exportDeckAccessibleMarkdown(exportState);
+                      triggerDownload(`${slug}-accessible.md`, md, 'text/markdown;charset=utf-8');
+                      const audit = auditDeckAccessibility(exportState);
+                      onNotify(`Exported Accessible Markdown (WCAG score ${audit.score}/100)`);
+                    }}
+                    className="calque-btn-secondary !rounded-md !shadow-none w-full !h-9 !px-3 justify-between !text-[12.5px]"
+                  >
+                    <span className="flex items-center gap-2">
+                      <FileText size={14} className="text-[var(--velum-ink-secondary)]" />
+                      Accessible Markdown (.md)
+                    </span>
+                    <span className="text-[11px] tabular-nums text-[var(--velum-ink-muted)]">
+                      {auditDeckAccessibility(exportState).score}/100
+                    </span>
+                  </button>
                   </div>
                 </details>
               </fieldset>

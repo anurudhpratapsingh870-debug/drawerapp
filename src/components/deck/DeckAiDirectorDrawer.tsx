@@ -116,14 +116,14 @@ export function DeckAiDirectorDrawer({
     <aside
       data-testid="deck-ai-director-drawer"
       aria-label="AI Director and Bulk Create"
-      className="fixed sm:static inset-y-0 right-0 z-40 w-[332px] max-w-[calc(100vw-20px)] h-full shrink-0 flex flex-col bg-[var(--velum-surface)] border-l border-[var(--velum-border)] shadow-[var(--shadow-l2)] sm:shadow-none text-[var(--velum-ink)]"
+      className="fixed inset-y-0 right-0 z-50 w-[348px] max-w-[calc(100vw-16px)] h-full flex flex-col bg-[var(--velum-surface)] border-l border-[var(--velum-border-strong)] shadow-[var(--shadow-l3)] text-[var(--velum-ink)]"
     >
       <div className="px-4 py-3 border-b border-[var(--velum-border)] flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           <Sparkles size={15} className="text-[var(--velum-accent-brand)] shrink-0" />
           <h2 className="text-[13px] font-semibold truncate">AI Director</h2>
           <span className="text-[11px] font-mono tabular-nums px-1.5 py-0.5 rounded bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)] shrink-0">
-            ⌘J
+            ⌥J
           </span>
         </div>
         <button
