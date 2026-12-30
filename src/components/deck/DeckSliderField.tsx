@@ -38,8 +38,8 @@ export function DeckSliderField({
   const display = formatValue ? formatValue(clamped) : `${Number.isInteger(step) ? Math.round(clamped) : clamped.toFixed(2)}${unit}`;
 
   return (
-    <div className="space-y-0.5">
-      <div className="flex items-center justify-between gap-2 text-[11px]">
+    <div className="space-y-1">
+      <div className="flex items-center justify-between gap-2 text-[11.5px]">
         <button
           type="button"
           title={defaultValue !== undefined ? 'Double-click to reset' : undefined}
@@ -49,7 +49,7 @@ export function DeckSliderField({
               onChange(defaultValue);
             }
           }}
-          className="text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] inline-flex items-center gap-1 cursor-default"
+          className="text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] inline-flex items-center gap-1 cursor-default"
         >
           <span>{label}</span>
           {isModified && (
@@ -71,22 +71,24 @@ export function DeckSliderField({
               onChange(defaultValue);
             }
           }}
-          className="tabular-nums font-medium text-[var(--velum-ink)] text-[11px] bg-[var(--velum-surface-muted)]/70 px-1.5 py-0.5 rounded-[4px] min-w-[38px] text-center"
+          className="tabular-nums font-medium text-[var(--velum-ink)] text-[11px] bg-[var(--velum-surface-muted)]/80 px-1.5 py-0.5 rounded-[6px] min-w-[40px] text-center"
         >
           {display}
         </span>
       </div>
-      <Slider
-        aria-label={ariaLabel || label}
-        value={[clamped]}
-        min={min}
-        max={max}
-        step={step}
-        onPointerDown={() => onCommitStart?.()}
-        onValueChange={([next]) => {
-          if (typeof next === 'number') onChange(next);
-        }}
-      />
+      <div className="px-[7px]">
+        <Slider
+          aria-label={ariaLabel || label}
+          value={[clamped]}
+          min={min}
+          max={max}
+          step={step}
+          onPointerDown={() => onCommitStart?.()}
+          onValueChange={([next]) => {
+            if (typeof next === 'number') onChange(next);
+          }}
+        />
+      </div>
     </div>
   );
 }

@@ -74,6 +74,7 @@ import {
 import type { SceneDocument } from '../../types/excalidraw';
 import { resolveSceneSubApp } from '../../utils/subAppEngine';
 import { DECK_VECTOR_ICONS } from './DeckVectorIcons';
+import { getDeckFontCss } from '../../utils/deckFonts';
 import { DeckScaledSlideThumb } from './DeckScaledSlideThumb';
 import {
   Badge,
@@ -794,7 +795,7 @@ export function DeckAssetsDrawer({
               aria-pressed={isActive}
               title={item.label}
               onClick={() => toggleTab(item.id)}
-              className={`w-[58px] py-2 rounded-[10px] flex flex-col items-center justify-center gap-1 text-[10.5px] font-medium cursor-pointer transition-colors ${
+              className={`w-[58px] py-2 rounded-[8px] flex flex-col items-center justify-center gap-1 text-[11px] font-medium cursor-pointer transition-colors ${
                 isActive
                   ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)]'
                   : 'text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
@@ -814,7 +815,7 @@ export function DeckAssetsDrawer({
               aria-pressed={Boolean(layersActive)}
               title="Layers & properties"
               onClick={onOpenLayers}
-              className={`w-[58px] py-2 rounded-[10px] flex flex-col items-center justify-center gap-1 text-[10.5px] font-medium cursor-pointer transition-colors ${
+              className={`w-[58px] py-2 rounded-[8px] flex flex-col items-center justify-center gap-1 text-[11px] font-medium cursor-pointer transition-colors ${
                 layersActive
                   ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)]'
                   : 'text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
@@ -831,7 +832,7 @@ export function DeckAssetsDrawer({
               aria-pressed={Boolean(outlineActive)}
               title="Outline view"
               onClick={onToggleOutline}
-              className={`w-[58px] py-2 rounded-[10px] flex flex-col items-center justify-center gap-1 text-[10.5px] font-medium cursor-pointer transition-colors ${
+              className={`w-[58px] py-2 rounded-[8px] flex flex-col items-center justify-center gap-1 text-[11px] font-medium cursor-pointer transition-colors ${
                 outlineActive
                   ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)]'
                   : 'text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
@@ -1003,7 +1004,7 @@ export function DeckAssetsDrawer({
                                     className="rounded-[8px] overflow-hidden ring-1 ring-[var(--velum-border)] hover:ring-[var(--velum-accent-brand)] text-left cursor-pointer"
                                   >
                                     <DeckScaledSlideThumb slide={col.slides[0]} canvasWidth={1280} canvasHeight={720} />
-                                    <div className="px-1.5 py-1 text-[10.5px] font-medium text-[var(--velum-ink)] truncate bg-[var(--velum-surface-muted)]/50">
+                                    <div className="px-1.5 py-1 text-[11px] font-medium text-[var(--velum-ink)] truncate bg-[var(--velum-surface-muted)]/50">
                                       {col.label}
                                     </div>
                                   </button>
@@ -1043,16 +1044,16 @@ export function DeckAssetsDrawer({
                         </div>
 
                         {/* Category filter pills */}
-                        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5">
+                        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar deck-scroll-pills pb-0.5">
                           {templateCategories.map((cat) => (
                             <button
                               key={cat}
                               type="button"
                               onClick={() => setTemplateCat(cat)}
-                              className={`h-6 px-2 rounded-full text-[10.5px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                              className={`h-6 px-2.5 rounded-full text-[11px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
                                 templateCat === cat
                                   ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)]'
-                                  : 'bg-[var(--velum-surface-muted)]/70 text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
+                                  : 'bg-[var(--velum-surface-muted)]/75 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
                               }`}
                             >
                               {cat}
@@ -1099,7 +1100,7 @@ export function DeckAssetsDrawer({
                                           canvasWidth={col.canvasWidth || 1280}
                                           canvasHeight={col.canvasHeight || 720}
                                         />
-                                        <span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded-[5px] bg-black/65 text-white text-[10px] font-medium tabular-nums">
+                                        <span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded-[6px] bg-black/65 text-white text-[11px] font-medium tabular-nums">
                                           {hoveredTplId === col.id
                                             ? `${previewIdx + 1}/${col.slides.length}`
                                             : `${col.slides.length} slides`}
@@ -1175,7 +1176,7 @@ export function DeckAssetsDrawer({
                                               canvasWidth={col.canvasWidth || 1280}
                                               canvasHeight={col.canvasHeight || 720}
                                             />
-                                            <div className="px-1.5 py-1 text-[10px] text-[var(--velum-ink-muted)] truncate bg-[var(--velum-surface-muted)]/50">
+                                            <div className="px-1.5 py-1 text-[11px] text-[var(--velum-ink-muted)] truncate bg-[var(--velum-surface-muted)]/50">
                                               + {idx + 1}. {sl.title}
                                             </div>
                                           </button>
@@ -1194,16 +1195,16 @@ export function DeckAssetsDrawer({
 
                   {designSub === 'backgrounds' && (
                     <div className="space-y-3" data-testid="deck-backgrounds-library">
-                      <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5">
+                      <div className="flex items-center gap-1 overflow-x-auto no-scrollbar deck-scroll-pills pb-0.5">
                         {['All', 'Editorial', 'Mesh', 'Grain', 'Geometric', 'Stage'].map((cat) => (
                           <button
                             key={cat}
                             type="button"
                             onClick={() => setBgCat(cat)}
-                            className={`h-6 px-2 rounded-full text-[10.5px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                            className={`h-6 px-2.5 rounded-full text-[11px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
                               bgCat === cat
                                 ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)]'
-                                : 'bg-[var(--velum-surface-muted)]/70 text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
+                                : 'bg-[var(--velum-surface-muted)]/75 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
                             }`}
                           >
                             {cat}
@@ -1237,7 +1238,7 @@ export function DeckAssetsDrawer({
                                 title={`Apply ${bg.label} to current slide`}
                               >
                                 <span
-                                  className="absolute bottom-1 left-1.5 text-[10px] font-medium"
+                                  className="absolute bottom-1 left-1.5 text-[11px] font-medium"
                                   style={{ color: bg.inkColor }}
                                 >
                                   {bg.backgroundTexture}
@@ -1250,14 +1251,14 @@ export function DeckAssetsDrawer({
                                 <button
                                   type="button"
                                   onClick={() => handleApplyBackgroundPreset(bg, false)}
-                                  className="h-6 rounded-[5px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface-hover)] text-[10.5px] font-medium text-[var(--velum-ink)] cursor-pointer"
+                                  className="h-6 rounded-[6px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface-hover)] text-[11px] font-medium text-[var(--velum-ink)] cursor-pointer"
                                 >
                                   Apply
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => handleApplyBackgroundPreset(bg, true)}
-                                  className="h-6 rounded-[5px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-brand-soft)] text-[10.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-accent-brand)] cursor-pointer"
+                                  className="h-6 rounded-[6px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-brand-soft)] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-accent-brand)] cursor-pointer"
                                 >
                                   All pages
                                 </button>
@@ -1419,7 +1420,7 @@ export function DeckAssetsDrawer({
                                       <div className="text-[12px] font-semibold text-[var(--velum-ink)] truncate">
                                         {other.title || 'Untitled board'}
                                       </div>
-                                      <div className="text-[10.5px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                                      <div className="text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                                         {app}
                                         {otherSlides.length > 0 ? ` · ${otherSlides.length} slides` : ''}
                                       </div>
@@ -1485,7 +1486,7 @@ export function DeckAssetsDrawer({
               {activeTab === 'elements' && (
                 <>
                   <div
-                    className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5"
+                    className="flex items-center gap-1 overflow-x-auto no-scrollbar deck-scroll-pills pb-0.5"
                     role="tablist"
                     aria-label="Element categories"
                   >
@@ -1549,12 +1550,12 @@ export function DeckAssetsDrawer({
                             title={`Insert ${s.label} (or drag to slide)`}
                             aria-label={`Insert ${s.label}`}
                             onClick={() => onInsertShape(s.id)}
-                            className="h-14 rounded-[9px] bg-[var(--velum-surface-muted)]/70 hover:bg-[var(--velum-accent-brand-soft)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-accent-brand)] flex flex-col items-center justify-center gap-1 cursor-pointer transition-colors"
+                            className="h-14 rounded-[8px] bg-[var(--velum-surface-muted)]/65 hover:bg-[var(--velum-accent-brand-soft)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-accent-brand)] flex flex-col items-center justify-center gap-1 cursor-pointer transition-colors"
                           >
                             <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
                               {s.svg}
                             </svg>
-                            <span className="text-[10px] leading-none">{s.label}</span>
+                            <span className="text-[11px] leading-none">{s.label}</span>
                           </button>
                         ))}
                       </div>
@@ -2048,7 +2049,7 @@ export function DeckAssetsDrawer({
               {/* ---------- STOCK MEDIA SEARCH (All 5 UI States) ---------- */}
               {activeTab === 'media' && (
                 <div className="space-y-3" data-testid="deck-stock-media-panel">
-                  <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5" role="tablist" aria-label="Media type">
+                  <div className="flex items-center gap-1 overflow-x-auto no-scrollbar deck-scroll-pills pb-0.5" role="tablist" aria-label="Media type">
                     {(
                       [
                         { id: 'photo', label: 'Photos' },
@@ -2075,9 +2076,15 @@ export function DeckAssetsDrawer({
                     ))}
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--velum-ink-muted)]">
-                    <span className="truncate">
-                      Source: <strong className="font-medium text-[var(--velum-ink-secondary)]">{mediaSource}</strong>
+                  <div className="flex items-center justify-between gap-2 text-[11.5px] text-[var(--velum-ink-muted)]">
+                    <span className="truncate font-medium text-[var(--velum-ink-secondary)]">
+                      {mediaSource === 'local-fallback' || mediaSource === 'local'
+                        ? 'Curated studio library'
+                        : mediaSource === 'unsplash'
+                          ? 'Unsplash library'
+                          : mediaSource === 'pexels'
+                            ? 'Pexels library'
+                            : mediaSource}
                     </span>
                     <button
                       type="button"
@@ -2135,7 +2142,7 @@ export function DeckAssetsDrawer({
                                 <Music className="w-3.5 h-3.5 text-[var(--velum-accent-brand)] shrink-0" />
                                 <span className="truncate">{item.title}</span>
                               </span>
-                              <span className="text-[10.5px] tabular-nums text-[var(--velum-ink-muted)] shrink-0">
+                              <span className="text-[11px] tabular-nums text-[var(--velum-ink-muted)] shrink-0">
                                 {isPending ? 'Adding…' : `${item.durationSec ?? 20}s`}
                               </span>
                             </div>
@@ -2196,7 +2203,7 @@ export function DeckAssetsDrawer({
                                 } group-hover:scale-105 transition-transform`}
                               />
                               {item.kind === 'video' && item.durationSec !== undefined && (
-                                <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/70 text-white text-[10px] tabular-nums">
+                                <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded-[6px] bg-black/70 text-white text-[11px] tabular-nums">
                                   {item.durationSec}s
                                 </span>
                               )}
@@ -2242,65 +2249,99 @@ export function DeckAssetsDrawer({
                     </div>
                   </form>
                   <div className="space-y-2.5">
-                    {brandKits.map((kit) => (
-                      <div key={kit.id} className="rounded-[12px] bg-[var(--velum-surface-muted)]/60 p-3 space-y-2.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 min-w-0">
-                            {kit.logoDataUrl ? (
-                              <img src={kit.logoDataUrl} alt="" className="w-8 h-8 rounded-[6px] object-contain bg-white shrink-0" />
-                            ) : (
-                              <div className="w-8 h-8 rounded-[6px] shrink-0" style={{ backgroundColor: kit.accentColor }} aria-hidden="true" />
-                            )}
-                            <div className="min-w-0">
-                              <div className="text-[13px] font-semibold text-[var(--velum-ink)] truncate">{kit.name}</div>
-                              <div className="text-[11px] text-[var(--velum-ink-muted)] truncate">{kit.bodyFont} · {kit.headingFont}</div>
+                    {brandKits.map((kit) => {
+                      const isActiveKit =
+                        (deckState.brandKit?.accentColor || '').toLowerCase() === kit.accentColor.toLowerCase();
+                      const headCss = getDeckFontCss(
+                        kit.headingFont === 'editorial'
+                          ? 'Instrument Serif'
+                          : kit.headingFont === 'mono'
+                            ? 'JetBrains Mono'
+                            : 'DM Sans'
+                      );
+                      const bodyCss = getDeckFontCss(
+                        kit.bodyFont === 'IBM Plex Sans' ? 'IBM Plex Sans' : 'DM Sans'
+                      );
+                      return (
+                        <div
+                          key={kit.id}
+                          className={`rounded-[10px] p-3 space-y-2.5 transition-colors ${
+                            isActiveKit
+                              ? 'bg-[var(--velum-accent-brand-soft)]/55 ring-1 ring-[var(--velum-accent-brand)]/45'
+                              : 'bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-surface-muted)]/90'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              {kit.logoDataUrl ? (
+                                <img src={kit.logoDataUrl} alt="" className="w-9 h-9 rounded-[8px] object-contain bg-[var(--velum-surface)] shrink-0" />
+                              ) : (
+                                <div
+                                  className="w-9 h-9 rounded-[8px] bg-[var(--velum-surface)] flex items-center justify-center shrink-0 text-[16px] leading-none font-medium"
+                                  style={{ color: kit.accentColor, fontFamily: headCss }}
+                                  aria-hidden="true"
+                                >
+                                  Aa
+                                </div>
+                              )}
+                              <div className="min-w-0">
+                                <div className="text-[13px] font-semibold text-[var(--velum-ink)] truncate">{kit.name}</div>
+                                <div className="text-[11px] text-[var(--velum-ink-muted)] truncate" style={{ fontFamily: bodyCss }}>
+                                  {kit.bodyFont} · {kit.headingFont}
+                                </div>
+                              </div>
                             </div>
+                            {isActiveKit && (
+                              <span className="px-2 py-0.5 rounded-full bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] text-[11px] font-semibold shrink-0">
+                                Active
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex h-4 rounded-[6px] overflow-hidden gap-[1px]">
+                            {kit.palette.map((hex, i) => (
+                              <span
+                                key={`${kit.id}-${i}`}
+                                className="flex-1"
+                                style={{ backgroundColor: hex }}
+                                title={hex}
+                              />
+                            ))}
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <Button
+                              variant="secondary"
+                              size="xs"
+                              className="flex-1 justify-center bg-[var(--velum-surface)] border-transparent shadow-xs"
+                              onClick={() => onApplyDeckState(applyBrandKitToDeckState(deckState, kit), `Applied "${kit.name}" brand kit`)}
+                            >
+                              {isActiveKit ? 'Reapply kit' : 'Apply to deck'}
+                            </Button>
+                            <label className="h-7 px-2.5 rounded-[8px] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-hover)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] inline-flex items-center cursor-pointer transition-colors" title="Upload brand logo">
+                              Logo
+                              <input
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                onChange={(ev) => {
+                                  const file = ev.target.files?.[0];
+                                  ev.target.value = '';
+                                  if (!file) return;
+                                  const reader = new FileReader();
+                                  reader.onload = () => {
+                                    const url = String(reader.result || '');
+                                    const updated = brandKits.map((bk) => (bk.id === kit.id ? { ...bk, logoDataUrl: url } : bk));
+                                    setBrandKits(updated);
+                                    saveNamedBrandKits(updated);
+                                    onNotify(`Updated logo for "${kit.name}"`);
+                                  };
+                                  reader.readAsDataURL(file);
+                                }}
+                              />
+                            </label>
                           </div>
                         </div>
-                        <div className="flex h-5 rounded-[6px] overflow-hidden">
-                          {kit.palette.map((hex, i) => (
-                            <span
-                              key={`${kit.id}-${i}`}
-                              className="flex-1"
-                              style={{ backgroundColor: hex }}
-                              title={hex}
-                            />
-                          ))}
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <Button
-                            variant="secondary"
-                            size="xs"
-                            className="flex-1 justify-center bg-[var(--velum-surface)]"
-                            onClick={() => onApplyDeckState(applyBrandKitToDeckState(deckState, kit), `Applied "${kit.name}" brand kit`)}
-                          >
-                            Apply to deck
-                          </Button>
-                          <label className="h-7 px-2.5 rounded-[7px] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-hover)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] inline-flex items-center cursor-pointer transition-colors" title="Upload brand logo">
-                            Logo
-                            <input
-                              type="file"
-                              accept="image/*"
-                              className="hidden"
-                              onChange={(ev) => {
-                                const file = ev.target.files?.[0];
-                                ev.target.value = '';
-                                if (!file) return;
-                                const reader = new FileReader();
-                                reader.onload = () => {
-                                  const url = String(reader.result || '');
-                                  const updated = brandKits.map((bk) => (bk.id === kit.id ? { ...bk, logoDataUrl: url } : bk));
-                                  setBrandKits(updated);
-                                  saveNamedBrandKits(updated);
-                                  onNotify(`Updated logo for "${kit.name}"`);
-                                };
-                                reader.readAsDataURL(file);
-                              }}
-                            />
-                          </label>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -2403,7 +2444,7 @@ export function DeckAssetsDrawer({
               type="button"
               aria-pressed={isActive}
               onClick={() => toggleTab(item.id)}
-              className={`min-w-[60px] h-11 px-2 rounded-[10px] flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium shrink-0 cursor-pointer transition-colors ${
+              className={`min-w-[60px] h-11 px-2 rounded-[8px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium shrink-0 cursor-pointer transition-colors ${
                 isActive
                   ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)]'
                   : 'text-[var(--velum-ink-muted)]'
@@ -2419,7 +2460,7 @@ export function DeckAssetsDrawer({
             type="button"
             aria-pressed={Boolean(layersActive)}
             onClick={onOpenLayers}
-            className={`min-w-[60px] h-11 px-2 rounded-[10px] flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium shrink-0 cursor-pointer transition-colors ${
+            className={`min-w-[60px] h-11 px-2 rounded-[8px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium shrink-0 cursor-pointer transition-colors ${
               layersActive ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)]' : 'text-[var(--velum-ink-muted)]'
             }`}
           >

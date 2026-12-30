@@ -13,6 +13,7 @@ import {
   ArrowDownToLine,
   ArrowUp,
   ArrowUpToLine,
+  BarChart3,
   Check,
   ChevronDown,
   ChevronRight,
@@ -25,6 +26,7 @@ import {
   FlipHorizontal2,
   Folder,
   Highlighter,
+  Image as ImageIcon,
   Layers,
   Link2,
   List,
@@ -41,8 +43,11 @@ import {
   RotateCcw,
   Search,
   Sparkles,
+  Square,
   Star,
+  Table2,
   Trash2,
+  Type,
   Ungroup,
   Unlock,
   Upload,
@@ -527,7 +532,7 @@ function FontFamilyPicker({
           </span>
         </button>
         <div className="flex items-center gap-1 shrink-0">
-          <span className="text-[10px] text-[var(--velum-ink-muted)]">{f.category}</span>
+          <span className="text-[11px] text-[var(--velum-ink-muted)]">{f.category}</span>
           <button
             type="button"
             aria-label={isStarred ? `Unstar ${f.name}` : `Star ${f.name}`}
@@ -560,7 +565,7 @@ function FontFamilyPicker({
           type="button"
           data-testid={testId}
           aria-label={ariaLabel}
-          className="h-8 w-full px-2.5 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-surface)] hover:border-[var(--velum-border-strong)] flex items-center justify-between gap-2 text-[12.5px] text-[var(--velum-ink)] cursor-pointer transition-colors"
+          className="h-8 w-full px-2.5 rounded-[8px] bg-[var(--velum-surface-muted)]/75 hover:bg-[var(--velum-surface-hover)] flex items-center justify-between gap-2 text-[12.5px] text-[var(--velum-ink)] cursor-pointer transition-colors"
         >
           <span className="truncate" style={{ fontFamily: currentCss }}>
             {value || 'DM Sans'}
@@ -577,14 +582,14 @@ function FontFamilyPicker({
             placeholder="Search fonts…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full h-8 pl-8 pr-2.5 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[12px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent-brand)]"
+            className="w-full h-8 pl-8 pr-2.5 rounded-[8px] bg-[var(--velum-surface-muted)] text-[12px] text-[var(--velum-ink)] focus:outline-none focus:ring-1 focus:ring-[var(--velum-accent-brand)]"
           />
         </div>
 
         <div className="max-h-60 overflow-y-auto velum-thin-scroll space-y-1">
           {!q && starred.length > 0 && (
             <div className="pb-1 border-b border-[var(--velum-border)] space-y-0.5">
-              <div className="px-2 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+              <div className="px-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 Starred
               </div>
               {starred
@@ -595,7 +600,7 @@ function FontFamilyPicker({
           )}
           {!q && recent.length > 0 && (
             <div className="pb-1 border-b border-[var(--velum-border)] space-y-0.5">
-              <div className="px-2 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+              <div className="px-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 Recent
               </div>
               {recent
@@ -965,9 +970,9 @@ export function DeckObjectInspector({
   };
 
   const sectionCls = 'px-3.5 py-3 border-b border-[var(--velum-border)] space-y-2.5';
-  const labelCls = 'text-[12px] font-medium text-[var(--velum-ink)]';
+  const labelCls = 'text-[12px] font-semibold text-[var(--velum-ink)]';
   const fieldInputCls =
-    'h-8 w-full rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 px-2.5 text-[12px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent-brand)] focus:bg-[var(--velum-surface)] transition-colors';
+    'h-8 w-full rounded-[8px] bg-[var(--velum-surface-muted)]/75 px-2.5 text-[12px] text-[var(--velum-ink)] focus:outline-none focus:ring-1 focus:ring-[var(--velum-accent-brand)] focus:bg-[var(--velum-surface)] transition-colors';
 
   return (
     <aside
@@ -1038,10 +1043,10 @@ export function DeckObjectInspector({
         {tab === 'layers' ? (
           <div className="p-2.5 space-y-1.5">
             <div className="flex items-center justify-between px-1 pb-1">
-              <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] tabular-nums">
-                Stack ({layerItems.length})
+              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] tabular-nums">
+                Layers ({layerItems.length})
               </span>
-              <span className="text-[11px] text-[var(--velum-ink-muted)]">Top → back</span>
+              <span className="text-[11px] text-[var(--velum-ink-muted)]">Front → back</span>
             </div>
             {layerItems.length === 0 ? (
               <p className="text-[12px] text-[var(--velum-ink-muted)] px-1 py-4 text-center">
@@ -1070,7 +1075,7 @@ export function DeckObjectInspector({
                   return (
                     <React.Fragment key={el.id}>
                       {renderGroupHeader && gid && (
-                        <div className="rounded-[7px] px-1.5 py-1 bg-[var(--velum-surface-muted)]/70 border border-[var(--velum-border)] flex items-center gap-1 text-[11.5px]">
+                        <div className="rounded-[8px] px-1.5 py-1 bg-[var(--velum-surface-muted)]/80 flex items-center gap-1 text-[11.5px]">
                           <button
                             type="button"
                             aria-label={isCollapsed ? 'Expand group' : 'Collapse group'}
@@ -1137,16 +1142,42 @@ export function DeckObjectInspector({
                           }}
                           data-testid={`deck-layer-row-${el.id}`}
                           onClick={() => onSelectElement?.(el.id)}
-                          className={`group rounded-[7px] px-2 py-1.5 border flex items-center gap-1.5 ${
+                          className={`group rounded-[8px] px-2 py-1.5 flex items-center gap-2 ${
                             el.locked ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'
                           } transition-colors ${isGroup ? 'ml-4' : ''} ${
                             dragOverLayerId === el.id
-                              ? 'border-[var(--velum-accent-brand)] bg-[var(--velum-accent-brand-soft)]/60'
+                              ? 'ring-1 ring-[var(--velum-accent-brand)] bg-[var(--velum-accent-brand-soft)]/60'
                               : isSelected
-                                ? 'bg-[var(--velum-accent-brand-soft)] border-[var(--velum-accent-brand)]/40 text-[var(--velum-ink)]'
-                                : 'border-transparent hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
+                                ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-ink)]'
+                                : 'hover:bg-[var(--velum-surface-muted)]/75 text-[var(--velum-ink-secondary)]'
                           } ${el.hidden ? 'opacity-50' : ''}`}
                         >
+                          <span
+                            className={`w-6 h-6 rounded-[6px] flex items-center justify-center shrink-0 ${
+                              isSelected
+                                ? 'bg-[var(--velum-surface)] text-[var(--velum-accent-brand)]'
+                                : 'bg-[var(--velum-surface-muted)]/85 text-[var(--velum-ink-muted)]'
+                            }`}
+                            aria-hidden="true"
+                          >
+                            {el.kind === 'text' ? (
+                              <Type className="w-3.5 h-3.5" />
+                            ) : el.kind === 'image' ? (
+                              <ImageIcon className="w-3.5 h-3.5" />
+                            ) : el.kind === 'chart' ? (
+                              <BarChart3 className="w-3.5 h-3.5" />
+                            ) : el.kind === 'table' ? (
+                              <Table2 className="w-3.5 h-3.5" />
+                            ) : el.kind === 'video' ? (
+                              <Film className="w-3.5 h-3.5" />
+                            ) : el.kind === 'qr' ? (
+                              <QrCode className="w-3.5 h-3.5" />
+                            ) : el.kind === 'link' ? (
+                              <Link2 className="w-3.5 h-3.5" />
+                            ) : (
+                              <Square className="w-3.5 h-3.5" />
+                            )}
+                          </span>
                           <div className="min-w-0 flex-1">
                             {isRenaming ? (
                               <input
@@ -1162,7 +1193,7 @@ export function DeckObjectInspector({
                                   if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur();
                                   if (e.key === 'Escape') setRenamingId(null);
                                 }}
-                                className="w-full h-5 px-1 rounded bg-[var(--velum-surface)] border border-[var(--velum-accent-brand)] text-[12px] outline-none"
+                                className="w-full h-5 px-1 rounded-[6px] bg-[var(--velum-surface)] ring-1 ring-[var(--velum-accent-brand)] text-[12px] outline-none"
                               />
                             ) : (
                               <div
@@ -1177,26 +1208,44 @@ export function DeckObjectInspector({
                                 {getElementDisplayName(el)}
                               </div>
                             )}
-                            <div className="text-[10.5px] text-[var(--velum-ink-muted)] capitalize">
+                            <div className="text-[11px] text-[var(--velum-ink-muted)] capitalize">
                               {el.kind}
-                              {el.alt ? ' · Alt set' : ''}
+                              {el.alt ? ' · Alt' : ''}
                             </div>
                           </div>
                           <div className="flex items-center gap-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-                            <button type="button" aria-label="Bring forward" title="Move up" onClick={() => onReorderElement(el.id, 'forward')} className="h-5 w-5 rounded flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface)] hover:text-[var(--velum-ink)] cursor-pointer">
-                              <ArrowUp className="w-3 h-3" />
-                            </button>
-                            <button type="button" aria-label="Send backward" title="Move down" onClick={() => onReorderElement(el.id, 'backward')} className="h-5 w-5 rounded flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface)] hover:text-[var(--velum-ink)] cursor-pointer">
-                              <ArrowDown className="w-3 h-3" />
-                            </button>
-                            <button type="button" aria-label={el.hidden ? 'Show layer' : 'Hide layer'} title={el.hidden ? 'Show' : 'Hide'} onClick={() => onUpdateElement(el.id, { hidden: !el.hidden })} className="h-5 w-5 rounded flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface)] hover:text-[var(--velum-ink)] cursor-pointer">
+                            <div className={`items-center gap-0.5 ${isSelected ? 'flex' : 'hidden group-hover:flex group-focus-within:flex'}`}>
+                              <button type="button" aria-label="Bring forward" title="Move up" onClick={() => onReorderElement(el.id, 'forward')} className="h-6 w-6 rounded-[6px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface)] hover:text-[var(--velum-ink)] cursor-pointer">
+                                <ArrowUp className="w-3 h-3" />
+                              </button>
+                              <button type="button" aria-label="Send backward" title="Move down" onClick={() => onReorderElement(el.id, 'backward')} className="h-6 w-6 rounded-[6px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface)] hover:text-[var(--velum-ink)] cursor-pointer">
+                                <ArrowDown className="w-3 h-3" />
+                              </button>
+                              <button type="button" aria-label="Delete layer" title="Delete" onClick={() => onDeleteElement(el.id)} className="h-6 w-6 rounded-[6px] flex items-center justify-center text-[var(--velum-danger)] hover:bg-[var(--velum-danger)]/10 cursor-pointer">
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            </div>
+                            <button
+                              type="button"
+                              aria-label={el.hidden ? 'Show layer' : 'Hide layer'}
+                              title={el.hidden ? 'Show' : 'Hide'}
+                              onClick={() => onUpdateElement(el.id, { hidden: !el.hidden })}
+                              className={`h-6 w-6 rounded-[6px] items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface)] hover:text-[var(--velum-ink)] cursor-pointer ${
+                                el.hidden || isSelected ? 'flex' : 'hidden group-hover:flex group-focus-within:flex'
+                              }`}
+                            >
                               {el.hidden ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
                             </button>
-                            <button type="button" aria-label={el.locked ? 'Unlock layer' : 'Lock layer'} title={el.locked ? 'Unlock' : 'Lock'} onClick={() => onUpdateElement(el.id, { locked: !el.locked })} className="h-5 w-5 rounded flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface)] hover:text-[var(--velum-ink)] cursor-pointer">
+                            <button
+                              type="button"
+                              aria-label={el.locked ? 'Unlock layer' : 'Lock layer'}
+                              title={el.locked ? 'Unlock' : 'Lock'}
+                              onClick={() => onUpdateElement(el.id, { locked: !el.locked })}
+                              className={`h-6 w-6 rounded-[6px] items-center justify-center hover:bg-[var(--velum-surface)] hover:text-[var(--velum-ink)] cursor-pointer ${
+                                el.locked ? 'flex text-[var(--velum-accent-brand)]' : isSelected ? 'flex text-[var(--velum-ink-muted)]' : 'hidden group-hover:flex group-focus-within:flex text-[var(--velum-ink-muted)]'
+                              }`}
+                            >
                               {el.locked ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}
-                            </button>
-                            <button type="button" aria-label="Delete layer" title="Delete" onClick={() => onDeleteElement(el.id)} className="h-5 w-5 rounded flex items-center justify-center text-[var(--velum-danger)] hover:bg-[var(--velum-danger)]/10 cursor-pointer">
-                              <Trash2 className="w-3 h-3" />
                             </button>
                           </div>
                         </div>
@@ -1302,7 +1351,7 @@ export function DeckObjectInspector({
                     Motion · {getElementDisplayName(selectedElement)}
                   </span>
                   {hoveredEnterPreset && hoveredEnterPreset !== 'none' && (
-                    <span className="text-[10.5px] font-medium text-[var(--velum-accent-brand)] shrink-0">
+                    <span className="text-[11px] font-medium text-[var(--velum-accent-brand)] shrink-0">
                       Preview: {hoveredEnterPreset}
                     </span>
                   )}
@@ -1740,7 +1789,7 @@ export function DeckObjectInspector({
                     title={selectedElement.positionLocked ? 'Unlock position (allow moving)' : 'Lock position only (allow text/color edits)'}
                     aria-label={selectedElement.positionLocked ? 'Unlock position' : 'Lock position only'}
                     onClick={() => onUpdateElement(selectedElement.id, { positionLocked: !selectedElement.positionLocked })}
-                    className={`h-6 px-1.5 rounded-[5px] text-[10px] font-semibold cursor-pointer transition-colors ${
+                    className={`h-6 px-1.5 rounded-[6px] text-[11px] font-semibold cursor-pointer transition-colors ${
                       selectedElement.positionLocked
                         ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)]'
                         : 'text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
@@ -1810,18 +1859,26 @@ export function DeckObjectInspector({
               <div className="grid grid-cols-2 gap-1.5 text-[11.5px]">
                 {(['x', 'y', 'width', 'height'] as const).map((prop) => (
                   <label key={prop} className="h-7 px-2 rounded-[6px] bg-[var(--velum-surface-muted)]/70 flex items-center justify-between gap-1">
-                    <span className="text-[var(--velum-ink-muted)] uppercase text-[10px]">{prop === 'width' ? 'W' : prop === 'height' ? 'H' : prop}</span>
+                  <span className="text-[var(--velum-ink-muted)] uppercase text-[11px]">{prop === 'width' ? 'W' : prop === 'height' ? 'H' : prop}</span>
                     <input type="number" value={Math.round(selectedElement[prop])} onChange={(e) => onUpdateElement(selectedElement.id, { [prop]: Number(e.target.value) || 0 })} className="w-14 bg-transparent text-right tabular-nums text-[var(--velum-ink)] outline-none" />
                   </label>
                 ))}
                 <label className="h-7 px-2 rounded-[6px] bg-[var(--velum-surface-muted)]/70 flex items-center justify-between gap-1">
-                  <span className="text-[var(--velum-ink-muted)] text-[10px]">°</span>
+                  <span className="text-[var(--velum-ink-muted)] text-[11px]">°</span>
                   <input type="number" value={Math.round(selectedElement.rotation || 0)} onChange={(e) => onUpdateElement(selectedElement.id, { rotation: Number(e.target.value) || 0 })} className="w-14 bg-transparent text-right tabular-nums text-[var(--velum-ink)] outline-none" />
                 </label>
-                <div className="h-7 px-2 rounded-[6px] bg-[var(--velum-surface-muted)]/70 flex items-center justify-between gap-1">
-                  <span className="text-[var(--velum-ink-muted)] text-[10px]">%</span>
-                  <span className="tabular-nums text-[var(--velum-ink)]">{Math.round(selectedElement.opacity ?? 100)}</span>
-                </div>
+                <label className="h-7 px-2 rounded-[8px] bg-[var(--velum-surface-muted)]/75 flex items-center justify-between gap-1">
+                  <span className="text-[var(--velum-ink-muted)] text-[11px]">R</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={240}
+                    aria-label="Corner radius"
+                    value={Math.round(selectedElement.borderRadius || 0)}
+                    onChange={(e) => onUpdateElement(selectedElement.id, { borderRadius: Math.max(0, Number(e.target.value) || 0) })}
+                    className="w-14 bg-transparent text-right tabular-nums text-[var(--velum-ink)] outline-none"
+                  />
+                </label>
               </div>
 
               {/* Opacity slider */}
@@ -1867,12 +1924,12 @@ export function DeckObjectInspector({
 
                 {/* Canva-style Font Size Stepper + Weight */}
                 <div className="grid grid-cols-[1fr_1fr] gap-1.5">
-                  <div className="h-8 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 flex items-center justify-between px-0.5">
+                  <div className="h-8 rounded-[8px] bg-[var(--velum-surface-muted)]/75 flex items-center justify-between px-0.5">
                     <button
                       type="button"
                       aria-label="Decrease font size"
                       onClick={(e) => onUpdateElement(selectedElement.id, { fontSize: Math.max(10, (selectedElement.fontSize || 32) - (e.shiftKey ? 8 : 2)) })}
-                      className="h-7 w-7 rounded-[5px] flex items-center justify-center hover:bg-[var(--velum-surface)] text-[var(--velum-ink)] cursor-pointer"
+                      className="h-7 w-7 rounded-[6px] flex items-center justify-center hover:bg-[var(--velum-surface)] text-[var(--velum-ink)] cursor-pointer"
                     >
                       <Minus className="w-3 h-3" />
                     </button>
@@ -1889,7 +1946,7 @@ export function DeckObjectInspector({
                       type="button"
                       aria-label="Increase font size"
                       onClick={(e) => onUpdateElement(selectedElement.id, { fontSize: Math.min(320, (selectedElement.fontSize || 32) + (e.shiftKey ? 8 : 2)) })}
-                      className="h-7 w-7 rounded-[5px] flex items-center justify-center hover:bg-[var(--velum-surface)] text-[var(--velum-ink)] cursor-pointer"
+                      className="h-7 w-7 rounded-[6px] flex items-center justify-center hover:bg-[var(--velum-surface)] text-[var(--velum-ink)] cursor-pointer"
                     >
                       <Plus className="w-3 h-3" />
                     </button>
@@ -1905,13 +1962,13 @@ export function DeckObjectInspector({
                 </div>
 
                 {/* B / I / U / S / AA */}
-                <div className="grid grid-cols-5 rounded-[7px] border border-[var(--velum-border)] p-0.5 gap-0.5">
+                <div className="grid grid-cols-5 rounded-[8px] bg-[var(--velum-surface-muted)]/75 p-0.5 gap-0.5">
                   <button
                     type="button"
                     aria-label="Bold"
                     aria-pressed={(selectedElement.fontWeight || 400) >= 600}
                     onClick={() => onUpdateElement(selectedElement.id, { fontWeight: (selectedElement.fontWeight || 400) >= 600 ? 400 : 700 })}
-                    className={`h-7 rounded-[5px] font-bold text-[12px] cursor-pointer transition-colors ${(selectedElement.fontWeight || 400) >= 600 ? 'bg-[var(--velum-ink)] text-[var(--velum-surface)]' : 'hover:bg-[var(--velum-surface-muted)]'}`}
+                    className={`h-7 rounded-[6px] font-bold text-[12px] cursor-pointer transition-colors ${(selectedElement.fontWeight || 400) >= 600 ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-xs' : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'}`}
                   >
                     B
                   </button>
@@ -1920,7 +1977,7 @@ export function DeckObjectInspector({
                     aria-label="Italic"
                     aria-pressed={Boolean(selectedElement.italic)}
                     onClick={() => onUpdateElement(selectedElement.id, { italic: !selectedElement.italic })}
-                    className={`h-7 rounded-[5px] italic text-[12.5px] cursor-pointer transition-colors ${selectedElement.italic ? 'bg-[var(--velum-ink)] text-[var(--velum-surface)]' : 'hover:bg-[var(--velum-surface-muted)]'}`}
+                    className={`h-7 rounded-[6px] italic text-[12.5px] cursor-pointer transition-colors ${selectedElement.italic ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-xs' : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'}`}
                   >
                     I
                   </button>
@@ -1929,7 +1986,7 @@ export function DeckObjectInspector({
                     aria-label="Underline"
                     aria-pressed={Boolean(selectedElement.underline)}
                     onClick={() => onUpdateElement(selectedElement.id, { underline: !selectedElement.underline })}
-                    className={`h-7 rounded-[5px] underline text-[12px] cursor-pointer transition-colors ${selectedElement.underline ? 'bg-[var(--velum-ink)] text-[var(--velum-surface)]' : 'hover:bg-[var(--velum-surface-muted)]'}`}
+                    className={`h-7 rounded-[6px] underline text-[12px] cursor-pointer transition-colors ${selectedElement.underline ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-xs' : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'}`}
                   >
                     U
                   </button>
@@ -1938,7 +1995,7 @@ export function DeckObjectInspector({
                     aria-label="Strikethrough"
                     aria-pressed={Boolean(selectedElement.strikethrough)}
                     onClick={() => onUpdateElement(selectedElement.id, { strikethrough: !selectedElement.strikethrough })}
-                    className={`h-7 rounded-[5px] line-through text-[12px] cursor-pointer transition-colors ${selectedElement.strikethrough ? 'bg-[var(--velum-ink)] text-[var(--velum-surface)]' : 'hover:bg-[var(--velum-surface-muted)]'}`}
+                    className={`h-7 rounded-[6px] line-through text-[12px] cursor-pointer transition-colors ${selectedElement.strikethrough ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-xs' : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'}`}
                   >
                     S
                   </button>
@@ -1947,7 +2004,7 @@ export function DeckObjectInspector({
                     aria-label="Uppercase"
                     aria-pressed={Boolean(selectedElement.textEffects?.uppercase)}
                     onClick={() => patchTextEffects({ uppercase: !selectedElement.textEffects?.uppercase })}
-                    className={`h-7 rounded-[5px] text-[10.5px] font-semibold cursor-pointer transition-colors ${selectedElement.textEffects?.uppercase ? 'bg-[var(--velum-ink)] text-[var(--velum-surface)]' : 'hover:bg-[var(--velum-surface-muted)]'}`}
+                    className={`h-7 rounded-[6px] text-[11px] font-semibold cursor-pointer transition-colors ${selectedElement.textEffects?.uppercase ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-xs' : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'}`}
                   >
                     AA
                   </button>
@@ -1955,30 +2012,30 @@ export function DeckObjectInspector({
 
                 {/* Align + List Controls */}
                 <div className="flex items-center justify-between gap-1.5">
-                  <div className="inline-flex rounded-[7px] border border-[var(--velum-border)] p-0.5 gap-0.5">
+                  <div className="inline-flex rounded-[8px] bg-[var(--velum-surface-muted)]/75 p-0.5 gap-0.5">
                     {(['left', 'center', 'right'] as const).map((al) => (
                       <button
                         key={al}
                         type="button"
                         aria-label={`Align ${al}`}
                         onClick={() => onUpdateElement(selectedElement.id, { align: al })}
-                        className={`h-6 w-8 rounded-[5px] flex items-center justify-center cursor-pointer ${(selectedElement.align || 'left') === al ? 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]' : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'}`}
+                        className={`h-6 w-8 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${(selectedElement.align || 'left') === al ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-xs' : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'}`}
                       >
                         {al === 'left' ? <AlignLeft className="w-3.5 h-3.5" /> : al === 'center' ? <AlignCenter className="w-3.5 h-3.5" /> : <AlignRight className="w-3.5 h-3.5" />}
                       </button>
                     ))}
                   </div>
                   {selectedElement.kind === 'text' && (
-                    <div className="inline-flex rounded-[7px] border border-[var(--velum-border)] p-0.5 gap-0.5">
-                      <button type="button" aria-label="Toggle bullet list" title="Bullet list" onClick={() => onUpdateElement(selectedElement.id, { text: toggleListPrefix(selectedElement.text || '', 'bullet') })} className="h-6 w-7 rounded-[5px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] cursor-pointer"><List className="w-3.5 h-3.5" /></button>
-                      <button type="button" aria-label="Toggle numbered list" title="Numbered list" onClick={() => onUpdateElement(selectedElement.id, { text: toggleListPrefix(selectedElement.text || '', 'number') })} className="h-6 w-7 rounded-[5px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] cursor-pointer"><ListOrdered className="w-3.5 h-3.5" /></button>
+                    <div className="inline-flex rounded-[8px] bg-[var(--velum-surface-muted)]/75 p-0.5 gap-0.5">
+                      <button type="button" aria-label="Toggle bullet list" title="Bullet list" onClick={() => onUpdateElement(selectedElement.id, { text: toggleListPrefix(selectedElement.text || '', 'bullet') })} className="h-6 w-7 rounded-[6px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface)] hover:text-[var(--velum-ink)] cursor-pointer"><List className="w-3.5 h-3.5" /></button>
+                      <button type="button" aria-label="Toggle numbered list" title="Numbered list" onClick={() => onUpdateElement(selectedElement.id, { text: toggleListPrefix(selectedElement.text || '', 'number') })} className="h-6 w-7 rounded-[6px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface)] hover:text-[var(--velum-ink)] cursor-pointer"><ListOrdered className="w-3.5 h-3.5" /></button>
                       <button
                         type="button"
                         aria-label="Toggle right-to-left text direction"
                         aria-pressed={selectedElement.direction === 'rtl'}
                         title="RTL / LTR direction"
                         onClick={() => onUpdateElement(selectedElement.id, { direction: selectedElement.direction === 'rtl' ? 'ltr' : 'rtl' })}
-                        className={`h-6 px-1.5 rounded-[5px] text-[10px] font-semibold cursor-pointer ${selectedElement.direction === 'rtl' ? 'bg-[var(--velum-ink)] text-[var(--velum-surface)]' : 'text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'}`}
+                        className={`h-6 px-1.5 rounded-[6px] text-[11px] font-semibold cursor-pointer ${selectedElement.direction === 'rtl' ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-xs' : 'text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface)] hover:text-[var(--velum-ink)]'}`}
                       >
                         {selectedElement.direction === 'rtl' ? 'RTL' : 'LTR'}
                       </button>
@@ -1989,14 +2046,14 @@ export function DeckObjectInspector({
                 {/* Vertical anchor + Auto-fit */}
                 {selectedElement.kind === 'text' && (
                   <div className="flex items-center justify-between gap-2 text-[11.5px]">
-                    <div className="inline-flex rounded-[7px] border border-[var(--velum-border)] p-0.5 gap-0.5">
+                    <div className="inline-flex rounded-[8px] bg-[var(--velum-surface-muted)]/75 p-0.5 gap-0.5">
                       {(['top', 'middle', 'bottom'] as const).map((va) => (
                         <button
                           key={va}
                           type="button"
                           aria-label={`Vertical align ${va}`}
                           onClick={() => onUpdateElement(selectedElement.id, { verticalAlign: va })}
-                          className={`h-6 w-7 rounded-[5px] flex items-center justify-center cursor-pointer ${(selectedElement.verticalAlign || 'top') === va ? 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]' : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'}`}
+                          className={`h-6 w-7 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${(selectedElement.verticalAlign || 'top') === va ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-xs' : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'}`}
                         >
                           {va === 'top' ? <AlignVerticalJustifyStart className="w-3.5 h-3.5" /> : va === 'middle' ? <AlignVerticalJustifyCenter className="w-3.5 h-3.5" /> : <AlignVerticalJustifyEnd className="w-3.5 h-3.5" />}
                         </button>
@@ -2083,28 +2140,28 @@ export function DeckObjectInspector({
                 {/* Visual Text Effect Cards */}
                 {selectedElement.kind === 'text' && (
                   <div className="pt-2 border-t border-[var(--velum-border)]/70 space-y-2">
-                    <span className="text-[11px] font-medium text-[var(--velum-ink-muted)] uppercase tracking-[0.05em]">Effects</span>
+                  <span className="text-[11px] font-medium text-[var(--velum-ink-muted)] uppercase tracking-[0.05em]">Effects</span>
                     <div className="grid grid-cols-3 gap-1.5">
                       <button
                         type="button"
                         onClick={() => patchTextEffects({ shadow: !selectedElement.textEffects?.shadow })}
-                        className={`rounded-[8px] border py-2 flex flex-col items-center gap-0.5 cursor-pointer transition-colors ${selectedElement.textEffects?.shadow ? 'border-[var(--velum-accent-brand)] bg-[var(--velum-accent-brand-soft)]' : 'border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)]'}`}
+                        className={`rounded-[8px] py-2 flex flex-col items-center gap-1 cursor-pointer transition-colors ${selectedElement.textEffects?.shadow ? 'bg-[var(--velum-accent-brand-soft)] ring-1 ring-[var(--velum-accent-brand)]' : 'bg-[var(--velum-surface-muted)]/70 hover:bg-[var(--velum-surface-hover)]'}`}
                       >
                         <span className="text-[18px] font-semibold leading-none" style={{ textShadow: '0 3px 6px rgba(15,23,42,0.38)' }}>Ag</span>
-                        <span className="text-[10.5px] text-[var(--velum-ink-muted)]">Shadow</span>
+                        <span className="text-[11px] text-[var(--velum-ink-secondary)]">Shadow</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => patchTextEffects({ glow: !selectedElement.textEffects?.glow })}
-                        className={`rounded-[8px] border py-2 flex flex-col items-center gap-0.5 cursor-pointer transition-colors ${selectedElement.textEffects?.glow ? 'border-[var(--velum-accent-brand)] bg-[var(--velum-accent-brand-soft)]' : 'border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)]'}`}
+                        className={`rounded-[8px] py-2 flex flex-col items-center gap-1 cursor-pointer transition-colors ${selectedElement.textEffects?.glow ? 'bg-[var(--velum-accent-brand-soft)] ring-1 ring-[var(--velum-accent-brand)]' : 'bg-[var(--velum-surface-muted)]/70 hover:bg-[var(--velum-surface-hover)]'}`}
                       >
                         <span className="text-[18px] font-semibold leading-none text-[var(--velum-accent-brand)]" style={{ textShadow: '0 0 10px var(--velum-accent-ring)' }}>Ag</span>
-                        <span className="text-[10.5px] text-[var(--velum-ink-muted)]">Glow</span>
+                        <span className="text-[11px] text-[var(--velum-ink-secondary)]">Glow</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => patchTextEffects({ textGradient: selectedElement.textEffects?.textGradient ? null : { from: '#3b4be0', to: '#ea5216', angle: 90 } })}
-                        className={`rounded-[8px] border py-2 flex flex-col items-center gap-0.5 cursor-pointer transition-colors ${selectedElement.textEffects?.textGradient ? 'border-[var(--velum-accent-brand)] bg-[var(--velum-accent-brand-soft)]' : 'border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)]'}`}
+                        className={`rounded-[8px] py-2 flex flex-col items-center gap-1 cursor-pointer transition-colors ${selectedElement.textEffects?.textGradient ? 'bg-[var(--velum-accent-brand-soft)] ring-1 ring-[var(--velum-accent-brand)]' : 'bg-[var(--velum-surface-muted)]/70 hover:bg-[var(--velum-surface-hover)]'}`}
                       >
                         <span className="inline-flex items-center gap-1 leading-none">
                           <span className="text-[16px] font-semibold text-[var(--velum-ink)]">Ag</span>
@@ -2118,31 +2175,31 @@ export function DeckObjectInspector({
                             <circle cx="7" cy="7" r="6.5" fill="url(#deck-grad-swatch)" />
                           </svg>
                         </span>
-                        <span className="text-[10.5px] text-[var(--velum-ink-muted)]">Gradient</span>
+                        <span className="text-[11px] text-[var(--velum-ink-secondary)]">Gradient</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => patchTextEffects({ lift: !selectedElement.textEffects?.lift })}
-                        className={`rounded-[8px] border py-2 flex flex-col items-center gap-0.5 cursor-pointer transition-colors ${selectedElement.textEffects?.lift ? 'border-[var(--velum-accent-brand)] bg-[var(--velum-accent-brand-soft)]' : 'border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)]'}`}
+                        className={`rounded-[8px] py-2 flex flex-col items-center gap-1 cursor-pointer transition-colors ${selectedElement.textEffects?.lift ? 'bg-[var(--velum-accent-brand-soft)] ring-1 ring-[var(--velum-accent-brand)]' : 'bg-[var(--velum-surface-muted)]/70 hover:bg-[var(--velum-surface-hover)]'}`}
                       >
                         <span className="text-[18px] font-semibold leading-none" style={{ textShadow: '0 8px 14px rgba(15,23,42,0.4)' }}>Ag</span>
-                        <span className="text-[10.5px] text-[var(--velum-ink-muted)]">Lift</span>
+                        <span className="text-[11px] text-[var(--velum-ink-secondary)]">Lift</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => patchTextEffects({ hollow: !selectedElement.textEffects?.hollow })}
-                        className={`rounded-[8px] border py-2 flex flex-col items-center gap-0.5 cursor-pointer transition-colors ${selectedElement.textEffects?.hollow ? 'border-[var(--velum-accent-brand)] bg-[var(--velum-accent-brand-soft)]' : 'border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)]'}`}
+                        className={`rounded-[8px] py-2 flex flex-col items-center gap-1 cursor-pointer transition-colors ${selectedElement.textEffects?.hollow ? 'bg-[var(--velum-accent-brand-soft)] ring-1 ring-[var(--velum-accent-brand)]' : 'bg-[var(--velum-surface-muted)]/70 hover:bg-[var(--velum-surface-hover)]'}`}
                       >
                         <span className="text-[18px] font-bold leading-none text-transparent" style={{ WebkitTextStroke: '1.2px currentColor' }}>Ag</span>
-                        <span className="text-[10.5px] text-[var(--velum-ink-muted)]">Hollow</span>
+                        <span className="text-[11px] text-[var(--velum-ink-secondary)]">Hollow</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => patchTextEffects({ echo: !selectedElement.textEffects?.echo })}
-                        className={`rounded-[8px] border py-2 flex flex-col items-center gap-0.5 cursor-pointer transition-colors ${selectedElement.textEffects?.echo ? 'border-[var(--velum-accent-brand)] bg-[var(--velum-accent-brand-soft)]' : 'border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)]'}`}
+                        className={`rounded-[8px] py-2 flex flex-col items-center gap-1 cursor-pointer transition-colors ${selectedElement.textEffects?.echo ? 'bg-[var(--velum-accent-brand-soft)] ring-1 ring-[var(--velum-accent-brand)]' : 'bg-[var(--velum-surface-muted)]/70 hover:bg-[var(--velum-surface-hover)]'}`}
                       >
                         <span className="text-[18px] font-semibold leading-none" style={{ textShadow: '3px 3px 0 rgba(24,26,31,0.24)' }}>Ag</span>
-                        <span className="text-[10.5px] text-[var(--velum-ink-muted)]">Echo</span>
+                        <span className="text-[11px] text-[var(--velum-ink-secondary)]">Echo</span>
                       </button>
                     </div>
                     {selectedElement.textEffects?.textGradient && (
@@ -2154,7 +2211,7 @@ export function DeckObjectInspector({
                     <div className="grid grid-cols-[1fr_auto] gap-1.5 items-center">
                       <label className="flex items-center justify-between gap-2 text-[11.5px] text-[var(--velum-ink-muted)]">
                         <span>Outline width</span>
-                        <input type="number" min={0} max={8} value={selectedElement.textEffects?.outlineWidth ?? 0} onChange={(e) => patchTextEffects({ outlineWidth: Math.max(0, Math.min(8, Number(e.target.value) || 0)) })} className="h-7 w-14 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 px-2 text-right tabular-nums text-[var(--velum-ink)]" />
+                        <input type="number" min={0} max={8} value={selectedElement.textEffects?.outlineWidth ?? 0} onChange={(e) => patchTextEffects({ outlineWidth: Math.max(0, Math.min(8, Number(e.target.value) || 0)) })} className="h-7 w-14 rounded-[8px] bg-[var(--velum-surface-muted)]/75 px-2 text-right tabular-nums text-[var(--velum-ink)] focus:outline-none focus:ring-1 focus:ring-[var(--velum-accent-brand)]" />
                       </label>
                       <DeckColorPicker ariaLabel="Outline color" value={selectedElement.textEffects?.outlineColor || '#181a1f'} onChange={(hex) => patchTextEffects({ outlineColor: hex })} documentColors={documentColors} compact />
                     </div>
@@ -2361,7 +2418,7 @@ export function DeckObjectInspector({
             {selectedElement.kind === 'image' && (
               <div className={sectionCls}>
                 <span className={labelCls}>Image</span>
-                <label className="w-full h-8 rounded-[7px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] inline-flex items-center justify-center gap-1.5 text-[12px] font-medium cursor-pointer">
+                <label className="w-full h-8 rounded-[8px] bg-[var(--velum-surface-muted)]/75 hover:bg-[var(--velum-surface-hover)] inline-flex items-center justify-center gap-1.5 text-[12px] font-medium cursor-pointer transition-colors">
                   <Upload className="w-3.5 h-3.5" />
                   <span>Replace image</span>
                   <input type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) handleUploadImageFile(f, selectedElement.id); }} />
@@ -2395,7 +2452,7 @@ export function DeckObjectInspector({
 
                 {extractedPalette.length > 0 && (
                   <div className="rounded-[7px] bg-[var(--velum-surface-muted)]/60 p-2 space-y-1.5" data-testid="deck-extracted-palette-swatches">
-                    <div className="text-[10.5px] font-medium text-[var(--velum-ink-muted)]">
+                    <div className="text-[11px] font-medium text-[var(--velum-ink-muted)]">
                       Click swatch to apply slide backdrop
                     </div>
                     <div className="flex items-center gap-1.5">
@@ -2435,7 +2492,7 @@ export function DeckObjectInspector({
                       align="right"
                     />
                   </div>
-                  <button type="button" aria-label="Flip horizontally" title="Flip horizontally" onClick={() => onUpdateElement(selectedElement.id, { flipX: !selectedElement.flipX })} className="h-8 w-8 rounded-[7px] border border-[var(--velum-border)] flex items-center justify-center hover:bg-[var(--velum-surface-muted)] cursor-pointer shrink-0">
+                  <button type="button" aria-label="Flip horizontally" title="Flip horizontally" onClick={() => onUpdateElement(selectedElement.id, { flipX: !selectedElement.flipX })} className="h-8 w-8 rounded-[8px] bg-[var(--velum-surface-muted)]/75 flex items-center justify-center hover:bg-[var(--velum-surface-hover)] cursor-pointer shrink-0 transition-colors">
                     <FlipHorizontal2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
@@ -2480,14 +2537,14 @@ export function DeckObjectInspector({
                         key={p.id}
                         type="button"
                         onClick={() => onUpdateElement(selectedElement.id, { filters: { ...p.filters } })}
-                        className="group rounded-[7px] overflow-hidden border border-[var(--velum-border)] hover:border-[var(--velum-accent-brand)] cursor-pointer text-center bg-[var(--velum-surface-muted)]/40"
+                        className="group rounded-[8px] overflow-hidden bg-[var(--velum-surface-muted)]/65 hover:ring-1 hover:ring-[var(--velum-accent-brand)] cursor-pointer text-center transition-shadow"
                       >
                         <div className="h-10 w-full overflow-hidden flex items-center justify-center">
                           {selectedElement.src && (
                             <img src={selectedElement.src} alt="" className="w-full h-full object-cover" style={{ filter: compileDeckImageFilter(p.filters) }} />
                           )}
                         </div>
-                        <span className="block py-0.5 text-[10.5px] font-medium text-[var(--velum-ink-secondary)] truncate px-0.5">{p.label}</span>
+                        <span className="block py-0.5 text-[11px] font-medium text-[var(--velum-ink-secondary)] truncate px-0.5">{p.label}</span>
                       </button>
                     ))}
                   </div>
@@ -2495,21 +2552,21 @@ export function DeckObjectInspector({
                     <button
                       type="button"
                       onClick={() => onUpdateElement(selectedElement.id, { filters: { grayscale: 100, sepia: 55, hueRotate: 195, contrast: 118, brightness: 104 } })}
-                      className="h-6 px-2 rounded-[5px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:border-[var(--velum-accent-brand)] text-[10.5px] font-medium cursor-pointer"
+                      className="h-6 px-2.5 rounded-[6px] bg-[var(--velum-surface-muted)]/75 hover:bg-[var(--velum-accent-brand-soft)] hover:text-[var(--velum-accent-brand)] text-[11px] font-medium cursor-pointer transition-colors"
                     >
                       Duotone Cobalt
                     </button>
                     <button
                       type="button"
                       onClick={() => onUpdateElement(selectedElement.id, { filters: { grayscale: 100, sepia: 60, hueRotate: 315, contrast: 115, brightness: 102 } })}
-                      className="h-6 px-2 rounded-[5px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:border-[var(--velum-accent-brand)] text-[10.5px] font-medium cursor-pointer"
+                      className="h-6 px-2.5 rounded-[6px] bg-[var(--velum-surface-muted)]/75 hover:bg-[var(--velum-accent-brand-soft)] hover:text-[var(--velum-accent-brand)] text-[11px] font-medium cursor-pointer transition-colors"
                     >
                       Duotone Rose
                     </button>
                     <button
                       type="button"
                       onClick={() => patchFilters({ contrast: Math.min(160, (selectedElement.filters?.contrast ?? 100) + 14), saturation: Math.min(200, (selectedElement.filters?.saturation ?? 100) + 12) })}
-                      className="h-6 px-2 rounded-[5px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:border-[var(--velum-accent-brand)] text-[10.5px] font-medium cursor-pointer"
+                      className="h-6 px-2.5 rounded-[6px] bg-[var(--velum-surface-muted)]/75 hover:bg-[var(--velum-accent-brand-soft)] hover:text-[var(--velum-accent-brand)] text-[11px] font-medium cursor-pointer transition-colors"
                     >
                       +Clarity
                     </button>
@@ -2957,7 +3014,7 @@ export function DeckObjectInspector({
                               type="button"
                               aria-label={`Align selected cells ${al}`}
                               onClick={() => onStyleTableCells(selectedElement.id, selectedTableCells, { align: al })}
-                              className="flex-1 h-7 rounded-[6px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[11px] capitalize cursor-pointer"
+                              className="flex-1 h-7 rounded-[6px] bg-[var(--velum-surface-muted)]/75 hover:bg-[var(--velum-surface-hover)] text-[11px] capitalize cursor-pointer transition-colors"
                             >
                               {al}
                             </button>
@@ -2969,7 +3026,7 @@ export function DeckObjectInspector({
                               const curr = Boolean(selectedElement.tableCellStyles?.[selectedTableCells[0]]?.bold);
                               onStyleTableCells(selectedElement.id, selectedTableCells, { bold: !curr });
                             }}
-                            className="h-7 px-2.5 rounded-[6px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[11px] font-bold cursor-pointer"
+                            className="h-7 px-2.5 rounded-[6px] bg-[var(--velum-surface-muted)]/75 hover:bg-[var(--velum-surface-hover)] text-[11px] font-bold cursor-pointer transition-colors"
                           >
                             B
                           </button>

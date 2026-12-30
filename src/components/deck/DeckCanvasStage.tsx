@@ -3377,7 +3377,7 @@ export function DeckCanvasStage({
             <div
               data-testid="deck-multiselect-floating-bar"
               onPointerDown={(e) => e.stopPropagation()}
-              className="absolute z-[996] -translate-x-1/2 h-9 px-1.5 rounded-[10px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] shadow-[var(--shadow-l2)] inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--velum-ink)] whitespace-nowrap"
+              className="absolute z-[996] -translate-x-1/2 h-9 px-1.5 rounded-[12px] ring-1 ring-[var(--velum-border-strong)] bg-[var(--velum-surface)]/95 backdrop-blur-md shadow-[var(--shadow-l2)] hidden sm:inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--velum-ink)] whitespace-nowrap"
               style={{ top: `${topPx}px`, left: `${clampedLeft}px` }}
             >
               <span className="px-1.5 text-[var(--velum-ink-muted)] tabular-nums">{selItems.length} selected</span>
@@ -3432,16 +3432,28 @@ export function DeckCanvasStage({
         (() => {
           const sel = elements.find((x) => x.id === selectedIds[0] && ownElementIds.has(x.id));
           if (!sel) return null;
-          const topPx = Math.max(8, Math.round(sel.y * scale) - 44);
+          const barHalfW = 118;
+          const barTopAbove = sel.y * scale - 44;
           const leftCenter = Math.round((sel.x + sel.width / 2) * scale);
-          const clampedLeft = Math.max(120, Math.min(scaledW - 120, leftCenter));
-          const showBelow = sel.y * scale < 56;
-          const finalTop = showBelow ? Math.min(scaledH - 38, Math.round((sel.y + sel.height) * scale) + 32) : topPx;
+          const clampedLeft = Math.max(barHalfW + 8, Math.min(scaledW - barHalfW - 8, leftCenter));
+          const barLeftCanvas = (clampedLeft - barHalfW) / scale;
+          const barRightCanvas = (clampedLeft + barHalfW) / scale;
+          const barTopCanvas = barTopAbove / scale;
+          const barBottomCanvas = (barTopAbove + 36) / scale;
+          const collidesAbove = elements.some((other) => {
+            if (other.id === sel.id || other.hidden) return false;
+            const horizOverlap = other.x < barRightCanvas + 12 && other.x + other.width > barLeftCanvas - 12;
+            const vertOverlap = other.y < barBottomCanvas + 6 && other.y + other.height > barTopCanvas - 6;
+            return horizOverlap && vertOverlap;
+          });
+          const showBelow = sel.y * scale < 56 || collidesAbove;
+          const topPx = Math.max(8, Math.round(barTopAbove));
+          const finalTop = showBelow ? Math.min(scaledH - 42, Math.round((sel.y + sel.height) * scale) + 34) : topPx;
           return (
             <div
               data-testid="deck-selection-floating-bar"
               onPointerDown={(e) => e.stopPropagation()}
-              className="absolute z-[996] -translate-x-1/2 h-9 px-1 rounded-[10px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] shadow-[var(--shadow-l2)] inline-flex items-center gap-0.5 text-[var(--velum-ink)]"
+              className="absolute z-[996] -translate-x-1/2 h-9 px-1 rounded-[12px] ring-1 ring-[var(--velum-border-strong)] bg-[var(--velum-surface)]/95 backdrop-blur-md shadow-[var(--shadow-l2)] hidden sm:inline-flex items-center gap-0.5 text-[var(--velum-ink)]"
               style={{ top: `${finalTop}px`, left: `${clampedLeft}px` }}
             >
               {sel.groupId && onUngroupSelected && (

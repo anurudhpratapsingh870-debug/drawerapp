@@ -1441,10 +1441,10 @@ export function createBlankDeckState(title = 'Untitled deck', formatId = 'presen
     reviewRoom: { roomId: `deck_${Date.now().toString(36)}`, title, subtitle: 'Presentation deck', ctaLabel: 'Share feedback', linkedBoardIds: [] },
     slides: [{
       id: nextDeckElId('sl'), layout: 'title', surface: 'paper', backgroundColor: '#ffffff', transition: 'fade', transitionDurationSec: 0.35, transitionEase: 'out', sceneDurationSec: 5,
-      status: 'draft', owner: 'You', kicker: '', title, subtitle: 'Double-click any element to edit', bullets: [], metrics: [], speakerNotes: '', stepBuildEnabled: false,
+      status: 'draft', owner: 'You', kicker: '', title, subtitle: 'Add a subtitle', bullets: [], metrics: [], speakerNotes: '', stepBuildEnabled: false,
       elements: [
-        createDeckCanvasElement('text', { x: Math.round(w * 0.08), y: Math.round(h * 0.3), width: Math.round(w * 0.84), height: Math.round(h * 0.2), zIndex: 2, text: title, role: 'display', fontFamily: 'Instrument Serif', fontSize: Math.round(Math.min(w, h) * 0.14), fontWeight: 400, color: '#181a1f', align: 'center', lineHeight: 1.0 }),
-        createDeckCanvasElement('text', { x: Math.round(w * 0.16), y: Math.round(h * 0.54), width: Math.round(w * 0.68), height: 64, zIndex: 3, text: 'Click to edit text, or use the toolbar for shapes, images, QR codes, charts, and video motion.', role: 'body', fontFamily: 'DM Sans', fontSize: Math.max(18, Math.round(Math.min(w, h) * 0.03)), fontWeight: 400, color: '#5d6370', align: 'center' }),
+        createDeckCanvasElement('text', { x: Math.round(w * 0.08), y: Math.round(h * 0.32), width: Math.round(w * 0.84), height: Math.round(h * 0.2), zIndex: 2, text: title, role: 'display', fontFamily: 'Instrument Serif', fontSize: Math.round(Math.min(w, h) * 0.14), fontWeight: 400, color: '#181a1f', align: 'center', lineHeight: 1.0 }),
+        createDeckCanvasElement('text', { x: Math.round(w * 0.2), y: Math.round(h * 0.56), width: Math.round(w * 0.6), height: 54, zIndex: 3, text: 'Add a subtitle', role: 'body', fontFamily: 'DM Sans', fontSize: Math.max(18, Math.round(Math.min(w, h) * 0.03)), fontWeight: 400, color: '#6b7280', align: 'center' }),
       ],
     }],
     walkthroughChapters: [], aspectRatio: '16:9',

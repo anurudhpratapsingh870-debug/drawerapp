@@ -643,12 +643,19 @@ export function DeckDedicatedApp({
                         onClick={() => handleCreateFromTemplate(tpl.id, tpl.label)}
                         className="group text-left space-y-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-brand)] rounded-[10px]"
                       >
-                        <div className="rounded-[10px] overflow-hidden border border-[var(--velum-border)] group-hover:border-[var(--velum-border-strong)] group-hover:shadow-[var(--shadow-l1)] transition-[border-color,box-shadow] duration-150">
-                          <DeckScaledSlideThumb
-                            slide={tpl.state.slides[0]}
-                            canvasWidth={tpl.state.canvasWidth}
-                            canvasHeight={tpl.state.canvasHeight}
-                          />
+                        <div className="aspect-[16/10] rounded-[10px] overflow-hidden bg-[var(--velum-surface-muted)]/75 group-hover:bg-[var(--velum-surface-muted)] transition-colors duration-150 flex items-center justify-center p-3">
+                          <div
+                            className="max-h-full max-w-full w-auto h-full flex items-center justify-center overflow-hidden rounded-[6px] border border-[var(--velum-border-strong)]/60"
+                            style={{
+                              aspectRatio: `${tpl.state.canvasWidth} / ${tpl.state.canvasHeight}`,
+                            }}
+                          >
+                            <DeckScaledSlideThumb
+                              slide={tpl.state.slides[0]}
+                              canvasWidth={tpl.state.canvasWidth}
+                              canvasHeight={tpl.state.canvasHeight}
+                            />
+                          </div>
                         </div>
                         <div className="px-0.5">
                           <div className="text-[13px] font-medium text-[var(--velum-ink)] group-hover:text-[var(--velum-accent-brand)] transition-colors truncate">

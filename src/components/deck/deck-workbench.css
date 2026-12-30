@@ -994,22 +994,23 @@
   outline: none;
 }
 
-.deck-workbench .deck-pages-strip .deck-filmstrip-number {
+  .deck-workbench .deck-pages-strip .deck-filmstrip-number {
   position: absolute;
-  bottom: 4px;
-  left: 4px;
+  bottom: 5px;
+  left: 5px;
   z-index: 2;
-  min-width: 18px;
-  height: 16px;
-  padding: 0 4px;
-  border-radius: 4px;
-  background: rgba(17, 18, 21, 0.62);
+  min-width: 19px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9999px;
+  background: rgba(17, 18, 21, 0.56);
   color: #ffffff;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
-  line-height: 16px;
+  line-height: 18px;
   text-align: center;
-  backdrop-filter: blur(4px);
+  font-variant-numeric: tabular-nums;
+  backdrop-filter: blur(6px);
 }
 
 .deck-workbench .deck-pages-strip .deck-filmstrip-slide[aria-current="true"] .deck-filmstrip-number {
@@ -1026,18 +1027,18 @@
 }
 
 .deck-pages-add-btn {
-  flex: 0 0 56px;
-  width: 56px;
+  flex: 0 0 58px;
+  width: 58px;
   height: 72px;
   border-radius: 8px;
   border: 1px dashed var(--velum-border-strong);
-  background: var(--velum-surface-muted);
+  background: transparent;
   color: var(--velum-ink-secondary);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out;
+  transition: background-color 140ms cubic-bezier(0.23, 1, 0.32, 1), border-color 140ms ease-out, color 140ms ease-out;
 }
 
 .deck-pages-add-btn:hover {
@@ -1110,12 +1111,36 @@
   display: none;
 }
 
-/* Keep toast banner cleanly above the horizontal bottom Pages strip */
+/* Soft horizontal fade masks so scrollable category pills & toolbars never slice words harshly */
+.deck-scroll-pills {
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 88%, transparent 100%);
+  mask-image: linear-gradient(to right, #000 0%, #000 88%, transparent 100%);
+  padding-inline-end: 18px;
+}
+
+.deck-scroll-fade-x {
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 94%, transparent 100%);
+  mask-image: linear-gradient(to right, #000 0%, #000 94%, transparent 100%);
+}
+
+/* Refined cobalt selection highlight inside the Deck canvas instead of harsh OS black */
+.deck-workbench [data-testid="deck-canvas-stage"] ::selection,
+.deck-workbench [contenteditable="true"]::selection,
+.deck-workbench [contenteditable="true"] *::selection {
+  background-color: rgba(59, 75, 224, 0.22);
+  color: inherit;
+}
+
+/* Top-center non-blocking toast pill so it never covers Notes, Pages strip, Timeline, Mobile dock, or Presenter buttons */
 .deck-workbench .deck-toast-banner {
-  bottom: 156px;
+  top: 56px;
+  bottom: auto;
+  z-index: 999;
+  pointer-events: none;
 }
 .deck-workbench .deck-editor:not(:has(.deck-pages-strip)) .deck-toast-banner {
-  bottom: 64px;
+  top: 56px;
+  bottom: auto;
 }
 
 /* Isolate canvas stacking context so floating canvas bars (z-[996]) never bleed over drawers/sheets */

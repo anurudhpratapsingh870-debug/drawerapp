@@ -22,6 +22,7 @@ import {
   Lock,
   Merge,
   Minus,
+  MoreHorizontal,
   Paintbrush,
   Palette,
   Plus,
@@ -332,9 +333,9 @@ export function DeckCanvaToolbar({
             ? `${selectedElement.kind} quick formatting`
             : 'Page quick formatting'
       }
-      className="w-full min-h-[40px] px-3 py-1 border-b border-[var(--velum-border)] bg-[var(--velum-surface)] flex items-center justify-center overflow-x-auto scrollbar-none shrink-0"
+      className="w-full min-h-[42px] px-3 py-1 border-b border-[var(--velum-border)] bg-[var(--velum-surface)] flex items-center overflow-x-auto no-scrollbar deck-scroll-fade-x shrink-0"
     >
-      <div className="inline-flex items-center gap-1 max-w-full">
+      <div className="mx-auto inline-flex items-center gap-0.5 flex-nowrap shrink-0 pr-3">
         {isMultiSelected ? (
           /* ================= MULTI-SELECT EASY BAR ================= */
           <>
@@ -513,7 +514,7 @@ export function DeckCanvaToolbar({
                       type="button"
                       aria-label="Font family"
                       onMouseDown={preserveSelectionMouseDown}
-                      className="h-7 max-w-[138px] px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-surface)] text-[12px] text-[var(--velum-ink)] inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                      className="h-7 max-w-[138px] px-2.5 rounded-[8px] bg-[var(--velum-surface-muted)]/75 hover:bg-[var(--velum-surface-hover)] text-[12px] text-[var(--velum-ink)] inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
                     >
                       <span
                         className="truncate"
@@ -549,7 +550,7 @@ export function DeckCanvaToolbar({
                         <span className="text-[12.5px] truncate" style={{ fontFamily: f.css }}>
                           {f.name}
                         </span>
-                        <span className="text-[10px] text-[var(--velum-ink-muted)]">
+                        <span className="text-[11px] text-[var(--velum-ink-muted)]">
                           {f.category}
                         </span>
                       </button>
@@ -724,7 +725,7 @@ export function DeckCanvaToolbar({
                       },
                     })
                   }
-                  className={`${iconBtnCls} text-[10.5px] font-semibold ${
+                  className={`${iconBtnCls} text-[11px] font-semibold ${
                     selectedElement.textEffects?.uppercase ? activeBtnCls : ''
                   }`}
                 >
@@ -1446,77 +1447,57 @@ export function DeckCanvaToolbar({
               <span className="hidden sm:inline">Animate</span>
             </button>
             {sep}
-            <button
-              type="button"
-              title="Copy style (⌘⇧C)"
-              aria-label="Copy style"
-              onClick={() => onCopyStyle(selectedElement)}
-              className={iconBtnCls}
-            >
-              <Paintbrush className="w-3.5 h-3.5" />
-            </button>
-            {hasCopiedStyle && (
-              <button
-                type="button"
-                title="Paste style (⌘⇧V)"
-                aria-label="Paste style"
-                onClick={() => onPasteStyle(selectedElement.id)}
-                className={`${iconBtnCls} text-[var(--velum-accent-brand)]`}
-              >
-                <ClipboardPaste className="w-3.5 h-3.5" />
-              </button>
-            )}
-            <button
-              type="button"
-              title="Bring forward"
-              aria-label="Bring forward"
-              onClick={() => onReorderElement(selectedElement.id, 'forward')}
-              className={iconBtnCls}
-            >
-              <ArrowUp className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              title="Send backward"
-              aria-label="Send backward"
-              onClick={() => onReorderElement(selectedElement.id, 'backward')}
-              className={iconBtnCls}
-            >
-              <ArrowDown className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              title={selectedElement.locked ? 'Unlock' : 'Lock'}
-              aria-label={selectedElement.locked ? 'Unlock' : 'Lock'}
-              onClick={() =>
-                onUpdateElement(selectedElement.id, { locked: !selectedElement.locked })
-              }
-              className={iconBtnCls}
-            >
-              {selectedElement.locked ? (
-                <Lock className="w-3.5 h-3.5" />
-              ) : (
-                <Unlock className="w-3.5 h-3.5" />
-              )}
-            </button>
-            <button
-              type="button"
-              title="Duplicate (⌘D)"
-              aria-label="Duplicate"
-              onClick={() => onDuplicateElement(selectedElement.id)}
-              className={iconBtnCls}
-            >
-              <Copy className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              title="Delete (Del)"
-              aria-label="Delete"
-              onClick={() => onDeleteElement(selectedElement.id)}
-              className={`${iconBtnCls} text-[var(--velum-danger)] hover:bg-[var(--velum-danger)]/10`}
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-            </button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  title="More actions"
+                  aria-label="More element actions"
+                  data-testid="deck-toolbar-more-btn"
+                  className={iconBtnCls}
+                >
+                  <MoreHorizontal className="w-4 h-4" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuItem onSelect={() => onCopyStyle(selectedElement)}>
+                  <Paintbrush className="w-3.5 h-3.5" />
+                  <span>Copy style</span>
+                </DropdownMenuItem>
+                {hasCopiedStyle && (
+                  <DropdownMenuItem onSelect={() => onPasteStyle(selectedElement.id)}>
+                    <ClipboardPaste className="w-3.5 h-3.5 text-[var(--velum-accent-brand)]" />
+                    <span>Paste style</span>
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => onReorderElement(selectedElement.id, 'forward')}>
+                  <ArrowUp className="w-3.5 h-3.5" />
+                  <span>Bring forward</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => onReorderElement(selectedElement.id, 'backward')}>
+                  <ArrowDown className="w-3.5 h-3.5" />
+                  <span>Send backward</span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => onUpdateElement(selectedElement.id, { locked: !selectedElement.locked })}>
+                  {selectedElement.locked ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
+                  <span>{selectedElement.locked ? 'Unlock' : 'Lock'}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => onDuplicateElement(selectedElement.id)}>
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>Duplicate</span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onSelect={() => onDeleteElement(selectedElement.id)}
+                  className="text-[var(--velum-danger)] focus:text-[var(--velum-danger)]"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Delete</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </>
         )}
       </div>

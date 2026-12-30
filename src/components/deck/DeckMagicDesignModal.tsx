@@ -20,6 +20,7 @@ import {
   ErrorState,
 } from '@/src/components/ui';
 import { StudioSegmentedControl } from '../ui/StudioSegmentedControl';
+import { VelumSelect } from '../VelumSelect';
 
 export type DeckMagicTab = 'design' | 'switch' | 'critic';
 
@@ -311,18 +312,22 @@ export function DeckMagicDesignModal({
                   <label htmlFor="deck-switch-lang" className="text-[12px] font-medium shrink-0">
                     Target language
                   </label>
-                  <select
-                    id="deck-switch-lang"
-                    value={targetLanguage}
-                    onChange={(e) => setTargetLanguage(e.target.value)}
-                    className="h-9 px-3 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[12.5px]"
-                  >
-                    <option value="Spanish">Spanish</option>
-                    <option value="French">French</option>
-                    <option value="German">German</option>
-                    <option value="Hindi">Hindi</option>
-                    <option value="Japanese">Japanese</option>
-                  </select>
+                  <div className="w-[160px]">
+                    <VelumSelect
+                      id="deck-switch-lang"
+                      ariaLabel="Target language"
+                      value={targetLanguage}
+                      onChange={setTargetLanguage}
+                      compact
+                      options={[
+                        { value: 'Spanish', label: 'Spanish' },
+                        { value: 'French', label: 'French' },
+                        { value: 'German', label: 'German' },
+                        { value: 'Hindi', label: 'Hindi' },
+                        { value: 'Japanese', label: 'Japanese' },
+                      ]}
+                    />
+                  </div>
                 </div>
               )}
 

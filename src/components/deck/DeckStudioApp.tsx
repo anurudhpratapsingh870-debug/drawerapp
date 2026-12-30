@@ -609,10 +609,13 @@ export function DeckStudioApp({
       setRedoStack([]);
       setPendingAiPatch(null);
       setCopilotError(null);
-    } else if (scene.title !== titleDraft) {
-      setTitleDraft(scene.title);
     }
-  }, [scene, titleDraft]);
+  }, [scene]);
+
+  // Sync titleDraft only when the persisted scene.title changes externally — never on user typing
+  useEffect(() => {
+    setTitleDraft(scene.title);
+  }, [scene.id, scene.title]);
 
   useEffect(() => {
     setTabsState((prev) => {
@@ -2704,9 +2707,9 @@ export function DeckStudioApp({
                   showToast(label);
                 }}
                 onInsertChart={(chartType) => {
-                  const w = Math.min(820, Math.round(canvasW * 0.72));
-                  const h = Math.min(400, Math.round(canvasH * 0.56));
-                  const pos = findOpenCanvasPosition(activeSlide.elements || [], w, h, canvasW, canvasH, { x: Math.round(canvasW * 0.14), y: Math.round(canvasH * 0.2) });
+                  const w = Math.min(620, Math.round(canvasW * 0.56));
+                  const h = Math.min(360, Math.round(canvasH * 0.52));
+                  const pos = findOpenCanvasPosition(activeSlide.elements || [], w, h, canvasW, canvasH, { x: Math.round(canvasW * 0.39), y: Math.round(canvasH * 0.24) });
                   const base = createDeckCanvasElement('chart', {
                     x: pos.x,
                     y: pos.y,
@@ -2813,28 +2816,25 @@ export function DeckStudioApp({
                 onTriggerImageUpload={() => canvasImageInputRef.current?.click()}
                 onOpenAudioRecorder={() => setAudioModalOpen(true)}
                 onInsertStarterMedia={(src, label) => {
+                  const w = Math.min(380, Math.round(canvasW * 0.34));
+                  const h = Math.min(280, Math.round(canvasH * 0.44));
+                  const pos = findOpenCanvasPosition(activeSlide.elements || [], w, h, canvasW, canvasH, { x: Math.round(canvasW * 0.58), y: Math.round(canvasH * 0.26) });
                   handleInsertCanvasElement(
                     createDeckCanvasElement('image', {
                       src,
                       alt: label,
-                      x: Math.round(canvasW * 0.48),
-                      y: Math.round(canvasH * 0.16),
-                      width: Math.min(480, Math.round(canvasW * 0.42)),
-                      height: Math.min(480, Math.round(canvasH * 0.64)),
+                      x: pos.x,
+                      y: pos.y,
+                      width: w,
+                      height: h,
                       objectFit: 'contain',
                     })
                   );
                   showToast('Added ' + label);
                 }}
                 onSwitchLayout={(layout) => {
-                  if (
-                    (activeSlide.elements?.length || 0) > 0 &&
-                    !window.confirm('Replace custom canvas elements on this page with the new layout template? (You can Undo with ⌘Z)')
-                  ) {
-                    return;
-                  }
                   commitDeckState(updateDeckSlide(deckState, activeSlide.id, { layout, elements: undefined }));
-                  showToast('Switched slide layout (⌘Z to undo)');
+                  showToast('Switched slide layout — press ⌘Z to undo');
                 }}
                 onApplyThemePreset={(presetId) => {
                   const preset = DECK_THEME_PRESETS.find((t) => t.id === presetId);
@@ -3059,9 +3059,8 @@ export function DeckStudioApp({
                   onUpdateSlide={(patch) => commitDeckState(updateDeckSlide(deckState, activeSlide.id, patch))}
                   onUpdateElement={(id, patch) => handleUpdateSlideByFn((sl) => updateElementOnSlide(sl, id, patch), true)}
                   onSwitchLayout={(layout) => {
-                    if ((activeSlide.elements?.length || 0) > 0 && !window.confirm('Replace custom canvas elements on this page with the new layout template? (You can Undo with ⌘Z)')) return;
                     commitDeckState(updateDeckSlide(deckState, activeSlide.id, { layout, elements: undefined }));
-                    showToast('Switched slide layout (⌘Z to undo)');
+                    showToast('Switched slide layout — press ⌘Z to undo');
                   }}
                   onMagicResize={handleMagicResize}
                   onMagicAnimate={handleMagicAnimate}
@@ -3837,9 +3836,8 @@ export function DeckStudioApp({
                   onAlignElement={(_id, align) => handleUpdateSlideByFn((sl) => alignMultipleElementsOnSlide(sl, selectedElIds.length ? selectedElIds : [_id], align, canvasW, canvasH))}
                   onPreviewTransition={() => setPreviewTransitionKey((k) => k + 1)}
                   onSwitchLayout={(layout) => {
-                    if ((activeSlide.elements?.length || 0) > 0 && !window.confirm('Replace custom canvas elements on this page with the new layout template? (You can Undo with ⌘Z)')) return;
                     commitDeckState(updateDeckSlide(deckState, activeSlide.id, { layout, elements: undefined }));
-                    showToast('Switched slide layout (⌘Z to undo)');
+                    showToast('Switched slide layout — press ⌘Z to undo');
                   }}
                   onOpenAudioRecorder={() => setAudioModalOpen(true)}
                   onCloseMobile={() => { setInspectorOpen(false); inspectorTriggerRef.current?.focus(); }}

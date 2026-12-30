@@ -15,6 +15,7 @@ import type {
   DeckSlide,
 } from '../../utils/deckEngine';
 import { Button, EmptyState } from '@/src/components/ui';
+import { VelumSelect } from '../VelumSelect';
 
 export interface DeckCommentsDrawerProps {
   open: boolean;
@@ -162,22 +163,26 @@ export function DeckCommentsDrawer({
           >
             <ShieldCheck className="w-3.5 h-3.5 text-[var(--velum-ink-secondary)] shrink-0" />
             <span className="truncate">Review status</span>
-            <span className={`px-2 py-0.5 rounded-full text-[10.5px] font-semibold ${approvalMeta.toneClass}`}>
+            <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${approvalMeta.toneClass}`}>
               {approvalMeta.label}
             </span>
           </button>
-          <select
-            aria-label="Approval status"
-            data-testid="deck-approval-select"
-            value={approvalState.status}
-            onChange={(e) => onChangeApproval(e.target.value as DeckApprovalState['status'])}
-            className="h-7 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent-brand)] cursor-pointer"
-          >
-            <option value="draft">Draft</option>
-            <option value="in_review">In review</option>
-            <option value="approved">Approved</option>
-            <option value="needs_changes">Needs changes</option>
-          </select>
+          <div className="w-[132px] shrink-0">
+            <VelumSelect
+              testId="deck-approval-select"
+              ariaLabel="Approval status"
+              value={approvalState.status}
+              onChange={(val) => onChangeApproval(val as DeckApprovalState['status'])}
+              compact
+              align="right"
+              options={[
+                { value: 'draft', label: 'Draft' },
+                { value: 'in_review', label: 'In review' },
+                { value: 'approved', label: 'Approved' },
+                { value: 'needs_changes', label: 'Needs changes' },
+              ]}
+            />
+          </div>
         </div>
         {approvalOpen && (approvalState.log?.length || 0) > 0 && (
           <div className="mt-2 pt-2 border-t border-[var(--velum-border)] space-y-1 max-h-28 overflow-y-auto velum-thin-scroll">
