@@ -32,6 +32,8 @@ import { EmptyState } from '../ui/EmptyState';
 import { ErrorState } from '../ui/ErrorState';
 import { Skeleton, SkeletonTableRows } from '../ui/Skeleton';
 import { playTactileSound } from '../../utils/tactileSound';
+import { DECK_THEME_TOKENS_LIBRARY, applyThemeTokensToDeck } from '../../utils/deckTokens';
+import { summarizeDeckAnalytics } from '../../utils/deckOfflineQueue';
 import {
   Badge,
   Button,
@@ -409,6 +411,43 @@ export function DeckBrandKitModal({
                     Enforce Brand Kit
                   </Button>
                 )}
+              </div>
+            )}
+
+            {deckState && onUpdateDeckState && (
+              <div className="pt-2 border-t border-[var(--velum-border)] space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="tabular-nums text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                    Theme Tokens v3
+                  </span>
+                  <span className="text-[11px] text-[var(--velum-ink-muted)]">
+                    Re-skins text, shapes &amp; charts across all slides
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {DECK_THEME_TOKENS_LIBRARY.map((tok) => (
+                    <button
+                      key={tok.id}
+                      type="button"
+                      data-testid={`deck-brand-token-${tok.id}`}
+                      onClick={() => {
+                        onUpdateDeckState(applyThemeTokensToDeck(deckState, tok));
+                        setGuardrailNotice(`Applied "${tok.name}" token theme across ${deckState.slides.length} slides.`);
+                        window.setTimeout(() => setGuardrailNotice(null), 2400);
+                      }}
+                      className="flex items-center gap-2 p-2 rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-accent-brand)] bg-[var(--velum-surface)] text-left transition-colors cursor-pointer"
+                    >
+                      <span className="flex items-center -space-x-1 shrink-0" aria-hidden="true">
+                        <span className="w-4 h-4 rounded-full border border-black/10" style={{ backgroundColor: tok.bg }} />
+                        <span className="w-4 h-4 rounded-full border border-black/10" style={{ backgroundColor: tok.accent }} />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-[11.5px] font-medium truncate text-[var(--velum-ink)]">{tok.name}</span>
+                        <span className="block text-[11px] text-[var(--velum-ink-muted)] capitalize">{tok.mode}</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
 
@@ -1274,6 +1313,7 @@ export function DeckAnalyticsAndRoomView({
   onNotify: (msg: string) => void;
 }) {
   const [summary, setSummary] = useState<DeckViewerAnalyticsSummary | null>(null);
+  const localStats = useMemo(() => summarizeDeckAnalytics(scene.id), [scene.id]);
   const [loading, setLoading] = useState(true);
   const [analyticsError, setAnalyticsError] = useState<string | null>(null);
   const [publishing, setPublishing] = useState(false);
@@ -1461,6 +1501,34 @@ export function DeckAnalyticsAndRoomView({
               <SkeletonTableRows rows={3} columns={4} />
             </div>
           ) : !summary || summary.perSlide.length === 0 ? (
+            localStats.bySlide.length > 0 ? (
+              <div className="overflow-x-auto velum-thin-scroll" data-testid="deck-local-analytics-table">
+                <div className="px-4 py-2 text-[11.5px] text-[var(--velum-ink-muted)] border-b border-[var(--velum-border)]">
+                  Local session telemetry ({localStats.totalViews} slide views · {localStats.totalDwellSec}s measured in this browser)
+                </div>
+                <table className="w-full text-left text-[12.5px]">
+                  <thead className="border-b border-[var(--velum-border)] tabular-nums text-[11px] uppercase text-[var(--velum-ink-muted)]">
+                    <tr>
+                      <th className="px-4 py-2.5">Slide</th>
+                      <th className="px-4 py-2.5 text-right">Views</th>
+                      <th className="px-4 py-2.5 text-right">Avg Dwell</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {localStats.bySlide.map((row) => {
+                      const sl = deckState.slides.find((s) => s.id === row.slideId);
+                      return (
+                        <tr key={row.slideId} className="border-t border-[var(--velum-border)]">
+                          <td className="px-4 py-2.5 font-medium truncate max-w-[240px]">{sl?.title || row.slideId}</td>
+                          <td className="px-4 py-2.5 text-right tabular-nums">{row.views}</td>
+                          <td className="px-4 py-2.5 text-right tabular-nums">{row.avgDwellSec}s</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
             <div className="p-4">
               <EmptyState
                 compact
@@ -1470,6 +1538,7 @@ export function DeckAnalyticsAndRoomView({
                 onAction={() => void loadAnalytics()}
               />
             </div>
+            )
           ) : (
             <div className="overflow-x-auto velum-thin-scroll">
               <table className="w-full text-left text-[12.5px]">

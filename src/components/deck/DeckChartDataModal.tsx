@@ -12,6 +12,7 @@ import {
   type DeckChartType,
   parseChartCsv,
 } from '../../utils/deckEngine';
+import { evaluateSafeFormula } from '../../utils/deckFormula';
 import {
   parseXlsxBytesToTables,
   xlsxSheetToChartData,
@@ -261,6 +262,8 @@ export function DeckChartDataModal({
   onApply,
 }: DeckChartDataModalProps) {
   const [draft, setDraft] = useState<DeckChartData>(() => cloneChartData(chartData));
+  const [formulaDrafts, setFormulaDrafts] = useState<Record<string, string>>({});
+  const [formulaError, setFormulaError] = useState<string | null>(null);
   const [workbook, setWorkbook] = useState<ParsedXlsxWorkbook | null>(null);
   const [selectedSheetIdx, setSelectedSheetIdx] = useState('0');
   const [selectedSourceId, setSelectedSourceId] = useState('');
@@ -271,6 +274,8 @@ export function DeckChartDataModal({
   useEffect(() => {
     if (open) {
       setDraft(cloneChartData(chartData));
+      setFormulaDrafts({});
+      setFormulaError(null);
       setWorkbook(null);
       setSelectedSheetIdx('0');
       setImportError(null);
@@ -307,7 +312,46 @@ export function DeckChartDataModal({
   };
 
   const handleUpdateCellValue = (rIdx: number, sIdx: number, raw: string) => {
-    const num = raw.trim() === '' ? 0 : Number(raw);
+    const key = `${rIdx}:${sIdx}`;
+    setFormulaDrafts((prev) => ({ ...prev, [key]: raw }));
+    const trimmed = raw.trim();
+    if (trimmed === '') {
+      setFormulaError(null);
+      setDraft((prev) => ({
+        ...prev,
+        rows: prev.rows.map((r, i) => {
+          if (i !== rIdx) return r;
+          const nextVals = [...r.values];
+          nextVals[sIdx] = 0;
+          return { ...r, values: nextVals };
+        }),
+      }));
+      return;
+    }
+    if (trimmed.startsWith('=')) {
+      const rowMap: Record<string, number> = {};
+      draft.rows[rIdx]?.values.forEach((v, vi) => {
+        rowMap[`C${vi + 1}`] = v;
+      });
+      const evaluated = evaluateSafeFormula(trimmed, rowMap);
+      if (evaluated === null) {
+        setFormulaError(`Formula "${trimmed}" is incomplete or unsupported (try =SUM(10,20), =AVG(C1,C2), =PCT(25,100), =CAGR(10,20,2)).`);
+        return;
+      }
+      setFormulaError(null);
+      setDraft((prev) => ({
+        ...prev,
+        rows: prev.rows.map((r, i) => {
+          if (i !== rIdx) return r;
+          const nextVals = [...r.values];
+          nextVals[sIdx] = evaluated;
+          return { ...r, values: nextVals };
+        }),
+      }));
+      return;
+    }
+    const num = Number(trimmed);
+    setFormulaError(null);
     setDraft((prev) => ({
       ...prev,
       rows: prev.rows.map((r, i) => {
@@ -583,6 +627,9 @@ export function DeckChartDataModal({
                 <span className="font-normal text-[var(--velum-ink-muted)] tabular-nums">
                   ({draft.rows.length} rows × {draft.seriesNames.length} series)
                 </span>
+                <span className="hidden sm:inline font-mono text-[11px] font-normal px-1.5 py-0.5 rounded bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)]">
+                  =SUM · =AVG · =PCT · =CAGR
+                </span>
               </span>
               <div className="flex items-center gap-1.5">
                 <Button variant="secondary" size="xs" onClick={handleAddSeries}>
@@ -595,6 +642,12 @@ export function DeckChartDataModal({
                 </Button>
               </div>
             </div>
+
+            {formulaError && (
+              <p role="alert" className="text-[11.5px] text-[var(--velum-danger)]">
+                {formulaError}
+              </p>
+            )}
 
             {draft.rows.length === 0 ? (
               <EmptyState
@@ -659,20 +712,43 @@ export function DeckChartDataModal({
                           className="w-full h-8 px-2.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[12.5px] font-medium text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent-brand)]"
                         />
                       </TableCell>
-                      {draft.seriesNames.map((sName, sIdx) => (
+                      {draft.seriesNames.map((sName, sIdx) => {
+                        const cellKey = `${rIdx}:${sIdx}`;
+                        const cellRaw = formulaDrafts[cellKey];
+                        return (
                         <TableCell key={`cell-${rIdx}-${sIdx}`} numeric>
                           <input
-                            type="number"
-                            step="any"
+                            type="text"
+                            inputMode="decimal"
                             aria-label={`${row.label || `Row ${rIdx + 1}`} ${sName}`}
-                            value={row.values[sIdx] ?? 0}
+                            value={cellRaw !== undefined ? cellRaw : String(row.values[sIdx] ?? 0)}
                             onChange={(e) =>
                               handleUpdateCellValue(rIdx, sIdx, e.target.value)
                             }
+                            onBlur={() => {
+                              if (cellRaw?.trim().startsWith('=')) {
+                                setFormulaDrafts((prev) => {
+                                  const next = { ...prev };
+                                  delete next[cellKey];
+                                  return next;
+                                });
+                              }
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' && cellRaw?.trim().startsWith('=')) {
+                                e.preventDefault();
+                                setFormulaDrafts((prev) => {
+                                  const next = { ...prev };
+                                  delete next[cellKey];
+                                  return next;
+                                });
+                              }
+                            }}
                             className="w-full h-8 px-2.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-right tabular-nums text-[12.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent-brand)]"
                           />
                         </TableCell>
-                      ))}
+                        );
+                      })}
                       <TableCell className="text-right">
                         <button
                           type="button"
