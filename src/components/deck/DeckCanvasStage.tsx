@@ -41,6 +41,7 @@ import {
   resolveLivePortalSummary,
   sanitizeDeckSvg,
 } from '../../utils/deckEngine';
+import { resolveChartSeriesForSurface } from '../../utils/deckTokens';
 import {
   computeMatchMovePairs,
   evaluateMotionCurveAtProgress,
@@ -131,8 +132,15 @@ export interface DeckCanvasStageProps {
 
 const CHART_PALETTE = ['#181a1f', '#3b4be0', '#16a34a', '#b45309', '#be123c'];
 
-function CanvasChartSvg({ chart }: { chart: NonNullable<DeckCanvasElement['chartData']> }) {
-  const palette = chart.seriesColors && chart.seriesColors.length > 0 ? chart.seriesColors : CHART_PALETTE;
+function CanvasChartSvg({
+  chart,
+  darkSlide = false,
+}: {
+  chart: NonNullable<DeckCanvasElement['chartData']>;
+  darkSlide?: boolean;
+}) {
+  const rawPalette = chart.seriesColors && chart.seriesColors.length > 0 ? chart.seriesColors : CHART_PALETTE;
+  const palette = resolveChartSeriesForSurface(rawPalette, darkSlide);
   const rows = chart.rows.slice(0, 8);
   const series = chart.seriesNames.slice(0, 4);
   const maxVal = Math.max(1, ...rows.flatMap((r) => r.values.map((v) => Math.max(0, v))));
@@ -2640,7 +2648,7 @@ export function DeckCanvasStage({
                       borderRadius: `${el.borderRadius ?? 14}px`,
                     }}
                   >
-                    <CanvasChartSvg chart={el.chartData} />
+                    <CanvasChartSvg chart={el.chartData} darkSlide={adaptiveDark} />
                   </div>
                 );
               })()}

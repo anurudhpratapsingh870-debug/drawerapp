@@ -7,10 +7,13 @@ import {
   type DeckSlide,
   compileDeckImageFilter,
   getImageMaskClipPath,
+  getSlideBgColor,
   getSlideBgCss,
+  isDarkHex,
   resolveEffectiveSlide,
   resolveLivePortalSummary,
 } from '../../utils/deckEngine';
+import { resolveChartSeriesForSurface } from '../../utils/deckTokens';
 import { BLOB_URI_PREFIX, getVaultBlob } from '../../utils/offlineVault';
 import { buildQrSvgString } from '../../utils/qrCodeSvg';
 import { DECK_VECTOR_ICON_MAP } from './DeckVectorIcons';
@@ -85,11 +88,18 @@ function useThumbVaultUrls(uris: string[]): Record<string, string> {
   return resolvedMap;
 }
 
-function MiniChart({ chartData }: { chartData: NonNullable<DeckCanvasElement['chartData']> }) {
-  const palette =
+function MiniChart({
+  chartData,
+  darkSlide = false,
+}: {
+  chartData: NonNullable<DeckCanvasElement['chartData']>;
+  darkSlide?: boolean;
+}) {
+  const rawPalette =
     chartData.seriesColors && chartData.seriesColors.length > 0
       ? chartData.seriesColors
       : MINI_COLORS;
+  const palette = resolveChartSeriesForSurface(rawPalette, darkSlide);
   const rows = chartData.rows.slice(0, 6);
   const series = chartData.seriesNames.slice(0, 3);
   const maxVal = Math.max(1, ...rows.flatMap((r) => r.values.map((v) => Math.max(0, v))));
@@ -453,18 +463,21 @@ export function DeckScaledSlideThumb({
                 }
 
                 if (el.kind === 'chart' && el.chartData) {
+                  const darkSlide = isDarkHex(getSlideBgColor(slide));
+                  const rawFill = (el.fill || '').trim().toLowerCase();
+                  const adaptiveDark = darkSlide && (!rawFill || rawFill === '#ffffff' || rawFill === '#fff');
                   return (
                     <div
                       key={el.id}
                       style={{
                         ...commonStyle,
-                        background: el.fill || '#fff',
-                        border: '1px solid #e2e4e8',
+                        background: adaptiveDark ? 'rgba(255,255,255,0.08)' : (el.fill || '#fff'),
+                        border: adaptiveDark ? '1px solid rgba(255,255,255,0.16)' : '1px solid #e2e4e8',
                         borderRadius: `${el.borderRadius ?? 14}px`,
                         overflow: 'hidden',
                       }}
                     >
-                      <MiniChart chartData={el.chartData} />
+                      <MiniChart chartData={el.chartData} darkSlide={adaptiveDark} />
                     </div>
                   );
                 }

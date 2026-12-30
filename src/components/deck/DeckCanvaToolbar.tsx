@@ -514,7 +514,7 @@ export function DeckCanvaToolbar({
                       type="button"
                       aria-label="Font family"
                       onMouseDown={preserveSelectionMouseDown}
-                      className="h-7 max-w-[138px] px-2.5 rounded-[8px] bg-[var(--velum-surface-muted)]/75 hover:bg-[var(--velum-surface-hover)] text-[12px] text-[var(--velum-ink)] inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+                      className="h-7 max-w-[104px] px-2 rounded-[8px] bg-[var(--velum-surface-muted)]/75 hover:bg-[var(--velum-surface-hover)] text-[12px] text-[var(--velum-ink)] inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
                     >
                       <span
                         className="truncate"
@@ -559,7 +559,7 @@ export function DeckCanvaToolbar({
                 </Popover>
 
                 {/* Inline Font Size Stepper */}
-                <div className="h-7 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 inline-flex items-center px-0.5 shrink-0">
+                <div className="h-7 rounded-[6px] bg-[var(--velum-surface-muted)]/75 inline-flex items-center px-0.5 shrink-0">
                   <button
                     type="button"
                     aria-label="Smaller text"
@@ -569,11 +569,11 @@ export function DeckCanvaToolbar({
                         fontSize: Math.max(10, (selectedElement.fontSize || 32) - 2),
                       })
                     }
-                    className="h-6 w-6 rounded-[4px] flex items-center justify-center hover:bg-[var(--velum-surface)] cursor-pointer"
+                    className="h-6 w-5 rounded-[4px] flex items-center justify-center hover:bg-[var(--velum-surface)] cursor-pointer"
                   >
                     <Minus className="w-3 h-3" />
                   </button>
-                  <span className="min-w-[28px] text-center text-[12px] font-medium tabular-nums text-[var(--velum-ink)]">
+                  <span className="min-w-[22px] text-center text-[11.5px] font-medium tabular-nums text-[var(--velum-ink)]">
                     {Math.round(selectedElement.fontSize || 32)}
                   </span>
                   <button
@@ -585,7 +585,7 @@ export function DeckCanvaToolbar({
                         fontSize: Math.min(320, (selectedElement.fontSize || 32) + 2),
                       })
                     }
-                    className="h-6 w-6 rounded-[4px] flex items-center justify-center hover:bg-[var(--velum-surface)] cursor-pointer"
+                    className="h-6 w-5 rounded-[4px] flex items-center justify-center hover:bg-[var(--velum-surface)] cursor-pointer"
                   >
                     <Plus className="w-3 h-3" />
                   </button>

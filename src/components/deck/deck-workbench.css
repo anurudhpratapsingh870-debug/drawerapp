@@ -1166,17 +1166,20 @@ html:has([data-testid="deck-presenter-modal"]) [data-sonner-toaster] {
 }
 .deck-chart-dark text[fill="#5d6370"],
 .deck-chart-dark text[fill="#181a1f"] {
-  fill: #d4d9e4 !important;
+  fill: #e2e8f0 !important;
 }
 .deck-chart-dark line[stroke="#e5e7eb"],
 .deck-chart-dark line[stroke="#f1f5f9"] {
   stroke: rgba(255, 255, 255, 0.14) !important;
 }
+.deck-chart-dark span,
 .deck-chart-dark [class*="text-[#181a1f]"],
+.deck-chart-dark [class*="text-[#434853]"],
+.deck-chart-dark [class*="text-[#525866]"],
 .deck-chart-dark [class*="text-[#5d6370]"],
 .deck-chart-dark [class*="text-[var(--velum-ink)]"],
 .deck-chart-dark [class*="text-[var(--velum-ink-muted)]"] {
-  color: #d4d9e4 !important;
+  color: #e2e8f0 !important;
 }
 
 /* Isolate canvas stacking context so floating canvas bars (z-[996]) never bleed over drawers/sheets */
