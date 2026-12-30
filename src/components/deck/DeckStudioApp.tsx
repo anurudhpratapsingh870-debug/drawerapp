@@ -197,6 +197,7 @@ import { DeckHistoryModal } from './DeckHistoryModal';
 import { DeckExportModal } from './DeckExportModal';
 import { DeckSharePermissionsModal } from './DeckSharePermissionsModal';
 import { DeckCommentsDrawer } from './DeckCommentsDrawer';
+import { DeckAiDirectorDrawer } from './DeckAiDirectorDrawer';
 import { DeckMagicDesignModal, type DeckMagicTab } from './DeckMagicDesignModal';
 import { DeckQuickActionsPopover, type DeckQuickActionId } from './DeckQuickActionsPopover';
 import { DeckChartDataModal } from './DeckChartDataModal';
@@ -349,6 +350,7 @@ export function DeckStudioApp({
   }>({ open: false, anchor: null, canvasPos: null });
   const [chartDataModalElId, setChartDataModalElId] = useState<string | null>(null);
   const [commentsOpen, setCommentsOpen] = useState(false);
+  const [aiDirectorOpen, setAiDirectorOpen] = useState(false);
   const [commentPinMode, setCommentPinMode] = useState(false);
   const [activeCommentId, setActiveCommentId] = useState<string | null>(null);
   const [shareModalOpen, setShareModalOpen] = useState(false);
@@ -1335,6 +1337,10 @@ export function DeckStudioApp({
       setCommentsOpen(false);
       return true;
     }
+    if (aiDirectorOpen) {
+      setAiDirectorOpen(false);
+      return true;
+    }
     if (magicModalOpen) {
       setMagicModalOpen(false);
       return true;
@@ -1379,6 +1385,7 @@ export function DeckStudioApp({
     cropElementId,
     commentPinMode,
     commentsOpen,
+    aiDirectorOpen,
     magicModalOpen,
     shareModalOpen,
     chartDataModalElId,
@@ -1445,6 +1452,7 @@ export function DeckStudioApp({
     onUndo: handleUndo,
     onRedo: handleRedo,
     onOpenAssistant: openAssistant,
+    onOpenAiDirector: () => setAiDirectorOpen((v) => !v),
     onOpenFindModal: () => setFindModalOpen(true),
     onOpenShortcutsModal: () => setShortcutsModalOpen(true),
     onOpenQuickActionsAtCenter: () => {
@@ -2209,6 +2217,16 @@ export function DeckStudioApp({
                 <DropdownMenuItem data-testid="deck-ai-open-btn" onSelect={() => setAiModalOpen(true)}>
                   <IconSpark size={15} />
                   AI Storyteller
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  data-testid="deck-ai-director-open-btn"
+                  onSelect={() => {
+                    setMoreMenuOpen(false);
+                    setAiDirectorOpen(true);
+                  }}
+                  className="px-2.5 py-2 text-[12px]"
+                >
+                  AI Director · Bulk (⌘J)
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onSelect={() => {
@@ -4535,6 +4553,19 @@ export function DeckStudioApp({
         onToggleResolve={handleToggleResolveComment}
         onDeleteComment={handleDeleteComment}
         onChangeApproval={handleChangeApproval}
+      />
+
+      <DeckAiDirectorDrawer
+        open={aiDirectorOpen}
+        onClose={() => setAiDirectorOpen(false)}
+        deckState={deckState}
+        activeSlideId={activeSlide?.id || ''}
+        canvasWidth={canvasW}
+        canvasHeight={canvasH}
+        onApplyState={(next) => {
+          commitDeckState(next);
+        }}
+        onNotify={showToast}
       />
 
       {activeSlide && (

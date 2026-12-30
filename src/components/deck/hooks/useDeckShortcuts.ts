@@ -65,6 +65,7 @@ export interface UseDeckShortcutsOptions {
   onUndo: () => void;
   onRedo: () => void;
   onOpenAssistant: () => void;
+  onOpenAiDirector?: () => void;
   onOpenFindModal: () => void;
   onOpenShortcutsModal: () => void;
   onOpenQuickActionsAtCenter: () => void;
@@ -102,6 +103,7 @@ export function useDeckShortcuts({
   onUndo,
   onRedo,
   onOpenAssistant,
+  onOpenAiDirector,
   onOpenFindModal,
   onOpenShortcutsModal,
   onOpenQuickActionsAtCenter,
@@ -145,6 +147,12 @@ export function useDeckShortcuts({
       if (mod && keyLower === 'i') {
         e.preventDefault();
         onOpenAssistant();
+        return;
+      }
+
+      if (mod && !e.shiftKey && !e.altKey && keyLower === 'j' && onOpenAiDirector) {
+        e.preventDefault();
+        onOpenAiDirector();
         return;
       }
 
@@ -528,6 +536,7 @@ export function useDeckShortcuts({
     onUndo,
     onRedo,
     onOpenAssistant,
+    onOpenAiDirector,
     onOpenFindModal,
     onOpenShortcutsModal,
     onOpenQuickActionsAtCenter,
