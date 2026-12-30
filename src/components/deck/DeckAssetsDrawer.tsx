@@ -1228,12 +1228,13 @@ export function DeckAssetsDrawer({
                           {filteredBackgrounds.map((bg) => (
                             <div
                               key={bg.id}
-                              className="rounded-[9px] border border-[var(--velum-border)] bg-[var(--velum-surface)] overflow-hidden space-y-1.5 p-1.5"
+                              className="rounded-[8px] bg-[var(--velum-surface-muted)]/60 overflow-hidden space-y-1.5 p-1.5"
                             >
                               <button
                                 type="button"
+                                data-testid={`deck-bg-preset-${bg.id}`}
                                 onClick={() => handleApplyBackgroundPreset(bg, false)}
-                                className="w-full aspect-[16/10] rounded-[6px] border border-black/10 cursor-pointer relative overflow-hidden"
+                                className="w-full aspect-[16/10] rounded-[6px] cursor-pointer relative overflow-hidden"
                                 style={{ background: bg.previewCss }}
                                 title={`Apply ${bg.label} to current slide`}
                               >

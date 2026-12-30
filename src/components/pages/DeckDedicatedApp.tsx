@@ -645,7 +645,7 @@ export function DeckDedicatedApp({
                       >
                         <div className="aspect-[16/10] rounded-[10px] overflow-hidden bg-[var(--velum-surface-muted)]/75 group-hover:bg-[var(--velum-surface-muted)] transition-colors duration-150 flex items-center justify-center p-3">
                           <div
-                            className="max-h-full max-w-full w-auto h-full flex items-center justify-center overflow-hidden rounded-[6px] border border-[var(--velum-border-strong)]/60"
+                            className="max-h-full max-w-full w-auto h-full flex items-center justify-center overflow-hidden rounded-[6px]"
                             style={{
                               aspectRatio: `${tpl.state.canvasWidth} / ${tpl.state.canvasHeight}`,
                             }}

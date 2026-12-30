@@ -2337,6 +2337,10 @@ var DECK_FORMAT_PRESETS = [
 ];
 var DECK_THEME_PRESETS = [
   { id: "obsidian", name: "Graphite", swatch: "#1c1d21", background: "#ffffff", ink: "#181a1f", muted: "#5d6370", accent: "#181a1f", secondary: "#eceef2", surface: "#f6f7f9", headingFont: "DM Sans", bodyFont: "DM Sans" },
+  { id: "midnight-cobalt", name: "Midnight Cobalt", swatch: "#11162a", background: "#0e1324", ink: "#f4f6fb", muted: "#a9b3c9", accent: "#8090ff", secondary: "#1b2340", surface: "#141a31", headingFont: "DM Sans", bodyFont: "DM Sans" },
+  { id: "obsidian-emerald", name: "Obsidian Pine", swatch: "#0e1c18", background: "#0c1613", ink: "#f1f7f4", muted: "#9fb5aa", accent: "#34d399", secondary: "#152822", surface: "#11201b", headingFont: "Instrument Serif", bodyFont: "DM Sans" },
+  { id: "nordic-sage", name: "Nordic Sage", swatch: "#d6e3da", background: "#f2f6f3", ink: "#18241d", muted: "#4f6256", accent: "#15803d", secondary: "#dfe9e2", surface: "#ffffff", headingFont: "DM Sans", bodyFont: "DM Sans" },
+  { id: "terracotta", name: "Terracotta Linen", swatch: "#c25736", background: "#faf3ed", ink: "#261813", muted: "#6e5248", accent: "#c25736", secondary: "#f2e0d5", surface: "#fffcfa", headingFont: "Instrument Serif", bodyFont: "DM Sans" },
   { id: "vermilion", name: "Vermilion", swatch: "#ea5216", background: "#faf6f0", ink: "#1e1917", muted: "#6c5a52", accent: "#ea5216", secondary: "#fce4d9", surface: "#fffdfb", headingFont: "Instrument Serif", bodyFont: "DM Sans" },
   { id: "blush", name: "Rosewater", swatch: "#f5a59e", background: "#fdf2f2", ink: "#24191c", muted: "#6f595e", accent: "#c94a4a", secondary: "#f9dad9", surface: "#ffffff", headingFont: "Instrument Serif", bodyFont: "DM Sans" },
   { id: "marigold", name: "Marigold", swatch: "#f6ce56", background: "#fff8db", ink: "#201c13", muted: "#685e46", accent: "#b87700", secondary: "#fdeeb2", surface: "#fffdf4", headingFont: "Instrument Serif", bodyFont: "DM Sans" },

@@ -53,17 +53,17 @@ export function buildDeckDiagramElements(
     const cardH = 210;
     const gap = 28;
     const quads = [
-      { title: 'STRENGTHS', body: '• Clear local-first speed\n• Unified 8-studio suite\n• Low switching friction', fill: '#dcfce7', accent: '#15803d', col: 0, row: 0 },
-      { title: 'WEAKNESSES', body: '• Template depth still growing\n• Offline sync edge cases\n• Onboarding tour needed', fill: '#fee2e2', accent: '#b91c1c', col: 1, row: 0 },
-      { title: 'OPPORTUNITIES', body: '• AI-native slide workflows\n• Enterprise review rooms\n• Cross-studio embeds', fill: '#dbeafe', accent: '#1d4ed8', col: 0, row: 1 },
-      { title: 'THREATS', body: '• Incumbent suite bundling\n• Pricing pressure\n• Format lock-in expectations', fill: '#fef3c7', accent: '#b45309', col: 1, row: 1 },
+      { title: 'STRENGTHS', body: '• Clear local-first speed\n• Unified 8-studio suite\n• Low switching friction', fill: '#edf7f1', border: '#b7dfc5', accent: '#166534', col: 0, row: 0 },
+      { title: 'WEAKNESSES', body: '• Template depth still growing\n• Offline sync edge cases\n• Onboarding tour needed', fill: '#fdf0f1', border: '#f0c4c8', accent: '#991b1b', col: 1, row: 0 },
+      { title: 'OPPORTUNITIES', body: '• AI-native slide workflows\n• Enterprise review rooms\n• Cross-studio embeds', fill: '#eef2ff', border: '#c5d0f7', accent: '#3730a3', col: 0, row: 1 },
+      { title: 'THREATS', body: '• Incumbent suite bundling\n• Pricing pressure\n• Format lock-in expectations', fill: '#fdf8e8', border: '#ebd99f', accent: '#92400e', col: 1, row: 1 },
     ];
     for (const q of quads) {
       const x = startX + q.col * (cardW + gap);
       const y = startY + q.row * (cardH + gap);
-      push(createDeckCanvasElement('shape', { x, y, width: cardW, height: cardH, shapeType: 'rounded', fill: q.fill, stroke: q.accent, strokeWidth: 1.5, borderRadius: 14, name: `SWOT ${q.title}` }));
-      push(createDeckCanvasElement('text', { x: x + 22, y: y + 18, width: cardW - 44, height: 30, text: q.title, fontSize: 16, fontWeight: 700, color: q.accent, letterSpacing: 0.08, name: `SWOT ${q.title} Title` }));
-      push(createDeckCanvasElement('text', { x: x + 22, y: y + 58, width: cardW - 44, height: 130, text: q.body, fontSize: 19, fontWeight: 400, color: '#181a1f', lineHeight: 1.5, name: `SWOT ${q.title} Items` }));
+      push(createDeckCanvasElement('shape', { x, y, width: cardW, height: cardH, shapeType: 'rounded', fill: q.fill, stroke: q.border, strokeWidth: 1, borderRadius: 12, name: `SWOT ${q.title}` }));
+      push(createDeckCanvasElement('text', { x: x + 24, y: y + 20, width: cardW - 48, height: 28, text: q.title, fontSize: 14, fontWeight: 700, color: q.accent, letterSpacing: 0.08, name: `SWOT ${q.title} Title` }));
+      push(createDeckCanvasElement('text', { x: x + 24, y: y + 58, width: cardW - 48, height: 130, text: q.body, fontSize: 18, fontWeight: 400, color: '#181a1f', lineHeight: 1.55, name: `SWOT ${q.title} Items` }));
     }
     return out;
   }

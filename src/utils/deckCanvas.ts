@@ -413,12 +413,53 @@ export interface DeckThemePreset {
 
 export const DECK_THEME_PRESETS: DeckThemePreset[] = [
   { id: 'obsidian', name: 'Graphite', swatch: '#1c1d21', background: '#ffffff', ink: '#181a1f', muted: '#5d6370', accent: '#181a1f', secondary: '#eceef2', surface: '#f6f7f9', headingFont: 'DM Sans', bodyFont: 'DM Sans' },
+  { id: 'midnight-cobalt', name: 'Midnight Cobalt', swatch: '#11162a', background: '#0e1324', ink: '#f4f6fb', muted: '#a9b3c9', accent: '#8090ff', secondary: '#1b2340', surface: '#141a31', headingFont: 'DM Sans', bodyFont: 'DM Sans' },
+  { id: 'obsidian-emerald', name: 'Obsidian Pine', swatch: '#0e1c18', background: '#0c1613', ink: '#f1f7f4', muted: '#9fb5aa', accent: '#34d399', secondary: '#152822', surface: '#11201b', headingFont: 'Instrument Serif', bodyFont: 'DM Sans' },
+  { id: 'nordic-sage', name: 'Nordic Sage', swatch: '#d6e3da', background: '#f2f6f3', ink: '#18241d', muted: '#4f6256', accent: '#15803d', secondary: '#dfe9e2', surface: '#ffffff', headingFont: 'DM Sans', bodyFont: 'DM Sans' },
+  { id: 'terracotta', name: 'Terracotta Linen', swatch: '#c25736', background: '#faf3ed', ink: '#261813', muted: '#6e5248', accent: '#c25736', secondary: '#f2e0d5', surface: '#fffcfa', headingFont: 'Instrument Serif', bodyFont: 'DM Sans' },
   { id: 'vermilion', name: 'Vermilion', swatch: '#ea5216', background: '#faf6f0', ink: '#1e1917', muted: '#6c5a52', accent: '#ea5216', secondary: '#fce4d9', surface: '#fffdfb', headingFont: 'Instrument Serif', bodyFont: 'DM Sans' },
   { id: 'blush', name: 'Rosewater', swatch: '#f5a59e', background: '#fdf2f2', ink: '#24191c', muted: '#6f595e', accent: '#c94a4a', secondary: '#f9dad9', surface: '#ffffff', headingFont: 'Instrument Serif', bodyFont: 'DM Sans' },
   { id: 'marigold', name: 'Marigold', swatch: '#f6ce56', background: '#fff8db', ink: '#201c13', muted: '#685e46', accent: '#b87700', secondary: '#fdeeb2', surface: '#fffdf4', headingFont: 'Instrument Serif', bodyFont: 'DM Sans' },
   { id: 'mist', name: 'Periwinkle', swatch: '#e1e7fb', background: '#eef2fc', ink: '#181e30', muted: '#525b78', accent: '#3b4be0', secondary: '#dbe3f9', surface: '#ffffff', headingFont: 'Instrument Serif', bodyFont: 'DM Sans' },
   { id: 'butter', name: 'Butter Cream', swatch: '#fff0bc', background: '#fff0bc', ink: '#181a1f', muted: '#5e5640', accent: '#181a1f', secondary: '#f5e19d', surface: '#fff9e0', headingFont: 'Instrument Serif', bodyFont: 'DM Sans' },
 ];
+
+export function isDarkHex(hex: string): boolean {
+  const clean = (hex || '').trim().replace('#', '');
+  if (clean.length !== 3 && clean.length !== 6) return false;
+  const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  if ([r, g, b].some(Number.isNaN)) return false;
+  const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  return lum < 0.45;
+}
+
+/**
+ * Automatically adapts dark text to crisp light ink when switching onto a dark
+ * background (and vice versa) so switching themes never hides slide content.
+ */
+export function adaptSlideInkToBackground(
+  elements: DeckCanvasElement[] | undefined,
+  nextBgHex: string
+): DeckCanvasElement[] | undefined {
+  if (!elements) return elements;
+  const darkBg = isDarkHex(nextBgHex);
+  return elements.map((el) => {
+    if (el.kind !== 'text') return el;
+    const inkDark = isDarkHex(el.color || (darkBg ? '#181a1f' : '#f4f6fb'));
+    if (darkBg && inkDark) {
+      const isMuted = el.role === 'caption' || el.role === 'kicker' || (el.color || '').toLowerCase() === '#6b7280' || (el.color || '').toLowerCase() === '#5d6370';
+      return { ...el, color: isMuted ? '#b8becb' : '#f4f6fb' };
+    }
+    if (!darkBg && !inkDark) {
+      const isMuted = el.role === 'caption' || el.role === 'kicker';
+      return { ...el, color: isMuted ? '#5d6370' : '#181a1f' };
+    }
+    return el;
+  });
+}
 
 export const DECK_STARTER_MEDIA: { id: string; label: string; src: string; bg: string }[] = [
   { id: 'media_swallowtail', label: 'Tiger Swallowtail', src: swallowtailImg, bg: '#fff0bc' },
@@ -599,6 +640,24 @@ export function findOpenCanvasPosition(
         cy + height > el.y + 12
     );
   if (!overlaps(baseX, baseY)) return { x: baseX, y: baseY };
+  // Search a clean 3x3 grid of open zones before cascading diagonally over text
+  const rightX = Math.max(24, canvasWidth - width - 56);
+  const midX = Math.max(24, Math.round((canvasWidth - width) / 2));
+  const midY = Math.max(24, Math.round((canvasHeight - height) / 2));
+  const botY = Math.max(24, canvasHeight - height - 48);
+  const candidates: Array<{ x: number; y: number }> = [
+    { x: rightX, y: midY },
+    { x: rightX, y: 56 },
+    { x: rightX, y: botY },
+    { x: midX, y: botY },
+    { x: 56, y: midY },
+    { x: 56, y: botY },
+    { x: 56, y: 56 },
+    { x: midX, y: 56 },
+  ];
+  for (const c of candidates) {
+    if (!overlaps(c.x, c.y)) return c;
+  }
   for (let step = 1; step <= 8; step++) {
     const cx = Math.min(Math.max(24, canvasWidth - width - 24), baseX + step * 36);
     const cy = Math.min(Math.max(24, canvasHeight - height - 24), baseY + step * 36);
@@ -1267,7 +1326,7 @@ export function applyThemePresetToSlide(slide: DeckSlide, preset: DeckThemePrese
     if (el.kind === 'link') return { ...el, fill: preset.accent, color: '#ffffff' };
     return el;
   });
-  return { ...slide, backgroundColor: preset.background, backgroundGradient: null, surface: preset.background === '#181a1f' ? 'ink' : 'paper', elements: nextEls };
+  return { ...slide, backgroundColor: preset.background, backgroundGradient: null, surface: isDarkHex(preset.background) ? 'ink' : 'paper', elements: nextEls };
 }
 
 function makeEditorialHeader(brandLabel: string, section: string, num: string, color: string): DeckCanvasElement[] {

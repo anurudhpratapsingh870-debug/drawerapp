@@ -1143,6 +1143,16 @@
   bottom: auto;
 }
 
+/* Move global Sonner toasts to top-center whenever Deck Studio or Presenter View is active */
+html:has([data-testid="deck-studio-app"]) [data-sonner-toaster],
+html:has([data-testid="deck-presenter-modal"]) [data-sonner-toaster] {
+  top: 58px !important;
+  bottom: auto !important;
+  left: 50% !important;
+  right: auto !important;
+  transform: translateX(-50%) !important;
+}
+
 /* Isolate canvas stacking context so floating canvas bars (z-[996]) never bleed over drawers/sheets */
 .deck-workbench .deck-editor {
   isolation: isolate;

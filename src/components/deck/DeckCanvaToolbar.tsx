@@ -222,14 +222,14 @@ export function DeckCanvaToolbar({
   const [linkOpen, setLinkOpen] = useState(false);
 
   const btnCls =
-    'h-7 px-2 rounded-[6px] text-[12px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors shrink-0';
+    'h-7 px-1.5 rounded-[6px] text-[12px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors shrink-0';
   const activeBtnCls =
     'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] hover:bg-[var(--velum-accent-brand-soft)]';
   const iconBtnCls =
-    'h-7 w-7 rounded-[6px] flex items-center justify-center text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] cursor-pointer transition-colors shrink-0';
+    'h-7 w-[26px] rounded-[6px] flex items-center justify-center text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] cursor-pointer transition-colors shrink-0';
   const sep = (
     <span
-      className="w-px h-4 bg-[var(--velum-border)] mx-1 shrink-0"
+      className="w-px h-4 bg-[var(--velum-border)] mx-0.5 shrink-0"
       aria-hidden="true"
     />
   );
@@ -803,7 +803,7 @@ export function DeckCanvaToolbar({
                           value={linkDraft}
                           onChange={(e) => setLinkDraft(e.target.value)}
                           placeholder="https://calque.app"
-                          className="w-full h-8 px-2.5 rounded-[7px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-[12px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent-brand)]"
+                          className="w-full h-8 px-2.5 rounded-[8px] bg-[var(--velum-surface-muted)]/75 text-[12px] text-[var(--velum-ink)] focus:outline-none focus:ring-1 focus:ring-[var(--velum-accent-brand)]"
                         />
                         <div className="flex items-center justify-between gap-2">
                           <button
@@ -952,7 +952,7 @@ export function DeckCanvaToolbar({
                           className={btnCls}
                         >
                           <Wand2 className="w-3.5 h-3.5 text-[var(--velum-accent-brand)]" />
-                          <span>AI Rewrite</span>
+                          <span>AI</span>
                           <ChevronDown className="w-3 h-3 opacity-60" />
                         </button>
                       </DropdownMenuTrigger>

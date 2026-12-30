@@ -59,6 +59,7 @@ import {
   type DeckShapeType,
   type DeckSlideTransition,
   insertDeckObject,
+  adaptSlideInkToBackground,
   alignMultipleElementsOnSlide,
   applyMagicAnimateChoreography,
   applyThemePresetToSlide,
@@ -1045,7 +1046,22 @@ export function DeckStudioApp({
   const handleAddSlideAfter = useCallback(
     (afterId?: string) => {
       const targetId = afterId || activeSlide?.id;
-      const { state: next, newSlideId } = addDeckSlide(deckStateRef.current, 'split', targetId);
+      const cur = deckStateRef.current;
+      const refSlide = cur.slides.find((s) => s.id === targetId) || cur.slides[cur.slides.length - 1];
+      const isCleanDeck = Boolean(refSlide && !refSlide.kicker && (refSlide.bullets?.length || 0) === 0);
+      const { state: added, newSlideId } = addDeckSlide(cur, 'split', targetId);
+      const next = isCleanDeck
+        ? updateDeckSlide(added, newSlideId, {
+            kicker: '',
+            title: '',
+            subtitle: '',
+            bullets: [],
+            elements: [],
+            backgroundColor: refSlide?.backgroundColor || '#ffffff',
+            backgroundGradient: refSlide?.backgroundGradient ?? null,
+            surface: refSlide?.surface || 'paper',
+          })
+        : added;
       commitDeckState(next);
       setActiveSlideId(newSlideId);
     },
@@ -2707,9 +2723,9 @@ export function DeckStudioApp({
                   showToast(label);
                 }}
                 onInsertChart={(chartType) => {
-                  const w = Math.min(620, Math.round(canvasW * 0.56));
-                  const h = Math.min(360, Math.round(canvasH * 0.52));
-                  const pos = findOpenCanvasPosition(activeSlide.elements || [], w, h, canvasW, canvasH, { x: Math.round(canvasW * 0.39), y: Math.round(canvasH * 0.24) });
+                  const w = Math.min(580, Math.round(canvasW * 0.50));
+                  const h = Math.min(350, Math.round(canvasH * 0.50));
+                  const pos = findOpenCanvasPosition(activeSlide.elements || [], w, h, canvasW, canvasH, { x: Math.round(canvasW * 0.45), y: Math.round(canvasH * 0.24) });
                   const base = createDeckCanvasElement('chart', {
                     x: pos.x,
                     y: pos.y,
@@ -2865,11 +2881,16 @@ export function DeckStudioApp({
                   if (applyAll) {
                     commitDeckState({
                       ...deckStateRef.current,
-                      slides: deckStateRef.current.slides.map((sl) => ({ ...sl, ...patch })),
+                      slides: deckStateRef.current.slides.map((sl) => ({
+                        ...sl,
+                        ...patch,
+                        elements: adaptSlideInkToBackground(sl.elements, preset.backgroundColor),
+                      })),
                     });
                     showToast(`Applied "${preset.label}" background to all pages`);
                   } else {
-                    commitDeckState(updateDeckSlide(deckStateRef.current, activeSlide.id, patch));
+                    const adaptedEls = adaptSlideInkToBackground(activeSlide.elements, preset.backgroundColor);
+                    commitDeckState(updateDeckSlide(deckStateRef.current, activeSlide.id, { ...patch, elements: adaptedEls }));
                     showToast(`Applied "${preset.label}" background`);
                   }
                 }}
@@ -2942,9 +2963,9 @@ export function DeckStudioApp({
                     showToast(`Added ${item.title}`);
                     return;
                   }
-                  const w = Math.min(520, Math.round(canvasW * 0.44));
-                  const h = Math.round((w * 2) / 3);
-                  const pos = findOpenCanvasPosition(activeSlide.elements || [], w, h, canvasW, canvasH);
+                  const w = Math.min(400, Math.round(canvasW * 0.34));
+                  const h = Math.round((w * 3) / 4);
+                  const pos = findOpenCanvasPosition(activeSlide.elements || [], w, h, canvasW, canvasH, { x: Math.round(canvasW * 0.58), y: Math.round(canvasH * 0.25) });
                   handleInsertCanvasElement(
                     createDeckCanvasElement('image', {
                       src: item.src,
