@@ -809,7 +809,7 @@
   background: transparent;
 }
 
-.deck-workbench .deck-filmstrip-slide[aria-current="true"] > div {
+.deck-workbench .deck-filmstrip-slide[aria-current="true"] > div:first-child {
   outline: 2px solid var(--velum-accent-brand);
   outline-offset: 2px;
   border-radius: var(--radius-sm);
@@ -966,17 +966,32 @@
 
 .deck-workbench .deck-pages-strip .deck-filmstrip-slide {
   position: relative;
-  display: block;
+  display: flex;
+  flex-direction: column;
   flex: 0 0 128px;
   width: 128px;
-  aspect-ratio: 16 / 9;
   padding: 0;
-  overflow: hidden;
+  overflow: visible;
   border-radius: 8px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.deck-workbench .deck-pages-strip .deck-filmstrip-slide > div:first-child {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 7px;
   border: 1px solid var(--velum-border-strong);
   background: var(--velum-surface-muted);
   box-shadow: var(--shadow-l1);
-  transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1), border-color 120ms ease-out, box-shadow 120ms ease-out;
+}
+
+.deck-workbench .deck-pages-strip .deck-filmstrip-slide[aria-current="true"] > div:first-child {
+  border-color: var(--velum-accent-brand);
+  box-shadow: 0 0 0 1.5px var(--velum-accent-brand);
 }
 
 .deck-workbench .deck-pages-strip .deck-filmstrip-slide:hover {
@@ -1249,4 +1264,117 @@ html:has([data-testid="deck-presenter-modal"]) [data-sonner-toaster] {
     transition: none;
   }
 }
+
+/* ---- Wave C1: Figma x Canva Precision Craft Tokens ---- */
+:root {
+  --deck-handle-fill: #ffffff;
+  --deck-handle-stroke: var(--velum-accent-brand, #3b4be0);
+  --deck-handle-shadow: 0 1px 3px rgba(15, 23, 42, 0.24), 0 0 0 1px rgba(15, 23, 42, 0.08);
+  --deck-guide-snap: #e11d48;
+  --deck-distance-chip-bg: #e11d48;
+  --deck-distance-chip-fg: #ffffff;
+  --deck-crop-mask: rgba(11, 13, 18, 0.52);
+  --deck-surface-glass: color-mix(in srgb, var(--velum-surface) 92%, transparent);
+  --deck-checker-a: rgba(15, 23, 42, 0.09);
+  --deck-checker-b: rgba(255, 255, 255, 0.9);
+  --deck-ease-ui: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.dark,
+[data-theme='dark'] {
+  --deck-handle-fill: #ffffff;
+  --deck-handle-stroke: #8090ff;
+  --deck-handle-shadow: 0 1px 4px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(0, 0, 0, 0.35);
+  --deck-checker-a: rgba(255, 255, 255, 0.14);
+  --deck-checker-b: rgba(17, 19, 24, 0.85);
+}
+
+.deck-checkerboard {
+  background-image:
+    linear-gradient(45deg, var(--deck-checker-a) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--deck-checker-a) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--deck-checker-a) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--deck-checker-a) 75%);
+  background-size: 8px 8px;
+  background-position: 0 0, 0 4px, 4px -4px, -4px 0;
+  background-color: var(--deck-checker-b);
+}
+
+.deck-handle-circle,
+.deck-handle-pill {
+  background: var(--deck-handle-fill);
+  border: 1.75px solid var(--deck-handle-stroke);
+  box-shadow: var(--deck-handle-shadow);
+  transition: transform 110ms var(--deck-ease-ui), border-color 110ms ease-out;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .deck-handle-circle:hover,
+  .deck-handle-pill:hover {
+    transform: scale(1.16);
+  }
+}
+
+.deck-tactile-btn {
+  transition:
+    background-color 110ms var(--deck-ease-ui),
+    color 110ms var(--deck-ease-ui),
+    border-color 110ms var(--deck-ease-ui),
+    transform 100ms var(--deck-ease-ui);
+}
+
+.deck-tactile-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.deck-hover-outline {
+  outline: 1.25px solid color-mix(in srgb, var(--deck-handle-stroke) 55%, transparent);
+  outline-offset: 0;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Motion tile hover preview animations */
+@keyframes deckPreviewFade { 0% { opacity: 0.15; } 55%, 100% { opacity: 1; } }
+@keyframes deckPreviewRise { 0% { opacity: 0.15; transform: translateY(7px); } 65%, 100% { opacity: 1; transform: translateY(0); } }
+@keyframes deckPreviewPop { 0% { opacity: 0.2; transform: scale(0.68); } 55% { opacity: 1; transform: scale(1.08); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes deckPreviewScale { 0% { opacity: 0.2; transform: scale(0.75); } 70%, 100% { opacity: 1; transform: scale(1); } }
+@keyframes deckPreviewSlideLeft { 0% { opacity: 0.2; transform: translateX(9px); } 70%, 100% { opacity: 1; transform: translateX(0); } }
+@keyframes deckPreviewSlideRight { 0% { opacity: 0.2; transform: translateX(-9px); } 70%, 100% { opacity: 1; transform: translateX(0); } }
+@keyframes deckPreviewBlur { 0% { opacity: 0.2; filter: blur(3px); } 70%, 100% { opacity: 1; filter: blur(0); } }
+
+@media (hover: hover) and (pointer: fine) {
+  .deck-motion-tile:hover .deck-motion-glyph-fade { animation: deckPreviewFade 650ms var(--deck-ease-ui) both; }
+  .deck-motion-tile:hover .deck-motion-glyph-rise { animation: deckPreviewRise 650ms var(--deck-ease-ui) both; }
+  .deck-motion-tile:hover .deck-motion-glyph-pop { animation: deckPreviewPop 650ms var(--deck-ease-ui) both; }
+  .deck-motion-tile:hover .deck-motion-glyph-scale { animation: deckPreviewScale 650ms var(--deck-ease-ui) both; }
+  .deck-motion-tile:hover .deck-motion-glyph-slide-left { animation: deckPreviewSlideLeft 650ms var(--deck-ease-ui) both; }
+  .deck-motion-tile:hover .deck-motion-glyph-slide-right { animation: deckPreviewSlideRight 650ms var(--deck-ease-ui) both; }
+  .deck-motion-tile:hover .deck-motion-glyph-blur-in { animation: deckPreviewBlur 650ms var(--deck-ease-ui) both; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deck-tactile-btn,
+  .deck-handle-circle,
+  .deck-handle-pill {
+    transition: none;
+  }
+  .deck-motion-tile:hover [class*='deck-motion-glyph-'] {
+    animation: none !important;
+  }
+}
+
+/* Mobile toast clearance cleanly above 58px bottom tool dock */
+@media (max-width: 639px) {
+  [data-sonner-toaster][data-y-position='bottom'] {
+    bottom: 78px !important;
+  }
+}
+
 

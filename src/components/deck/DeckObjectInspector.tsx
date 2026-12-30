@@ -1,5 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AspectRatioLockButton,
+  BorderSideMatrix,
+  type BorderPresetId,
+  ColorSwatchChip,
+  CornerRadiusControl,
+  MotionCurveEditor,
+  ScrubbableNumberField,
+} from './controls';
+import {
   AlignCenter,
   AlignHorizontalJustifyCenter,
   AlignHorizontalJustifyEnd,
@@ -733,6 +742,10 @@ export function DeckObjectInspector({
   const [extractedPalette, setExtractedPalette] = useState<string[]>([]);
   const [extractingPalette, setExtractingPalette] = useState(false);
   const [capturingPoster, setCapturingPoster] = useState(false);
+  const [aspectLocked, setAspectLocked] = useState(true);
+  const [tableBorderPreset, setTableBorderPreset] = useState<BorderPresetId>('all');
+  const [customEaseCurve, setCustomEaseCurve] = useState<[number, number, number, number]>([0.23, 1, 0.32, 1]);
+  const [cornerDraft, setCornerDraft] = useState<{ tl: number; tr: number; br: number; bl: number } | null>(null);
 
   const toggleGroupCollapse = (gid: string) =>
     setCollapsedGroups((prev) => ({ ...prev, [gid]: !prev[gid] }));
@@ -1345,6 +1358,15 @@ export function DeckObjectInspector({
                   />
                 </div>
               </div>
+              <MotionCurveEditor
+                value={customEaseCurve}
+                onChange={setCustomEaseCurve}
+                onSelectPreset={(presetId) => {
+                  const mapped: DeckTransitionEase =
+                    presetId === 'linear' ? 'linear' : presetId === 'spring' ? 'crisp' : presetId === 'ease-in-out' ? 'in-out' : 'out';
+                  onUpdateSlide({ transitionEase: mapped });
+                }}
+              />
             </div>
 
             {selectedElement ? (
@@ -1437,13 +1459,15 @@ export function DeckObjectInspector({
                             onPreviewAnimation?.('none');
                           }}
                           onClick={() => patchAnim({ enter: opt.value as DeckEnterAnimation })}
-                          className={`h-11 px-1.5 rounded-[8px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer transition-colors ${
+                          className={`deck-motion-tile deck-tactile-btn h-11 px-1.5 rounded-[8px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer ${
                             active
                               ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] ring-1 ring-[var(--velum-accent-brand)]'
                               : 'bg-[var(--velum-surface-muted)]/70 text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-hover)] hover:text-[var(--velum-ink)]'
                           }`}
                         >
-                          {glyph}
+                          <span className={`deck-motion-glyph-${opt.value} inline-flex items-center justify-center`}>
+                            {glyph}
+                          </span>
                           <span className="truncate max-w-full leading-none">{opt.label}</span>
                         </button>
                       );
@@ -1805,7 +1829,7 @@ export function DeckObjectInspector({
                 </div>
               </div>
 
-              {(selectedElement.groupId || matchingAcrossSlidesCount > 0 || onPropagateComponent) && (
+              {(selectedElement.groupId || matchingAcrossSlidesCount > 0) && (
                 <div className="flex items-center justify-between gap-2 rounded-[7px] bg-[var(--velum-surface-muted)]/70 px-2.5 py-1.5 text-[11px]">
                   <span className="inline-flex items-center gap-1.5 text-[var(--velum-ink-secondary)] truncate">
                     <Layers className="w-3 h-3 shrink-0 text-[var(--velum-accent-brand)]" />
@@ -1858,30 +1882,98 @@ export function DeckObjectInspector({
                 ))}
               </div>
 
-              {/* X / Y / W / H / Rot */}
-              <div className="grid grid-cols-2 gap-1.5 text-[11.5px]">
-                {(['x', 'y', 'width', 'height'] as const).map((prop) => (
-                  <label key={prop} className="h-7 px-2 rounded-[6px] bg-[var(--velum-surface-muted)]/70 flex items-center justify-between gap-1">
-                  <span className="text-[var(--velum-ink-muted)] uppercase text-[11px]">{prop === 'width' ? 'W' : prop === 'height' ? 'H' : prop}</span>
-                    <input type="number" value={Math.round(selectedElement[prop])} onChange={(e) => onUpdateElement(selectedElement.id, { [prop]: Number(e.target.value) || 0 })} className="w-14 bg-transparent text-right tabular-nums text-[var(--velum-ink)] outline-none" />
-                  </label>
-                ))}
-                <label className="h-7 px-2 rounded-[6px] bg-[var(--velum-surface-muted)]/70 flex items-center justify-between gap-1">
-                  <span className="text-[var(--velum-ink-muted)] text-[11px]">°</span>
-                  <input type="number" value={Math.round(selectedElement.rotation || 0)} onChange={(e) => onUpdateElement(selectedElement.id, { rotation: Number(e.target.value) || 0 })} className="w-14 bg-transparent text-right tabular-nums text-[var(--velum-ink)] outline-none" />
-                </label>
-                <label className="h-7 px-2 rounded-[8px] bg-[var(--velum-surface-muted)]/75 flex items-center justify-between gap-1">
-                  <span className="text-[var(--velum-ink-muted)] text-[11px]">R</span>
-                  <input
-                    type="number"
-                    min={0}
-                    max={240}
-                    aria-label="Corner radius"
-                    value={Math.round(selectedElement.borderRadius || 0)}
-                    onChange={(e) => onUpdateElement(selectedElement.id, { borderRadius: Math.max(0, Number(e.target.value) || 0) })}
-                    className="w-14 bg-transparent text-right tabular-nums text-[var(--velum-ink)] outline-none"
+              {/* Figma UI3 Scrubbable X / Y / W <-> H (Aspect Lock) / deg / Expandable Corner R */}
+              <div className="space-y-1.5 text-[11.5px]">
+                <div className="grid grid-cols-2 gap-1.5">
+                  <ScrubbableNumberField
+                    label="X"
+                    value={Math.round(selectedElement.x)}
+                    ariaLabel="Element X position"
+                    onCommitStart={onCommitHistory}
+                    onChange={(v) => onUpdateElement(selectedElement.id, { x: v })}
                   />
-                </label>
+                  <ScrubbableNumberField
+                    label="Y"
+                    value={Math.round(selectedElement.y)}
+                    ariaLabel="Element Y position"
+                    onCommitStart={onCommitHistory}
+                    onChange={(v) => onUpdateElement(selectedElement.id, { y: v })}
+                  />
+                </div>
+                <div className="flex items-center gap-1">
+                  <ScrubbableNumberField
+                    label="W"
+                    value={Math.round(selectedElement.width)}
+                    min={16}
+                    ariaLabel="Element width"
+                    className="flex-1"
+                    onCommitStart={onCommitHistory}
+                    onChange={(v) => {
+                      const ratio = selectedElement.height / Math.max(1, selectedElement.width);
+                      onUpdateElement(
+                        selectedElement.id,
+                        aspectLocked
+                          ? { width: v, height: Math.max(16, Math.round(v * ratio)) }
+                          : { width: v }
+                      );
+                    }}
+                  />
+                  <AspectRatioLockButton
+                    locked={aspectLocked}
+                    onToggle={() => setAspectLocked((v) => !v)}
+                    testId="deck-aspect-lock-btn"
+                  />
+                  <ScrubbableNumberField
+                    label="H"
+                    value={Math.round(selectedElement.height)}
+                    min={16}
+                    ariaLabel="Element height"
+                    className="flex-1"
+                    onCommitStart={onCommitHistory}
+                    onChange={(v) => {
+                      const ratio = selectedElement.width / Math.max(1, selectedElement.height);
+                      onUpdateElement(
+                        selectedElement.id,
+                        aspectLocked
+                          ? { height: v, width: Math.max(16, Math.round(v * ratio)) }
+                          : { height: v }
+                      );
+                    }}
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 items-start">
+                  <ScrubbableNumberField
+                    label="°"
+                    value={Math.round(selectedElement.rotation || 0)}
+                    min={-360}
+                    max={360}
+                    unit="°"
+                    ariaLabel="Rotation degrees"
+                    onCommitStart={onCommitHistory}
+                    onChange={(v) => onUpdateElement(selectedElement.id, { rotation: v })}
+                  />
+                  <CornerRadiusControl
+                    radius={Math.round(selectedElement.borderRadius || 0)}
+                    corners={
+                      cornerDraft || {
+                        tl: Math.round(selectedElement.borderRadius || 0),
+                        tr: Math.round(selectedElement.borderRadius || 0),
+                        br: Math.round(selectedElement.borderRadius || 0),
+                        bl: Math.round(selectedElement.borderRadius || 0),
+                      }
+                    }
+                    onCommitStart={onCommitHistory}
+                    onChangeRadius={(v) => {
+                      setCornerDraft({ tl: v, tr: v, br: v, bl: v });
+                      onUpdateElement(selectedElement.id, { borderRadius: Math.max(0, v) });
+                    }}
+                    onChangeCorners={(next) => {
+                      setCornerDraft(next);
+                      const avg = Math.round((next.tl + next.tr + next.br + next.bl) / 4);
+                      onUpdateElement(selectedElement.id, { borderRadius: Math.max(0, avg) });
+                    }}
+                  />
+                </div>
               </div>
 
               {/* Opacity slider */}
@@ -2143,7 +2235,7 @@ export function DeckObjectInspector({
                   <div className="space-y-2 pt-1">
                     <div className="grid grid-cols-2 gap-2.5">
                       <DeckSliderField
-                        label="Line height"
+                        label="Leading"
                         value={selectedElement.lineHeight ?? 1.15}
                         min={0.8}
                         max={2.2}
@@ -2153,7 +2245,7 @@ export function DeckObjectInspector({
                         onChange={(v) => onUpdateElement(selectedElement.id, { lineHeight: v })}
                       />
                       <DeckSliderField
-                        label="Spacing"
+                        label="Track"
                         value={selectedElement.letterSpacing ?? 0}
                         min={-0.06}
                         max={0.3}
@@ -2573,21 +2665,34 @@ export function DeckObjectInspector({
                     </button>
                   </div>
                   <div className="grid grid-cols-3 gap-1.5">
-                    {PHOTO_FILTER_PRESETS.map((p) => (
+                    {PHOTO_FILTER_PRESETS.map((p) => {
+                      const isActive =
+                        JSON.stringify(selectedElement.filters || {}) === JSON.stringify(p.filters || {});
+                      return (
                       <button
                         key={p.id}
                         type="button"
                         onClick={() => onUpdateElement(selectedElement.id, { filters: { ...p.filters } })}
-                        className="group rounded-[8px] overflow-hidden bg-[var(--velum-surface-muted)]/65 hover:ring-1 hover:ring-[var(--velum-accent-brand)] cursor-pointer text-center transition-shadow"
+                        className={`deck-tactile-btn group rounded-[8px] overflow-hidden cursor-pointer text-center ${
+                          isActive
+                            ? 'ring-2 ring-[var(--velum-accent-brand)] bg-[var(--velum-accent-brand-soft)]'
+                            : 'bg-[var(--velum-surface-muted)]/65 hover:ring-1 hover:ring-[var(--velum-accent-brand)]'
+                        }`}
                       >
-                        <div className="h-10 w-full overflow-hidden flex items-center justify-center">
+                        <div className="h-11 w-full overflow-hidden flex items-center justify-center relative">
                           {selectedElement.src && (
                             <img src={selectedElement.src} alt="" className="w-full h-full object-cover" style={{ filter: compileDeckImageFilter(p.filters) }} />
+                          )}
+                          {isActive && (
+                            <span className="absolute top-1 right-1 w-3.5 h-3.5 rounded-full bg-[var(--velum-accent-brand)] text-white inline-flex items-center justify-center shadow-xs">
+                              <Check className="w-2.5 h-2.5" />
+                            </span>
                           )}
                         </div>
                         <span className="block py-0.5 text-[11px] font-medium text-[var(--velum-ink-secondary)] truncate px-0.5">{p.label}</span>
                       </button>
-                    ))}
+                      );
+                    })}
                   </div>
                   <div className="flex flex-wrap items-center gap-1 pt-1">
                     <button
@@ -3000,13 +3105,35 @@ export function DeckObjectInspector({
                 </div>
                 <div className="grid grid-cols-2 gap-2 pt-1">
                   <div className="space-y-1">
-                    <span className="text-[11px] text-[var(--velum-ink-muted)]">Header</span>
-                    <DeckColorPicker ariaLabel="Table header fill" value={selectedElement.tableHeaderBg || '#f3f4f6'} onChange={(hex) => onUpdateElement(selectedElement.id, { tableHeaderBg: hex })} documentColors={documentColors} showHexText={false} />
+                    <span className="text-[11px] font-medium text-[var(--velum-ink-muted)]">Header</span>
+                    <ColorSwatchChip
+                      ariaLabel="Table header fill"
+                      color={selectedElement.tableHeaderBg || '#f3f4f6'}
+                      documentColors={documentColors}
+                      onChange={(hex) => onUpdateElement(selectedElement.id, { tableHeaderBg: hex })}
+                    />
                   </div>
                   <div className="space-y-1">
-                    <span className="text-[11px] text-[var(--velum-ink-muted)]">Borders</span>
-                    <DeckColorPicker ariaLabel="Table border color" value={selectedElement.tableBorderColor || '#e2e4e8'} onChange={(hex) => onUpdateElement(selectedElement.id, { tableBorderColor: hex })} documentColors={documentColors} showHexText={false} />
+                    <span className="text-[11px] font-medium text-[var(--velum-ink-muted)]">Borders</span>
+                    <ColorSwatchChip
+                      ariaLabel="Table border color"
+                      color={selectedElement.tableBorderColor || '#e2e4e8'}
+                      documentColors={documentColors}
+                      onChange={(hex) => onUpdateElement(selectedElement.id, { tableBorderColor: hex })}
+                    />
                   </div>
+                </div>
+                <div className="space-y-1 pt-1">
+                  <span className="text-[11px] font-medium text-[var(--velum-ink-muted)]">Border style</span>
+                  <BorderSideMatrix
+                    active={tableBorderPreset}
+                    onSelect={(preset) => {
+                      setTableBorderPreset(preset);
+                      onUpdateElement(selectedElement.id, {
+                        tableBorderColor: preset === 'none' ? 'transparent' : selectedElement.tableBorderColor === 'transparent' ? '#cbd5e1' : selectedElement.tableBorderColor || '#cbd5e1',
+                      });
+                    }}
+                  />
                 </div>
                 <div className="space-y-2 pt-1">
                   <label className="flex items-center justify-between text-[12px] cursor-pointer">

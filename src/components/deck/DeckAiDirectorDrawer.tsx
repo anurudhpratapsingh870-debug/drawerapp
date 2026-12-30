@@ -116,7 +116,7 @@ export function DeckAiDirectorDrawer({
     <aside
       data-testid="deck-ai-director-drawer"
       aria-label="AI Director and Bulk Create"
-      className="fixed inset-y-0 right-0 z-50 w-[348px] max-w-[calc(100vw-16px)] h-full flex flex-col bg-[var(--velum-surface)] border-l border-[var(--velum-border-strong)] shadow-[var(--shadow-l3)] text-[var(--velum-ink)]"
+      className="fixed lg:static inset-y-0 right-0 z-50 lg:z-20 w-[332px] max-w-[calc(100vw-16px)] h-full shrink-0 flex flex-col bg-[var(--velum-surface)] border-l border-[var(--velum-border-strong)] lg:border-[var(--velum-border)] shadow-[var(--shadow-l3)] lg:shadow-none text-[var(--velum-ink)]"
     >
       <div className="px-4 py-3 border-b border-[var(--velum-border)] flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0">

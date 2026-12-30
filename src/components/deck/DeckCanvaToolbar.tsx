@@ -70,6 +70,14 @@ import {
   PopoverTrigger,
 } from '../ui';
 import { DeckColorPicker } from './DeckColorPicker';
+import {
+  IconBorderAll,
+  IconFlipH,
+  IconFlipV,
+  IconTableHeader,
+  IconTableStriped,
+  IconTextHighlightMarker,
+} from './DeckEditorIcons';
 import { DeckSliderField } from './DeckSliderField';
 
 export type DeckAiRewriteMode = 'rewrite' | 'shorten' | 'expand' | 'grammar' | 'tone';
@@ -637,7 +645,7 @@ export function DeckCanvaToolbar({
                           className="w-full h-full rounded-[4px] flex items-center justify-center"
                           style={{ backgroundColor: selectedElement.bgFill || 'transparent' }}
                         >
-                          <Highlighter className="w-3.5 h-3.5 text-[var(--velum-ink-secondary)]" />
+                          <IconTextHighlightMarker size={14} color={selectedElement.bgFill} className="text-[var(--velum-ink-secondary)]" />
                         </span>
                       }
                     />
@@ -1197,7 +1205,7 @@ export function DeckCanvaToolbar({
                   }
                   className={`${iconBtnCls} ${selectedElement.flipX ? activeBtnCls : ''}`}
                 >
-                  <FlipHorizontal2 className="w-3.5 h-3.5" />
+                  <IconFlipH size={14} />
                 </button>
                 <button
                   type="button"
@@ -1211,7 +1219,7 @@ export function DeckCanvaToolbar({
                   }
                   className={iconBtnCls}
                 >
-                  <FlipVertical2 className="w-3.5 h-3.5" />
+                  <IconFlipV size={14} />
                 </button>
               </>
             )}
@@ -1289,7 +1297,8 @@ export function DeckCanvaToolbar({
                 </button>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <button type="button" className={btnCls}>
+                    <button type="button" title="Table border style" className={`${btnCls} deck-tactile-btn`}>
+                      <IconBorderAll size={14} />
                       <span>Borders</span>
                       <ChevronDown className="w-3 h-3 opacity-60" />
                     </button>
@@ -1322,24 +1331,27 @@ export function DeckCanvaToolbar({
                           : '#eef2ff',
                     })
                   }
-                  className={`${btnCls} ${
+                  className={`${btnCls} deck-tactile-btn ${
                     selectedElement.tableHeaderBg && selectedElement.tableHeaderBg !== 'transparent'
                       ? activeBtnCls
                       : ''
                   }`}
                 >
-                  Header
+                  <IconTableHeader size={14} />
+                  <span>Header</span>
                 </button>
                 <button
                   type="button"
+                  title="Toggle alternating row stripes"
                   onClick={() =>
                     onUpdateElement(selectedElement.id, {
                       tableStriped: !selectedElement.tableStriped,
                     })
                   }
-                  className={`${btnCls} ${selectedElement.tableStriped ? activeBtnCls : ''}`}
+                  className={`${btnCls} deck-tactile-btn ${selectedElement.tableStriped ? activeBtnCls : ''}`}
                 >
-                  Striped
+                  <IconTableStriped size={14} />
+                  <span>Striped</span>
                 </button>
               </>
             )}

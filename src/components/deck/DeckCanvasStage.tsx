@@ -42,6 +42,9 @@ import {
   sanitizeDeckSvg,
 } from '../../utils/deckEngine';
 import { resolveChartSeriesForSurface } from '../../utils/deckTokens';
+import { computeSpacingMeasurementChips } from '../../utils/deckAutoLayout';
+import { IconRotateHandle } from './DeckEditorIcons';
+import { ImageCropOverlay } from './ImageCropOverlay';
 import {
   computeMatchMovePairs,
   evaluateMotionCurveAtProgress,
@@ -2546,50 +2549,15 @@ export function DeckCanvasStage({
                     )}
                   </div>
 
-                  {/* Visual Crop L-Brackets & Zoom Pill */}
+                  {/* Canva x Apple Photos Crop Overlay (52% dimmed bleed, white L-brackets, rule-of-thirds, aspect pills) */}
                   {isCropping && (
-                    <>
-                      <div className="pointer-events-none absolute inset-0 border-2 border-[var(--velum-accent-brand)]">
-                        <span className="absolute -top-1 -left-1 w-4 h-4 border-t-[3px] border-l-[3px] border-[var(--velum-accent-brand)]" />
-                        <span className="absolute -top-1 -right-1 w-4 h-4 border-t-[3px] border-r-[3px] border-[var(--velum-accent-brand)]" />
-                        <span className="absolute -bottom-1 -left-1 w-4 h-4 border-b-[3px] border-l-[3px] border-[var(--velum-accent-brand)]" />
-                        <span className="absolute -bottom-1 -right-1 w-4 h-4 border-b-[3px] border-r-[3px] border-[var(--velum-accent-brand)]" />
-                      </div>
-                      <div
-                        data-testid={`deck-crop-toolbar-${el.id}`}
-                        onPointerDown={(ev) => ev.stopPropagation()}
-                        onClick={(ev) => ev.stopPropagation()}
-                        className="absolute left-1/2 -translate-x-1/2 z-[1002] h-9 px-3 rounded-[10px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-[var(--shadow-l2)] flex items-center gap-2.5 whitespace-nowrap"
-                        style={{ bottom: `${-46 / Math.max(0.45, scale)}px` }}
-                      >
-                        <label className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)] flex items-center gap-2">
-                          <span>Zoom</span>
-                          <input
-                            type="range"
-                            min={100}
-                            max={250}
-                            step={5}
-                            value={Math.round((el.imageZoom || 1) * 100)}
-                            aria-label="Crop zoom"
-                            onChange={(ev) =>
-                              onUpdateElement(el.id, { imageZoom: Number(ev.target.value) / 100 })
-                            }
-                            className="w-24 accent-[var(--velum-accent-brand)] cursor-pointer"
-                          />
-                          <span className="tabular-nums text-[11px] text-[var(--velum-ink-muted)] w-9 text-right">
-                            {Math.round((el.imageZoom || 1) * 100)}%
-                          </span>
-                        </label>
-                        <button
-                          type="button"
-                          onClick={() => setActiveCropId(null)}
-                          className="h-6 px-2.5 rounded-[6px] bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] text-[11.5px] font-medium inline-flex items-center gap-1 cursor-pointer"
-                        >
-                          <Check className="w-3 h-3" />
-                          <span>Done</span>
-                        </button>
-                      </div>
-                    </>
+                    <ImageCropOverlay
+                      element={el}
+                      scale={scale}
+                      onUpdate={(patch) => onUpdateElement(el.id, patch)}
+                      onDone={() => setActiveCropId(null)}
+                      onCancel={() => setActiveCropId(null)}
+                    />
                   )}
                 </>
               )}
@@ -2867,6 +2835,52 @@ export function DeckCanvasStage({
                           ))}
                         </tbody>
                       </table>
+                      {/* Notion x Canva hover edge + rails to add rows/columns inline */}
+                      {!interactiveMode && isSelected && !el.locked && el.tableData && (
+                        <>
+                          <button
+                            type="button"
+                            data-testid={`deck-table-add-col-rail-${el.id}`}
+                            title="Add column"
+                            aria-label="Add table column"
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              const td = el.tableData!;
+                              onUpdateElement(el.id, {
+                                tableData: {
+                                  ...td,
+                                  headers: [...td.headers, `Col ${td.headers.length + 1}`],
+                                  rows: td.rows.map((r) => [...r, '']),
+                                },
+                              });
+                            }}
+                            className="deck-tactile-btn absolute top-1 bottom-1 -right-6 w-4 rounded-[4px] bg-[var(--velum-surface-muted)]/90 hover:bg-[var(--velum-accent-brand)] hover:text-white border border-[var(--velum-border)] text-[var(--velum-ink-secondary)] text-[12px] font-semibold flex items-center justify-center opacity-0 hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
+                          >
+                            +
+                          </button>
+                          <button
+                            type="button"
+                            data-testid={`deck-table-add-row-rail-${el.id}`}
+                            title="Add row"
+                            aria-label="Add table row"
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              const td = el.tableData!;
+                              onUpdateElement(el.id, {
+                                tableData: {
+                                  ...td,
+                                  rows: [...td.rows, td.headers.map(() => '')],
+                                },
+                              });
+                            }}
+                            className="deck-tactile-btn absolute left-1 right-1 -bottom-6 h-4 rounded-[4px] bg-[var(--velum-surface-muted)]/90 hover:bg-[var(--velum-accent-brand)] hover:text-white border border-[var(--velum-border)] text-[var(--velum-ink-secondary)] text-[12px] font-semibold flex items-center justify-center opacity-0 hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
+                          >
+                            +
+                          </button>
+                        </>
+                      )}
                     </div>
                   );
                 })()}
@@ -2965,78 +2979,105 @@ export function DeckCanvasStage({
                       {el.positionLocked && !el.locked && <span>Pos</span>}
                     </div>
                   )}
-                  {!el.locked && !el.positionLocked && selectedIds.length === 1 && (
+                  {!el.locked && !el.positionLocked && selectedIds.length === 1 && (() => {
+                    const inv = Math.max(0.45, scale);
+                    const cornerSize = Math.round(11 / inv);
+                    const pillLen = Math.round(20 / inv);
+                    const pillThick = Math.max(4, Math.round(5.5 / inv));
+                    const showEdgeBars = el.width * scale >= 42 && el.height * scale >= 42;
+                    return (
                     <>
-                      <div
-                        className="absolute left-1/2 -translate-x-1/2 pointer-events-none bg-[var(--velum-accent-brand)]"
-                        style={{
-                          top: `${-26 / Math.max(0.5, scale)}px`,
-                          width: `${1.5 / Math.max(0.5, scale)}px`,
-                          height: `${26 / Math.max(0.5, scale)}px`,
-                        }}
-                      />
+                      {/* Canva floating bottom Rotate button (never hits top toolbar) */}
                       <button
                         type="button"
+                        data-testid={`deck-rotate-handle-${el.id}`}
                         aria-label="Rotate element"
+                        title="Drag to rotate (Shift snaps 15°)"
                         onPointerDown={(e) => handleRotateDown(e, el)}
-                        className="absolute left-1/2 -translate-x-1/2 rounded-full bg-[var(--velum-surface)] border-2 border-[var(--velum-accent-brand)] cursor-grab"
+                        className="deck-handle-circle absolute left-1/2 -translate-x-1/2 rounded-full flex items-center justify-center text-[#181a1f] cursor-grab active:cursor-grabbing z-20"
                         style={{
-                          top: `${-32 / Math.max(0.5, scale)}px`,
-                          width: `${handleSize + 2}px`,
-                          height: `${handleSize + 2}px`,
+                          bottom: `${-38 / inv}px`,
+                          width: `${Math.round(26 / inv)}px`,
+                          height: `${Math.round(26 / inv)}px`,
                         }}
-                      />
+                      >
+                        <IconRotateHandle size={Math.round(13 / inv)} />
+                      </button>
                       {dragState?.mode === 'rotate' && dragState.elementId === el.id && liveRotationDeg !== null && (
                         <div
                           data-testid="deck-rotate-degree-pill"
-                          className="pointer-events-none absolute left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-[5px] bg-[var(--velum-ink)] text-[var(--velum-surface)] font-mono font-medium tabular-nums whitespace-nowrap shadow-xs"
+                          className="pointer-events-none absolute left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-[5px] bg-[#14171f] text-white font-mono font-semibold tabular-nums whitespace-nowrap shadow-md"
                           style={{
-                            top: `${-58 / Math.max(0.5, scale)}px`,
-                            fontSize: `${Math.round(11 / Math.max(0.45, scale))}px`,
+                            bottom: `${-66 / inv}px`,
+                            fontSize: `${Math.round(11 / inv)}px`,
                           }}
                         >
                           {liveRotationDeg}°
                         </div>
                       )}
+                      {/* 4 Always-White Circular Corner Handles (Light & Dark crisp) */}
                       {(
                         [
                           { d: 'nw', x: 0, y: 0, c: 'nwse-resize' },
-                          { d: 'n', x: '50%', y: 0, c: 'ns-resize' },
                           { d: 'ne', x: '100%', y: 0, c: 'nesw-resize' },
-                          { d: 'e', x: '100%', y: '50%', c: 'ew-resize' },
                           { d: 'se', x: '100%', y: '100%', c: 'nwse-resize' },
-                          { d: 's', x: '50%', y: '100%', c: 'ns-resize' },
                           { d: 'sw', x: 0, y: '100%', c: 'nesw-resize' },
-                          { d: 'w', x: 0, y: '50%', c: 'ew-resize' },
                         ] as const
                       ).map((h) => (
                         <div
                           key={h.d}
                           onPointerDown={(e) => handleResizeDown(e, el, h.d)}
-                          className="absolute bg-[var(--velum-surface)] border border-[var(--velum-accent-brand)]"
+                          className="deck-handle-circle absolute rounded-full z-10"
                           style={{
                             left: h.x,
                             top: h.y,
-                            width: `${handleSize}px`,
-                            height: `${handleSize}px`,
-                            marginLeft: `${-halfH}px`,
-                            marginTop: `${-halfH}px`,
+                            width: `${cornerSize}px`,
+                            height: `${cornerSize}px`,
+                            marginLeft: `${-cornerSize / 2}px`,
+                            marginTop: `${-cornerSize / 2}px`,
                             cursor: h.c,
-                            borderRadius: h.d.length === 1 ? '999px' : '2px',
                           }}
                         />
                       ))}
+                      {/* 4 Canva Always-White Pill Edge Bars */}
+                      {showEdgeBars && (
+                        [
+                          { d: 'n', x: '50%', y: 0, w: pillLen, h: pillThick, c: 'ns-resize' },
+                          { d: 's', x: '50%', y: '100%', w: pillLen, h: pillThick, c: 'ns-resize' },
+                          { d: 'e', x: '100%', y: '50%', w: pillThick, h: pillLen, c: 'ew-resize' },
+                          { d: 'w', x: 0, y: '50%', w: pillThick, h: pillLen, c: 'ew-resize' },
+                        ] as const
+                      ).map((b) => (
+                        <div
+                          key={b.d}
+                          onPointerDown={(e) => handleResizeDown(e, el, b.d)}
+                          className="deck-handle-pill absolute rounded-full z-10"
+                          style={{
+                            left: b.x,
+                            top: b.y,
+                            width: `${b.w}px`,
+                            height: `${b.h}px`,
+                            marginLeft: `${-b.w / 2}px`,
+                            marginTop: `${-b.h / 2}px`,
+                            cursor: b.c,
+                          }}
+                        />
+                      ))}
+                      {/* Compact Dimension Badge shown prominently during active resize/drag */}
                       <div
-                        className="absolute left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-[5px] bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] font-medium tabular-nums whitespace-nowrap pointer-events-none"
+                        className={`absolute left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-[5px] bg-[var(--velum-accent-brand)] text-white font-medium tabular-nums whitespace-nowrap pointer-events-none transition-opacity duration-150 ${
+                          dragState?.elementId === el.id ? 'opacity-100 shadow-sm' : 'opacity-80'
+                        }`}
                         style={{
-                          bottom: `${-26 / Math.max(0.5, scale)}px`,
-                          fontSize: `${Math.round(11 / Math.max(0.45, scale))}px`,
+                          top: `${-26 / inv}px`,
+                          fontSize: `${Math.round(10.5 / inv)}px`,
                         }}
                       >
                         {Math.round(el.width)} × {Math.round(el.height)}
                       </div>
                     </>
-                  )}
+                    );
+                  })()}
                 </>
               )}
             </div>
@@ -3442,6 +3483,44 @@ export function DeckCanvasStage({
           );
         })()}
 
+      {/* Figma Alt-key live rose pixel distance measurement chips */}
+      {!interactiveMode &&
+        altHeld &&
+        selectedIds.length === 1 &&
+        (() => {
+          const active = elements.find((x) => x.id === selectedIds[0]);
+          if (!active) return null;
+          const chips = computeSpacingMeasurementChips(active, elements);
+          if (chips.length === 0) return null;
+          return (
+            <div data-testid="deck-alt-distance-chips" className="pointer-events-none absolute inset-0 z-[997]">
+              {chips.map((c, idx) => {
+                const isH = c.orientation === 'horizontal';
+                const left = Math.round(Math.min(c.x1, c.x2) * scale);
+                const top = Math.round(Math.min(c.y1, c.y2) * scale);
+                const len = Math.max(2, Math.round((isH ? Math.abs(c.x2 - c.x1) : Math.abs(c.y2 - c.y1)) * scale));
+                return (
+                  <React.Fragment key={idx}>
+                    <div
+                      className="absolute bg-[var(--deck-guide-snap)]"
+                      style={isH ? { left, top, width: len, height: 1.5 } : { left, top, width: 1.5, height: len }}
+                    />
+                    <span
+                      className="absolute -translate-x-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded-[4px] bg-[var(--deck-distance-chip-bg)] text-[var(--deck-distance-chip-fg)] font-mono text-[10px] font-semibold tabular-nums shadow-sm"
+                      style={{
+                        left: isH ? left + len / 2 : left + 16,
+                        top: isH ? top - 11 : top + len / 2,
+                      }}
+                    >
+                      {c.px}
+                    </span>
+                  </React.Fragment>
+                );
+              })}
+            </div>
+          );
+        })()}
+
       {!interactiveMode &&
         selectedIds.length === 1 &&
         !editingTextId &&
@@ -3450,8 +3529,8 @@ export function DeckCanvasStage({
         (() => {
           const sel = elements.find((x) => x.id === selectedIds[0] && ownElementIds.has(x.id));
           if (!sel) return null;
-          const barHalfW = 118;
-          const barTopAbove = sel.y * scale - 44;
+          const barHalfW = 122;
+          const barTopAbove = sel.y * scale - 62;
           const leftCenter = Math.round((sel.x + sel.width / 2) * scale);
           const clampedLeft = Math.max(barHalfW + 8, Math.min(scaledW - barHalfW - 8, leftCenter));
           const barLeftCanvas = (clampedLeft - barHalfW) / scale;
@@ -3464,14 +3543,18 @@ export function DeckCanvasStage({
             const vertOverlap = other.y < barBottomCanvas + 6 && other.y + other.height > barTopCanvas - 6;
             return horizOverlap && vertOverlap;
           });
-          const showBelow = sel.y * scale < 56 || collidesAbove;
-          const topPx = Math.max(8, Math.round(barTopAbove));
-          const finalTop = showBelow ? Math.min(scaledH - 42, Math.round((sel.y + sel.height) * scale) + 34) : topPx;
+          const showBelow = sel.y * scale < 72 || collidesAbove;
+          const belowTop = Math.round((sel.y + sel.height) * scale) + 52;
+          const finalTop = showBelow
+            ? belowTop <= scaledH - 42
+              ? belowTop
+              : 10
+            : Math.max(10, Math.round(barTopAbove));
           return (
             <div
               data-testid="deck-selection-floating-bar"
               onPointerDown={(e) => e.stopPropagation()}
-              className="absolute z-[996] -translate-x-1/2 h-9 px-1 rounded-[12px] ring-1 ring-[var(--velum-border-strong)] bg-[var(--velum-surface)]/95 backdrop-blur-md shadow-[var(--shadow-l2)] hidden sm:inline-flex items-center gap-0.5 text-[var(--velum-ink)]"
+              className="absolute z-[996] -translate-x-1/2 h-9 px-1 rounded-[12px] ring-1 ring-[var(--velum-border-strong)] bg-[var(--deck-surface-glass)] backdrop-blur-md shadow-[var(--shadow-l2)] hidden sm:inline-flex items-center gap-0.5 text-[var(--velum-ink)]"
               style={{ top: `${finalTop}px`, left: `${clampedLeft}px` }}
             >
               {sel.groupId && onUngroupSelected && (

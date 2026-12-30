@@ -279,6 +279,7 @@ export function DeckBottomPagesStrip({
                   data-slide-hidden={Boolean(slide.hidden)}
                   className={`deck-filmstrip-slide ${selectedSlideIds.includes(slide.id) ? 'ring-2 ring-[var(--velum-accent-brand)]' : ''}`}
                 >
+                  <div className="rounded-[6px] overflow-hidden">
                   {shouldMountThumb ? (
                     <DeckScaledSlideThumb
                       slide={slide}
@@ -293,9 +294,13 @@ export function DeckBottomPagesStrip({
                       aria-hidden="true"
                     />
                   )}
-                  <span className="deck-filmstrip-number tabular-nums" aria-hidden="true">
-                    {idx + 1}
-                  </span>
+                  </div>
+                  <div className="mt-1 px-0.5 flex items-center justify-between gap-1 text-[11px] leading-none text-[var(--velum-ink-muted)] tabular-nums">
+                    <span className={`font-semibold ${isSelected ? 'text-[var(--velum-accent-brand)]' : 'text-[var(--velum-ink-secondary)]'}`}>
+                      {idx + 1}
+                    </span>
+                    <span className="truncate">{(slide.sceneDurationSec ?? 5).toFixed(1)}s</span>
+                  </div>
                 </button>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>

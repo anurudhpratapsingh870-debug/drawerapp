@@ -1467,7 +1467,14 @@ export function DeckStudioApp({
     onUndo: handleUndo,
     onRedo: handleRedo,
     onOpenAssistant: openAssistant,
-    onOpenAiDirector: () => setAiDirectorOpen((v) => !v),
+    onOpenAiDirector: () =>
+      setAiDirectorOpen((v) => {
+        const next = !v;
+        if (next && typeof window !== 'undefined' && window.innerWidth < 1680) {
+          setInspectorOpen(false);
+        }
+        return next;
+      }),
     onOpenFindModal: () => setFindModalOpen(true),
     onOpenShortcutsModal: () => setShortcutsModalOpen(true),
     onOpenQuickActionsAtCenter: () => {
@@ -2237,6 +2244,9 @@ export function DeckStudioApp({
                   data-testid="deck-ai-director-open-btn"
                   onSelect={() => {
                     setMoreMenuOpen(false);
+                    if (typeof window !== 'undefined' && window.innerWidth < 1680) {
+                      setInspectorOpen(false);
+                    }
                     setAiDirectorOpen(true);
                   }}
                   className="px-2.5 py-2 text-[12px]"
@@ -3955,6 +3965,18 @@ export function DeckStudioApp({
                 />
               </div>
             )}
+            <DeckAiDirectorDrawer
+              open={aiDirectorOpen}
+              onClose={() => setAiDirectorOpen(false)}
+              deckState={deckState}
+              activeSlideId={activeSlide?.id || ''}
+              canvasWidth={canvasW}
+              canvasHeight={canvasH}
+              onApplyState={(next) => {
+                commitDeckState(next);
+              }}
+              onNotify={showToast}
+            />
           </>
         )}
 
@@ -4568,19 +4590,6 @@ export function DeckStudioApp({
         onToggleResolve={handleToggleResolveComment}
         onDeleteComment={handleDeleteComment}
         onChangeApproval={handleChangeApproval}
-      />
-
-      <DeckAiDirectorDrawer
-        open={aiDirectorOpen}
-        onClose={() => setAiDirectorOpen(false)}
-        deckState={deckState}
-        activeSlideId={activeSlide?.id || ''}
-        canvasWidth={canvasW}
-        canvasHeight={canvasH}
-        onApplyState={(next) => {
-          commitDeckState(next);
-        }}
-        onNotify={showToast}
       />
 
       {activeSlide && (

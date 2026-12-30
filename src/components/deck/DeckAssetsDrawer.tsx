@@ -44,6 +44,8 @@ import {
   type DeckDiagramId,
   buildDeckDiagramElements,
 } from '../../utils/deckDiagrams';
+import { DeckDiagramThumbSvg } from './DeckDiagramThumbSvgs';
+import { PillScrollStrip } from './controls/PillScrollStrip';
 import {
   BUILT_IN_DECK_COMPONENTS,
   type ReusableDeckComponent,
@@ -1060,14 +1062,14 @@ export function DeckAssetsDrawer({
                           </button>
                         </div>
 
-                        {/* Category filter pills */}
-                        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar deck-scroll-pills pb-0.5">
+                        {/* Category filter pills with smooth edge fade mask */}
+                        <PillScrollStrip ariaLabel="Template categories">
                           {templateCategories.map((cat) => (
                             <button
                               key={cat}
                               type="button"
                               onClick={() => setTemplateCat(cat)}
-                              className={`h-6 px-2.5 rounded-full text-[11px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                              className={`deck-tactile-btn h-6 px-2.5 rounded-full text-[11px] font-medium whitespace-nowrap shrink-0 cursor-pointer ${
                                 templateCat === cat
                                   ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)]'
                                   : 'bg-[var(--velum-surface-muted)]/75 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
@@ -1076,7 +1078,7 @@ export function DeckAssetsDrawer({
                               {cat}
                             </button>
                           ))}
-                        </div>
+                        </PillScrollStrip>
 
                         {filteredTemplates.length === 0 ? (
                           <EmptyState
@@ -1503,11 +1505,12 @@ export function DeckAssetsDrawer({
               {/* ---------- ELEMENTS (Shapes, Photo Frames, Diagrams, Icons, Blocks, QR, Link) ---------- */}
               {activeTab === 'elements' && (
                 <>
-                  <div
-                    className="flex items-center gap-1 overflow-x-auto no-scrollbar deck-scroll-pills pb-0.5"
-                    role="tablist"
-                    aria-label="Element categories"
-                  >
+                  <PillScrollStrip ariaLabel="Element categories">
+                    <div
+                      className="flex items-center gap-1"
+                      role="tablist"
+                      aria-label="Element categories"
+                    >
                     {[
                       { id: 'all', label: 'All' },
                       { id: 'shapes', label: 'Shapes' },
@@ -1541,6 +1544,7 @@ export function DeckAssetsDrawer({
                       </button>
                     ))}
                   </div>
+                  </PillScrollStrip>
 
                   {(elemSub === 'all' || elemSub === 'shapes') && (
                     <div className="space-y-2">
@@ -1675,12 +1679,12 @@ export function DeckAssetsDrawer({
                                 `Inserted ${d.label}`
                               )
                             }
-                            className="p-2 rounded-[10px] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-accent-brand-soft)]/70 text-left cursor-pointer transition-colors space-y-1.5"
+                            className="deck-tactile-btn p-2 rounded-[10px] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-accent-brand-soft)]/70 text-left cursor-pointer space-y-1.5"
                           >
-                            <div className="rounded-[6px] bg-[var(--velum-surface)] p-1.5 text-[var(--velum-ink-secondary)]">
-                              <DiagramMiniPreview id={d.id} />
+                            <div className="rounded-[6px] overflow-hidden">
+                              <DeckDiagramThumbSvg id={d.id as DeckDiagramId} />
                             </div>
-                            <div className="text-[11.5px] font-medium text-[var(--velum-ink)] truncate px-0.5">
+                            <div className="text-[11px] leading-tight font-medium text-[var(--velum-ink)] line-clamp-2 px-0.5 min-h-[28px]">
                               {d.label}
                             </div>
                           </button>
@@ -2315,13 +2319,20 @@ export function DeckAssetsDrawer({
                               </span>
                             )}
                           </div>
-                          <div className="flex h-4 rounded-[6px] overflow-hidden gap-[1px]">
+                          <div className="flex h-5 rounded-[6px] overflow-hidden gap-[1.5px]">
                             {kit.palette.map((hex, i) => (
-                              <span
+                              <button
                                 key={`${kit.id}-${i}`}
-                                className="flex-1"
+                                type="button"
+                                aria-label={`Copy color ${hex}`}
+                                title={`Click to copy ${hex.toUpperCase()}`}
+                                onClick={(ev) => {
+                                  ev.stopPropagation();
+                                  void navigator.clipboard?.writeText(hex).catch(() => {});
+                                  onNotify(`Copied ${hex.toUpperCase()}`);
+                                }}
+                                className="flex-1 h-full hover:opacity-85 transition-opacity cursor-pointer"
                                 style={{ backgroundColor: hex }}
-                                title={hex}
                               />
                             ))}
                           </div>
