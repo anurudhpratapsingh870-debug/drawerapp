@@ -9,7 +9,12 @@ export type DeckDiagramId =
   | 'roadmap'
   | 'process'
   | 'pricing-matrix'
-  | 'decision-tree';
+  | 'decision-tree'
+  | 'gantt'
+  | 'flywheel'
+  | 'matrix-2x2'
+  | 'pestle'
+  | 'kpi-row';
 
 export interface DeckDiagramMeta {
   id: DeckDiagramId;
@@ -28,6 +33,11 @@ export const DECK_DIAGRAM_CATALOG: DeckDiagramMeta[] = [
   { id: 'process', label: 'Process Flow', category: 'Process', description: 'Sequential 4-step workflow with directional arrow connectors' },
   { id: 'pricing-matrix', label: 'Comparison Matrix', category: 'Comparison', description: 'Three-column tier matrix (Starter, Growth, Enterprise)' },
   { id: 'decision-tree', label: 'Decision Tree', category: 'Strategy', description: 'Branching Yes / No decision framework with outcome cards' },
+  { id: 'gantt', label: 'Gantt Timeline', category: 'Process', description: 'Five-lane quarterly delivery schedule with milestone bars' },
+  { id: 'flywheel', label: 'Growth Flywheel', category: 'Strategy', description: 'Four-stage compounding loop around a core momentum hub' },
+  { id: 'matrix-2x2', label: '2×2 Prioritization', category: 'Strategy', description: 'Impact vs Effort quadrant matrix for roadmap triage' },
+  { id: 'pestle', label: 'PESTLE Framework', category: 'Strategy', description: 'Six-factor macro analysis grid (Political to Legal)' },
+  { id: 'kpi-row', label: 'KPI Strip', category: 'Comparison', description: 'Four balanced executive metric cards with delta callouts' },
 ];
 
 export function buildDeckDiagramElements(
@@ -190,6 +200,127 @@ export function buildDeckDiagramElements(
     push(createDeckCanvasElement('shape', { x: cx + 130, y: topY + 140, width: 260, height: 100, shapeType: 'rounded', fill: '#fee2e2', stroke: '#b91c1c', strokeWidth: 1.8, borderRadius: 12, label: 'Refine Scope\nRe-evaluate in 30 days', color: '#7f1d1d', name: 'No Outcome' }));
     push(createDeckCanvasElement('shape', { x: cx - 262, y: topY + 240, width: 3, height: 42, shapeType: 'rect', fill: '#15803d' }));
     push(createDeckCanvasElement('shape', { x: cx - 390, y: topY + 282, width: 260, height: 78, shapeType: 'rounded', fill: '#f8fafc', stroke: '#cbd5e1', strokeWidth: 1.5, borderRadius: 10, label: 'Measure weekly adoption', color: '#181a1f', name: 'Next Step' }));
+    return out;
+  }
+
+  if (id === 'gantt') {
+    const startX = Math.max(48, cx - 560);
+    const startY = Math.max(96, cy - 190);
+    const labelW = 240;
+    const trackW = 860;
+    const laneH = 54;
+    const gap = 14;
+    const lanes = [
+      { label: 'Discovery & Research', start: 0, span: 0.28, color: '#3b4be0', tint: '#eef2ff' },
+      { label: 'Architecture & Spec', start: 0.14, span: 0.26, color: '#0369a1', tint: '#e0f2fe' },
+      { label: 'Core Implementation', start: 0.28, span: 0.42, color: '#15803d', tint: '#ecfdf5' },
+      { label: 'Design QA & Evals', start: 0.56, span: 0.28, color: '#b45309', tint: '#fef3c7' },
+      { label: 'Launch & Rollout', start: 0.78, span: 0.22, color: '#be123c', tint: '#ffe4e6' },
+    ];
+    ['Q1', 'Q2', 'Q3', 'Q4'].forEach((q, qi) => {
+      const qx = startX + labelW + qi * (trackW / 4);
+      push(createDeckCanvasElement('text', { x: qx, y: startY - 34, width: trackW / 4, height: 24, text: q, fontSize: 13, fontWeight: 700, align: 'center', color: '#475569', name: `Gantt ${q}` }));
+      push(createDeckCanvasElement('shape', { x: qx, y: startY, width: 1, height: lanes.length * (laneH + gap), shapeType: 'rect', fill: '#e2e8f0', name: `Gantt Rule ${q}` }));
+    });
+    lanes.forEach((lane, i) => {
+      const y = startY + i * (laneH + gap);
+      push(createDeckCanvasElement('text', { x: startX, y: y + 12, width: labelW - 18, height: 30, text: lane.label, fontSize: 16, fontWeight: 600, color: '#181a1f', name: `Gantt Label ${i + 1}` }));
+      push(createDeckCanvasElement('shape', { x: startX + labelW, y, width: trackW, height: laneH, shapeType: 'rounded', fill: '#f8fafc', stroke: '#e2e8f0', strokeWidth: 1, borderRadius: 10, name: `Gantt Track ${i + 1}` }));
+      push(createDeckCanvasElement('shape', { x: startX + labelW + Math.round(lane.start * trackW), y: y + 6, width: Math.max(92, Math.round(lane.span * trackW)), height: laneH - 12, shapeType: 'rounded', fill: lane.color, borderRadius: 8, label: `${Math.round(lane.span * 12)}w`, color: '#ffffff', name: `Gantt Bar ${i + 1}` }));
+    });
+    return out;
+  }
+
+  if (id === 'flywheel') {
+    const baseY = cy - 10;
+    push(createDeckCanvasElement('shape', { x: cx - 86, y: baseY - 86, width: 172, height: 172, shapeType: 'circle', fill: '#181a1f', label: 'Compounding\nGrowth', color: '#ffffff', name: 'Flywheel Core' }));
+    const nodes = [
+      { n: '01', title: 'Great Product', desc: 'Fast editing wins trust', dx: -360, dy: -165, fill: '#eef2ff', stroke: '#3b4be0' },
+      { n: '02', title: 'Shared Decks', desc: 'Live links reach teams', dx: 120, dy: -165, fill: '#ecfdf5', stroke: '#15803d' },
+      { n: '03', title: 'Team Adoption', desc: 'Templates standardize craft', dx: 120, dy: 65, fill: '#fef3c7', stroke: '#b45309' },
+      { n: '04', title: 'Better Insights', desc: 'Feedback fuels polish', dx: -360, dy: 65, fill: '#fce7f3', stroke: '#be185d' },
+    ];
+    nodes.forEach((node) => {
+      const nx = cx + node.dx;
+      const ny = baseY + node.dy;
+      push(createDeckCanvasElement('shape', { x: nx, y: ny, width: 240, height: 112, shapeType: 'rounded', fill: node.fill, stroke: node.stroke, strokeWidth: 1.8, borderRadius: 14, name: `Flywheel ${node.n}` }));
+      push(createDeckCanvasElement('text', { x: nx + 18, y: ny + 14, width: 204, height: 22, text: `${node.n} · LOOP`, fontSize: 12, fontWeight: 700, color: node.stroke, letterSpacing: 0.08 }));
+      push(createDeckCanvasElement('text', { x: nx + 18, y: ny + 38, width: 204, height: 30, text: node.title, fontSize: 21, fontWeight: 700, color: '#181a1f' }));
+      push(createDeckCanvasElement('text', { x: nx + 18, y: ny + 72, width: 204, height: 26, text: node.desc, fontSize: 14, fontWeight: 400, color: '#334155' }));
+    });
+    return out;
+  }
+
+  if (id === 'matrix-2x2') {
+    const startX = Math.max(88, cx - 440);
+    const startY = Math.max(86, cy - 220);
+    const cellW = 420;
+    const cellH = 212;
+    const gap = 20;
+    const cells = [
+      { title: 'Quick Wins', body: 'High impact · Low effort\nShip first this sprint', fill: '#ecfdf5', stroke: '#86efac', accent: '#166534', col: 0, row: 0 },
+      { title: 'Major Bets', body: 'High impact · High effort\nPhase into Q2–Q3 roadmap', fill: '#eef2ff', stroke: '#a5b4fc', accent: '#3730a3', col: 1, row: 0 },
+      { title: 'Fill-Ins', body: 'Low impact · Low effort\nBatch during polish cycles', fill: '#f8fafc', stroke: '#cbd5e1', accent: '#334155', col: 0, row: 1 },
+      { title: 'Reconsider', body: 'Low impact · High effort\nDefer or cut scope cleanly', fill: '#fef2f2', stroke: '#fca5a5', accent: '#991b1b', col: 1, row: 1 },
+    ];
+    push(createDeckCanvasElement('text', { x: startX - 42, y: startY + cellH - 12, width: 36, height: 30, text: '↑', fontSize: 24, fontWeight: 700, color: '#475569', align: 'center', name: 'Matrix Y Axis' }));
+    push(createDeckCanvasElement('text', { x: startX + cellW - 110, y: startY + cellH * 2 + gap + 12, width: 240, height: 26, text: 'Low Effort  →  High Effort', fontSize: 13, fontWeight: 700, color: '#475569', align: 'center', name: 'Matrix X Axis' }));
+    cells.forEach((c) => {
+      const x = startX + c.col * (cellW + gap);
+      const y = startY + c.row * (cellH + gap);
+      push(createDeckCanvasElement('shape', { x, y, width: cellW, height: cellH, shapeType: 'rounded', fill: c.fill, stroke: c.stroke, strokeWidth: 1.5, borderRadius: 14, name: `Matrix ${c.title}` }));
+      push(createDeckCanvasElement('text', { x: x + 24, y: y + 24, width: cellW - 48, height: 34, text: c.title, fontSize: 24, fontWeight: 700, color: c.accent }));
+      push(createDeckCanvasElement('text', { x: x + 24, y: y + 72, width: cellW - 48, height: 108, text: c.body, fontSize: 18, fontWeight: 400, color: '#181a1f', lineHeight: 1.55 }));
+    });
+    return out;
+  }
+
+  if (id === 'pestle') {
+    const startX = Math.max(48, cx - 552);
+    const startY = Math.max(92, cy - 210);
+    const cardW = 352;
+    const cardH = 196;
+    const gap = 24;
+    const factors = [
+      { key: 'P', title: 'Political', body: 'Policy shifts, trade rules & regional data residency.', fill: '#eef2ff', accent: '#3730a3' },
+      { key: 'E', title: 'Economic', body: 'Enterprise IT budgets, seat consolidation & FX trends.', fill: '#ecfdf5', accent: '#166534' },
+      { key: 'S', title: 'Social', body: 'Async visual reviews & cross-functional storytelling.', fill: '#fef3c7', accent: '#92400e' },
+      { key: 'T', title: 'Technological', body: 'AI-native authoring, MCP agents & local-first sync.', fill: '#e0f2fe', accent: '#0369a1' },
+      { key: 'L', title: 'Legal', body: 'IP licensing, privacy compliance & brand governance.', fill: '#fce7f3', accent: '#9d174d' },
+      { key: 'E', title: 'Environmental', body: 'Lightweight client compute & sustainable hosting.', fill: '#f0fdf4', accent: '#15803d' },
+    ];
+    factors.forEach((f, idx) => {
+      const col = idx % 3;
+      const row = Math.floor(idx / 3);
+      const x = startX + col * (cardW + gap);
+      const y = startY + row * (cardH + gap);
+      push(createDeckCanvasElement('shape', { x, y, width: cardW, height: cardH, shapeType: 'rounded', fill: f.fill, stroke: '#cbd5e1', strokeWidth: 1, borderRadius: 14, name: `PESTLE ${f.title}` }));
+      push(createDeckCanvasElement('text', { x: x + 22, y: y + 18, width: 42, height: 32, text: f.key, fontSize: 22, fontWeight: 700, color: f.accent }));
+      push(createDeckCanvasElement('text', { x: x + 56, y: y + 20, width: cardW - 76, height: 30, text: f.title, fontSize: 20, fontWeight: 700, color: '#181a1f' }));
+      push(createDeckCanvasElement('text', { x: x + 22, y: y + 66, width: cardW - 44, height: 108, text: f.body, fontSize: 16, fontWeight: 400, color: '#334155', lineHeight: 1.5 }));
+    });
+    return out;
+  }
+
+  if (id === 'kpi-row') {
+    const startX = Math.max(48, cx - 564);
+    const y = Math.max(120, cy - 110);
+    const cardW = 264;
+    const cardH = 216;
+    const gap = 24;
+    const metrics = [
+      { label: 'ACTIVE DECKS', value: '—', delta: 'Replace with metric', accent: '#3b4be0', tint: '#eef2ff' },
+      { label: 'COMPLETION', value: '—', delta: 'Add target %', accent: '#15803d', tint: '#ecfdf5' },
+      { label: 'REVIEW TIME', value: '—', delta: 'Avg turnaround', accent: '#b45309', tint: '#fef3c7' },
+      { label: 'ADOPTION', value: '—', delta: 'Team coverage', accent: '#be123c', tint: '#ffe4e6' },
+    ];
+    metrics.forEach((m, i) => {
+      const x = startX + i * (cardW + gap);
+      push(createDeckCanvasElement('shape', { x, y, width: cardW, height: cardH, shapeType: 'rounded', fill: m.tint, stroke: '#cbd5e1', strokeWidth: 1, borderRadius: 16, name: `KPI Card ${i + 1}` }));
+      push(createDeckCanvasElement('text', { x: x + 24, y: y + 26, width: cardW - 48, height: 22, text: m.label, fontSize: 12, fontWeight: 700, color: m.accent, letterSpacing: 0.08 }));
+      push(createDeckCanvasElement('text', { x: x + 24, y: y + 66, width: cardW - 48, height: 64, text: m.value, fontSize: 48, fontWeight: 700, color: '#181a1f' }));
+      push(createDeckCanvasElement('text', { x: x + 24, y: y + 150, width: cardW - 48, height: 34, text: m.delta, fontSize: 15, fontWeight: 500, color: '#475569' }));
+    });
     return out;
   }
 
