@@ -218,8 +218,8 @@ const SHAPE_TILES: { id: DeckShapeType; label: string; svg: React.ReactNode }[] 
   { id: 'arch', label: 'Arch', svg: <path d="M6 20V11a6 6 0 0 1 12 0v9z" fill="currentColor" opacity="0.82" /> },
   { id: 'bubble', label: 'Callout', svg: <path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9l-4 3v-3H6a2 2 0 0 1-2-2z" fill="currentColor" opacity="0.82" /> },
   { id: 'badge', label: 'Badge', svg: <polygon points="12,2 15,6 20,6 19,11 22,15 17,17 15,22 12,19 9,22 7,17 2,15 5,11 4,6 9,6" fill="currentColor" opacity="0.82" /> },
-  { id: 'line', label: 'Line', svg: <line x1="3" y1="12" x2="21" y2="12" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /> },
-  { id: 'arrow', label: 'Arrow', svg: <path d="M4 12h15m-4-4 4 4-4 4" stroke="currentColor" strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" /> },
+  { id: 'line', label: 'Line', svg: <line x1="3" y1="12" x2="21" y2="12" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" shapeRendering="geometricPrecision" /> },
+  { id: 'arrow', label: 'Arrow', svg: <path d="M4 12h15m-4-4 4 4-4 4" stroke="currentColor" strokeWidth="1.65" fill="none" strokeLinecap="round" strokeLinejoin="round" shapeRendering="geometricPrecision" /> },
 ];
 
 const FONT_PAIRINGS: {
@@ -394,13 +394,13 @@ const RAIL_ITEMS: {
   icon: React.ReactNode;
   testId: string;
 }[] = [
-  { id: 'design', label: 'Design', icon: <LayoutTemplate className="w-[18px] h-[18px]" strokeWidth={1.65} />, testId: 'deck-rail-design' },
-  { id: 'elements', label: 'Elements', icon: <Shapes className="w-[18px] h-[18px]" strokeWidth={1.65} />, testId: 'deck-rail-elements' },
-  { id: 'text', label: 'Text', icon: <Type className="w-[18px] h-[18px]" strokeWidth={1.65} />, testId: 'deck-rail-text' },
-  { id: 'charts', label: 'Charts', icon: <BarChart3 className="w-[18px] h-[18px]" strokeWidth={1.65} />, testId: 'deck-rail-charts' },
-  { id: 'media', label: 'Media', icon: <ImageIcon className="w-[18px] h-[18px]" strokeWidth={1.65} />, testId: 'deck-rail-media' },
-  { id: 'brand', label: 'Brand', icon: <Palette className="w-[18px] h-[18px]" strokeWidth={1.65} />, testId: 'deck-rail-brand' },
-  { id: 'uploads', label: 'Uploads', icon: <CloudUpload className="w-[18px] h-[18px]" strokeWidth={1.65} />, testId: 'deck-rail-uploads' },
+  { id: 'design', label: 'Design', icon: <LayoutTemplate className="w-[18px] h-[18px]" strokeWidth={1.5} />, testId: 'deck-rail-design' },
+  { id: 'elements', label: 'Elements', icon: <Shapes className="w-[18px] h-[18px]" strokeWidth={1.5} />, testId: 'deck-rail-elements' },
+  { id: 'text', label: 'Text', icon: <Type className="w-[18px] h-[18px]" strokeWidth={1.5} />, testId: 'deck-rail-text' },
+  { id: 'charts', label: 'Charts', icon: <BarChart3 className="w-[18px] h-[18px]" strokeWidth={1.5} />, testId: 'deck-rail-charts' },
+  { id: 'media', label: 'Media', icon: <ImageIcon className="w-[18px] h-[18px]" strokeWidth={1.5} />, testId: 'deck-rail-media' },
+  { id: 'brand', label: 'Brand', icon: <Palette className="w-[18px] h-[18px]" strokeWidth={1.5} />, testId: 'deck-rail-brand' },
+  { id: 'uploads', label: 'Uploads', icon: <CloudUpload className="w-[18px] h-[18px]" strokeWidth={1.5} />, testId: 'deck-rail-uploads' },
 ];
 
 export function DeckAssetsDrawer({
@@ -825,7 +825,7 @@ export function DeckAssetsDrawer({
                   : 'text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
               }`}
             >
-              <Layers className="w-[18px] h-[18px]" strokeWidth={1.65} />
+              <Layers className="w-[18px] h-[18px]" strokeWidth={1.5} />
               <span className="leading-none">Layers</span>
             </button>
           )}
@@ -842,7 +842,7 @@ export function DeckAssetsDrawer({
                   : 'text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
               }`}
             >
-              <ListTree className="w-[18px] h-[18px]" strokeWidth={1.65} />
+              <ListTree className="w-[18px] h-[18px]" strokeWidth={1.5} />
               <span className="leading-none">Outline</span>
             </button>
           )}
@@ -1679,7 +1679,7 @@ export function DeckAssetsDrawer({
                                 `Inserted ${d.label}`
                               )
                             }
-                            className="deck-tactile-btn p-2 rounded-[10px] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-accent-brand-soft)]/70 text-left cursor-pointer space-y-1.5"
+                            className="deck-tactile-btn p-1.5 rounded-[7px] bg-transparent hover:bg-[var(--velum-surface-muted)]/75 text-left cursor-pointer space-y-1.5 border border-transparent hover:border-[var(--velum-border)]"
                           >
                             <div className="rounded-[6px] overflow-hidden">
                               <DeckDiagramThumbSvg id={d.id as DeckDiagramId} />
@@ -1822,7 +1822,7 @@ export function DeckAssetsDrawer({
                               onClick={() => onInsertIcon(def.id, def.label)}
                               className="h-9 rounded-[8px] bg-[var(--velum-surface-muted)]/55 hover:bg-[var(--velum-accent-brand-soft)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-accent-brand)] flex items-center justify-center cursor-pointer transition-colors"
                             >
-                              <IconComp size={16} strokeWidth={1.7} />
+                              <IconComp size={16} strokeWidth={1.5} />
                             </button>
                           );
                         })}
@@ -2287,10 +2287,10 @@ export function DeckAssetsDrawer({
                       return (
                         <div
                           key={kit.id}
-                          className={`rounded-[10px] p-3 space-y-2.5 transition-colors ${
+                          className={`rounded-[7px] py-3 px-2 space-y-2.5 transition-colors border-b border-[var(--velum-border)] ${
                             isActiveKit
-                              ? 'bg-[var(--velum-accent-brand-soft)]/55 ring-1 ring-[var(--velum-accent-brand)]/45'
-                              : 'bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-surface-muted)]/90'
+                              ? 'bg-[var(--velum-accent-brand-soft)]/45 px-2.5 border-b-transparent ring-1 ring-[var(--velum-accent-brand)]/35'
+                              : 'bg-transparent hover:bg-[var(--velum-surface-muted)]/55'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
@@ -2340,12 +2340,12 @@ export function DeckAssetsDrawer({
                             <Button
                               variant="secondary"
                               size="xs"
-                              className="flex-1 justify-center bg-[var(--velum-surface)] border-transparent shadow-xs"
+                              className="deck-tactile-btn flex-1 justify-center bg-transparent hover:bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-none rounded-[6px]"
                               onClick={() => onApplyDeckState(applyBrandKitToDeckState(deckState, kit), `Applied "${kit.name}" brand kit`)}
                             >
                               {isActiveKit ? 'Reapply kit' : 'Apply to deck'}
                             </Button>
-                            <label className="h-7 px-2.5 rounded-[8px] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-hover)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] inline-flex items-center cursor-pointer transition-colors" title="Upload brand logo">
+                            <label className="deck-tactile-btn h-7 px-2.5 rounded-[6px] border border-[var(--velum-border)] bg-transparent hover:bg-[var(--velum-surface)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] inline-flex items-center cursor-pointer" title="Upload brand logo">
                               Logo
                               <input
                                 type="file"
@@ -2493,7 +2493,7 @@ export function DeckAssetsDrawer({
               layersActive ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)]' : 'text-[var(--velum-ink-muted)]'
             }`}
           >
-            <Layers className="w-[18px] h-[18px]" strokeWidth={1.65} />
+            <Layers className="w-[18px] h-[18px]" strokeWidth={1.5} />
             <span className="leading-none">Layers</span>
           </button>
         )}

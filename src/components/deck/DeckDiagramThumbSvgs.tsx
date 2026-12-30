@@ -6,7 +6,7 @@ import type { DeckDiagramId } from '../../utils/deckDiagrams';
  * Replaces washed-out grey wireframe placeholders in DeckAssetsDrawer.
  */
 export function DeckDiagramThumbSvg({ id }: { id: DeckDiagramId }) {
-  const box = 'w-full h-[54px] rounded-[7px] bg-[var(--velum-surface-muted)]/60 p-1.5 overflow-hidden';
+  const box = 'w-full h-[54px] rounded-[6px] bg-transparent p-1 overflow-hidden';
 
   switch (id) {
     case 'swot':

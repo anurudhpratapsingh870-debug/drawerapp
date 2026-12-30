@@ -15,6 +15,7 @@ const p = (size: number, strokeWidth = 1.5, className?: string) => ({
   strokeWidth,
   strokeLinecap: 'round' as const,
   strokeLinejoin: 'round' as const,
+  shapeRendering: 'geometricPrecision' as const,
   'aria-hidden': true as const,
   className,
 });

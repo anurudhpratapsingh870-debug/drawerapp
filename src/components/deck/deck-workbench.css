@@ -1377,4 +1377,153 @@ html:has([data-testid="deck-presenter-modal"]) [data-sonner-toaster] {
   }
 }
 
+/* ==========================================================================
+   Wave C8: Optical Icon Clarity + Flat-at-Rest Hairline CSS (Zero Layout Change)
+   Inspired by Linear, Pitch, Figma UI3 & Apple Keynote craft polish.
+   ========================================================================== */
+.deck-workbench {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* Razor-crisp optical vector icons across rail, toolbar, inspector, and popovers */
+.deck-workbench svg.lucide,
+.deck-workbench [data-testid='deck-left-rail'] svg,
+.deck-workbench [data-testid='deck-canva-context-bar'] svg,
+.deck-workbench #deck-slide-inspector svg,
+.deck-workbench .deck-pages-strip svg {
+  shape-rendering: geometricPrecision;
+}
+
+.deck-workbench svg.lucide {
+  stroke-width: 1.5;
+}
+
+/* Flat-at-rest inspector inputs (no pill-box fatigue — reveal hairline on hover, ring on focus) */
+.deck-workbench #deck-slide-inspector .group.cursor-ew-resize,
+.deck-workbench #deck-slide-inspector > div .group:has(> input[type='text']) {
+  border-radius: 6px;
+}
+
+.deck-workbench #deck-slide-inspector button[data-testid='deck-corner-expand-btn'],
+.deck-workbench #deck-slide-inspector button[data-testid='deck-aspect-lock-btn'] {
+  border-radius: 6px;
+}
+
+.deck-workbench #deck-slide-inspector :is(
+  button[data-testid^='deck-ease-preset-'],
+  .deck-motion-tile
+) {
+  border-radius: 6px;
+  background-color: transparent;
+  border: 1px solid color-mix(in srgb, var(--velum-border) 85%, transparent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .deck-workbench #deck-slide-inspector :is(
+    button[data-testid^='deck-ease-preset-'],
+    .deck-motion-tile
+  ):hover {
+    background-color: color-mix(in srgb, var(--velum-ink) 4.5%, transparent);
+    border-color: var(--velum-border-strong);
+  }
+}
+
+.deck-workbench #deck-slide-inspector .deck-motion-tile[class*='ring-1'] {
+  background-color: var(--velum-accent-brand-soft);
+  border-color: color-mix(in srgb, var(--velum-accent-brand) 48%, transparent);
+  box-shadow: none;
+}
+
+/* Clean quiet contextual toolbar icons — crisp hover fill, uniform 6px radius */
+.deck-workbench [data-testid='deck-canva-context-bar'] button {
+  border-radius: 6px;
+  transition:
+    background-color 110ms var(--deck-ease-ui),
+    color 110ms var(--deck-ease-ui),
+    transform 100ms var(--deck-ease-ui);
+}
+
+.deck-workbench [data-testid='deck-canva-context-bar'] button:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+/* Cleaner, subtler left rail active indicator (no heavy slab!) */
+.deck-workbench [data-testid='deck-left-rail'] button {
+  position: relative;
+  border-radius: 6px;
+  transition:
+    background-color 110ms var(--deck-ease-ui),
+    color 110ms var(--deck-ease-ui),
+    transform 100ms var(--deck-ease-ui);
+}
+
+.deck-workbench [data-testid='deck-left-rail'] button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--velum-accent-brand) 9%, transparent);
+}
+
+.deck-workbench [data-testid='deck-left-rail'] button[aria-pressed='true']::before {
+  content: '';
+  position: absolute;
+  left: -5px;
+  top: 24%;
+  bottom: 24%;
+  width: 2.5px;
+  border-radius: 999px;
+  background: var(--velum-accent-brand);
+}
+
+.deck-workbench [data-testid='deck-left-rail'] button:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+/* Un-box heavy nested slabs inside Assets Drawer (Text, Elements, Shapes, Diagrams) */
+.deck-workbench .deck-assets-drawer button[class*='bg-[var(--velum-surface-muted)]'] {
+  border-radius: 6px;
+}
+
+/* Subtle architectural elevation for active slide stage (Light & Dark crisp separation) */
+.deck-workbench [data-testid='deck-slide-canvas'],
+.deck-workbench .deck-stage-frame {
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.05),
+    0 12px 32px rgba(15, 23, 42, 0.08);
+}
+
+:is(.dark, [data-theme='dark']) .deck-workbench [data-testid='deck-slide-canvas'],
+:is(.dark, [data-theme='dark']) .deck-workbench .deck-stage-frame {
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 18px 42px rgba(0, 0, 0, 0.48);
+}
+
+/* Crisp subtle hairline dividers & refined floating mini-bar shadow */
+.deck-workbench [data-testid='deck-selection-floating-bar'],
+.deck-workbench [data-testid='deck-multiselect-floating-bar'] {
+  border-radius: 8px;
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.06),
+    0 6px 18px rgba(15, 23, 42, 0.11);
+}
+
+.deck-workbench [data-testid='deck-selection-floating-bar'] button:active,
+.deck-workbench [data-testid='deck-multiselect-floating-bar'] button:active {
+  transform: scale(0.94);
+}
+
+/* Subtle calm dimension pill & hairline keyboard focus everywhere */
+.deck-workbench :is(button, input, select, textarea, [role='tab']):focus-visible {
+  outline: 1.5px solid var(--velum-accent-brand);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deck-workbench [data-testid='deck-canva-context-bar'] button,
+  .deck-workbench [data-testid='deck-left-rail'] button,
+  .deck-workbench [data-testid='deck-selection-floating-bar'] button {
+    transition: none;
+  }
+}
+
 

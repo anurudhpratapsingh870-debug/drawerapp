@@ -2793,15 +2793,16 @@ export function DeckStudioApp({
                 }}
                 onInsertPortal={() => setPortalModalOpen(true)}
                 onInsertTextPreset={(preset) => {
+                  const smartW = Math.min(preset.width, Math.max(320, canvasW - 140));
                   const pos = findOpenCanvasPosition(
                     activeSlide.elements || [],
-                    preset.width,
+                    smartW,
                     preset.height,
                     canvasW,
                     canvasH,
                     {
-                      x: Math.round((canvasW - preset.width) / 2),
-                      y: Math.round(canvasH * 0.34),
+                      x: Math.round((canvasW - smartW) / 2),
+                      y: 48,
                     }
                   );
                   handleInsertCanvasElement(
@@ -2810,7 +2811,7 @@ export function DeckStudioApp({
                       fontSize: preset.fontSize,
                       fontWeight: preset.fontWeight,
                       fontFamily: preset.fontFamily,
-                      width: preset.width,
+                      width: smartW,
                       height: preset.height,
                       x: pos.x,
                       y: pos.y,

@@ -19,8 +19,8 @@ export interface DeckSliderFieldProps {
 }
 
 /**
- * Production Canva/Figma-style slider field backed by Radix Slider + inline scrubbable numeric readout.
- * Double-click the label to reset to `defaultValue`.
+ * Production Linear/Figma-style slider field backed by Radix Slider + inline flat scrubbable readout.
+ * Labels never truncate; double-click label to reset to `defaultValue`.
  */
 export function DeckSliderField({
   label,
@@ -39,8 +39,8 @@ export function DeckSliderField({
   const isModified = defaultValue !== undefined && Math.abs(clamped - defaultValue) > 0.0001;
 
   return (
-    <div className="space-y-1.5">
-      <div className="flex items-center justify-between gap-2 text-[11px]">
+    <div className="space-y-1">
+      <div className="flex items-center justify-between gap-1.5 text-[11px]">
         <button
           type="button"
           title={defaultValue !== undefined ? 'Double-click to reset' : undefined}
@@ -50,13 +50,14 @@ export function DeckSliderField({
               onChange(defaultValue);
             }
           }}
-          className="text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] inline-flex items-center gap-1 cursor-default font-medium truncate"
+          className="text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] inline-flex items-center gap-1 cursor-default font-medium whitespace-nowrap shrink-0"
         >
-          <span className="truncate">{label}</span>
+          <span>{label}</span>
           {isModified && (
             <RotateCcw
               aria-label={`Reset ${label}`}
               className="w-2.5 h-2.5 opacity-60 hover:opacity-100 cursor-pointer shrink-0"
+              strokeWidth={1.6}
               onClick={(e) => {
                 e.stopPropagation();
                 onCommitStart?.();
@@ -65,7 +66,7 @@ export function DeckSliderField({
             />
           )}
         </button>
-        <div className="w-[70px] shrink-0">
+        <div className="w-[58px] shrink-0">
           <ScrubbableNumberField
             label=""
             value={clamped}
@@ -76,15 +77,15 @@ export function DeckSliderField({
             ariaLabel={ariaLabel || label}
             onCommitStart={onCommitStart}
             onChange={onChange}
-            className="!h-[22px] !px-1.5 !rounded-[5px] [&_span:first-child]:hidden [&_input]:text-right [&_input]:text-[11px]"
+            className="!h-[22px] !px-1 !rounded-[5px] !bg-transparent hover:!bg-[var(--velum-surface-muted)]/75 focus-within:!bg-[var(--velum-surface)] [&_span:first-child]:hidden [&_input]:text-right [&_input]:text-[11px]"
           />
         </div>
       </div>
-      <div className="relative px-[7px]">
+      <div className="relative px-[6px]">
         {showCenterTick && (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[1.5px] h-2.5 rounded-full bg-[var(--velum-border-strong)] z-0"
+            className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[1.5px] h-2 rounded-full bg-[var(--velum-border-strong)] z-0"
           />
         )}
         <Slider

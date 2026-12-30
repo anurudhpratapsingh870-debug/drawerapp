@@ -68,8 +68,11 @@ export function MotionCurveEditor({ value, onChange, onSelectPreset }: MotionCur
         height={size}
         viewBox={`0 0 ${size} ${size}`}
         aria-label="Easing curve graph"
-        className="shrink-0 rounded-[8px] bg-[var(--velum-surface-muted)]/85 border border-[var(--velum-border)] select-none"
+        onDoubleClick={() => onChange([0.23, 1, 0.32, 1])}
+        shapeRendering="geometricPrecision"
+        className="shrink-0 rounded-[7px] bg-[var(--velum-surface-muted)]/55 border border-[var(--velum-border)] select-none cursor-crosshair"
       >
+        <title>Double-click to reset to Ease out</title>
         <line x1={p0.sx} y1={p0.sy} x2={p3.sx} y2={p3.sy} stroke="var(--velum-border-strong)" strokeWidth="1" strokeDasharray="2.5 2.5" />
         <line x1={p0.sx} y1={p0.sy} x2={p1.sx} y2={p1.sy} stroke="var(--velum-accent-brand)" strokeOpacity="0.55" strokeWidth="1.25" />
         <line x1={p3.sx} y1={p3.sy} x2={p2.sx} y2={p2.sy} stroke="var(--velum-accent-brand)" strokeOpacity="0.55" strokeWidth="1.25" />
@@ -127,8 +130,8 @@ export function MotionCurveEditor({ value, onChange, onSelectPreset }: MotionCur
             );
           })}
         </div>
-        <div className="text-[10.5px] font-mono tabular-nums text-[var(--velum-ink-muted)] truncate">
-          ({x1.toFixed(2)}, {y1.toFixed(2)}, {x2.toFixed(2)}, {y2.toFixed(2)})
+        <div className="text-[10.5px] font-mono tabular-nums text-[var(--velum-ink-muted)] whitespace-nowrap">
+          {[x1, y1, x2, y2].map((n) => String(Number(n.toFixed(2)))).join(', ')}
         </div>
       </div>
     </div>

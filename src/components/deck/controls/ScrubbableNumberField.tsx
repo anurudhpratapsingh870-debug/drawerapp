@@ -91,7 +91,7 @@ export function ScrubbableNumberField({
 
   return (
     <div
-      className={`group flex items-center h-[28px] rounded-[7px] bg-[var(--velum-surface-muted)]/85 border border-transparent hover:border-[var(--velum-border)] focus-within:bg-[var(--velum-surface)] focus-within:border-[var(--velum-accent-brand)] transition-colors px-2 gap-1.5 min-w-0 ${disabled ? 'opacity-50 pointer-events-none' : ''} ${className}`}
+      className={`group flex items-center h-[26px] rounded-[6px] bg-transparent hover:bg-[var(--velum-surface-muted)]/65 border border-transparent hover:border-[var(--velum-border)] focus-within:bg-[var(--velum-surface)] focus-within:border-[var(--velum-accent-brand)] transition-colors px-1.5 gap-1.5 min-w-0 ${disabled ? 'opacity-50 pointer-events-none' : ''} ${className}`}
     >
       <span
         onPointerDown={handleLabelPointerDown}
