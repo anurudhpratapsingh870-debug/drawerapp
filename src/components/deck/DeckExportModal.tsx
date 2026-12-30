@@ -4,10 +4,17 @@ import {
   FileSpreadsheet,
   FileText,
   Film,
+  Globe,
   Presentation,
   Printer,
+  Shapes,
   Sparkles,
 } from 'lucide-react';
+import {
+  exportDeckToScrollMicrositeHtml,
+  parseDocxBytesToSlides,
+  parseSvgToDeckElements,
+} from '../../utils/deckImportExportPlus';
 import type { SceneDocument } from '../../types/excalidraw';
 import {
   type DeckCanvasElement,
@@ -99,6 +106,8 @@ export interface DeckExportModalProps {
   onMdImportDraftChange: (text: string) => void;
   onImportMarkdown: (md: string) => void;
   onInsertXlsxElement: (el: DeckCanvasElement, label: string) => void;
+  onInsertDocxSlides?: (slides: DeckSlide[], label: string) => void;
+  onInsertSvgElements?: (elements: DeckCanvasElement[], label: string) => void;
   onNotify: (msg: string) => void;
   onCloseFocusReturn: () => void;
 }
@@ -145,11 +154,15 @@ export function DeckExportModal({
   onMdImportDraftChange,
   onImportMarkdown,
   onInsertXlsxElement,
+  onInsertDocxSlides,
+  onInsertSvgElements,
   onNotify,
   onCloseFocusReturn,
 }: DeckExportModalProps) {
   const pptxInputRef = useRef<HTMLInputElement>(null);
   const xlsxInputRef = useRef<HTMLInputElement>(null);
+  const docxInputRef = useRef<HTMLInputElement>(null);
+  const svgInputRef = useRef<HTMLInputElement>(null);
   const focusImportErrorRef = useRef<HTMLDivElement>(null);
 
   const [gifExportPct, setGifExportPct] = useState<number | null>(null);
@@ -159,6 +172,8 @@ export function DeckExportModal({
     workbook: ParsedXlsxWorkbook;
   } | null>(null);
   const [xlsxError, setXlsxError] = useState<string | null>(null);
+  const [importWarnings, setImportWarnings] = useState<string[]>([]);
+  const [extraImportError, setExtraImportError] = useState<string | null>(null);
 
   const exporting =
     Boolean(exportBusyLabel) ||
@@ -433,7 +448,24 @@ export function DeckExportModal({
                 >
                   <span className="flex items-center gap-2">
                     <FileCode size={16} className="text-[var(--velum-ink-secondary)]" />
-                    Interactive HTML
+                    Interactive HTML (Slides)
+                  </span>
+                  <IconDownload size={14} />
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="deck-export-microsite-btn"
+                  onClick={() => {
+                    const html = exportDeckToScrollMicrositeHtml(sceneTitle, exportState, allScenes);
+                    triggerDownload(`${slug}-microsite.html`, html, 'text/html;charset=utf-8');
+                    onNotify('Published scrollable HTML microsite');
+                  }}
+                  className="calque-btn-secondary !rounded-md !shadow-none !min-h-11 sm:!min-h-9 w-full !h-10 !px-4 justify-between"
+                >
+                  <span className="flex items-center gap-2">
+                    <Globe size={16} className="text-[var(--velum-ink-secondary)]" />
+                    Scrollable Microsite (.html)
                   </span>
                   <IconDownload size={14} />
                 </button>
@@ -702,6 +734,100 @@ export function DeckExportModal({
                         </div>
                       </div>
                     ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Word (.docx) & Sanitized SVG Import */}
+              <div className="pt-4 border-t border-[var(--velum-border)] space-y-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="flex items-center gap-2 font-semibold">
+                    <Shapes size={18} className="text-[var(--velum-ink-secondary)]" />
+                    Word (.docx) &amp; Vector (.svg)
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      variant="secondary"
+                      size="xs"
+                      data-testid="deck-import-docx-btn"
+                      onClick={() => docxInputRef.current?.click()}
+                    >
+                      Choose .docx
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="xs"
+                      data-testid="deck-import-svg-btn"
+                      onClick={() => svgInputRef.current?.click()}
+                    >
+                      Choose .svg
+                    </Button>
+                  </div>
+                </div>
+                <input
+                  ref={docxInputRef}
+                  type="file"
+                  accept=".docx"
+                  data-testid="deck-import-docx-input"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = '';
+                    if (!f) return;
+                    setExtraImportError(null);
+                    try {
+                      const bytes = new Uint8Array(await f.arrayBuffer());
+                      const res = parseDocxBytesToSlides(bytes);
+                      setImportWarnings(res.warnings);
+                      onInsertDocxSlides?.(res.slides, `Imported ${res.slides.length} slides from ${f.name}`);
+                      if (res.warnings.length === 0) onOpenChange(false);
+                    } catch (err) {
+                      setExtraImportError(err instanceof Error ? err.message : 'Failed to parse .docx file.');
+                    }
+                  }}
+                />
+                <input
+                  ref={svgInputRef}
+                  type="file"
+                  accept=".svg,image/svg+xml"
+                  data-testid="deck-import-svg-input"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = '';
+                    if (!f) return;
+                    setExtraImportError(null);
+                    try {
+                      const text = await f.text();
+                      const res = parseSvgToDeckElements(text, canvasWidth, canvasHeight);
+                      setImportWarnings(res.warnings);
+                      onInsertSvgElements?.(res.elements, `Imported ${res.elements.length} SVG item${res.elements.length === 1 ? '' : 's'}`);
+                      if (res.warnings.length === 0) onOpenChange(false);
+                    } catch (err) {
+                      setExtraImportError(err instanceof Error ? err.message : 'Failed to import SVG file.');
+                    }
+                  }}
+                />
+                {extraImportError && (
+                  <ErrorState
+                    compact
+                    title="Import failed"
+                    message={extraImportError}
+                    onRetry={() => setExtraImportError(null)}
+                  />
+                )}
+                {importWarnings.length > 0 && (
+                  <div
+                    role="status"
+                    data-testid="deck-import-warnings-banner"
+                    className="rounded-[8px] border border-[var(--velum-warning)]/40 bg-[var(--velum-warning)]/10 px-3 py-2 text-[12px] text-[var(--velum-ink)] space-y-1"
+                  >
+                    <div className="font-semibold">What couldn’t be imported</div>
+                    <ul className="list-disc pl-4 space-y-0.5 text-[11.5px] text-[var(--velum-ink-secondary)]">
+                      {importWarnings.map((w, i) => (
+                        <li key={i}>{w}</li>
+                      ))}
+                    </ul>
                   </div>
                 )}
               </div>

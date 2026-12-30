@@ -49,6 +49,20 @@ import {
   buildPhotoFrameElements,
   searchLocalDeckMedia,
 } from './deckMediaCatalog';
+import {
+  applyStyleToTableCells,
+  mergeSelectedTableCells,
+  unmergeTableCell,
+} from './deckCanvas';
+import { addNodeToDiagramGroup, buildDeckDiagramElements } from './deckDiagrams';
+import {
+  exportDeckToScrollMicrositeHtml,
+  getActiveCaptionAtTime,
+  parseDocxBytesToSlides,
+  parseSrtCaptions,
+  parseSvgToDeckElements,
+} from './deckImportExportPlus';
+import { DECK_TEMPLATE_COLLECTIONS } from './deckTemplates';
 
 test('findOpenCanvasPosition avoids overlapping existing elements and tidyUpElementsOnSlide aligns evenly', () => {
   const blocker = createDeckCanvasElement('shape', { x: 400, y: 200, width: 300, height: 200 });
@@ -323,4 +337,85 @@ test('media catalog exposes background presets, photo frames, and local search',
   const frameEls = buildPhotoFrameElements(DECK_PHOTO_FRAME_PRESETS[0].frameShape, 120, 120);
   assert.ok(frameEls.length >= 1);
   assert.ok(searchLocalDeckMedia('photo', '').length >= 3);
+});
+
+test('SRT captions parse and match active cue timestamps accurately', () => {
+  const srt = `1
+00:00:01,000 --> 00:00:03,500
+Welcome to Calque Deck
+
+2
+00:00:04,000 --> 00:00:06,200
+Live transitions in action`;
+  const cues = parseSrtCaptions(srt);
+  assert.equal(cues.length, 2);
+  assert.equal(getActiveCaptionAtTime(cues, 2.0), 'Welcome to Calque Deck');
+  assert.equal(getActiveCaptionAtTime(cues, 3.8), null);
+  assert.equal(getActiveCaptionAtTime(cues, 5.0), 'Live transitions in action');
+});
+
+test('microsite HTML export, DOCX XML import, and sanitized SVG import work end-to-end', () => {
+  const deck = createDefaultDeckState('blank');
+  const html = exportDeckToScrollMicrositeHtml('Demo Deck', deck);
+  assert.ok(html.includes('<!doctype html>'));
+  assert.ok(html.includes('micro-section'));
+  assert.ok(html.includes('Demo Deck'));
+
+  const docxXml = `<?xml version="1.0" encoding="UTF-8"?>
+    <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+      <w:body>
+        <w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Executive Overview</w:t></w:r></w:p>
+        <w:p><w:r><w:t>Revenue grew 42% YoY with zero churn spike.</w:t></w:r></w:p>
+        <w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Next Steps</w:t></w:r></w:p>
+        <w:p><w:r><w:t>Launch beta in Q2.</w:t></w:r></w:p>
+      </w:body>
+    </w:document>`;
+  const docxBytes = zipSync({ 'word/document.xml': strToU8(docxXml) });
+  const parsedDocx = parseDocxBytesToSlides(docxBytes);
+  assert.equal(parsedDocx.slides.length, 2);
+  assert.equal(parsedDocx.slides[0].title, 'Executive Overview');
+
+  const parsedSvg = parseSvgToDeckElements(
+    `<svg width="200" height="100" viewBox="0 0 200 100"><script>alert(1)</script><rect x="10" y="10" width="80" height="40" rx="6" fill="#3b4be0"/><text x="20" y="40" fill="#ffffff" font-size="16">Hi</text></svg>`,
+    1280,
+    720
+  );
+  assert.ok(parsedSvg.elements.length >= 2);
+  assert.ok(parsedSvg.elements.some((e) => e.kind === 'shape'));
+  assert.ok(parsedSvg.elements.some((e) => e.kind === 'text' && e.text === 'Hi'));
+});
+
+test('multi-cell table merge/unmerge/style and smart diagram auto-layout work cleanly', () => {
+  const table = createDeckCanvasElement('table', {
+    tableData: { headers: ['A', 'B', 'C'], rows: [['1', '2', '3'], ['4', '5', '6']] },
+  });
+  const mergedPatch = mergeSelectedTableCells(table, ['0:0', '0:1', '1:0', '1:1']);
+  assert.equal(mergedPatch.tableCellStyles?.['0:0']?.colSpan, 2);
+  assert.equal(mergedPatch.tableCellStyles?.['0:0']?.rowSpan, 2);
+  assert.equal(mergedPatch.tableCellStyles?.['1:1']?.hiddenByMerge, true);
+
+  const mergedEl = { ...table, ...mergedPatch };
+  const unmergedPatch = unmergeTableCell(mergedEl, '0:0');
+  assert.equal(unmergedPatch.tableCellStyles?.['0:0']?.colSpan, 1);
+  assert.equal(unmergedPatch.tableCellStyles?.['1:1']?.hiddenByMerge, false);
+
+  const styledPatch = applyStyleToTableCells(mergedEl, ['0:2'], { align: 'right', bold: true });
+  assert.equal(styledPatch.tableCellStyles?.['0:2']?.align, 'right');
+  assert.equal(styledPatch.tableCellStyles?.['0:2']?.bold, true);
+
+  const processEls = buildDeckDiagramElements('process', 1280, 720, 5);
+  const groupId = processEls[0].groupId!;
+  const expanded = addNodeToDiagramGroup(processEls, groupId, 1280, 720);
+  assert.ok(expanded.addedId);
+  assert.equal(expanded.kind, 'process');
+  assert.equal(expanded.elements.filter((e) => /^Step \d+$/i.test(e.name || '')).length, 5);
+});
+
+test('template catalog now contains 40+ art-directed collections', () => {
+  assert.ok(
+    DECK_TEMPLATE_COLLECTIONS.length >= 40,
+    `expected >=40 collections, got ${DECK_TEMPLATE_COLLECTIONS.length}`
+  );
+  const uniqueIds = new Set(DECK_TEMPLATE_COLLECTIONS.map((c) => c.id));
+  assert.equal(uniqueIds.size, DECK_TEMPLATE_COLLECTIONS.length, 'collection IDs must be unique');
 });

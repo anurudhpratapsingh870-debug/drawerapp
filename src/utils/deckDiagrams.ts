@@ -210,3 +210,167 @@ export function buildDeckDiagramElements(
   });
   return out;
 }
+
+/**
+ * Smart Auto-Layout Diagram expansion:
+ * Adds a sibling card/step/role to an existing Process Flow, Roadmap, Org Chart, or Pyramid group
+ * and evenly re-spaces all sibling cards + arrows/connectors within canvas margins.
+ */
+export function addNodeToDiagramGroup(
+  elements: DeckCanvasElement[],
+  groupId: string,
+  canvasWidth = 1280,
+  canvasHeight = 720
+): { elements: DeckCanvasElement[]; addedId: string | null; kind: string | null } {
+  const members = elements.filter((e) => e.groupId === groupId);
+  if (members.length === 0) return { elements, addedId: null, kind: null };
+
+  const others = elements.filter((e) => e.groupId !== groupId);
+  const maxZ = Math.max(...elements.map((e) => e.zIndex ?? 0), 1);
+
+  // Detect Process Flow ("Step 01", "Step 02", ...)
+  const processCards = members
+    .filter((m) => m.kind === 'shape' && /^Step \d+/i.test(m.name || ''))
+    .sort((a, b) => a.x - b.x);
+  if (processCards.length >= 2) {
+    const nextIdx = processCards.length + 1;
+    const totalN = nextIdx;
+    const margin = 48;
+    const gap = Math.max(24, Math.min(48, Math.round(canvasWidth * 0.032)));
+    const arrowW = Math.max(18, gap - 6);
+    const cardW = Math.max(116, Math.floor((canvasWidth - margin * 2 - gap * (totalN - 1)) / totalN));
+    const cardH = processCards[0].height || 180;
+    const y = processCards[0].y;
+    const palette = [
+      { fill: '#eef2ff', stroke: '#3b4be0' },
+      { fill: '#ecfdf5', stroke: '#15803d' },
+      { fill: '#fef3c7', stroke: '#b45309' },
+      { fill: '#fce7f3', stroke: '#be185d' },
+      { fill: '#e0f2fe', stroke: '#0369a1' },
+    ];
+    const tone = palette[(nextIdx - 1) % palette.length];
+    const rebuilt: DeckCanvasElement[] = [];
+    let addedId = '';
+    for (let i = 0; i < totalN; i++) {
+      const x = margin + i * (cardW + gap);
+      const oldCard = processCards[i];
+      if (oldCard) {
+        rebuilt.push({ ...oldCard, x, width: cardW, zIndex: maxZ + i * 4 });
+        const innerTexts = members
+          .filter((m) => m.kind === 'text' && m.x >= oldCard.x && m.x <= oldCard.x + oldCard.width && m.y >= oldCard.y && m.y <= oldCard.y + oldCard.height)
+          .sort((a, b) => a.y - b.y);
+        innerTexts.forEach((t, ti) => {
+          rebuilt.push({ ...t, x: x + 16, width: Math.max(60, cardW - 32), zIndex: maxZ + i * 4 + 1 + ti });
+        });
+      } else {
+        const newCard = createDeckCanvasElement('shape', {
+          x,
+          y,
+          width: cardW,
+          height: cardH,
+          shapeType: 'rounded',
+          fill: tone.fill,
+          stroke: tone.stroke,
+          strokeWidth: 1.8,
+          borderRadius: 14,
+          name: `Step ${String(nextIdx).padStart(2, '0')}`,
+          groupId,
+          zIndex: maxZ + i * 4,
+        });
+        addedId = newCard.id;
+        rebuilt.push(newCard);
+        rebuilt.push(
+          createDeckCanvasElement('text', {
+            x: x + 16, y: y + 20, width: Math.max(60, cardW - 32), height: 28,
+            text: String(nextIdx).padStart(2, '0'), fontSize: 16, fontWeight: 700, color: tone.stroke, groupId, zIndex: maxZ + i * 4 + 1,
+          }),
+          createDeckCanvasElement('text', {
+            x: x + 16, y: y + 54, width: Math.max(60, cardW - 32), height: 34,
+            text: 'Next step', fontSize: 22, fontWeight: 700, color: '#181a1f', groupId, zIndex: maxZ + i * 4 + 2,
+          }),
+          createDeckCanvasElement('text', {
+            x: x + 16, y: y + 98, width: Math.max(60, cardW - 32), height: 56,
+            text: 'Edit description', fontSize: 15, fontWeight: 400, color: '#334155', lineHeight: 1.35, groupId, zIndex: maxZ + i * 4 + 3,
+          })
+        );
+      }
+      if (i < totalN - 1) {
+        rebuilt.push(
+          createDeckCanvasElement('shape', {
+            x: x + cardW + 3, y: y + Math.round(cardH / 2 - 13), width: arrowW, height: 26,
+            shapeType: 'arrow', stroke: '#64748b', strokeWidth: 3, fill: '#64748b', groupId, zIndex: maxZ + i * 4 + 3,
+          })
+        );
+      }
+    }
+    return { elements: [...others, ...rebuilt], addedId, kind: 'process' };
+  }
+
+  // Detect Roadmap ("Milestone Q1", ...)
+  const milestones = members
+    .filter((m) => m.kind === 'shape' && /^Milestone /i.test(m.name || ''))
+    .sort((a, b) => a.x - b.x);
+  if (milestones.length >= 2) {
+    const axis = members.find((m) => m.name === 'Roadmap Axis');
+    const axisY = axis ? axis.y : Math.round(canvasHeight / 2);
+    const totalN = milestones.length + 1;
+    const startX = 72;
+    const spanW = Math.max(600, canvasWidth - startX * 2);
+    const stepX = Math.floor(spanW / totalN);
+    const newQ = `Q${totalN}`;
+    const cardColors = ['#3b4be0', '#15803d', '#b45309', '#be123c', '#0284c7', '#7c3aed'];
+    const color = cardColors[(totalN - 1) % cardColors.length];
+    const lastIdx = totalN - 1;
+    const dotX = startX + Math.round(stepX * lastIdx + stepX / 2 - 22);
+    const cardY = lastIdx % 2 === 0 ? axisY - 165 : axisY + 46;
+    const newDot = createDeckCanvasElement('shape', {
+      x: dotX, y: axisY - 19, width: 44, height: 44, shapeType: 'circle', fill: color, label: newQ, color: '#ffffff', name: `Milestone ${newQ}`, groupId, zIndex: maxZ + 1,
+    });
+    const cardW = Math.max(132, Math.min(185, stepX - 20));
+    const cardX = Math.max(24, Math.min(canvasWidth - cardW - 24, dotX + 22 - Math.round(cardW / 2)));
+    const newCard = createDeckCanvasElement('shape', {
+      x: cardX, y: cardY, width: cardW, height: 112, shapeType: 'rounded', fill: '#f8fafc', stroke: color, strokeWidth: 1.5, borderRadius: 12, name: `${newQ} Card`, groupId, zIndex: maxZ + 2,
+    });
+    const relocated = members.map((m) => {
+      if (m.name === 'Roadmap Axis') return { ...m, x: startX, width: spanW };
+      const mi = milestones.findIndex((ms) => ms.id === m.id);
+      if (mi >= 0) return { ...m, x: startX + Math.round(stepX * mi + stepX / 2 - 22) };
+      const cardMatch = m.name?.match(/^Q(\d+) Card$/);
+      if (cardMatch) {
+        const ci = Math.max(0, Number(cardMatch[1]) - 1);
+        const cxPos = startX + Math.round(stepX * ci + stepX / 2 - cardW / 2);
+        return { ...m, x: Math.max(24, Math.min(canvasWidth - cardW - 24, cxPos)), width: cardW };
+      }
+      return m;
+    });
+    return {
+      elements: [
+        ...others,
+        ...relocated,
+        newDot,
+        newCard,
+        createDeckCanvasElement('text', { x: cardX + 12, y: cardY + 18, width: cardW - 24, height: 30, text: `Phase ${totalN}`, fontSize: 19, fontWeight: 700, color: '#181a1f', groupId, zIndex: maxZ + 3 }),
+        createDeckCanvasElement('text', { x: cardX + 12, y: cardY + 54, width: cardW - 24, height: 40, text: 'Key milestone', fontSize: 14, fontWeight: 400, color: '#475569', groupId, zIndex: maxZ + 4 }),
+      ],
+      addedId: newCard.id,
+      kind: 'roadmap',
+    };
+  }
+
+  // Fallback for Pyramid tiers or generic grouped cards: append a neatly spaced sibling below/right
+  const maxBottom = Math.max(...members.map((m) => m.y + m.height));
+  const ref = members.find((m) => m.kind === 'shape') || members[0];
+  const nextX = Math.min(canvasWidth - ref.width - 24, Math.max(24, ref.x + 24));
+  const nextY = Math.min(canvasHeight - ref.height - 24, Math.max(24, maxBottom + 16));
+  const added = createDeckCanvasElement('shape', {
+    ...structuredClone(ref),
+    id: undefined,
+    name: `${ref.name || 'Item'} +`,
+    x: nextX,
+    y: nextY,
+    label: 'New node',
+    groupId,
+    zIndex: maxZ + 1,
+  });
+  return { elements: [...elements, added], addedId: added.id, kind: 'group' };
+}

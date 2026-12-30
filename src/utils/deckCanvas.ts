@@ -179,6 +179,112 @@ export interface DeckTableCellStyle {
   hiddenByMerge?: boolean;
 }
 
+function parseTableCellKey(key: string): { isHeader: boolean; row: number; col: number } | null {
+  const m = key.match(/^(h|\d+):(\d+)$/);
+  if (!m) return null;
+  if (m[1] === 'h') return { isHeader: true, row: -1, col: Number(m[2]) };
+  return { isHeader: false, row: Number(m[1]), col: Number(m[2]) };
+}
+
+/**
+ * Merges a rectangular selection of body or header table cells (using DeckCanvasStage's "h:c" / "r:c" keys).
+ */
+export function mergeSelectedTableCells(
+  el: DeckCanvasElement,
+  cellKeys: string[]
+): Partial<DeckCanvasElement> {
+  if (el.kind !== 'table' || !el.tableData || cellKeys.length < 2) return {};
+  const parsed = cellKeys.map(parseTableCellKey).filter((v): v is NonNullable<typeof v> => Boolean(v));
+  if (parsed.length < 2) return {};
+  const headerOnly = parsed.every((p) => p.isHeader);
+  const bodyOnly = parsed.every((p) => !p.isHeader);
+  if (!headerOnly && !bodyOnly) return {};
+
+  const nextStyles: Record<string, DeckTableCellStyle> = { ...(el.tableCellStyles || {}) };
+  if (headerOnly) {
+    const cols = parsed.map((p) => p.col);
+    const minC = Math.min(...cols);
+    const maxC = Math.max(...cols);
+    const anchorKey = `h:${minC}`;
+    nextStyles[anchorKey] = {
+      ...(nextStyles[anchorKey] || {}),
+      colSpan: maxC - minC + 1,
+      rowSpan: 1,
+      hiddenByMerge: false,
+    };
+    for (let c = minC + 1; c <= maxC; c++) {
+      nextStyles[`h:${c}`] = { ...(nextStyles[`h:${c}`] || {}), hiddenByMerge: true, colSpan: 1, rowSpan: 1 };
+    }
+    return { tableCellStyles: nextStyles };
+  }
+
+  const minR = Math.min(...parsed.map((p) => p.row));
+  const maxR = Math.max(...parsed.map((p) => p.row));
+  const minC = Math.min(...parsed.map((p) => p.col));
+  const maxC = Math.max(...parsed.map((p) => p.col));
+  const anchorKey = `${minR}:${minC}`;
+  nextStyles[anchorKey] = {
+    ...(nextStyles[anchorKey] || {}),
+    rowSpan: maxR - minR + 1,
+    colSpan: maxC - minC + 1,
+    hiddenByMerge: false,
+  };
+  for (let r = minR; r <= maxR; r++) {
+    for (let c = minC; c <= maxC; c++) {
+      if (r === minR && c === minC) continue;
+      nextStyles[`${r}:${c}`] = {
+        ...(nextStyles[`${r}:${c}`] || {}),
+        hiddenByMerge: true,
+        rowSpan: 1,
+        colSpan: 1,
+      };
+    }
+  }
+  return { tableCellStyles: nextStyles };
+}
+
+export function unmergeTableCell(
+  el: DeckCanvasElement,
+  cellKey: string
+): Partial<DeckCanvasElement> {
+  if (el.kind !== 'table' || !el.tableCellStyles?.[cellKey]) return {};
+  const parsed = parseTableCellKey(cellKey);
+  if (!parsed) return {};
+  const anchor = el.tableCellStyles[cellKey];
+  const rSpan = Math.max(1, anchor.rowSpan || 1);
+  const cSpan = Math.max(1, anchor.colSpan || 1);
+  const nextStyles: Record<string, DeckTableCellStyle> = { ...el.tableCellStyles };
+  nextStyles[cellKey] = { ...anchor, rowSpan: 1, colSpan: 1, hiddenByMerge: false };
+  if (parsed.isHeader) {
+    for (let c = parsed.col + 1; c < parsed.col + cSpan; c++) {
+      const k = `h:${c}`;
+      if (nextStyles[k]) nextStyles[k] = { ...nextStyles[k], hiddenByMerge: false, colSpan: 1, rowSpan: 1 };
+    }
+  } else {
+    for (let r = parsed.row; r < parsed.row + rSpan; r++) {
+      for (let c = parsed.col; c < parsed.col + cSpan; c++) {
+        if (r === parsed.row && c === parsed.col) continue;
+        const k = `${r}:${c}`;
+        if (nextStyles[k]) nextStyles[k] = { ...nextStyles[k], hiddenByMerge: false, colSpan: 1, rowSpan: 1 };
+      }
+    }
+  }
+  return { tableCellStyles: nextStyles };
+}
+
+export function applyStyleToTableCells(
+  el: DeckCanvasElement,
+  cellKeys: string[],
+  patch: Partial<DeckTableCellStyle>
+): Partial<DeckCanvasElement> {
+  if (el.kind !== 'table' || cellKeys.length === 0) return {};
+  const nextStyles: Record<string, DeckTableCellStyle> = { ...(el.tableCellStyles || {}) };
+  for (const key of cellKeys) {
+    nextStyles[key] = { ...(nextStyles[key] || {}), ...patch };
+  }
+  return { tableCellStyles: nextStyles };
+}
+
 export function sanitizeDeckLinkUrl(url?: string): string | undefined {
   if (typeof url !== 'string') return undefined;
   const cleaned = url.replace(/[\u0000-\u001F\u007F]/g, '').trim();

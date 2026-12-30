@@ -56,6 +56,7 @@ import {
   DeckRichTextRenderer,
   type DeckRichTextEditorHandle,
 } from './DeckRichTextEditor';
+import { DeckVideoPlayer } from './DeckVideoPlayer';
 
 export interface DeckCanvasStageProps {
   slide: DeckSlide;
@@ -2640,14 +2641,18 @@ export function DeckCanvasStage({
                   style={{ borderRadius: `${el.borderRadius ?? 12}px` }}
                 >
                   {resolvedSrc ? (
-                    <video
+                    <DeckVideoPlayer
                       src={resolvedSrc}
                       poster={resolvedPoster || undefined}
                       loop={el.videoLoop !== false}
                       muted={el.videoMuted !== false}
                       autoPlay={Boolean(el.videoAutoplay)}
                       controls={Boolean(interactiveMode)}
-                      playsInline
+                      speed={el.videoSpeed ?? 1}
+                      startSec={el.videoStartSec ?? 0}
+                      endSec={el.videoEndSec}
+                      volume={el.videoVolume ?? 80}
+                      captionsSrt={el.videoCaptionsSrt}
                       className="w-full h-full object-cover"
                     />
                   ) : (

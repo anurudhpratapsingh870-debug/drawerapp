@@ -64,13 +64,15 @@ import {
   type DeckMediaKind,
   searchLocalDeckMedia,
 } from '../../utils/deckMediaCatalog';
+import { authorizedFetch } from '../../services/clientAuth';
 import {
   type NamedDeckBrandKit,
   applyBrandKitToDeckState,
   loadNamedBrandKits,
   saveNamedBrandKits,
 } from '../../utils/deckBrandKits';
-import { authorizedFetch } from '../../services/clientAuth';
+import type { SceneDocument } from '../../types/excalidraw';
+import { resolveSceneSubApp } from '../../utils/subAppEngine';
 import { DECK_VECTOR_ICONS } from './DeckVectorIcons';
 import { DeckScaledSlideThumb } from './DeckScaledSlideThumb';
 import {
@@ -183,6 +185,8 @@ interface DeckAssetsDrawerProps {
   onInsertPhotoFrame?: (elements: DeckCanvasElement[], label: string) => void;
   onSelectMasterSlide?: (masterId: string) => void;
   onInsertMediaItem?: (item: DeckMediaItem) => void;
+  allScenes?: SceneDocument[];
+  currentSceneId?: string;
 }
 
 const CHART_CARDS: { id: DeckChartType; label: string }[] = [
@@ -430,10 +434,12 @@ export function DeckAssetsDrawer({
   onInsertPhotoFrame,
   onSelectMasterSlide,
   onInsertMediaItem,
+  allScenes = [],
+  currentSceneId,
 }: DeckAssetsDrawerProps) {
   const [query, setQuery] = useState('');
   const [matchStyle, setMatchStyle] = useState(true);
-  const [designSub, setDesignSub] = useState<'templates' | 'backgrounds' | 'masters'>('templates');
+  const [designSub, setDesignSub] = useState<'templates' | 'backgrounds' | 'masters' | 'boards'>('templates');
   const [templateCat, setTemplateCat] = useState<string>('All');
   const [bgCat, setBgCat] = useState<string>('All');
   const [elemSub, setElemSub] = useState<'all' | 'shapes' | 'frames' | 'diagrams' | 'icons' | 'blocks'>('all');
@@ -903,15 +909,16 @@ export function DeckAssetsDrawer({
               {activeTab === 'design' && (
                 <>
                   <div
-                    className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5"
+                    className="grid grid-cols-4 gap-1 pb-0.5"
                     role="tablist"
                     aria-label="Design library sections"
                   >
                     {(
                       [
                         { id: 'templates', label: 'Templates' },
-                        { id: 'backgrounds', label: 'Backgrounds' },
+                        { id: 'backgrounds', label: 'Bg' },
                         { id: 'masters', label: 'Masters' },
+                        { id: 'boards', label: 'Boards' },
                       ] as const
                     ).map((sub) => (
                       <button
@@ -920,8 +927,9 @@ export function DeckAssetsDrawer({
                         role="tab"
                         aria-selected={designSub === sub.id}
                         data-testid={`deck-design-subtab-${sub.id}`}
+                        title={sub.id === 'backgrounds' ? 'Backgrounds' : sub.label}
                         onClick={() => setDesignSub(sub.id)}
-                        className={`h-7 px-2.5 rounded-full text-[11.5px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                        className={`h-7 px-1 rounded-full text-[11px] font-medium whitespace-nowrap text-center cursor-pointer transition-colors ${
                           designSub === sub.id
                             ? 'bg-[var(--velum-ink)] text-[var(--velum-surface)]'
                             : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-hover)]'
@@ -1377,6 +1385,95 @@ export function DeckAssetsDrawer({
                               </div>
                             );
                           })}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  {designSub === 'boards' && (
+                    <div className="space-y-2.5" data-testid="deck-cross-boards-section">
+                      <p className="text-[11.5px] text-[var(--velum-ink-muted)] leading-snug">
+                        Pull slides from another Deck or embed a live portal from any Calque studio.
+                      </p>
+                      {allScenes.filter((s) => !s.isTrashed && s.id !== currentSceneId).length === 0 ? (
+                        <EmptyState
+                          compact
+                          title="No other boards yet"
+                          description="Create a Deck, Plan, Atlas, or Flow board to pull slides or live portals here."
+                        />
+                      ) : (
+                        <div className="space-y-2">
+                          {allScenes
+                            .filter((s) => !s.isTrashed && s.id !== currentSceneId)
+                            .slice(0, 18)
+                            .map((other) => {
+                              const app = resolveSceneSubApp(other);
+                              const otherDeck = other.studioData?.deck as DeckState | undefined;
+                              const otherSlides = Array.isArray(otherDeck?.slides) ? otherDeck!.slides : [];
+                              return (
+                                <div
+                                  key={other.id}
+                                  className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-2.5 space-y-2"
+                                >
+                                  <div className="flex items-center justify-between gap-2">
+                                    <div className="min-w-0">
+                                      <div className="text-[12px] font-semibold text-[var(--velum-ink)] truncate">
+                                        {other.title || 'Untitled board'}
+                                      </div>
+                                      <div className="text-[10.5px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                                        {app}
+                                        {otherSlides.length > 0 ? ` · ${otherSlides.length} slides` : ''}
+                                      </div>
+                                    </div>
+                                    <Button
+                                      variant="secondary"
+                                      size="xs"
+                                      onClick={() => {
+                                        onInsertElements(
+                                          [
+                                            createDeckCanvasElement('portal', {
+                                              portalSceneId: other.id,
+                                              name: `Portal: ${other.title}`,
+                                              x: Math.round(canvasWidth * 0.14),
+                                              y: Math.round(canvasHeight * 0.2),
+                                              width: Math.min(720, Math.round(canvasWidth * 0.62)),
+                                              height: Math.min(360, Math.round(canvasHeight * 0.5)),
+                                            }),
+                                          ],
+                                          `Embedded live ${app} portal`
+                                        );
+                                      }}
+                                    >
+                                      Portal
+                                    </Button>
+                                  </div>
+                                  {otherSlides.length > 0 && (
+                                    <div className="grid grid-cols-2 gap-1.5">
+                                      {otherSlides.slice(0, 4).map((osl) => (
+                                        <button
+                                          key={osl.id}
+                                          type="button"
+                                          onClick={() => {
+                                            onInsertSlideFromTemplate(
+                                              adaptSlideToDeckStyle(osl, deckState),
+                                              matchStyle
+                                            );
+                                          }}
+                                          title={`Insert "${osl.title || 'Slide'}" into this deck`}
+                                          className="rounded-[6px] overflow-hidden border border-[var(--velum-border)] hover:border-[var(--velum-accent-brand)] cursor-pointer transition-colors"
+                                        >
+                                          <DeckScaledSlideThumb
+                                            slide={osl}
+                                            allScenes={allScenes}
+                                            canvasWidth={canvasWidth}
+                                            canvasHeight={canvasHeight}
+                                          />
+                                        </button>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })}
                         </div>
                       )}
                     </div>

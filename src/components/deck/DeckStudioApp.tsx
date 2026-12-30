@@ -72,11 +72,14 @@ import {
   findOpenCanvasPosition,
   getDeckCanvasSize,
   groupElementsOnSlide,
+  mergeSelectedTableCells,
   moveElementToLayerTarget,
   reorderElementZ,
   resizeDeckStateMagic,
   tidyUpElementsOnSlide,
   ungroupElementsOnSlide,
+  unmergeTableCell,
+  applyStyleToTableCells,
   updateElementOnSlide,
   DeckAiPatchResult,
   DeckSlashCommandId,
@@ -199,7 +202,7 @@ import { DeckChartDataModal } from './DeckChartDataModal';
 import type { DeckRichTextEditorHandle } from './DeckRichTextEditor';
 import { useDeckShortcuts } from './hooks/useDeckShortcuts';
 import { useDeckCollab, useDeckRevisions } from './hooks/useDeckPersistence';
-import { buildDeckDiagramElements } from '../../utils/deckDiagrams';
+import { addNodeToDiagramGroup, buildDeckDiagramElements } from '../../utils/deckDiagrams';
 import {
   type DeckBackgroundPreset,
   type DeckMediaItem,
@@ -657,13 +660,19 @@ export function DeckStudioApp({
     };
   }, []);
 
+  const lastUndoTsRef = useRef<number>(0);
   const commitDeckState = useCallback(
-    (nextState: DeckState, overrideTitle?: string, options?: { skipHistory?: boolean; fromRemote?: boolean }) => {
+    (nextState: DeckState, overrideTitle?: string, options?: { skipHistory?: boolean; fromRemote?: boolean; coalesce?: boolean }) => {
       const latestScene = sceneRef.current;
       const nextTitle = overrideTitle !== undefined ? overrideTitle : latestScene.title;
       if (!options?.skipHistory) {
-        const checkpoint = { state: deckStateRef.current, title: latestScene.title };
-        setUndoStack((prev) => [...prev.slice(-39), checkpoint]);
+        const now = Date.now();
+        const shouldCoalesce = options?.coalesce !== false && now - lastUndoTsRef.current < 450;
+        if (!shouldCoalesce) {
+          const checkpoint = { state: deckStateRef.current, title: latestScene.title };
+          setUndoStack((prev) => [...prev.slice(-39), checkpoint]);
+        }
+        lastUndoTsRef.current = now;
         setRedoStack([]);
       }
       deckStateRef.current = nextState;
@@ -694,7 +703,7 @@ export function DeckStudioApp({
     [onUpdateScene]
   );
   const pushCollabStateRef = useRef<((next: DeckState) => void) | null>(null);
-  const { collaborators, pushLocalState } = useDeckCollab({
+  const { collaborators, pushLocalState, syncConflict, dismissConflict } = useDeckCollab({
     sceneId: scene.id,
     userName: 'Designer',
     deckStateRef,
@@ -1130,7 +1139,23 @@ export function DeckStudioApp({
   );
 
   const handleMergeTableCells = useCallback(
-    (elId: string) => {
+    (elId: string, explicitKeys?: string[]) => {
+      const keys =
+        explicitKeys && explicitKeys.length >= 2
+          ? explicitKeys
+          : selectedTableCells?.elementId === elId
+            ? selectedTableCells.cells
+            : [];
+      if (keys.length >= 2) {
+        handleUpdateSlideByFn((sl) => {
+          const target = (sl.elements || []).find((e) => e.id === elId);
+          if (!target || target.kind !== 'table') return sl;
+          const patch = mergeSelectedTableCells(target, keys);
+          return updateElementOnSlide(sl, elId, patch);
+        });
+        showToast(`Merged ${keys.length} table cells`);
+        return;
+      }
       handleUpdateSlideByFn((sl) => {
         const target = (sl.elements || []).find((e) => e.id === elId);
         if (!target || target.kind !== 'table' || !target.tableData) return sl;
@@ -1140,7 +1165,7 @@ export function DeckStudioApp({
       });
       showToast('Toggled merged header row');
     },
-    [handleUpdateSlideByFn, showToast]
+    [handleUpdateSlideByFn, selectedTableCells, showToast]
   );
 
   const handlePropagateMasterComponent = useCallback(
@@ -2933,6 +2958,8 @@ export function DeckStudioApp({
                   );
                   showToast(`Added "${item.title}"`);
                 }}
+                allScenes={allScenes}
+                currentSceneId={scene.id}
                 onNotify={showToast}
               />
             )}
@@ -2943,6 +2970,46 @@ export function DeckStudioApp({
             {activeSlide && (
               <section className="deck-editor" aria-label="Selected slide">
               <input ref={canvasImageInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) handleUploadCanvasImage(f, 640, 360); }} />
+              {syncConflict && (
+                <div
+                  role="alert"
+                  data-testid="deck-sync-conflict-banner"
+                  className="px-3 py-1.5 border-b border-[var(--velum-warning)]/40 bg-[var(--velum-warning)]/12 text-[12px] flex items-center justify-between gap-2 shrink-0"
+                >
+                  <span className="truncate text-[var(--velum-ink)]">
+                    Synced remote edits while preserving {syncConflict.preservedSlideIds.length} offline local{' '}
+                    {syncConflict.preservedSlideIds.length === 1 ? 'slide' : 'slides'}.
+                  </span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <Button
+                      variant="secondary"
+                      size="xs"
+                      onClick={() => {
+                        dismissConflict();
+                        showToast('Kept merged local and remote slides');
+                      }}
+                    >
+                      Keep merged
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      onClick={() => {
+                        const filtered = syncConflict.remoteState.slides.filter(
+                          (sl) => !syncConflict.preservedSlideIds.includes(sl.id)
+                        );
+                        if (filtered.length > 0) {
+                          commitDeckState({ ...syncConflict.remoteState, slides: filtered });
+                        }
+                        dismissConflict();
+                        showToast('Discarded offline duplicate slides');
+                      }}
+                    >
+                      Accept remote
+                    </Button>
+                  </div>
+                </div>
+              )}
               {draftRecovery && draftRecovery.state.slides.length !== deckState.slides.length && (
                 <div
                   role="status"
@@ -3791,6 +3858,41 @@ export function DeckStudioApp({
                   }}
                   onPropagateComponent={handlePropagateMasterComponent}
                   onOpenChartDataModal={(id) => setChartDataModalElId(id)}
+                  onAddDiagramNode={(groupId) => {
+                    let addedId: string | null = null;
+                    let diagKind: string | null = null;
+                    handleUpdateSlideByFn((sl) => {
+                      const res = addNodeToDiagramGroup(sl.elements || [], groupId, canvasW, canvasH);
+                      addedId = res.addedId;
+                      diagKind = res.kind;
+                      return { ...sl, elements: res.elements };
+                    });
+                    if (addedId) {
+                      setSelectedElIds([addedId]);
+                      showToast(`Added node & auto-spaced ${diagKind || 'diagram'}`);
+                    }
+                  }}
+                  selectedTableCells={
+                    selectedElement && selectedTableCells?.elementId === selectedElement.id
+                      ? selectedTableCells.cells
+                      : []
+                  }
+                  onMergeTableCells={(elId, keys) => handleMergeTableCells(elId, keys)}
+                  onUnmergeTableCell={(elId, cellKey) => {
+                    handleUpdateSlideByFn((sl) => {
+                      const target = (sl.elements || []).find((e) => e.id === elId);
+                      if (!target) return sl;
+                      return updateElementOnSlide(sl, elId, unmergeTableCell(target, cellKey));
+                    });
+                    showToast('Unmerged table cell');
+                  }}
+                  onStyleTableCells={(elId, keys, patch) => {
+                    handleUpdateSlideByFn((sl) => {
+                      const target = (sl.elements || []).find((e) => e.id === elId);
+                      if (!target) return sl;
+                      return updateElementOnSlide(sl, elId, applyStyleToTableCells(target, keys, patch));
+                    });
+                  }}
                 />
               </div>
             )}
@@ -4228,6 +4330,17 @@ export function DeckStudioApp({
         onInsertXlsxElement={(el, label) => {
           handleInsertCanvasElement(el);
           showToast(label);
+        }}
+        onInsertDocxSlides={(newSlides, label) => {
+          commitDeckState({
+            ...deckStateRef.current,
+            slides: [...deckStateRef.current.slides, ...newSlides],
+          });
+          if (newSlides[0]) setActiveSlideId(newSlides[0].id);
+          showToast(label);
+        }}
+        onInsertSvgElements={(els, label) => {
+          handleInsertMultipleElements(els, label);
         }}
         onNotify={showToast}
         onCloseFocusReturn={() => {

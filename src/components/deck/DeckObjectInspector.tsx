@@ -138,6 +138,11 @@ export interface DeckObjectInspectorProps {
   onStartDrawMotionCurve?: (id: string) => void;
   onPropagateComponent?: (el: DeckCanvasElement) => void;
   onOpenChartDataModal?: (id: string) => void;
+  onAddDiagramNode?: (groupId: string) => void;
+  selectedTableCells?: string[];
+  onMergeTableCells?: (elId: string, cellKeys: string[]) => void;
+  onUnmergeTableCell?: (elId: string, cellKey: string) => void;
+  onStyleTableCells?: (elId: string, cellKeys: string[], patch: { align?: 'left' | 'center' | 'right'; bg?: string; color?: string; bold?: boolean }) => void;
 }
 
 const STARRED_FONTS_KEY = 'calque_deck_starred_fonts_v1';
@@ -695,6 +700,11 @@ export function DeckObjectInspector({
   onStartDrawMotionCurve,
   onPropagateComponent,
   onOpenChartDataModal,
+  onAddDiagramNode,
+  selectedTableCells = [],
+  onMergeTableCells,
+  onUnmergeTableCell,
+  onStyleTableCells,
 }: DeckObjectInspectorProps) {
   const [tab, setTab] = useState<'design' | 'layers' | 'animate'>('design');
   useEffect(() => {
@@ -1753,20 +1763,32 @@ export function DeckObjectInspector({
                         : 'Reusable component'}
                     </span>
                   </span>
-                  <button
-                    type="button"
-                    data-testid="deck-propagate-component-btn"
-                    onClick={() => {
-                      if (onPropagateComponent) {
-                        onPropagateComponent(selectedElement);
-                      } else {
-                        onNotify?.('Propagated component updates across matching slides');
-                      }
-                    }}
-                    className="text-[11px] font-semibold text-[var(--velum-accent-brand)] hover:underline shrink-0 cursor-pointer"
-                  >
-                    Propagate
-                  </button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {selectedElement.groupId && onAddDiagramNode && (
+                      <button
+                        type="button"
+                        data-testid="deck-diagram-add-node-btn"
+                        onClick={() => onAddDiagramNode(selectedElement.groupId!)}
+                        className="text-[11px] font-semibold text-[var(--velum-ink)] hover:text-[var(--velum-accent-brand)] cursor-pointer"
+                      >
+                        + Node
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      data-testid="deck-propagate-component-btn"
+                      onClick={() => {
+                        if (onPropagateComponent) {
+                          onPropagateComponent(selectedElement);
+                        } else {
+                          onNotify?.('Propagated component updates across matching slides');
+                        }
+                      }}
+                      className="text-[11px] font-semibold text-[var(--velum-accent-brand)] hover:underline shrink-0 cursor-pointer"
+                    >
+                      Propagate
+                    </button>
+                  </div>
                 </div>
               )}
 
@@ -2897,6 +2919,64 @@ export function DeckObjectInspector({
                     <span className="text-[var(--velum-ink-secondary)]">Merge header row</span>
                     <input type="checkbox" data-testid="deck-table-merge-header" checked={Boolean(selectedElement.tableMergeHeader)} onChange={(e) => onUpdateElement(selectedElement.id, { tableMergeHeader: e.target.checked })} className="w-4 h-4 rounded accent-[var(--velum-accent-brand)] cursor-pointer" />
                   </label>
+                  {selectedTableCells.length > 0 && (
+                    <div className="pt-2 border-t border-[var(--velum-border)] space-y-2" data-testid="deck-table-cell-controls">
+                      <div className="flex items-center justify-between text-[11px] text-[var(--velum-ink-muted)] tabular-nums">
+                        <span>{selectedTableCells.length} cell{selectedTableCells.length === 1 ? '' : 's'} selected</span>
+                        <div className="flex items-center gap-1.5">
+                          {selectedTableCells.length >= 2 && onMergeTableCells && (
+                            <button
+                              type="button"
+                              data-testid="deck-table-merge-cells-btn"
+                              onClick={() => onMergeTableCells(selectedElement.id, selectedTableCells)}
+                              className="font-semibold text-[var(--velum-accent-brand)] hover:underline cursor-pointer"
+                            >
+                              Merge
+                            </button>
+                          )}
+                          {selectedTableCells.length === 1 &&
+                            onUnmergeTableCell &&
+                            ((selectedElement.tableCellStyles?.[selectedTableCells[0]]?.colSpan || 1) > 1 ||
+                              (selectedElement.tableCellStyles?.[selectedTableCells[0]]?.rowSpan || 1) > 1) && (
+                              <button
+                                type="button"
+                                data-testid="deck-table-unmerge-cell-btn"
+                                onClick={() => onUnmergeTableCell(selectedElement.id, selectedTableCells[0])}
+                                className="font-semibold text-[var(--velum-accent-brand)] hover:underline cursor-pointer"
+                              >
+                                Unmerge
+                              </button>
+                            )}
+                        </div>
+                      </div>
+                      {onStyleTableCells && (
+                        <div className="flex items-center gap-1">
+                          {(['left', 'center', 'right'] as const).map((al) => (
+                            <button
+                              key={al}
+                              type="button"
+                              aria-label={`Align selected cells ${al}`}
+                              onClick={() => onStyleTableCells(selectedElement.id, selectedTableCells, { align: al })}
+                              className="flex-1 h-7 rounded-[6px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[11px] capitalize cursor-pointer"
+                            >
+                              {al}
+                            </button>
+                          ))}
+                          <button
+                            type="button"
+                            aria-label="Toggle bold on selected cells"
+                            onClick={() => {
+                              const curr = Boolean(selectedElement.tableCellStyles?.[selectedTableCells[0]]?.bold);
+                              onStyleTableCells(selectedElement.id, selectedTableCells, { bold: !curr });
+                            }}
+                            className="h-7 px-2.5 rounded-[6px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[11px] font-bold cursor-pointer"
+                          >
+                            B
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
                 <div className="space-y-1.5 pt-2 border-t border-[var(--velum-border)]">
                   <label className="block text-[11px] font-medium text-[var(--velum-ink-muted)]">Paste CSV rows</label>

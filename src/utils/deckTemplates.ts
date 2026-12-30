@@ -3637,7 +3637,287 @@ const EXPANDED_COLLECTIONS: DeckTemplateCollection[] = (() => {
     height: 720,
   });
 
-  return [c12, c13, c14, c15, c16, c17, c18, c19, c20, c21, c22, c23, c24, c25, c26, c27];
+  const extraSpecs: Array<{
+    id: string;
+    label: string;
+    category: DeckTemplateCategory;
+    description: string;
+    bg: string;
+    altBg: string;
+    ink: string;
+    accent: string;
+    secondary: string;
+    headingFont: 'geometric' | 'editorial' | 'mono';
+    brandLabel: string;
+    artwork: string;
+    kicker: string;
+    title: string;
+    subtitle: string;
+    variant: 'split-panel' | 'full-band' | 'arch-showcase' | 'dark-stage';
+    isDark?: boolean;
+    metrics: Array<[string, string]>;
+  }> = [
+    {
+      id: 'healthcare-clinical-brief', label: 'Clinical Outcomes Brief', category: 'Business',
+      description: 'Clean calm briefing for hospital operations, patient satisfaction, and care quality programs.',
+      bg: '#F4FBF8', altBg: '#FFFFFF', ink: '#0F2920', accent: '#0F766E', secondary: '#0284C7',
+      headingFont: 'geometric', brandLabel: 'CareOps', artwork: DECK_EDITORIAL_ARTWORKS.emeraldContours,
+      kicker: 'Healthcare · Outcomes', title: 'Better care,\nmeasurable speed.', subtitle: 'Reducing discharge delays and improving readmission tracking across 14 regional clinics.',
+      variant: 'split-panel', metrics: [['-31%', 'Wait time'], ['94.2%', 'CSAT'], ['14', 'Clinics']],
+    },
+    {
+      id: 'nonprofit-impact-report', label: 'Annual Impact Report', category: 'Editorial',
+      description: 'Warm editorial storytelling deck for foundations, donor updates, and community grant proposals.',
+      bg: '#FBF7F0', altBg: '#F3ECE0', ink: '#1E1A16', accent: '#C2410C', secondary: '#15803D',
+      headingFont: 'editorial', brandLabel: 'Common Good', artwork: DECK_EDITORIAL_ARTWORKS.botanicalSage,
+      kicker: 'Foundation · 2026 Report', title: 'Roots built\nfor the long run.', subtitle: 'Verified grant distribution, regional reach, and stories from 120 partner classrooms.',
+      variant: 'arch-showcase', metrics: [['$8.4M', 'Granted'], ['42k', 'Learners'], ['98%', 'Direct aid']],
+    },
+    {
+      id: 'legal-policy-briefing', label: 'Regulatory & Policy Brief', category: 'Consulting',
+      description: 'High-trust structured deck for legal reviews, compliance readiness, and governance committees.',
+      bg: '#F5F7FA', altBg: '#FFFFFF', ink: '#0F172A', accent: '#1E3A8A', secondary: '#475569',
+      headingFont: 'geometric', brandLabel: 'Counsel', artwork: DECK_EDITORIAL_ARTWORKS.slateIsometric,
+      kicker: 'Compliance · Brief', title: 'Readiness &\nrisk posture.', subtitle: 'Clear mapping of regulatory deadlines, ownership boundaries, and mitigation milestones.',
+      variant: 'split-panel', metrics: [['100%', 'Audited'], ['0', 'Critical gaps'], ['Q3', 'Sign-off']],
+    },
+    {
+      id: 'real-estate-offering', label: 'Property Offering Memo', category: 'Finance',
+      description: 'Architectural investment memorandum with location metrics, yield tables, and tenant profile.',
+      bg: '#F8F6F2', altBg: '#FFFFFF', ink: '#1F1B18', accent: '#9A3412', secondary: '#0F766E',
+      headingFont: 'editorial', brandLabel: 'Meridian', artwork: DECK_EDITORIAL_ARTWORKS.terracottaArch,
+      kicker: 'Commercial · Memo', title: 'Harborview\nCommons.', subtitle: 'Class-A mixed-use waterfront asset with 96% occupancy and long-term anchor leases.',
+      variant: 'arch-showcase', metrics: [['6.8%', 'Cap rate'], ['96%', 'Occupied'], ['142k', 'Sq ft']],
+    },
+    {
+      id: 'ecommerce-brand-drop', label: 'Seasonal Drop Lookbook', category: 'Marketing',
+      description: 'High-contrast retail campaign presentation for product merchandising and creator launch kits.',
+      bg: '#FFF6F8', altBg: '#FFFFFF', ink: '#1F1620', accent: '#BE185D', secondary: '#F59E0B',
+      headingFont: 'editorial', brandLabel: 'Atelier', artwork: DECK_EDITORIAL_ARTWORKS.studioPortrait,
+      kicker: 'Autumn Campaign', title: 'Soft forms,\nbold color.', subtitle: 'Hero SKU lineup, channel roll-out calendar, and projected conversion benchmarks.',
+      variant: 'full-band', metrics: [['3.4×', 'ROAS target'], ['48', 'Creators'], ['24%', 'Repeat rate']],
+    },
+    {
+      id: 'podcast-media-kit', label: 'Show & Media Sponsor Kit', category: 'Creative',
+      description: 'Bold dark audio showcase for podcast sponsors, audience demographics, and episode packages.',
+      bg: '#0E1220', altBg: '#171C30', ink: '#F8FAFC', accent: '#38BDF8', secondary: '#A855F7',
+      headingFont: 'geometric', brandLabel: 'Signal FM', artwork: DECK_EDITORIAL_ARTWORKS.audioWaveform,
+      kicker: 'Media Kit · Season 4', title: 'Reach builders\nwho listen.', subtitle: 'Weekly deep dives with engineering leaders, founders, and product designers worldwide.',
+      variant: 'dark-stage', isDark: true, metrics: [['185k', 'Listeners/mo'], ['78%', 'Completion'], ['42%', 'VP / Founder']],
+    },
+    {
+      id: 'architecture-studio-pitch', label: 'Studio Concept Proposal', category: 'Creative',
+      description: 'Minimalist spatial-design pitch built for architectural studios, interiors, and urban planners.',
+      bg: '#F8FAFC', altBg: '#EEF2F6', ink: '#0F172A', accent: '#0284C7', secondary: '#0F766E',
+      headingFont: 'editorial', brandLabel: 'Nordic Form', artwork: DECK_EDITORIAL_ARTWORKS.nordicArchitecture,
+      kicker: 'Concept · Phase 01', title: 'Daylight &\ntimber.', subtitle: 'Passive solar orientation, modular glulam framing, and public courtyard circulation.',
+      variant: 'split-panel', metrics: [['-44%', 'Embodied CO₂'], ['18 mo', 'Build'], ['LEED', 'Platinum']],
+    },
+    {
+      id: 'sports-season-preview', label: 'Club & Season Preview', category: 'Events',
+      description: 'High-energy widescreen dark template for athletic programs, sponsorships, and broadcast partners.',
+      bg: '#101018', altBg: '#1B1A2B', ink: '#F8FAFC', accent: '#F43F5E', secondary: '#F59E0B',
+      headingFont: 'geometric', brandLabel: 'Velocity FC', artwork: DECK_EDITORIAL_ARTWORKS.keynoteHorizon,
+      kicker: '2026 Season', title: 'Built for\nthe moment.', subtitle: 'Roster highlights, matchday hospitality packages, and regional streaming growth.',
+      variant: 'dark-stage', isDark: true, metrics: [['12.4k', 'Avg crowd'], ['+62%', 'Merch YoY'], ['28', 'Home dates']],
+    },
+    {
+      id: 'science-lab-seminar', label: 'Research Lab Seminar', category: 'Education',
+      description: 'Crisp technical deck for peer reviews, grant updates, and hypothesis/results storytelling.',
+      bg: '#F4F7FB', altBg: '#FFFFFF', ink: '#0F172A', accent: '#2563EB', secondary: '#10B981',
+      headingFont: 'mono', brandLabel: 'BioLab', artwork: DECK_EDITORIAL_ARTWORKS.fintechGrowth,
+      kicker: 'Seminar · Peer Review', title: 'Assay scaling\n& reproducibility.', subtitle: 'Methodology comparisons, statistical power curves, and open benchmark datasets.',
+      variant: 'split-panel', metrics: [['p<0.01', 'Significance'], ['n=480', 'Samples'], ['99.1%', 'QC pass']],
+    },
+    {
+      id: 'product-spec-prd', label: 'Feature Spec & Launch Brief', category: 'Product',
+      description: 'Structured PM specification deck covering user pain, flows, rollout gates, and success metrics.',
+      bg: '#F5F7FF', altBg: '#FFFFFF', ink: '#111827', accent: '#3B4BE0', secondary: '#7C3AED',
+      headingFont: 'geometric', brandLabel: 'Calque PM', artwork: DECK_EDITORIAL_ARTWORKS.productDevices,
+      kicker: 'Product · RFC-42', title: 'Real-time\nreview loops.', subtitle: 'Aligning design, engineering, and go-to-market around a single measurable release target.',
+      variant: 'split-panel', metrics: [['-50%', 'Review cycle'], ['v2.4', 'Target'], ['100%', 'Rollout Q2']],
+    },
+    {
+      id: 'design-sprint-readout', label: 'Design Sprint Readout', category: 'Technology',
+      description: 'Fast 5-day sprint synthesis template covering problem framing, prototype insights, and next bets.',
+      bg: '#FFF8F1', altBg: '#FFFFFF', ink: '#1F1612', accent: '#EA5216', secondary: '#3B4BE0',
+      headingFont: 'geometric', brandLabel: 'Sprint Lab', artwork: DECK_EDITORIAL_ARTWORKS.vermilionOrbs,
+      kicker: 'Day 5 · Readout', title: 'What users\ntold us.', subtitle: 'Synthesized findings from 6 moderated prototype sessions and ranked follow-on bets.',
+      variant: 'full-band', metrics: [['6/6', 'Completed'], ['4.7/5', 'Ease score'], ['3', 'Top bets']],
+    },
+    {
+      id: 'team-offsite-workshop', label: 'Annual Offsite & Retreat', category: 'HR',
+      description: 'Friendly structured deck for company offsites, retrospective norms, and cross-team working sessions.',
+      bg: '#F2F9F6', altBg: '#FFFFFF', ink: '#0F291E', accent: '#15803D', secondary: '#D97706',
+      headingFont: 'editorial', brandLabel: 'Together', artwork: DECK_EDITORIAL_ARTWORKS.emeraldContours,
+      kicker: 'Offsite · Day 01', title: 'Pause, align,\nand build.', subtitle: 'Shared agenda, team principles, breakout prompts, and commitments for the half ahead.',
+      variant: 'arch-showcase', metrics: [['3 days', 'Agenda'], ['4', 'Tracks'], ['48', 'Teammates']],
+    },
+  ];
+
+  const extraCollections: DeckTemplateCollection[] = extraSpecs.map((spec) => {
+    const tone: SlideTone = {
+      bg: spec.bg,
+      altBg: spec.altBg,
+      ink: spec.ink,
+      mutedInk: spec.isDark ? 'rgba(248,250,252,0.72)' : 'rgba(24,26,31,0.68)',
+      cardBg: spec.isDark ? 'rgba(255,255,255,0.06)' : '#FFFFFF',
+      cardBorder: spec.isDark ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.1)',
+      accent: spec.accent,
+      secondaryAccent: spec.secondary,
+      headingFont:
+        spec.headingFont === 'editorial'
+          ? 'Instrument Serif'
+          : spec.headingFont === 'mono'
+            ? 'JetBrains Mono'
+            : 'DM Sans',
+      bodyFont: 'DM Sans',
+      isDark: Boolean(spec.isDark),
+      brandLabel: spec.brandLabel,
+    };
+
+    const s1 = buildCoverSlide(`${spec.id}_s1`, tone, {
+      kicker: spec.kicker,
+      title: spec.title,
+      subtitle: spec.subtitle,
+      artwork: spec.artwork,
+      variant: spec.variant,
+      metaChips: spec.metrics.map(([v, l]) => `${v} ${l}`),
+    });
+
+    const s2: DeckSlide = {
+      id: `${spec.id}_s2`,
+      layout: 'split',
+      surface: spec.isDark ? 'ink' : 'paper',
+      backgroundColor: tone.altBg,
+      transition: 'match-move',
+      kicker: `${spec.kicker} · Context`,
+      title: 'Key outcomes at a glance',
+      subtitle: spec.subtitle,
+      bullets: [],
+      metrics: [],
+      speakerNotes: '',
+      stepBuildEnabled: false,
+      elements: [
+        ...makeEditorialFrameChrome(tone, 'Executive snapshot', '02'),
+        createDeckCanvasElement('text', {
+          x: 72, y: 102, width: 920, height: 68, text: 'Key outcomes at a glance',
+          role: 'heading', fontFamily: tone.headingFont, fontSize: 48, fontWeight: 700, color: tone.ink,
+        }),
+        ...spec.metrics.flatMap(([val, label], i) => {
+          const x = 72 + i * 388;
+          return [
+            createDeckCanvasElement('shape', {
+              x, y: 224, width: 356, height: 220, shapeType: 'rounded',
+              fill: tone.cardBg, stroke: tone.cardBorder, strokeWidth: 1.5, borderRadius: 18,
+            }),
+            createDeckCanvasElement('shape', {
+              x: x + 28, y: 256, width: 44, height: 5, shapeType: 'rounded',
+              fill: i === 1 ? tone.secondaryAccent : tone.accent, borderRadius: 99,
+            }),
+            createDeckCanvasElement('text', {
+              x: x + 28, y: 282, width: 300, height: 74, text: val,
+              fontFamily: tone.headingFont, fontSize: 56, fontWeight: 700, color: tone.ink,
+            }),
+            createDeckCanvasElement('text', {
+              x: x + 28, y: 368, width: 300, height: 34, text: label,
+              fontFamily: tone.bodyFont, fontSize: 18, fontWeight: 600, color: tone.mutedInk,
+            }),
+          ];
+        }),
+        createDeckCanvasElement('text', {
+          x: 72, y: 500, width: 1120, height: 90,
+          text: spec.subtitle,
+          fontFamily: tone.bodyFont, fontSize: 22, lineHeight: 1.45, color: tone.mutedInk,
+        }),
+      ],
+    };
+
+    const s3: DeckSlide = {
+      id: `${spec.id}_s3`,
+      layout: 'split',
+      surface: spec.isDark ? 'ink' : 'paper',
+      backgroundColor: tone.bg,
+      transition: 'fade',
+      kicker: `${spec.kicker} · Plan`,
+      title: 'Execution priorities',
+      subtitle: '',
+      bullets: [],
+      metrics: [],
+      speakerNotes: '',
+      stepBuildEnabled: false,
+      elements: [
+        ...makeEditorialFrameChrome(tone, 'Action plan', '03'),
+        createDeckCanvasElement('text', {
+          x: 72, y: 102, width: 920, height: 64, text: 'Three focused priorities',
+          role: 'heading', fontFamily: tone.headingFont, fontSize: 46, fontWeight: 700, color: tone.ink,
+        }),
+        ...['Align owners & targets', 'Execute flagship milestone', 'Review signals & iterate'].flatMap((step, i) => {
+          const x = 72 + i * 388;
+          return [
+            createDeckCanvasElement('shape', {
+              x, y: 218, width: 356, height: 340, shapeType: 'rounded',
+              fill: tone.cardBg, stroke: tone.cardBorder, strokeWidth: 1.5, borderRadius: 18,
+            }),
+            createDeckCanvasElement('text', {
+              x: x + 28, y: 252, width: 80, height: 36, text: `0${i + 1}`,
+              fontFamily: tone.bodyFont, fontSize: 20, fontWeight: 700, color: tone.accent,
+            }),
+            createDeckCanvasElement('text', {
+              x: x + 28, y: 300, width: 300, height: 84, text: step,
+              fontFamily: tone.headingFont, fontSize: 30, fontWeight: 700, color: tone.ink, lineHeight: 1.2,
+            }),
+            createDeckCanvasElement('text', {
+              x: x + 28, y: 406, width: 300, height: 112,
+              text: 'Replace with your team deliverable, owner name, and target checkpoint date.',
+              fontFamily: tone.bodyFont, fontSize: 17, color: tone.mutedInk, lineHeight: 1.5,
+            }),
+          ];
+        }),
+      ],
+    };
+
+    const s4: DeckSlide = {
+      id: `${spec.id}_s4`,
+      layout: 'title',
+      surface: spec.isDark ? 'ink' : 'paper',
+      backgroundColor: spec.isDark ? spec.bg : spec.accent,
+      transition: 'fade',
+      kicker: 'Closing',
+      title: 'Thank you & next steps',
+      subtitle: '',
+      bullets: [],
+      metrics: [],
+      speakerNotes: '',
+      stepBuildEnabled: false,
+      elements: [
+        createDeckCanvasElement('text', {
+          x: 96, y: 220, width: 1080, height: 110, text: 'Let’s move forward.',
+          role: 'display', fontFamily: tone.headingFont, fontSize: 78, fontWeight: 700, color: '#FFFFFF',
+        }),
+        createDeckCanvasElement('text', {
+          x: 96, y: 356, width: 820, height: 64,
+          text: `${spec.brandLabel} · ${spec.label}`,
+          fontFamily: tone.bodyFont, fontSize: 24, color: 'rgba(255,255,255,0.84)',
+        }),
+      ],
+    };
+
+    return {
+      id: spec.id,
+      label: spec.label,
+      category: spec.category,
+      description: spec.description,
+      accent: spec.accent,
+      secondaryAccent: spec.secondary,
+      bg: spec.bg,
+      ink: spec.ink,
+      headingFont: spec.headingFont,
+      slides: [s1, s2, s3, s4],
+    };
+  });
+
+  return [c12, c13, c14, c15, c16, c17, c18, c19, c20, c21, c22, c23, c24, c25, c26, c27, ...extraCollections];
 })();
 
 export const DECK_TEMPLATE_COLLECTIONS: DeckTemplateCollection[] = [

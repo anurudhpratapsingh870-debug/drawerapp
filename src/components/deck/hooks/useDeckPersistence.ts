@@ -16,6 +16,12 @@ export interface UseDeckCollabOptions {
   enabled?: boolean;
 }
 
+export interface DeckSyncConflict {
+  preservedSlideIds: string[];
+  remoteState: DeckState;
+  detectedAt: number;
+}
+
 export function useDeckCollab({
   sceneId,
   userName,
@@ -26,6 +32,7 @@ export function useDeckCollab({
   const sessionRef = useRef<DeckCollabSession | null>(null);
   const [collaborators, setCollaborators] = useState<RemoteCollaborator[]>([]);
   const [connected, setConnected] = useState(false);
+  const [conflict, setConflict] = useState<DeckSyncConflict | null>(null);
 
   useEffect(() => {
     if (!enabled || !sceneId || typeof window === 'undefined') return;
@@ -38,8 +45,15 @@ export function useDeckCollab({
         sceneId,
         userName: userName || 'Designer',
         initialDeckState: deckStateRef.current,
-        onRemoteDeckState: (nextState) => {
+        onRemoteDeckState: (nextState, meta) => {
           if (disposed) return;
+          if (meta?.preservedSlideIds?.length) {
+            setConflict({
+              preservedSlideIds: meta.preservedSlideIds,
+              remoteState: nextState,
+              detectedAt: Date.now(),
+            });
+          }
           onApplyRemoteState(nextState);
         },
         onPeersChange: (peers) => {
@@ -84,9 +98,13 @@ export function useDeckCollab({
     []
   );
 
+  const dismissConflict = useCallback(() => setConflict(null), []);
+
   return {
     collaborators,
     collabConnected: connected,
+    syncConflict: conflict,
+    dismissConflict,
     pushLocalState,
     broadcastCursor,
   };
