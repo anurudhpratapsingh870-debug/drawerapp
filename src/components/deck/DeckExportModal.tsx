@@ -32,6 +32,7 @@ import {
   parseXlsxBytesToTables,
   xlsxSheetToChartData,
 } from '../../utils/deckXlsxImport';
+import { buildVectorPrintPdfHtml } from '../../utils/deckPrintPdf';
 import { DeckPagePicker } from './DeckPagePicker';
 import { DeckScaledSlideThumb } from './DeckScaledSlideThumb';
 import {
@@ -174,6 +175,8 @@ export function DeckExportModal({
   const [xlsxError, setXlsxError] = useState<string | null>(null);
   const [importWarnings, setImportWarnings] = useState<string[]>([]);
   const [extraImportError, setExtraImportError] = useState<string | null>(null);
+  const [printCropMarks, setPrintCropMarks] = useState(false);
+  const [printIncludeNotes, setPrintIncludeNotes] = useState(true);
 
   const exporting =
     Boolean(exportBusyLabel) ||
@@ -519,6 +522,55 @@ export function DeckExportModal({
                     <IconDownload size={13} />
                   </button>
                 </div>
+
+                <details className="rounded-md border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40 px-3 py-2 text-[12px]">
+                  <summary className="cursor-pointer font-medium text-[var(--velum-ink)] select-none">
+                    Vector Print PDF options (crop marks &amp; notes)
+                  </summary>
+                  <div className="pt-2.5 space-y-2.5">
+                    <div className="flex flex-wrap items-center gap-4">
+                      <label className="inline-flex items-center gap-1.5 cursor-pointer text-[var(--velum-ink-secondary)]">
+                        <input
+                          type="checkbox"
+                          checked={printCropMarks}
+                          onChange={(e) => setPrintCropMarks(e.target.checked)}
+                          className="accent-[var(--velum-accent-brand)]"
+                        />
+                        <span>Crop marks &amp; 3mm bleed</span>
+                      </label>
+                      <label className="inline-flex items-center gap-1.5 cursor-pointer text-[var(--velum-ink-secondary)]">
+                        <input
+                          type="checkbox"
+                          checked={printIncludeNotes}
+                          onChange={(e) => setPrintIncludeNotes(e.target.checked)}
+                          className="accent-[var(--velum-accent-brand)]"
+                        />
+                        <span>Include speaker notes</span>
+                      </label>
+                    </div>
+                    <button
+                      type="button"
+                      data-testid="deck-export-vector-pdf-btn"
+                      onClick={() => {
+                        const html = buildVectorPrintPdfHtml(exportState, {
+                          title: sceneTitle,
+                          showCropMarks: printCropMarks,
+                          bleedMm: 3,
+                          includeNotes: printIncludeNotes,
+                        });
+                        triggerDownload(`${slug}-print.html`, html, 'text/html;charset=utf-8');
+                        onNotify('Downloaded Vector Print PDF HTML — open & press Print → Save as PDF');
+                      }}
+                      className="calque-btn-secondary !rounded-md !shadow-none w-full !h-9 !px-3 justify-between !text-[12.5px]"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Printer size={14} className="text-[var(--velum-ink-secondary)]" />
+                        Download Vector Print PDF (.html)
+                      </span>
+                      <IconDownload size={13} />
+                    </button>
+                  </div>
+                </details>
               </fieldset>
             </>
           ) : (

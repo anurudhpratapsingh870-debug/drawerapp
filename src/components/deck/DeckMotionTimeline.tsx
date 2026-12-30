@@ -35,6 +35,7 @@ import {
 } from '../../utils/deckAudioSync';
 import { smoothMotionPoints } from '../../utils/deckMotionPaths';
 import { DECK_LOCAL_AUDIO } from '../../utils/deckMediaCatalog';
+import { generateDeterministicWaveformPeaks } from '../../utils/deckAudioWaveform';
 import { uploadBlobToServer } from '../../services/workspaceApi';
 import { BLOB_URI_PREFIX, getVaultBlob, putVaultBlob } from '../../utils/offlineVault';
 import { Button, Input, Popover, PopoverContent, PopoverTrigger, Slider } from '../ui';
@@ -822,8 +823,18 @@ export function DeckMotionTimeline({
                     {beatStatusMsg}
                   </span>
                 )}
-                {/* Beat Markers across deck duration */}
+                {/* Deterministic Waveform Peaks + Beat Markers */}
                 <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+                  <div className="absolute inset-x-1.5 inset-y-1 flex items-center gap-[2px] opacity-25">
+                    {generateDeterministicWaveformPeaks(audioTrack.src || audioTrack.title, 64).map((peak, wi) => (
+                      <span
+                        key={wi}
+                        data-testid="deck-timeline-waveform-bar"
+                        className="flex-1 rounded-full bg-[var(--velum-accent-brand)]"
+                        style={{ height: `${Math.round(peak * 100)}%` }}
+                      />
+                    ))}
+                  </div>
                   {beatTimes
                     .filter((b) => b >= 0 && b <= totalVideoDur)
                     .slice(0, 120)
@@ -1197,6 +1208,15 @@ export function DeckMotionTimeline({
                 </span>
                 <span className="relative z-10 text-[10.5px] text-[var(--velum-accent-brand)] shrink-0">Edit Music</span>
                 <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+                  <div className="absolute inset-x-1 inset-y-0.5 flex items-center gap-[2px] opacity-20">
+                    {generateDeterministicWaveformPeaks(audioTrack.src || audioTrack.title, 48).map((peak, wi) => (
+                      <span
+                        key={wi}
+                        className="flex-1 rounded-full bg-[var(--velum-accent-brand)]"
+                        style={{ height: `${Math.round(peak * 100)}%` }}
+                      />
+                    ))}
+                  </div>
                   {beatTimes
                     .filter((b) => b >= 0 && b <= totalVideoDur)
                     .slice(0, 100)
