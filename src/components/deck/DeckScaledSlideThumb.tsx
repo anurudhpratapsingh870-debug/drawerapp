@@ -127,7 +127,8 @@ export function DeckScaledSlideThumb({
   return (
     <div
       ref={containerRef}
-      className={`relative w-full aspect-[16/9] overflow-hidden select-none flex items-center justify-center bg-[var(--velum-surface-muted)]/60 ${className}`}
+      style={{ aspectRatio: `${canvasWidth} / ${canvasHeight}` }}
+      className={`relative w-full overflow-hidden select-none flex items-center justify-center bg-[var(--velum-surface-muted)]/60 ${className}`}
       aria-hidden="true"
     >
       <div
@@ -280,9 +281,35 @@ export function DeckScaledSlideThumb({
                 return (
                   <div key={el.id} style={{ ...commonStyle, background: el.fill || '#fff', border: '1px solid #e2e4e8', borderRadius: `${el.borderRadius ?? 10}px`, overflow: 'hidden' }}>
                     <table className="w-full h-full border-collapse text-[18px]">
-                      <thead><tr>{el.tableData.headers.map((h, i) => <th key={i} className="text-left px-4 py-2 font-semibold bg-black/5">{h}</th>)}</tr></thead>
+                      <thead>
+                        <tr>
+                          {el.tableMergeHeader ? (
+                            <th colSpan={el.tableData.headers.length} className="text-center px-4 py-2 font-semibold bg-black/5">
+                              {el.tableData.headers[0]}
+                            </th>
+                          ) : (
+                            el.tableData.headers.map((h, i) => (
+                              <th key={i} className="text-left px-4 py-2 font-semibold bg-black/5">{h}</th>
+                            ))
+                          )}
+                        </tr>
+                      </thead>
                       <tbody>{el.tableData.rows.map((r, ri) => <tr key={ri}>{r.map((c, ci) => <td key={ci} className="px-4 py-2 border-t border-black/5">{c}</td>)}</tr>)}</tbody>
                     </table>
+                  </div>
+                );
+              }
+
+              if (el.kind === 'video') {
+                return (
+                  <div
+                    key={el.id}
+                    style={{ ...commonStyle, background: '#14161c', color: '#eceef2', borderRadius: `${el.borderRadius ?? 12}px`, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '14px' }}
+                  >
+                    <svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <polygon points="6,4 20,12 6,20" />
+                    </svg>
+                    <span className="text-[22px] font-medium truncate max-w-[60%]">{el.name || 'Video clip'}</span>
                   </div>
                 );
               }

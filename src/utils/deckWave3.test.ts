@@ -8,6 +8,7 @@ import {
   adaptSlideToDeckStyle,
   buildDeckStateFromCollection,
 } from './deckTemplates';
+import { getSlideBuildStepCount } from './deckEngine';
 
 test('all 9 smart diagrams generate editable grouped canvas elements', () => {
   assert.equal(DECK_DIAGRAM_CATALOG.length, 9);
@@ -39,4 +40,45 @@ test('12 template collections build valid decks and adapt single slides to activ
   assert.notEqual(adapted.id, DECK_TEMPLATE_COLLECTIONS[2].slides[1].id);
   const kicker = adapted.elements?.find((e) => e.role === 'kicker');
   assert.equal(kicker?.color, floraKit.accentColor);
+});
+
+test('getSlideBuildStepCount gates only on-click animated elements and ignores with-previous/after-previous', () => {
+  const startup = buildDeckStateFromCollection(DECK_TEMPLATE_COLLECTIONS[0]);
+  const slide = structuredClone(startup.slides[0]);
+  slide.stepBuildEnabled = false;
+  slide.elements = [
+    {
+      id: 'el_auto',
+      kind: 'text',
+      x: 10,
+      y: 10,
+      width: 200,
+      height: 50,
+      text: 'Auto',
+      animation: { enter: 'fade', trigger: 'with-previous', order: 4, durationMs: 400, delayMs: 0 },
+    },
+    {
+      id: 'el_after',
+      kind: 'text',
+      x: 10,
+      y: 70,
+      width: 200,
+      height: 50,
+      text: 'After',
+      animation: { enter: 'rise', trigger: 'after-previous', order: 5, durationMs: 400, delayMs: 0 },
+    },
+  ];
+  assert.equal(getSlideBuildStepCount(slide), 1);
+
+  slide.elements.push({
+    id: 'el_click',
+    kind: 'text',
+    x: 10,
+    y: 140,
+    width: 200,
+    height: 50,
+    text: 'Click reveal',
+    animation: { enter: 'pop', trigger: 'on-click', order: 3, durationMs: 400, delayMs: 0 },
+  });
+  assert.equal(getSlideBuildStepCount(slide), 3);
 });

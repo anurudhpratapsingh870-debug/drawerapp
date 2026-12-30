@@ -1578,11 +1578,16 @@ export function getPresentableSlides(slides: DeckSlide[]): DeckSlide[] {
 }
 
 export function getSlideBuildStepCount(slide: DeckSlide): number {
-  if (!slide.stepBuildEnabled) return 1;
-  if (slide.layout === 'metrics') return Math.max(1, slide.metrics.length);
-  if (slide.layout === 'comparison') return slide.poll?.enabled ? 3 : 2;
-  if (slide.bullets.length > 0) return Math.max(1, slide.bullets.length);
-  return 1;
+  const maxCanvasOrder = (slide.elements || []).reduce((max, el) => {
+    if (!el.animation || el.animation.enter === 'none') return max;
+    if ((el.animation.trigger || 'on-click') !== 'on-click') return max;
+    return Math.max(max, Math.max(0, el.animation.order || 0));
+  }, 0);
+  if (!slide.stepBuildEnabled) return Math.max(1, maxCanvasOrder);
+  if (slide.layout === 'metrics') return Math.max(1, slide.metrics.length, maxCanvasOrder);
+  if (slide.layout === 'comparison') return Math.max(slide.poll?.enabled ? 3 : 2, maxCanvasOrder);
+  if (slide.bullets.length > 0) return Math.max(1, slide.bullets.length, maxCanvasOrder);
+  return Math.max(1, maxCanvasOrder);
 }
 
 export function advancePresenterStep(

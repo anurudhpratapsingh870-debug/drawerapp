@@ -1,18 +1,37 @@
 import React, { useMemo, useState } from 'react';
 import {
   BarChart3,
-  Blocks,
   BookmarkPlus,
-  GitBranch,
+  CloudUpload,
+  Film,
+  Layers,
   LayoutTemplate,
+  Link2,
+  ListTree,
+  Mic,
   Palette,
   Plus,
+  QrCode,
   Search,
   Shapes,
+  Sparkles,
+  Table2,
   Trash2,
+  Type,
+  Upload,
   X,
 } from 'lucide-react';
-import type { DeckCanvasElement, DeckChartType, DeckSlide, DeckState } from '../../utils/deckEngine';
+import {
+  DECK_STARTER_MEDIA,
+  DECK_THEME_PRESETS,
+  type DeckCanvasElement,
+  type DeckChartType,
+  type DeckFontFamily,
+  type DeckShapeType,
+  type DeckSlide,
+  type DeckSlideLayout,
+  type DeckState,
+} from '../../utils/deckEngine';
 import {
   DECK_DIAGRAM_CATALOG,
   type DeckDiagramId,
@@ -36,66 +55,283 @@ import {
   loadNamedBrandKits,
   saveNamedBrandKits,
 } from '../../utils/deckBrandKits';
+import { DECK_VECTOR_ICONS } from './DeckVectorIcons';
 import { DeckScaledSlideThumb } from './DeckScaledSlideThumb';
 import { Button, Input } from '../ui';
 
 export type DeckAssetsTab = 'templates' | 'diagrams' | 'charts' | 'blocks' | 'brand';
+export type DeckToolRailTab = 'design' | 'elements' | 'text' | 'charts' | 'brand' | 'uploads';
 
 interface DeckAssetsDrawerProps {
-  open: boolean;
-  initialTab?: DeckAssetsTab;
+  activeTab: DeckToolRailTab | null;
+  onSelectTab: (tab: DeckToolRailTab | null) => void;
   deckState: DeckState;
   activeSlide: DeckSlide;
   selectedElements: DeckCanvasElement[];
   canvasWidth: number;
   canvasHeight: number;
-  onClose: () => void;
+  layersActive?: boolean;
+  outlineActive?: boolean;
+  onOpenLayers?: () => void;
+  onToggleOutline?: () => void;
   onInsertElements: (elements: DeckCanvasElement[], label: string) => void;
   onInsertChart: (chartType: DeckChartType) => void;
+  onInsertTable: () => void;
+  onInsertPortal?: () => void;
+  onInsertTextPreset: (preset: { text: string; width: number; height: number; fontSize: number; fontWeight: 400 | 500 | 600 | 700; fontFamily: DeckFontFamily }) => void;
+  onInsertShape: (shapeType: DeckShapeType) => void;
+  onInsertIcon: (iconId: string, label: string) => void;
+  onInsertQr: () => void;
+  onInsertLink: () => void;
+  onInsertVideo: () => void;
+  onTriggerImageUpload: () => void;
+  onOpenAudioRecorder: () => void;
+  onInsertStarterMedia: (src: string, label: string) => void;
+  onSwitchLayout: (layout: DeckSlideLayout) => void;
+  onApplyThemePreset: (presetId: string) => void;
   onInsertSlideFromTemplate: (slide: DeckSlide, matchStyle: boolean) => void;
   onApplyDeckState: (next: DeckState, label: string) => void;
   onNotify: (msg: string) => void;
 }
 
-const CHART_CARDS: { id: DeckChartType; label: string; desc: string }[] = [
-  { id: 'bar', label: 'Column / Bar', desc: 'Compare categories side by side' },
-  { id: 'stacked_bar', label: 'Stacked Bar', desc: 'Show composition across totals' },
-  { id: 'line', label: 'Line Trend', desc: 'Track progress over time' },
-  { id: 'area', label: 'Area Chart', desc: 'Highlight volume over a trend' },
-  { id: 'pie', label: 'Pie Chart', desc: 'Proportional parts of a whole' },
-  { id: 'donut', label: 'Donut Chart', desc: 'Shares with a KPI center readout' },
-  { id: 'scatter', label: 'Scatter Plot', desc: 'Correlate series distributions' },
-  { id: 'radar', label: 'Radar / Spider', desc: 'Compare multi-axis strengths' },
-  { id: 'funnel', label: 'Conversion Funnel', desc: 'Step-down pipeline percentages' },
-  { id: 'waterfall', label: 'Waterfall', desc: 'Cumulative bridge from start to end' },
+const CHART_CARDS: { id: DeckChartType; label: string }[] = [
+  { id: 'bar', label: 'Column' },
+  { id: 'stacked_bar', label: 'Stacked' },
+  { id: 'line', label: 'Line' },
+  { id: 'area', label: 'Area' },
+  { id: 'pie', label: 'Pie' },
+  { id: 'donut', label: 'Donut' },
+  { id: 'scatter', label: 'Scatter' },
+  { id: 'radar', label: 'Radar' },
+  { id: 'funnel', label: 'Funnel' },
+  { id: 'waterfall', label: 'Waterfall' },
+];
+
+const SHAPE_TILES: { id: DeckShapeType; label: string; svg: React.ReactNode }[] = [
+  { id: 'rect', label: 'Box', svg: <rect x="4" y="6" width="16" height="12" fill="currentColor" opacity="0.82" /> },
+  { id: 'rounded', label: 'Card', svg: <rect x="4" y="6" width="16" height="12" rx="3" fill="currentColor" opacity="0.82" /> },
+  { id: 'circle', label: 'Circle', svg: <circle cx="12" cy="12" r="7" fill="currentColor" opacity="0.82" /> },
+  { id: 'triangle', label: 'Triangle', svg: <polygon points="12,4 20,19 4,19" fill="currentColor" opacity="0.82" /> },
+  { id: 'diamond', label: 'Diamond', svg: <polygon points="12,3 20,12 12,21 4,12" fill="currentColor" opacity="0.82" /> },
+  { id: 'star', label: 'Star', svg: <polygon points="12,3 14.8,8.8 21,9.7 16.5,14 17.6,20.2 12,17.2 6.4,20.2 7.5,14 3,9.7 9.2,8.8" fill="currentColor" opacity="0.82" /> },
+  { id: 'pill', label: 'Pill', svg: <rect x="3" y="8" width="18" height="8" rx="4" fill="currentColor" opacity="0.82" /> },
+  { id: 'arch', label: 'Arch', svg: <path d="M6 20V11a6 6 0 0 1 12 0v9z" fill="currentColor" opacity="0.82" /> },
+  { id: 'bubble', label: 'Callout', svg: <path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9l-4 3v-3H6a2 2 0 0 1-2-2z" fill="currentColor" opacity="0.82" /> },
+  { id: 'badge', label: 'Badge', svg: <polygon points="12,2 15,6 20,6 19,11 22,15 17,17 15,22 12,19 9,22 7,17 2,15 5,11 4,6 9,6" fill="currentColor" opacity="0.82" /> },
+  { id: 'line', label: 'Line', svg: <line x1="3" y1="12" x2="21" y2="12" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /> },
+  { id: 'arrow', label: 'Arrow', svg: <path d="M4 12h15m-4-4 4 4-4 4" stroke="currentColor" strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" /> },
+];
+
+const FONT_PAIRINGS: { id: string; label: string; heading: string; body: string; hFont: DeckFontFamily; bFont: DeckFontFamily; hCss: string }[] = [
+  { id: 'editorial', label: 'Editorial Serif', heading: 'Form & Clarity', body: 'Instrument Serif + DM Sans', hFont: 'Instrument Serif', bFont: 'DM Sans', hCss: "'Instrument Serif', Georgia, serif" },
+  { id: 'swiss', label: 'Modern Product', heading: 'Ship with focus', body: 'IBM Plex Sans · Clean UI', hFont: 'IBM Plex Sans', bFont: 'DM Sans', hCss: "'IBM Plex Sans', sans-serif" },
+  { id: 'technical', label: 'Systems Spec', heading: 'Q4 Architecture', body: 'JetBrains Mono + DM Sans', hFont: 'JetBrains Mono', bFont: 'DM Sans', hCss: "'JetBrains Mono', monospace" },
+];
+
+function ChartMiniPreview({ type }: { type: DeckChartType }) {
+  return (
+    <svg viewBox="0 0 80 46" className="w-full h-11" aria-hidden="true">
+      {type === 'bar' && (
+        <>
+          <rect x="8" y="22" width="12" height="20" rx="2" fill="currentColor" opacity="0.35" />
+          <rect x="25" y="10" width="12" height="32" rx="2" fill="var(--velum-accent-brand)" />
+          <rect x="42" y="18" width="12" height="24" rx="2" fill="currentColor" opacity="0.55" />
+          <rect x="59" y="6" width="12" height="36" rx="2" fill="var(--velum-accent-brand)" opacity="0.7" />
+        </>
+      )}
+      {type === 'stacked_bar' && (
+        <>
+          <rect x="10" y="26" width="13" height="16" rx="1.5" fill="currentColor" opacity="0.4" />
+          <rect x="10" y="16" width="13" height="9" rx="1.5" fill="var(--velum-accent-brand)" />
+          <rect x="33" y="22" width="13" height="20" rx="1.5" fill="currentColor" opacity="0.4" />
+          <rect x="33" y="8" width="13" height="13" rx="1.5" fill="var(--velum-accent-brand)" />
+          <rect x="56" y="28" width="13" height="14" rx="1.5" fill="currentColor" opacity="0.4" />
+          <rect x="56" y="14" width="13" height="13" rx="1.5" fill="var(--velum-accent-brand)" />
+        </>
+      )}
+      {type === 'line' && (
+        <polyline points="8,36 24,26 40,30 56,14 72,8" fill="none" stroke="var(--velum-accent-brand)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      )}
+      {type === 'area' && (
+        <>
+          <polygon points="8,42 8,32 24,22 40,26 56,12 72,8 72,42" fill="var(--velum-accent-brand)" opacity="0.18" />
+          <polyline points="8,32 24,22 40,26 56,12 72,8" fill="none" stroke="var(--velum-accent-brand)" strokeWidth="2.2" strokeLinecap="round" />
+        </>
+      )}
+      {type === 'pie' && (
+        <g transform="translate(40,23)">
+          <circle r="17" fill="currentColor" opacity="0.18" />
+          <path d="M0,0 L0,-17 A17,17 0 0,1 16,6 Z" fill="var(--velum-accent-brand)" />
+          <path d="M0,0 L16,6 A17,17 0 0,1 -10,14 Z" fill="currentColor" opacity="0.5" />
+        </g>
+      )}
+      {type === 'donut' && (
+        <g transform="translate(40,23)">
+          <circle r="14" fill="none" stroke="currentColor" strokeOpacity="0.16" strokeWidth="7" />
+          <circle r="14" fill="none" stroke="var(--velum-accent-brand)" strokeWidth="7" strokeDasharray="46 90" strokeLinecap="round" transform="rotate(-90)" />
+        </g>
+      )}
+      {type === 'scatter' && (
+        <>
+          <circle cx="16" cy="34" r="3" fill="currentColor" opacity="0.4" />
+          <circle cx="28" cy="24" r="4" fill="var(--velum-accent-brand)" opacity="0.75" />
+          <circle cx="38" cy="28" r="3" fill="currentColor" opacity="0.5" />
+          <circle cx="52" cy="14" r="4.5" fill="var(--velum-accent-brand)" />
+          <circle cx="64" cy="18" r="3" fill="currentColor" opacity="0.55" />
+        </>
+      )}
+      {type === 'radar' && (
+        <g transform="translate(40,23)">
+          <polygon points="0,-16 15,-5 9,14 -9,14 -15,-5" fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1" />
+          <polygon points="0,-13 11,-3 6,9 -8,10 -12,-4" fill="var(--velum-accent-brand)" fillOpacity="0.28" stroke="var(--velum-accent-brand)" strokeWidth="1.5" />
+        </g>
+      )}
+      {type === 'funnel' && (
+        <>
+          <rect x="10" y="6" width="60" height="7" rx="2" fill="var(--velum-accent-brand)" />
+          <rect x="18" y="16" width="44" height="7" rx="2" fill="var(--velum-accent-brand)" opacity="0.72" />
+          <rect x="26" y="26" width="28" height="7" rx="2" fill="var(--velum-accent-brand)" opacity="0.48" />
+          <rect x="33" y="36" width="14" height="6" rx="2" fill="currentColor" opacity="0.4" />
+        </>
+      )}
+      {type === 'waterfall' && (
+        <>
+          <rect x="8" y="22" width="12" height="20" rx="1.5" fill="currentColor" opacity="0.45" />
+          <rect x="24" y="14" width="12" height="10" rx="1.5" fill="var(--velum-accent-brand)" />
+          <rect x="40" y="18" width="12" height="8" rx="1.5" fill="var(--velum-danger)" opacity="0.75" />
+          <rect x="56" y="8" width="12" height="34" rx="1.5" fill="currentColor" opacity="0.75" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+function DiagramMiniPreview({ id }: { id: string }) {
+  return (
+    <svg viewBox="0 0 80 44" className="w-full h-10" aria-hidden="true">
+      {id === 'swot' && (
+        <>
+          <rect x="6" y="4" width="32" height="16" rx="3" fill="var(--velum-accent-brand)" opacity="0.18" />
+          <rect x="42" y="4" width="32" height="16" rx="3" fill="currentColor" opacity="0.12" />
+          <rect x="6" y="24" width="32" height="16" rx="3" fill="currentColor" opacity="0.12" />
+          <rect x="42" y="24" width="32" height="16" rx="3" fill="var(--velum-danger)" opacity="0.16" />
+        </>
+      )}
+      {id === 'bmc' && (
+        <>
+          <rect x="4" y="4" width="13" height="26" rx="2" fill="currentColor" opacity="0.12" />
+          <rect x="19" y="4" width="13" height="12" rx="2" fill="currentColor" opacity="0.12" />
+          <rect x="19" y="18" width="13" height="12" rx="2" fill="currentColor" opacity="0.12" />
+          <rect x="34" y="4" width="13" height="26" rx="2" fill="var(--velum-accent-brand)" opacity="0.24" />
+          <rect x="49" y="4" width="13" height="26" rx="2" fill="currentColor" opacity="0.12" />
+          <rect x="64" y="4" width="12" height="26" rx="2" fill="currentColor" opacity="0.12" />
+          <rect x="4" y="32" width="35" height="8" rx="2" fill="currentColor" opacity="0.12" />
+          <rect x="41" y="32" width="35" height="8" rx="2" fill="var(--velum-accent-brand)" opacity="0.16" />
+        </>
+      )}
+      {id === 'org-chart' && (
+        <>
+          <rect x="29" y="4" width="22" height="10" rx="2" fill="var(--velum-accent-brand)" opacity="0.6" />
+          <path d="M40 14v8M16 22h48M16 22v6M40 22v6M64 22v6" stroke="currentColor" strokeOpacity="0.3" strokeWidth="1.5" />
+          <rect x="6" y="28" width="20" height="10" rx="2" fill="currentColor" opacity="0.18" />
+          <rect x="30" y="28" width="20" height="10" rx="2" fill="currentColor" opacity="0.18" />
+          <rect x="54" y="28" width="20" height="10" rx="2" fill="currentColor" opacity="0.18" />
+        </>
+      )}
+      {id === 'venn' && (
+        <>
+          <circle cx="31" cy="22" r="15" fill="var(--velum-accent-brand)" opacity="0.26" />
+          <circle cx="49" cy="22" r="15" fill="currentColor" opacity="0.18" />
+        </>
+      )}
+      {id === 'pyramid' && (
+        <>
+          <polygon points="40,5 50,17 30,17" fill="var(--velum-accent-brand)" opacity="0.7" />
+          <polygon points="28,19 52,19 60,29 20,29" fill="var(--velum-accent-brand)" opacity="0.4" />
+          <polygon points="18,31 62,31 70,40 10,40" fill="currentColor" opacity="0.18" />
+        </>
+      )}
+      {(id === 'roadmap' || id === 'process') && (
+        <>
+          <line x1="8" y1="22" x2="72" y2="22" stroke="currentColor" strokeOpacity="0.25" strokeWidth="2" />
+          {[14, 31, 49, 66].map((cx, i) => (
+            <circle key={cx} cx={cx} cy="22" r={i === 1 ? 6 : 5} fill={i < 2 ? 'var(--velum-accent-brand)' : 'currentColor'} opacity={i < 2 ? 0.85 : 0.25} />
+          ))}
+        </>
+      )}
+      {id === 'pricing-matrix' && (
+        <>
+          {[6, 30, 54].map((x) =>
+            [6, 20, 32].map((y, ri) => (
+              <rect key={`${x}-${y}`} x={x} y={y} width="20" height={ri === 0 ? 10 : 8} rx="2" fill={ri === 0 ? 'var(--velum-accent-brand)' : 'currentColor'} opacity={ri === 0 ? 0.35 : 0.14} />
+            ))
+          )}
+        </>
+      )}
+      {id === 'decision-tree' && (
+        <>
+          <polygon points="40,4 54,15 40,26 26,15" fill="var(--velum-accent-brand)" opacity="0.35" />
+          <path d="M26 15H16v14M54 15h10v14" stroke="currentColor" strokeOpacity="0.3" strokeWidth="1.5" fill="none" />
+          <rect x="6" y="29" width="20" height="10" rx="2" fill="currentColor" opacity="0.18" />
+          <rect x="54" y="29" width="20" height="10" rx="2" fill="var(--velum-accent-brand)" opacity="0.2" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+const RAIL_ITEMS: { id: DeckToolRailTab; label: string; icon: React.ReactNode; testId: string }[] = [
+  { id: 'design', label: 'Design', icon: <LayoutTemplate className="w-[18px] h-[18px]" strokeWidth={1.65} />, testId: 'deck-rail-design' },
+  { id: 'elements', label: 'Elements', icon: <Shapes className="w-[18px] h-[18px]" strokeWidth={1.65} />, testId: 'deck-rail-elements' },
+  { id: 'text', label: 'Text', icon: <Type className="w-[18px] h-[18px]" strokeWidth={1.65} />, testId: 'deck-rail-text' },
+  { id: 'charts', label: 'Charts', icon: <BarChart3 className="w-[18px] h-[18px]" strokeWidth={1.65} />, testId: 'deck-rail-charts' },
+  { id: 'brand', label: 'Brand', icon: <Palette className="w-[18px] h-[18px]" strokeWidth={1.65} />, testId: 'deck-rail-brand' },
+  { id: 'uploads', label: 'Uploads', icon: <CloudUpload className="w-[18px] h-[18px]" strokeWidth={1.65} />, testId: 'deck-rail-uploads' },
 ];
 
 export function DeckAssetsDrawer({
-  open,
-  initialTab = 'templates',
+  activeTab,
+  onSelectTab,
   deckState,
   activeSlide,
   selectedElements,
   canvasWidth,
   canvasHeight,
-  onClose,
+  layersActive,
+  outlineActive,
+  onOpenLayers,
+  onToggleOutline,
   onInsertElements,
   onInsertChart,
+  onInsertTable,
+  onInsertPortal,
+  onInsertTextPreset,
+  onInsertShape,
+  onInsertIcon,
+  onInsertQr,
+  onInsertLink,
+  onInsertVideo,
+  onTriggerImageUpload,
+  onOpenAudioRecorder,
+  onInsertStarterMedia,
+  onSwitchLayout,
+  onApplyThemePreset,
   onInsertSlideFromTemplate,
   onApplyDeckState,
   onNotify,
 }: DeckAssetsDrawerProps) {
-  const [tab, setTab] = useState<DeckAssetsTab>(initialTab);
   const [query, setQuery] = useState('');
   const [matchStyle, setMatchStyle] = useState(true);
+  const [elemSub, setElemSub] = useState<'all' | 'shapes' | 'diagrams' | 'icons' | 'blocks'>('all');
   const [customBlocks, setCustomBlocks] = useState<ReusableDeckComponent[]>(() => loadCustomDeckComponents());
   const [newBlockName, setNewBlockName] = useState('');
   const [brandKits, setBrandKits] = useState<NamedDeckBrandKit[]>(() => loadNamedBrandKits());
   const [newKitName, setNewKitName] = useState('');
   const [newKitAccent, setNewKitAccent] = useState('#3b4be0');
-  const [expandedTplId, setExpandedTplId] = useState<string | null>(DECK_TEMPLATE_COLLECTIONS[0]?.id || null);
+  const [expandedTplId, setExpandedTplId] = useState<string | null>(null);
 
   const q = query.trim().toLowerCase();
+  const baseZ = (activeSlide.elements?.length || 0) + 2;
 
   const filteredTemplates = useMemo(
     () =>
@@ -113,6 +349,11 @@ export function DeckAssetsDrawer({
     [q]
   );
 
+  const filteredIcons = useMemo(
+    () => DECK_VECTOR_ICONS.filter((i) => !q || i.label.toLowerCase().includes(q) || i.id.toLowerCase().includes(q)),
+    [q]
+  );
+
   const allBlocks = useMemo(
     () =>
       [...customBlocks, ...BUILT_IN_DECK_COMPONENTS].filter(
@@ -120,18 +361,6 @@ export function DeckAssetsDrawer({
       ),
     [customBlocks, q]
   );
-
-  if (!open) return null;
-
-  const baseZ = (activeSlide.elements?.length || 0) + 2;
-
-  const navTabs: { id: DeckAssetsTab; label: string; icon: React.ReactNode }[] = [
-    { id: 'templates', label: 'Templates', icon: <LayoutTemplate className="w-3.5 h-3.5" /> },
-    { id: 'diagrams', label: 'Diagrams', icon: <GitBranch className="w-3.5 h-3.5" /> },
-    { id: 'charts', label: 'Charts', icon: <BarChart3 className="w-3.5 h-3.5" /> },
-    { id: 'blocks', label: 'Blocks', icon: <Blocks className="w-3.5 h-3.5" /> },
-    { id: 'brand', label: 'Brand', icon: <Palette className="w-3.5 h-3.5" /> },
-  ];
 
   const handleSaveSelectedAsBlock = () => {
     if (!selectedElements.length) {
@@ -156,7 +385,7 @@ export function DeckAssetsDrawer({
       footerText: `${name} · Presentation`,
       accentColor: newKitAccent,
       secondaryColor: '#181a1f',
-      palette: [newKitAccent, '#181a1f', '#f3f3ef', '#15803d', '#d97706'],
+      palette: [newKitAccent, '#181a1f', '#f3f3ef', '#15803d', '#b45309'],
       headingFont: deckState.brandKit.headingFont,
       bodyFont: 'DM Sans',
       locked: false,
@@ -168,299 +397,781 @@ export function DeckAssetsDrawer({
     onNotify(`Created brand kit "${name}"`);
   };
 
+  const toggleTab = (id: DeckToolRailTab) => {
+    setQuery('');
+    onSelectTab(activeTab === id ? null : id);
+  };
+
+  const drawerHeading = RAIL_ITEMS.find((i) => i.id === activeTab)?.label || '';
+
   return (
-    <aside
-      data-testid="deck-assets-drawer"
-      aria-label="Creative asset library"
-      className="w-[292px] max-w-[85vw] h-full shrink-0 border-r border-[var(--velum-border)] bg-[var(--velum-surface)] flex flex-col overflow-hidden z-20"
-    >
-      <div className="h-10 px-3 border-b border-[var(--velum-border)] flex items-center justify-between gap-2 shrink-0">
-        <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--velum-ink)]">
-          <Shapes className="w-3.5 h-3.5 text-[var(--velum-accent-brand)]" />
-          <span>Creative library</span>
-        </span>
-        <button
-          type="button"
-          aria-label="Close creative library"
-          onClick={onClose}
-          className="h-6 w-6 rounded-[6px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
-        >
-          <X className="w-3.5 h-3.5" />
-        </button>
-      </div>
+    <>
+      {/* Desktop Canva-style Left Icon Rail (68px) */}
+      <nav
+        aria-label="Deck tools"
+        data-testid="deck-left-rail"
+        className="hidden md:flex flex-col items-center w-[68px] shrink-0 py-2 gap-1 bg-[var(--velum-surface)] border-r border-[var(--velum-border)] z-20 select-none"
+      >
+        {RAIL_ITEMS.map((item) => {
+          const isActive = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              data-testid={item.testId}
+              aria-pressed={isActive}
+              title={item.label}
+              onClick={() => toggleTab(item.id)}
+              className={`w-[58px] py-2 rounded-[10px] flex flex-col items-center justify-center gap-1 text-[10.5px] font-medium cursor-pointer transition-colors ${
+                isActive
+                  ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)]'
+                  : 'text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+              }`}
+            >
+              {item.icon}
+              <span className="leading-none">{item.label}</span>
+            </button>
+          );
+        })}
 
-      {/* Category tabs — fit all 5 cleanly without horizontal clipping */}
-      <div className="px-1.5 py-1.5 border-b border-[var(--velum-border)] grid grid-cols-5 gap-0.5 shrink-0" role="tablist" aria-label="Asset categories">
-        {navTabs.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.id}
-            data-testid={`deck-assets-tab-${t.id}`}
-            onClick={() => setTab(t.id)}
-            className={`h-10 px-1 rounded-[6px] flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
-              tab === t.id
-                ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)]'
-                : 'text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
-            }`}
-          >
-            {t.icon}
-            <span>{t.label}</span>
-          </button>
-        ))}
-      </div>
-
-      {tab !== 'brand' && (
-        <div className="px-2.5 pt-2.5 pb-1 shrink-0">
-          <div className="relative">
-            <Search className="w-3.5 h-3.5 text-[var(--velum-ink-muted)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <Input
-              type="search"
-              aria-label={`Search ${tab}`}
-              placeholder={`Search ${tab}…`}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              className="h-8 min-h-[32px] pl-8 text-[12px]"
-            />
-          </div>
+        <div className="mt-auto pt-2 border-t border-[var(--velum-border)] w-10 flex flex-col items-center gap-1">
+          {onOpenLayers && (
+            <button
+              type="button"
+              data-testid="deck-rail-layers"
+              aria-pressed={Boolean(layersActive)}
+              title="Layers & properties"
+              onClick={onOpenLayers}
+              className={`w-[58px] py-2 rounded-[10px] flex flex-col items-center justify-center gap-1 text-[10.5px] font-medium cursor-pointer transition-colors ${
+                layersActive
+                  ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)]'
+                  : 'text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+              }`}
+            >
+              <Layers className="w-[18px] h-[18px]" strokeWidth={1.65} />
+              <span className="leading-none">Layers</span>
+            </button>
+          )}
+          {onToggleOutline && (
+            <button
+              type="button"
+              data-testid="deck-rail-outline"
+              aria-pressed={Boolean(outlineActive)}
+              title="Outline view"
+              onClick={onToggleOutline}
+              className={`w-[58px] py-2 rounded-[10px] flex flex-col items-center justify-center gap-1 text-[10.5px] font-medium cursor-pointer transition-colors ${
+                outlineActive
+                  ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)]'
+                  : 'text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+              }`}
+            >
+              <ListTree className="w-[18px] h-[18px]" strokeWidth={1.65} />
+              <span className="leading-none">Outline</span>
+            </button>
+          )}
         </div>
-      )}
+      </nav>
 
-      <div className="flex-1 overflow-y-auto velum-thin-scroll p-2.5 space-y-2.5">
-        {tab === 'templates' && (
-          <>
-            <label className="flex items-center justify-between gap-2 px-1 py-0.5 text-[11.5px] text-[var(--velum-ink-secondary)] cursor-pointer">
-              <span>Match active deck brand &amp; fonts</span>
-              <input
-                type="checkbox"
-                checked={matchStyle}
-                onChange={(e) => setMatchStyle(e.target.checked)}
-                className="accent-[var(--velum-accent-brand)]"
-              />
-            </label>
-            {filteredTemplates.map((col) => {
-              const isOpen = expandedTplId === col.id;
-              return (
-                <div key={col.id} className="rounded-[9px] border border-[var(--velum-border)] bg-[var(--velum-bg)]/40 overflow-hidden">
-                  <button
-                    type="button"
-                    onClick={() => setExpandedTplId(isOpen ? null : col.id)}
-                    className="w-full p-2 text-left space-y-1.5 cursor-pointer hover:bg-[var(--velum-surface-muted)]/60 transition-colors"
-                  >
-                    <div className="rounded-[6px] overflow-hidden border border-[var(--velum-border)]">
-                      <DeckScaledSlideThumb slide={col.slides[0]} canvasWidth={1280} canvasHeight={720} />
-                    </div>
+      {/* Expandable Tool Drawer (304px desktop, slide-up bottom sheet mobile) */}
+      {activeTab && (
+        <>
+          <div
+            className="md:hidden fixed inset-0 bg-black/35 z-[75]"
+            aria-hidden="true"
+            onClick={() => onSelectTab(null)}
+          />
+          <aside
+            data-testid="deck-assets-drawer"
+            aria-label={`${drawerHeading} panel`}
+            className="fixed md:static inset-x-0 bottom-0 md:inset-auto h-[62vh] md:h-full w-full md:w-[304px] shrink-0 rounded-t-[16px] md:rounded-none border-t md:border-t-0 md:border-r border-[var(--velum-border)] bg-[var(--velum-surface)] flex flex-col overflow-hidden z-[80] md:z-20 shadow-[var(--shadow-l3)] md:shadow-none"
+          >
+            {/* Mobile grab bar */}
+            <div className="md:hidden pt-2 flex justify-center shrink-0">
+              <span className="w-9 h-1 rounded-full bg-[var(--velum-border-strong)]" aria-hidden="true" />
+            </div>
+
+            {/* Header */}
+            <div className="h-12 px-4 flex items-center justify-between gap-2 shrink-0">
+              <h2 className="text-[14px] font-semibold text-[var(--velum-ink)]">{drawerHeading}</h2>
+              <button
+                type="button"
+                aria-label={`Close ${drawerHeading} panel`}
+                onClick={() => onSelectTab(null)}
+                className="h-7 w-7 rounded-full hover:bg-[var(--velum-surface-muted)] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Search bar on searchable tabs */}
+            {(activeTab === 'design' || activeTab === 'elements' || activeTab === 'charts') && (
+              <div className="px-4 pb-3 shrink-0">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-[var(--velum-ink-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="search"
+                    aria-label={`Search ${drawerHeading.toLowerCase()}`}
+                    placeholder={
+                      activeTab === 'design'
+                        ? 'Search templates & layouts'
+                        : activeTab === 'elements'
+                          ? 'Search shapes, diagrams, icons'
+                          : 'Search charts & tables'
+                    }
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    className="w-full h-9 pl-9 pr-3 rounded-[9px] bg-[var(--velum-surface-muted)] text-[12.5px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] border border-transparent focus:bg-[var(--velum-surface)] focus:border-[var(--velum-accent-brand)] focus:outline-none transition-colors"
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Body */}
+            <div className="flex-1 overflow-y-auto velum-thin-scroll px-4 pb-5 space-y-5">
+              {/* ---------- DESIGN (Templates, Layouts, Themes) ---------- */}
+              {activeTab === 'design' && (
+                <>
+                  {!q && (
+                    <>
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[12px] font-semibold text-[var(--velum-ink)]">Slide layout</span>
+                        </div>
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {[
+                            { id: 'title' as DeckSlideLayout, short: 'Title' },
+                            { id: 'split' as DeckSlideLayout, short: 'Split' },
+                            { id: 'metrics' as DeckSlideLayout, short: 'Metrics' },
+                            { id: 'chart' as DeckSlideLayout, short: 'Chart' },
+                            { id: 'portal' as DeckSlideLayout, short: 'Portal' },
+                            { id: 'comparison' as DeckSlideLayout, short: 'Compare' },
+                          ].map((item) => {
+                            const active = activeSlide.layout === item.id && !(activeSlide.elements?.length);
+                            return (
+                              <button
+                                key={item.id}
+                                type="button"
+                                onClick={() => onSwitchLayout(item.id)}
+                                className={`h-10 px-1.5 rounded-[8px] text-[11.5px] font-medium cursor-pointer transition-colors flex items-center justify-center ${
+                                  active
+                                    ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] ring-1 ring-[var(--velum-accent-brand)]'
+                                    : 'bg-[var(--velum-surface-muted)]/70 text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-hover)]'
+                                }`}
+                              >
+                                <span>{item.short}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <span className="text-[12px] font-semibold text-[var(--velum-ink)]">Theme palette</span>
+                        <div className="grid grid-cols-6 gap-1.5">
+                          {DECK_THEME_PRESETS.slice(0, 6).map((t) => (
+                            <button
+                              key={t.id}
+                              type="button"
+                              title={`Apply ${t.name} theme`}
+                              aria-label={`Apply ${t.name} theme`}
+                              onClick={() => onApplyThemePreset(t.id)}
+                              className="h-8 rounded-full border border-black/10 cursor-pointer hover:scale-105 transition-transform"
+                              style={{ backgroundColor: t.swatch }}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    </>
+                  )}
+
+                  <div className="space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[12.5px] font-semibold text-[var(--velum-ink)] truncate">{col.label}</span>
-                      <span className="text-[10.5px] text-[var(--velum-ink-muted)] tabular-nums shrink-0">{col.slides.length}p</span>
+                      <span className="text-[12px] font-semibold text-[var(--velum-ink)]">
+                        Templates <span className="font-normal text-[var(--velum-ink-muted)] tabular-nums">{filteredTemplates.length}</span>
+                      </span>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={matchStyle}
+                        onClick={() => setMatchStyle((v) => !v)}
+                        className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--velum-ink-secondary)] cursor-pointer"
+                      >
+                        <span>Match style</span>
+                        <span className={`w-7 h-4 rounded-full p-0.5 transition-colors flex ${matchStyle ? 'bg-[var(--velum-accent-brand)] justify-end' : 'bg-[var(--velum-border-strong)] justify-start'}`}>
+                          <span className="w-3 h-3 rounded-full bg-white shadow-xs" />
+                        </span>
+                      </button>
                     </div>
-                    <div className="text-[11px] text-[var(--velum-ink-muted)]">{col.category} · Click to browse pages</div>
-                  </button>
-                  {isOpen && (
-                    <div className="p-2 pt-0 grid grid-cols-2 gap-1.5 border-t border-[var(--velum-border)]/70">
-                      {col.slides.map((sl, idx) => (
+
+                    <div className="space-y-3">
+                      {filteredTemplates.map((col) => {
+                        const isOpen = expandedTplId === col.id;
+                        return (
+                          <div key={col.id} className="space-y-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setExpandedTplId(isOpen ? null : col.id)}
+                              className="w-full text-left group cursor-pointer space-y-1.5"
+                            >
+                              <div className="relative rounded-[9px] overflow-hidden bg-[var(--velum-surface-muted)] ring-1 ring-[var(--velum-border)] group-hover:ring-[var(--velum-accent-brand)] transition-shadow">
+                                <DeckScaledSlideThumb slide={col.slides[0]} canvasWidth={1280} canvasHeight={720} />
+                                <span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded-[5px] bg-black/65 text-white text-[10px] font-medium tabular-nums">
+                                  {col.slides.length} slides
+                                </span>
+                              </div>
+                              <div className="flex items-center justify-between gap-2 px-0.5">
+                                <span className="text-[12.5px] font-medium text-[var(--velum-ink)] truncate group-hover:text-[var(--velum-accent-brand)] transition-colors">
+                                  {col.label}
+                                </span>
+                                <span className="text-[11px] text-[var(--velum-ink-muted)] shrink-0">{isOpen ? 'Hide' : col.category}</span>
+                              </div>
+                            </button>
+                            {isOpen && (
+                              <div className="grid grid-cols-2 gap-1.5 pt-1">
+                                {col.slides.map((sl, idx) => (
+                                  <button
+                                    key={sl.id}
+                                    type="button"
+                                    title={`Insert slide ${idx + 1}: ${sl.title}`}
+                                    onClick={() => {
+                                      const toInsert = matchStyle
+                                        ? adaptSlideToDeckStyle(sl, deckState)
+                                        : ({ ...JSON.parse(JSON.stringify(sl)), id: `sl_${Date.now().toString(36)}_${idx}` } as DeckSlide);
+                                      onInsertSlideFromTemplate(toInsert, matchStyle);
+                                    }}
+                                    className="rounded-[7px] overflow-hidden ring-1 ring-[var(--velum-border)] hover:ring-[var(--velum-accent-brand)] cursor-pointer transition-shadow text-left"
+                                  >
+                                    <DeckScaledSlideThumb slide={sl} canvasWidth={1280} canvasHeight={720} />
+                                    <div className="px-1.5 py-1 text-[10px] text-[var(--velum-ink-muted)] truncate bg-[var(--velum-surface-muted)]/50">
+                                      {idx + 1}. {sl.title}
+                                    </div>
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* ---------- ELEMENTS (Shapes, Diagrams, Icons, Blocks, QR, Link) ---------- */}
+              {activeTab === 'elements' && (
+                <>
+                  <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5" role="tablist" aria-label="Element categories">
+                    {[
+                      { id: 'all', label: 'All' },
+                      { id: 'shapes', label: 'Shapes' },
+                      { id: 'diagrams', label: 'Diagrams' },
+                      { id: 'icons', label: 'Icons' },
+                      { id: 'blocks', label: 'Blocks' },
+                    ].map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={elemSub === s.id}
+                        data-testid={s.id === 'diagrams' ? 'deck-assets-tab-diagrams' : s.id === 'blocks' ? 'deck-assets-tab-blocks' : undefined}
+                        onClick={() => setElemSub(s.id as typeof elemSub)}
+                        className={`h-7 px-2.5 rounded-full text-[11.5px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                          elemSub === s.id
+                            ? 'bg-[var(--velum-ink)] text-[var(--velum-surface)]'
+                            : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-hover)]'
+                        }`}
+                      >
+                        {s.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {(elemSub === 'all' || elemSub === 'shapes') && (
+                    <div className="space-y-2">
+                      <span className="text-[12px] font-semibold text-[var(--velum-ink)]">Shapes &amp; lines</span>
+                      <div className="grid grid-cols-4 gap-1.5">
+                        {SHAPE_TILES.filter((s) => !q || s.label.toLowerCase().includes(q)).map((s) => (
+                          <button
+                            key={s.id}
+                            type="button"
+                            title={`Insert ${s.label}`}
+                            aria-label={`Insert ${s.label}`}
+                            onClick={() => onInsertShape(s.id)}
+                            className="h-14 rounded-[9px] bg-[var(--velum-surface-muted)]/70 hover:bg-[var(--velum-accent-brand-soft)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-accent-brand)] flex flex-col items-center justify-center gap-1 cursor-pointer transition-colors"
+                          >
+                            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">{s.svg}</svg>
+                            <span className="text-[10px] leading-none">{s.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {(elemSub === 'all' || elemSub === 'diagrams') && (
+                    <div className="space-y-2">
+                      <span className="text-[12px] font-semibold text-[var(--velum-ink)]">Smart diagrams</span>
+                      <div className="grid grid-cols-2 gap-2">
+                        {filteredDiagrams.map((d) => (
+                          <button
+                            key={d.id}
+                            type="button"
+                            data-testid={`deck-insert-diagram-${d.id}`}
+                            onClick={() => onInsertElements(buildDeckDiagramElements(d.id as DeckDiagramId, canvasWidth, canvasHeight, baseZ), `Inserted ${d.label}`)}
+                            className="p-2 rounded-[10px] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-accent-brand-soft)]/70 text-left cursor-pointer transition-colors space-y-1.5"
+                          >
+                            <div className="rounded-[6px] bg-[var(--velum-surface)] p-1.5 text-[var(--velum-ink-secondary)]">
+                              <DiagramMiniPreview id={d.id} />
+                            </div>
+                            <div className="text-[11.5px] font-medium text-[var(--velum-ink)] truncate px-0.5">{d.label}</div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {elemSub === 'all' && !q && (
+                    <div className="space-y-2">
+                      <span className="text-[12px] font-semibold text-[var(--velum-ink)]">Interactive</span>
+                      <div className="grid grid-cols-2 gap-2">
                         <button
-                          key={sl.id}
                           type="button"
-                          title={`Insert slide ${idx + 1}: ${sl.title}`}
-                          onClick={() => {
-                            const toInsert = matchStyle
-                              ? adaptSlideToDeckStyle(sl, deckState)
-                              : ({ ...JSON.parse(JSON.stringify(sl)), id: `sl_${Date.now().toString(36)}_${idx}` } as DeckSlide);
-                            onInsertSlideFromTemplate(toInsert, matchStyle);
-                          }}
-                          className="rounded-[5px] overflow-hidden border border-[var(--velum-border)] hover:border-[var(--velum-accent-brand)] cursor-pointer transition-colors group"
+                          data-testid="deck-tool-qr"
+                          onClick={onInsertQr}
+                          className="h-11 px-3 rounded-[9px] bg-[var(--velum-surface-muted)]/70 hover:bg-[var(--velum-accent-brand-soft)] text-[var(--velum-ink)] hover:text-[var(--velum-accent-brand)] inline-flex items-center gap-2 text-[12px] font-medium cursor-pointer transition-colors"
                         >
-                          <DeckScaledSlideThumb slide={sl} canvasWidth={1280} canvasHeight={720} />
-                          <div className="px-1 py-0.5 text-[10px] text-[var(--velum-ink-muted)] truncate bg-[var(--velum-surface)] group-hover:text-[var(--velum-accent-brand)]">
-                            {idx + 1}. {sl.title}
+                          <QrCode className="w-4 h-4 shrink-0" />
+                          <span>QR code</span>
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="deck-tool-link"
+                          onClick={onInsertLink}
+                          className="h-11 px-3 rounded-[9px] bg-[var(--velum-surface-muted)]/70 hover:bg-[var(--velum-accent-brand-soft)] text-[var(--velum-ink)] hover:text-[var(--velum-accent-brand)] inline-flex items-center gap-2 text-[12px] font-medium cursor-pointer transition-colors"
+                        >
+                          <Link2 className="w-4 h-4 shrink-0" />
+                          <span>Link button</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {(elemSub === 'all' || elemSub === 'blocks') && (
+                    <div className="space-y-2">
+                      <span className="text-[12px] font-semibold text-[var(--velum-ink)]">Reusable blocks</span>
+                      {elemSub === 'blocks' && (
+                        <div className="flex items-center gap-1.5">
+                          <Input
+                            value={newBlockName}
+                            placeholder="Save selection as…"
+                            onChange={(e) => setNewBlockName(e.target.value)}
+                            className="h-8 min-h-[32px] text-[12px] bg-[var(--velum-surface-muted)] border-transparent"
+                          />
+                          <Button variant="secondary" size="xs" onClick={handleSaveSelectedAsBlock}>
+                            <BookmarkPlus className="w-3.5 h-3.5" />
+                            <span>Save</span>
+                          </Button>
+                        </div>
+                      )}
+                      <div className="grid grid-cols-1 gap-1.5">
+                        {allBlocks.map((b) => (
+                          <div
+                            key={b.id}
+                            className="rounded-[9px] bg-[var(--velum-surface-muted)]/55 hover:bg-[var(--velum-surface-muted)] px-3 py-2 flex items-center justify-between gap-2 transition-colors"
+                          >
+                            <button
+                              type="button"
+                              data-testid={`deck-insert-block-${b.id}`}
+                              onClick={() => onInsertElements(instantiateDeckComponent(b, 180, 140, baseZ), `Inserted ${b.name}`)}
+                              className="min-w-0 flex-1 text-left cursor-pointer"
+                            >
+                              <div className="text-[12.5px] font-medium text-[var(--velum-ink)] truncate">{b.name}</div>
+                              <div className="text-[11px] text-[var(--velum-ink-muted)] tabular-nums">
+                                {b.category} · {b.elements.length} layers
+                              </div>
+                            </button>
+                            {!b.builtIn && (
+                              <button
+                                type="button"
+                                aria-label={`Delete block ${b.name}`}
+                                onClick={() => setCustomBlocks(deleteCustomDeckComponent(b.id))}
+                                className="h-6 w-6 rounded hover:bg-[var(--velum-danger)]/10 text-[var(--velum-danger)] flex items-center justify-center cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {(elemSub === 'all' || elemSub === 'icons') && (
+                    <div className="space-y-2">
+                      <span className="text-[12px] font-semibold text-[var(--velum-ink)]">Vector icons</span>
+                      <div className="grid grid-cols-6 gap-1">
+                        {filteredIcons.slice(0, elemSub === 'icons' ? 999 : 24).map((def) => {
+                          const IconComp = def.Component;
+                          return (
+                            <button
+                              key={def.id}
+                              type="button"
+                              title={def.label}
+                              aria-label={`Insert ${def.label} icon`}
+                              onClick={() => onInsertIcon(def.id, def.label)}
+                              className="h-9 rounded-[8px] bg-[var(--velum-surface-muted)]/55 hover:bg-[var(--velum-accent-brand-soft)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-accent-brand)] flex items-center justify-center cursor-pointer transition-colors"
+                            >
+                              <IconComp size={16} strokeWidth={1.7} />
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+
+              {/* ---------- TEXT (Canva Hierarchy & Font Pairings) ---------- */}
+              {activeTab === 'text' && (
+                <>
+                  <Button
+                    variant="primary"
+                    size="md"
+                    data-testid="deck-tool-text"
+                    className="w-full justify-center"
+                    onClick={() =>
+                      onInsertTextPreset({
+                        text: 'Add your text here',
+                        width: 520,
+                        height: 68,
+                        fontSize: 28,
+                        fontWeight: 500,
+                        fontFamily: 'DM Sans',
+                      })
+                    }
+                  >
+                    <Type className="w-4 h-4" />
+                    <span>Add a text box</span>
+                  </Button>
+
+                  <div className="space-y-2">
+                    <span className="text-[12px] font-semibold text-[var(--velum-ink)]">Default text styles</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onInsertTextPreset({
+                          text: 'Add a heading',
+                          width: 760,
+                          height: 108,
+                          fontSize: 64,
+                          fontWeight: 700,
+                          fontFamily: 'Instrument Serif',
+                        })
+                      }
+                      className="w-full px-3.5 py-3 rounded-[10px] bg-[var(--velum-surface-muted)]/70 hover:bg-[var(--velum-surface-hover)] text-left text-[26px] font-normal leading-none tracking-[-0.02em] text-[var(--velum-ink)] cursor-pointer transition-colors"
+                      style={{ fontFamily: "'Instrument Serif', Georgia, serif" }}
+                    >
+                      Add a heading
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onInsertTextPreset({
+                          text: 'Add a subheading',
+                          width: 640,
+                          height: 64,
+                          fontSize: 32,
+                          fontWeight: 600,
+                          fontFamily: 'DM Sans',
+                        })
+                      }
+                      className="w-full px-3.5 py-2.5 rounded-[10px] bg-[var(--velum-surface-muted)]/70 hover:bg-[var(--velum-surface-hover)] text-left text-[17px] font-semibold text-[var(--velum-ink)] cursor-pointer transition-colors"
+                    >
+                      Add a subheading
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onInsertTextPreset({
+                          text: 'Add a little bit of body text',
+                          width: 560,
+                          height: 76,
+                          fontSize: 20,
+                          fontWeight: 400,
+                          fontFamily: 'DM Sans',
+                        })
+                      }
+                      className="w-full px-3.5 py-2.5 rounded-[10px] bg-[var(--velum-surface-muted)]/70 hover:bg-[var(--velum-surface-hover)] text-left text-[13px] font-normal text-[var(--velum-ink-secondary)] cursor-pointer transition-colors"
+                    >
+                      Add a little bit of body text
+                    </button>
+                  </div>
+
+                  <div className="space-y-2">
+                    <span className="text-[12px] font-semibold text-[var(--velum-ink)]">Font pairings</span>
+                    {FONT_PAIRINGS.map((fp) => (
+                      <button
+                        key={fp.id}
+                        type="button"
+                        onClick={() =>
+                          onInsertTextPreset({
+                            text: fp.heading,
+                            width: 680,
+                            height: 112,
+                            fontSize: 56,
+                            fontWeight: fp.hFont === 'Instrument Serif' ? 400 : 700,
+                            fontFamily: fp.hFont,
+                          })
+                        }
+                        className="w-full p-3.5 rounded-[10px] bg-[var(--velum-surface-muted)]/55 hover:bg-[var(--velum-accent-brand-soft)]/70 text-left cursor-pointer transition-colors space-y-0.5"
+                      >
+                        <div className="text-[22px] leading-tight text-[var(--velum-ink)]" style={{ fontFamily: fp.hCss }}>
+                          {fp.heading}
+                        </div>
+                        <div className="text-[11px] text-[var(--velum-ink-muted)]">{fp.body}</div>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+
+              {/* ---------- CHARTS & TABLES ---------- */}
+              {activeTab === 'charts' && (
+                <>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      data-testid="deck-tool-table"
+                      onClick={onInsertTable}
+                      className="h-11 px-3 rounded-[10px] bg-[var(--velum-ink)] text-[var(--velum-surface)] hover:opacity-90 inline-flex items-center justify-center gap-2 text-[12.5px] font-medium cursor-pointer transition-opacity"
+                    >
+                      <Table2 className="w-4 h-4 shrink-0" />
+                      <span>Add table</span>
+                    </button>
+                    {onInsertPortal && (
+                      <button
+                        type="button"
+                        onClick={onInsertPortal}
+                        className="h-11 px-3 rounded-[10px] bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] hover:opacity-90 inline-flex items-center justify-center gap-2 text-[12.5px] font-medium cursor-pointer transition-opacity"
+                      >
+                        <Sparkles className="w-4 h-4 shrink-0" />
+                        <span>Live portal</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="space-y-2">
+                    <span className="text-[12px] font-semibold text-[var(--velum-ink)]">Charts</span>
+                    <div className="grid grid-cols-2 gap-2">
+                      {CHART_CARDS.filter((c) => !q || c.label.toLowerCase().includes(q)).map((c) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          data-testid={`deck-insert-chart-${c.id}`}
+                          onClick={() => onInsertChart(c.id)}
+                          className="p-2.5 rounded-[10px] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-accent-brand-soft)]/70 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-accent-brand)] text-left cursor-pointer transition-colors space-y-1.5"
+                        >
+                          <div className="rounded-[7px] bg-[var(--velum-surface)] p-1.5">
+                            <ChartMiniPreview type={c.id} />
+                          </div>
+                          <div className="text-[11.5px] font-medium text-[var(--velum-ink)] truncate px-0.5">{c.label}</div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* ---------- BRAND KITS ---------- */}
+              {activeTab === 'brand' && (
+                <div className="space-y-3">
+                  <form onSubmit={handleCreateBrandKit} className="space-y-2 pb-3 border-b border-[var(--velum-border)]">
+                    <span className="text-[12px] font-semibold text-[var(--velum-ink)]">Create brand kit</span>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="color"
+                        aria-label="Brand kit accent color"
+                        value={newKitAccent}
+                        onChange={(e) => setNewKitAccent(e.target.value)}
+                        className="h-8 w-8 rounded-[7px] border border-[var(--velum-border)] cursor-pointer shrink-0 bg-transparent p-0"
+                      />
+                      <Input
+                        value={newKitName}
+                        placeholder="Client or company name"
+                        onChange={(e) => setNewKitName(e.target.value)}
+                        className="h-8 min-h-[32px] text-[12px] bg-[var(--velum-surface-muted)] border-transparent"
+                      />
+                      <Button type="submit" variant="primary" size="xs" className="h-8 px-2.5 shrink-0">
+                        <Plus className="w-3.5 h-3.5" />
+                      </Button>
+                    </div>
+                  </form>
+                  <div className="space-y-2.5">
+                    {brandKits.map((kit) => (
+                      <div key={kit.id} className="rounded-[12px] bg-[var(--velum-surface-muted)]/60 p-3 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            {kit.logoDataUrl ? (
+                              <img src={kit.logoDataUrl} alt="" className="w-8 h-8 rounded-[6px] object-contain bg-white shrink-0" />
+                            ) : (
+                              <div className="w-8 h-8 rounded-[6px] shrink-0" style={{ backgroundColor: kit.accentColor }} aria-hidden="true" />
+                            )}
+                            <div className="min-w-0">
+                              <div className="text-[13px] font-semibold text-[var(--velum-ink)] truncate">{kit.name}</div>
+                              <div className="text-[11px] text-[var(--velum-ink-muted)] truncate">{kit.bodyFont} · {kit.headingFont}</div>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex h-5 rounded-[6px] overflow-hidden">
+                          {kit.palette.map((hex, i) => (
+                            <span
+                              key={`${kit.id}-${i}`}
+                              className="flex-1"
+                              style={{ backgroundColor: hex }}
+                              title={hex}
+                            />
+                          ))}
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <Button
+                            variant="secondary"
+                            size="xs"
+                            className="flex-1 justify-center bg-[var(--velum-surface)]"
+                            onClick={() => onApplyDeckState(applyBrandKitToDeckState(deckState, kit), `Applied "${kit.name}" brand kit`)}
+                          >
+                            Apply to deck
+                          </Button>
+                          <label className="h-7 px-2.5 rounded-[7px] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-hover)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] inline-flex items-center cursor-pointer transition-colors" title="Upload brand logo">
+                            Logo
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={(ev) => {
+                                const file = ev.target.files?.[0];
+                                ev.target.value = '';
+                                if (!file) return;
+                                const reader = new FileReader();
+                                reader.onload = () => {
+                                  const url = String(reader.result || '');
+                                  const updated = brandKits.map((bk) => (bk.id === kit.id ? { ...bk, logoDataUrl: url } : bk));
+                                  setBrandKits(updated);
+                                  saveNamedBrandKits(updated);
+                                  onNotify(`Updated logo for "${kit.name}"`);
+                                };
+                                reader.readAsDataURL(file);
+                              }}
+                            />
+                          </label>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* ---------- UPLOADS (Images, Video Clips, Audio Narration, Starter Media) ---------- */}
+              {activeTab === 'uploads' && (
+                <>
+                  <div className="space-y-2">
+                    <Button
+                      variant="primary"
+                      size="md"
+                      data-testid="deck-tool-image"
+                      className="w-full justify-center"
+                      onClick={onTriggerImageUpload}
+                    >
+                      <Upload className="w-4 h-4" />
+                      <span>Upload image</span>
+                    </Button>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        data-testid="deck-tool-video"
+                        onClick={onInsertVideo}
+                        className="h-10 px-2.5 rounded-[9px] bg-[var(--velum-surface-muted)]/70 hover:bg-[var(--velum-surface-hover)] text-[var(--velum-ink)] inline-flex items-center justify-center gap-1.5 text-[12px] font-medium cursor-pointer transition-colors"
+                      >
+                        <Film className="w-3.5 h-3.5 shrink-0" />
+                        <span>Video clip</span>
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="deck-tool-audio"
+                        onClick={onOpenAudioRecorder}
+                        className="h-10 px-2.5 rounded-[9px] bg-[var(--velum-surface-muted)]/70 hover:bg-[var(--velum-surface-hover)] text-[var(--velum-ink)] inline-flex items-center justify-center gap-1.5 text-[12px] font-medium cursor-pointer transition-colors"
+                      >
+                        <Mic className="w-3.5 h-3.5 shrink-0" />
+                        <span>Audio</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <span className="text-[12px] font-semibold text-[var(--velum-ink)]">Editorial studies</span>
+                    <div className="grid grid-cols-2 gap-2">
+                      {DECK_STARTER_MEDIA.map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          title={`Insert ${m.label}`}
+                          onClick={() => onInsertStarterMedia(m.src, m.label)}
+                          className="group rounded-[9px] overflow-hidden ring-1 ring-[var(--velum-border)] hover:ring-[var(--velum-accent-brand)] cursor-pointer transition-shadow text-left"
+                        >
+                          <div className="aspect-[4/3] w-full flex items-center justify-center p-2" style={{ backgroundColor: m.bg }}>
+                            <img src={m.src} alt={m.label} className="w-full h-full object-contain group-hover:scale-105 transition-transform" />
+                          </div>
+                          <div className="px-2 py-1 text-[11px] font-medium text-[var(--velum-ink-secondary)] truncate bg-[var(--velum-surface)]">
+                            {m.label}
                           </div>
                         </button>
                       ))}
                     </div>
-                  )}
-                </div>
-              );
-            })}
-          </>
-        )}
-
-        {tab === 'diagrams' && (
-          <div className="space-y-2">
-            {filteredDiagrams.map((d) => (
-              <button
-                key={d.id}
-                type="button"
-                data-testid={`deck-insert-diagram-${d.id}`}
-                onClick={() => onInsertElements(buildDeckDiagramElements(d.id as DeckDiagramId, canvasWidth, canvasHeight, baseZ), `Inserted ${d.label}`)}
-                className="w-full text-left p-2.5 rounded-[9px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent-brand)] hover:bg-[var(--velum-accent-brand-soft)]/30 cursor-pointer transition-colors space-y-1"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[12.5px] font-semibold text-[var(--velum-ink)]">{d.label}</span>
-                  <span className="text-[10.5px] px-1.5 py-0.5 rounded bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)]">{d.category}</span>
-                </div>
-                <p className="text-[11.5px] text-[var(--velum-ink-muted)] leading-snug">{d.description}</p>
-              </button>
-            ))}
-          </div>
-        )}
-
-        {tab === 'charts' && (
-          <div className="grid grid-cols-1 gap-1.5">
-            {CHART_CARDS.filter((c) => !q || c.label.toLowerCase().includes(q) || c.desc.toLowerCase().includes(q)).map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                data-testid={`deck-insert-chart-${c.id}`}
-                onClick={() => onInsertChart(c.id)}
-                className="w-full text-left px-3 py-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent-brand)] cursor-pointer transition-colors flex items-center gap-2.5"
-              >
-                <BarChart3 className="w-4 h-4 text-[var(--velum-accent-brand)] shrink-0" />
-                <div className="min-w-0">
-                  <div className="text-[12.5px] font-medium text-[var(--velum-ink)] truncate">{c.label}</div>
-                  <div className="text-[11px] text-[var(--velum-ink-muted)] truncate">{c.desc}</div>
-                </div>
-              </button>
-            ))}
-          </div>
-        )}
-
-        {tab === 'blocks' && (
-          <div className="space-y-2.5">
-            <div className="rounded-[9px] border border-dashed border-[var(--velum-border-strong)] p-2.5 space-y-2 bg-[var(--velum-bg)]/40">
-              <div className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
-                Save selection as reusable block
-              </div>
-              <div className="flex items-center gap-1.5">
-                <Input
-                  value={newBlockName}
-                  placeholder="Block name…"
-                  onChange={(e) => setNewBlockName(e.target.value)}
-                  className="h-7 min-h-[28px] text-[12px]"
-                />
-                <Button variant="secondary" size="xs" onClick={handleSaveSelectedAsBlock}>
-                  <BookmarkPlus className="w-3.5 h-3.5" />
-                  <span>Save</span>
-                </Button>
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              {allBlocks.map((b) => (
-                <div
-                  key={b.id}
-                  className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-2.5 flex items-center justify-between gap-2 hover:border-[var(--velum-border-strong)]"
-                >
-                  <button
-                    type="button"
-                    data-testid={`deck-insert-block-${b.id}`}
-                    onClick={() => onInsertElements(instantiateDeckComponent(b, 180, 140, baseZ), `Inserted ${b.name}`)}
-                    className="min-w-0 flex-1 text-left cursor-pointer"
-                  >
-                    <div className="text-[12.5px] font-medium text-[var(--velum-ink)] truncate">{b.name}</div>
-                    <div className="text-[11px] text-[var(--velum-ink-muted)] tabular-nums">
-                      {b.category} · {b.elements.length} layers
-                    </div>
-                  </button>
-                  {!b.builtIn && (
-                    <button
-                      type="button"
-                      aria-label={`Delete block ${b.name}`}
-                      onClick={() => setCustomBlocks(deleteCustomDeckComponent(b.id))}
-                      className="h-6 w-6 rounded hover:bg-[var(--velum-danger)]/10 text-[var(--velum-danger)] flex items-center justify-center cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {tab === 'brand' && (
-          <div className="space-y-3">
-            <form onSubmit={handleCreateBrandKit} className="rounded-[9px] border border-[var(--velum-border)] p-2.5 space-y-2 bg-[var(--velum-bg)]/40">
-              <div className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">New brand kit</div>
-              <div className="flex items-center gap-1.5">
-                <input
-                  type="color"
-                  aria-label="Brand kit accent color"
-                  value={newKitAccent}
-                  onChange={(e) => setNewKitAccent(e.target.value)}
-                  className="h-7 w-7 rounded border border-[var(--velum-border)] cursor-pointer shrink-0 bg-transparent p-0"
-                />
-                <Input
-                  value={newKitName}
-                  placeholder="Client or org name…"
-                  onChange={(e) => setNewKitName(e.target.value)}
-                  className="h-7 min-h-[28px] text-[12px]"
-                />
-                <Button type="submit" variant="secondary" size="xs">
-                  <Plus className="w-3.5 h-3.5" />
-                </Button>
-              </div>
-            </form>
-            {brandKits.map((kit) => (
-              <div key={kit.id} className="rounded-[9px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-2.5 space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    {kit.logoDataUrl && (
-                      <img src={kit.logoDataUrl} alt="" className="w-7 h-7 rounded-[5px] object-contain border border-[var(--velum-border)] bg-white shrink-0" />
-                    )}
-                    <div className="min-w-0">
-                      <div className="text-[12.5px] font-semibold text-[var(--velum-ink)] truncate">{kit.name}</div>
-                      <div className="text-[11px] text-[var(--velum-ink-muted)] truncate">{kit.bodyFont} · {kit.headingFont}</div>
-                    </div>
                   </div>
-                  <div className="flex items-center gap-1 shrink-0">
-                    <label className="h-6 px-1.5 rounded-[5px] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] text-[10.5px] text-[var(--velum-ink-secondary)] inline-flex items-center cursor-pointer" title="Upload brand logo">
-                      Logo
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(ev) => {
-                          const file = ev.target.files?.[0];
-                          ev.target.value = '';
-                          if (!file) return;
-                          const reader = new FileReader();
-                          reader.onload = () => {
-                            const url = String(reader.result || '');
-                            const updated = brandKits.map((bk) => (bk.id === kit.id ? { ...bk, logoDataUrl: url } : bk));
-                            setBrandKits(updated);
-                            saveNamedBrandKits(updated);
-                            onNotify(`Updated logo for "${kit.name}"`);
-                          };
-                          reader.readAsDataURL(file);
-                        }}
-                      />
-                    </label>
-                    <Button
-                      variant="secondary"
-                      size="xs"
-                      onClick={() => onApplyDeckState(applyBrandKitToDeckState(deckState, kit), `Applied "${kit.name}" brand kit`)}
-                    >
-                      Apply
-                    </Button>
-                  </div>
-                </div>
-                <div className="flex items-center gap-1">
-                  {kit.palette.map((hex, i) => (
-                    <span
-                      key={`${kit.id}-${i}`}
-                      className="h-4 flex-1 rounded-[4px] border border-black/10"
-                      style={{ backgroundColor: hex }}
-                      title={hex}
-                    />
-                  ))}
-                </div>
-                {kit.voiceNotes && <p className="text-[11px] text-[var(--velum-ink-muted)] leading-snug">{kit.voiceNotes}</p>}
-              </div>
-            ))}
-          </div>
+                </>
+              )}
+            </div>
+          </aside>
+        </>
+      )}
+
+      {/* Mobile Bottom Tool Dock (replaces stacked top bars!) */}
+      <nav
+        aria-label="Mobile deck tools"
+        data-testid="deck-mobile-tool-dock"
+        className="md:hidden fixed bottom-0 inset-x-0 h-[58px] px-2 bg-[var(--velum-surface)] border-t border-[var(--velum-border)] flex items-center gap-1 overflow-x-auto no-scrollbar z-30"
+      >
+        {RAIL_ITEMS.map((item) => {
+          const isActive = activeTab === item.id;
+          return (
+            <button
+              key={`mob-${item.id}`}
+              type="button"
+              aria-pressed={isActive}
+              onClick={() => toggleTab(item.id)}
+              className={`min-w-[60px] h-11 px-2 rounded-[10px] flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium shrink-0 cursor-pointer transition-colors ${
+                isActive
+                  ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)]'
+                  : 'text-[var(--velum-ink-muted)]'
+              }`}
+            >
+              {item.icon}
+              <span className="leading-none">{item.label}</span>
+            </button>
+          );
+        })}
+        {onOpenLayers && (
+          <button
+            type="button"
+            aria-pressed={Boolean(layersActive)}
+            onClick={onOpenLayers}
+            className={`min-w-[60px] h-11 px-2 rounded-[10px] flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium shrink-0 cursor-pointer transition-colors ${
+              layersActive ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)]' : 'text-[var(--velum-ink-muted)]'
+            }`}
+          >
+            <Layers className="w-[18px] h-[18px]" strokeWidth={1.65} />
+            <span className="leading-none">Layers</span>
+          </button>
         )}
-      </div>
-    </aside>
+      </nav>
+    </>
   );
 }

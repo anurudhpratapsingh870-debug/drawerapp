@@ -184,6 +184,11 @@ const EXIT_OPTIONS: { value: DeckExitAnimation; label: string }[] = [
   { value: 'scale-out', label: 'Scale out' },
   { value: 'slide-out', label: 'Slide out' },
 ];
+const TRIGGER_OPTIONS: { value: 'on-click' | 'with-previous' | 'after-previous'; label: string }[] = [
+  { value: 'on-click', label: 'On click' },
+  { value: 'with-previous', label: 'With previous' },
+  { value: 'after-previous', label: 'After previous' },
+];
 const TRANSITION_OPTIONS: { value: DeckSlideTransition; label: string }[] = [
   { value: 'fade', label: 'Dissolve' },
   { value: 'slide', label: 'Slide' },
@@ -466,10 +471,9 @@ export function DeckObjectInspector({
 
   return (
     <aside
-      id="deck-slide-inspector"
       data-testid="deck-inspector-panel"
       aria-label={selectedElement ? 'Element properties' : 'Slide properties'}
-      className="deck-inspector-shell h-full w-[264px] shrink-0 border-l border-[var(--velum-border)] bg-[var(--velum-surface)] flex flex-col select-none"
+      className="h-full w-full shrink-0 bg-[var(--velum-surface)] flex flex-col select-none"
     >
       {/* Top Segmented Tabs */}
       <div className="h-[44px] px-2.5 border-b border-[var(--velum-border)] flex items-center justify-between gap-1 shrink-0">
@@ -758,17 +762,53 @@ export function DeckObjectInspector({
 
             {selectedElement ? (
               <div className={sectionCls}>
-                <span className={labelCls}>Element motion · {getElementDisplayName(selectedElement)}</span>
-                <div className="space-y-1">
-                  <span className="block text-[11.5px] text-[var(--velum-ink-muted)]">Enter</span>
-                  <VelumSelect
-                    ariaLabel="Element entrance animation"
-                    value={selectedElement.animation?.enter || 'none'}
-                    options={ENTER_OPTIONS}
-                    onChange={(v) => patchAnim({ enter: v as DeckEnterAnimation })}
-                    compact
-                    align="right"
-                  />
+                <span className={labelCls}>Motion · {getElementDisplayName(selectedElement)}</span>
+                <div className="space-y-1.5">
+                  <span className="block text-[11.5px] text-[var(--velum-ink-muted)]">Entrance</span>
+                  <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Entrance animation presets">
+                    {ENTER_OPTIONS.map((opt) => {
+                      const active = (selectedElement.animation?.enter || 'none') === opt.value;
+                      const glyph = (() => {
+                        switch (opt.value) {
+                          case 'none':
+                            return <Minus className="w-3.5 h-3.5 opacity-55" />;
+                          case 'fade':
+                            return <svg viewBox="0 0 16 16" className="w-3.5 h-3.5" aria-hidden="true"><circle cx="8" cy="8" r="5" fill="currentColor" opacity="0.45" /></svg>;
+                          case 'rise':
+                            return <ArrowUp className="w-3.5 h-3.5" />;
+                          case 'pop':
+                            return <Sparkles className="w-3.5 h-3.5" />;
+                          case 'scale':
+                            return <svg viewBox="0 0 16 16" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="2" /><rect x="5.5" y="5.5" width="5" height="5" rx="1" fill="currentColor" opacity="0.4" /></svg>;
+                          case 'slide-left':
+                            return <svg viewBox="0 0 16 16" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M13 8H3m3-3L3 8l3 3" /></svg>;
+                          case 'slide-right':
+                            return <svg viewBox="0 0 16 16" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 8h10m-3-3 3 3-3 3" /></svg>;
+                          case 'blur-in':
+                            return <svg viewBox="0 0 16 16" className="w-3.5 h-3.5" aria-hidden="true"><circle cx="8" cy="8" r="5.5" fill="currentColor" opacity="0.22" /><circle cx="8" cy="8" r="3" fill="currentColor" opacity="0.65" /></svg>;
+                          case 'typewriter':
+                            return <svg viewBox="0 0 16 16" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M3 4h10M8 4v8m-2 0h4" /></svg>;
+                          default:
+                            return <Sparkles className="w-3.5 h-3.5" />;
+                        }
+                      })();
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => patchAnim({ enter: opt.value as DeckEnterAnimation })}
+                          className={`h-11 px-1.5 rounded-[8px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer transition-colors ${
+                            active
+                              ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] ring-1 ring-[var(--velum-accent-brand)]'
+                              : 'bg-[var(--velum-surface-muted)]/70 text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-hover)] hover:text-[var(--velum-ink)]'
+                          }`}
+                        >
+                          {glyph}
+                          <span className="truncate max-w-full leading-none">{opt.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
                 <div className="space-y-1">
                   <span className="block text-[11.5px] text-[var(--velum-ink-muted)]">Emphasis (continuous)</span>
@@ -788,6 +828,18 @@ export function DeckObjectInspector({
                     value={selectedElement.animation?.exit || 'none'}
                     options={EXIT_OPTIONS}
                     onChange={(v) => patchAnim({ exit: v as DeckExitAnimation })}
+                    compact
+                    align="right"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <span className="block text-[11.5px] text-[var(--velum-ink-muted)]">Trigger</span>
+                  <VelumSelect
+                    testId="deck-anim-trigger-select"
+                    ariaLabel="Element animation trigger"
+                    value={selectedElement.animation?.trigger || 'on-click'}
+                    options={TRIGGER_OPTIONS}
+                    onChange={(v) => patchAnim({ trigger: v as 'on-click' | 'with-previous' | 'after-previous' })}
                     compact
                     align="right"
                   />
@@ -1024,6 +1076,9 @@ export function DeckObjectInspector({
                   )}
                   {onPasteStyle && hasCopiedStyle && (
                     <button type="button" title="Paste style (⌘⇧V)" aria-label="Paste style" onClick={() => onPasteStyle(selectedElement.id)} className="h-6 w-6 rounded-[5px] flex items-center justify-center text-[var(--velum-accent-brand)] hover:bg-[var(--velum-accent-brand-soft)] cursor-pointer"><ClipboardPaste className="w-3.5 h-3.5" /></button>
+                  )}
+                  {selectedElement.groupId && (
+                    <button type="button" title="Detach from group" aria-label="Detach from group" data-testid="deck-el-detach-group-btn" onClick={() => { onUpdateElement(selectedElement.id, { groupId: undefined }); onNotify?.('Detached from group'); }} className="h-6 w-6 rounded-[5px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] cursor-pointer"><Ungroup className="w-3.5 h-3.5" /></button>
                   )}
                   <button type="button" title="Duplicate (⌘D)" aria-label="Duplicate element" onClick={() => onDuplicateElement(selectedElement.id)} className="h-6 w-6 rounded-[5px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] cursor-pointer"><Copy className="w-3.5 h-3.5" /></button>
                   <button type="button" title={selectedElement.locked ? 'Unlock' : 'Lock'} aria-label={selectedElement.locked ? 'Unlock element' : 'Lock element'} onClick={() => onUpdateElement(selectedElement.id, { locked: !selectedElement.locked })} className="h-6 w-6 rounded-[5px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] cursor-pointer">{selectedElement.locked ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}</button>
@@ -1769,14 +1824,26 @@ export function DeckObjectInspector({
             {/* TABLE PROPERTIES */}
             {selectedElement.kind === 'table' && selectedElement.tableData && (
               <div className={sectionCls}>
-                <span className={labelCls}>Table structure</span>
-                <div className="grid grid-cols-2 gap-1.5">
-                  <Button variant="secondary" size="xs" onClick={() => onUpdateElement(selectedElement.id, { tableData: { ...selectedElement.tableData!, rows: [...selectedElement.tableData!.rows, Array(selectedElement.tableData!.headers.length).fill('—')] } })}>+ Row</Button>
-                  <Button variant="secondary" size="xs" disabled={selectedElement.tableData.rows.length <= 1} onClick={() => onUpdateElement(selectedElement.id, { tableData: { ...selectedElement.tableData!, rows: selectedElement.tableData!.rows.slice(0, -1) } })}>− Row</Button>
-                  <Button variant="secondary" size="xs" onClick={() => onUpdateElement(selectedElement.id, { tableData: { headers: [...selectedElement.tableData!.headers, `Col ${selectedElement.tableData!.headers.length + 1}`], rows: selectedElement.tableData!.rows.map((r) => [...r, '—']) } })}>+ Column</Button>
-                  <Button variant="secondary" size="xs" disabled={selectedElement.tableData.headers.length <= 1} onClick={() => onUpdateElement(selectedElement.id, { tableData: { headers: selectedElement.tableData!.headers.slice(0, -1), rows: selectedElement.tableData!.rows.map((r) => r.slice(0, -1)) } })}>− Column</Button>
+                <span className={labelCls}>Table</span>
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-[12px]">
+                    <span className="text-[var(--velum-ink-secondary)]">Rows</span>
+                    <div className="inline-flex items-center gap-1 rounded-[8px] bg-[var(--velum-surface-muted)] p-0.5">
+                      <button type="button" aria-label="Remove row" disabled={selectedElement.tableData.rows.length <= 1} onClick={() => onUpdateElement(selectedElement.id, { tableData: { ...selectedElement.tableData!, rows: selectedElement.tableData!.rows.slice(0, -1) } })} className="h-6 w-6 rounded-[6px] hover:bg-[var(--velum-surface)] disabled:opacity-35 flex items-center justify-center cursor-pointer"><Minus className="w-3 h-3" /></button>
+                      <span className="min-w-[24px] text-center text-[11.5px] font-medium tabular-nums">{selectedElement.tableData.rows.length}</span>
+                      <button type="button" aria-label="Add row" onClick={() => onUpdateElement(selectedElement.id, { tableData: { ...selectedElement.tableData!, rows: [...selectedElement.tableData!.rows, Array(selectedElement.tableData!.headers.length).fill('—')] } })} className="h-6 w-6 rounded-[6px] hover:bg-[var(--velum-surface)] flex items-center justify-center cursor-pointer"><Plus className="w-3 h-3" /></button>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between text-[12px]">
+                    <span className="text-[var(--velum-ink-secondary)]">Columns</span>
+                    <div className="inline-flex items-center gap-1 rounded-[8px] bg-[var(--velum-surface-muted)] p-0.5">
+                      <button type="button" aria-label="Remove column" disabled={selectedElement.tableData.headers.length <= 1} onClick={() => onUpdateElement(selectedElement.id, { tableData: { headers: selectedElement.tableData!.headers.slice(0, -1), rows: selectedElement.tableData!.rows.map((r) => r.slice(0, -1)) } })} className="h-6 w-6 rounded-[6px] hover:bg-[var(--velum-surface)] disabled:opacity-35 flex items-center justify-center cursor-pointer"><Minus className="w-3 h-3" /></button>
+                      <span className="min-w-[24px] text-center text-[11.5px] font-medium tabular-nums">{selectedElement.tableData.headers.length}</span>
+                      <button type="button" aria-label="Add column" onClick={() => onUpdateElement(selectedElement.id, { tableData: { headers: [...selectedElement.tableData!.headers, `Col ${selectedElement.tableData!.headers.length + 1}`], rows: selectedElement.tableData!.rows.map((r) => [...r, '—']) } })} className="h-6 w-6 rounded-[6px] hover:bg-[var(--velum-surface)] flex items-center justify-center cursor-pointer"><Plus className="w-3 h-3" /></button>
+                    </div>
+                  </div>
                 </div>
-                <div className="grid grid-cols-2 gap-1.5 pt-1">
+                <div className="grid grid-cols-2 gap-2 pt-1">
                   <div className="space-y-1">
                     <span className="text-[11px] text-[var(--velum-ink-muted)]">Header</span>
                     <DeckColorPicker ariaLabel="Table header fill" value={selectedElement.tableHeaderBg || '#f3f4f6'} onChange={(hex) => onUpdateElement(selectedElement.id, { tableHeaderBg: hex })} documentColors={documentColors} showHexText={false} />
@@ -1786,12 +1853,18 @@ export function DeckObjectInspector({
                     <DeckColorPicker ariaLabel="Table border color" value={selectedElement.tableBorderColor || '#e2e4e8'} onChange={(hex) => onUpdateElement(selectedElement.id, { tableBorderColor: hex })} documentColors={documentColors} showHexText={false} />
                   </div>
                 </div>
-                <label className="inline-flex items-center gap-2 text-[12px] cursor-pointer">
-                  <input type="checkbox" checked={Boolean(selectedElement.tableStriped)} onChange={(e) => onUpdateElement(selectedElement.id, { tableStriped: e.target.checked })} className="accent-[var(--velum-accent-brand)]" />
-                  <span>Alternating row stripes</span>
-                </label>
-                <div className="space-y-1 pt-2 border-t border-[var(--velum-border)]">
-                  <label className="block text-[11px] text-[var(--velum-ink-muted)]">Import CSV rows</label>
+                <div className="space-y-2 pt-1">
+                  <label className="flex items-center justify-between text-[12px] cursor-pointer">
+                    <span className="text-[var(--velum-ink-secondary)]">Alternating row stripes</span>
+                    <input type="checkbox" checked={Boolean(selectedElement.tableStriped)} onChange={(e) => onUpdateElement(selectedElement.id, { tableStriped: e.target.checked })} className="w-4 h-4 rounded accent-[var(--velum-accent-brand)] cursor-pointer" />
+                  </label>
+                  <label className="flex items-center justify-between text-[12px] cursor-pointer">
+                    <span className="text-[var(--velum-ink-secondary)]">Merge header row</span>
+                    <input type="checkbox" data-testid="deck-table-merge-header" checked={Boolean(selectedElement.tableMergeHeader)} onChange={(e) => onUpdateElement(selectedElement.id, { tableMergeHeader: e.target.checked })} className="w-4 h-4 rounded accent-[var(--velum-accent-brand)] cursor-pointer" />
+                  </label>
+                </div>
+                <div className="space-y-1.5 pt-2 border-t border-[var(--velum-border)]">
+                  <label className="block text-[11px] font-medium text-[var(--velum-ink-muted)]">Paste CSV rows</label>
                   <textarea
                     rows={3}
                     placeholder={'Name, Q1, Q2\nCore, 120, 180'}
@@ -1811,7 +1884,7 @@ export function DeckObjectInspector({
                         onNotify?.(`Imported ${lines.length - 1} table rows from CSV`);
                       }
                     }}
-                    className="w-full rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 p-2 text-[11.5px] font-mono text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent-brand)]"
+                    className="w-full rounded-[8px] border border-transparent bg-[var(--velum-surface-muted)] p-2.5 text-[11.5px] font-mono text-[var(--velum-ink)] focus:outline-none focus:bg-[var(--velum-surface)] focus:border-[var(--velum-accent-brand)] transition-colors"
                   />
                 </div>
               </div>

@@ -1118,18 +1118,20 @@ export function DeckDedicatedApp({
             )}
 
             {activeTab === 'templates' && (
-              <section className="space-y-5">
-                <div className="flex flex-wrap items-center gap-1.5">
+              <section className="space-y-6">
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1" role="tablist" aria-label="Template categories">
                   {['All', ...(customTemplates.length > 0 ? ['Custom'] : []), 'Startups', 'Business', 'Consulting', 'Finance', 'Marketing', 'Sales', 'Technology', 'Education', 'HR', 'Events', 'Creative', 'Editorial', 'Print', 'Social', 'Video', 'Product', 'Metrics', 'All-Hands', 'Design Review'].map((cat) => (
                     <button
                       key={cat}
                       type="button"
+                      role="tab"
+                      aria-selected={templateCat === cat}
                       onClick={() => setTemplateCat(cat)}
                       className={cn(
-                        'h-8 px-3 rounded-[7px] text-[12.5px] font-medium cursor-pointer transition-colors',
+                        'h-8 px-3.5 rounded-full text-[12.5px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors',
                         templateCat === cat
                           ? 'bg-[var(--velum-ink)] text-[var(--velum-surface)]'
-                          : 'bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:border-[var(--velum-border-strong)]'
+                          : 'bg-[var(--velum-surface-muted)]/80 text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-hover)] hover:text-[var(--velum-ink)]'
                       )}
                     >
                       {cat}
@@ -1137,67 +1139,47 @@ export function DeckDedicatedApp({
                   ))}
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                  {filteredTemplates.map((tpl) => (
-                    <div
-                      key={tpl.id}
-                      className="rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface)] overflow-hidden flex flex-col"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPreviewTemplateId(tpl.id);
-                          setPreviewSlideIdx(0);
-                        }}
-                        className="cursor-pointer block border-b border-[var(--velum-border)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--velum-accent-brand)]"
-                      >
-                        <DeckScaledSlideThumb
-                          slide={tpl.state.slides[0]}
-                          canvasWidth={tpl.state.canvasWidth}
-                          canvasHeight={tpl.state.canvasHeight}
-                        />
-                      </button>
-                      <div className="p-3.5 flex flex-col gap-3 flex-1 justify-between">
-                        <div>
-                          <div className="text-[13.5px] font-semibold text-[var(--velum-ink)]">
-                            {tpl.label.replace(' (Default)', '')}
-                          </div>
-                          <p className="text-[12px] text-[var(--velum-ink-muted)] mt-1 line-clamp-2">
-                            {tpl.description}
-                          </p>
-                        </div>
-                        <div className="flex items-center justify-between gap-2 pt-1">
-                          <span className="text-[12px] text-[var(--velum-ink-muted)] tabular-nums">
-                            {tpl.state.slides.length} {tpl.state.slides.length === 1 ? 'slide' : 'slides'} · {tpl.category}
-                          </span>
-                          <div className="flex items-center gap-1.5">
-                            {tpl.isCustom && (
-                              <Button
-                                variant="ghost"
-                                size="xs"
-                                aria-label={`Delete template ${tpl.label}`}
-                                onClick={() => {
-                                  setCustomTemplates(deleteCustomDeckTemplate(tpl.id));
-                                  emitCalqueToast({ title: 'Removed custom template', tone: 'info' });
-                                }}
-                                className="text-[var(--velum-danger)]"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </Button>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-5 gap-y-7">
+                  {filteredTemplates.map((tpl) => {
+                    const cw = tpl.state.canvasWidth ?? 1280;
+                    const ch = tpl.state.canvasHeight ?? 720;
+                    const fitsByHeight = ch / cw >= 0.72;
+                    return (
+                      <div key={tpl.id} className="group flex flex-col gap-2.5">
+                        <div className="relative rounded-[12px] bg-[var(--velum-surface-muted)]/75 ring-1 ring-[var(--velum-border)] overflow-hidden aspect-[16/10] flex items-center justify-center p-3 transition-shadow group-hover:ring-[var(--velum-border-strong)] group-hover:shadow-[var(--shadow-l2)]">
+                          <div
+                            className={cn(
+                              'overflow-hidden rounded-[6px]',
+                              fitsByHeight ? 'h-full shadow-[var(--shadow-l2)]' : 'w-full shadow-[var(--shadow-l1)]'
                             )}
+                            style={{ aspectRatio: `${cw} / ${ch}` }}
+                          >
+                            <DeckScaledSlideThumb
+                              slide={tpl.state.slides[0]}
+                              canvasWidth={cw}
+                              canvasHeight={ch}
+                              className="w-full h-full"
+                            />
+                          </div>
+                          <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-black/55 backdrop-blur-sm text-white text-[10.5px] font-medium tabular-nums">
+                            {tpl.state.slides.length} {tpl.state.slides.length === 1 ? 'slide' : 'slides'}
+                          </span>
+                          {/* Clean hover actions overlay (accessible on focus-within too) */}
+                          <div className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-150 absolute inset-0 bg-black/30 backdrop-blur-[1px] flex items-center justify-center gap-2 p-3">
                             <Button
                               variant="secondary"
-                              size="xs"
+                              size="sm"
                               onClick={() => {
                                 setPreviewTemplateId(tpl.id);
                                 setPreviewSlideIdx(0);
                               }}
+                              className="bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-sm"
                             >
                               Preview
                             </Button>
                             <Button
-                              variant="secondary"
-                              size="xs"
+                              variant="primary"
+                              size="sm"
                               onClick={() => {
                                 if (tpl.isCustom || tpl.isCollection) {
                                   onCreateDeckFromState(
@@ -1213,9 +1195,41 @@ export function DeckDedicatedApp({
                             </Button>
                           </div>
                         </div>
+
+                        <div className="flex items-start justify-between gap-2 px-0.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPreviewTemplateId(tpl.id);
+                              setPreviewSlideIdx(0);
+                            }}
+                            className="min-w-0 flex-1 text-left cursor-pointer"
+                          >
+                            <div className="text-[13.5px] font-semibold text-[var(--velum-ink)] truncate group-hover:text-[var(--velum-accent-brand)] transition-colors">
+                              {tpl.label.replace(' (Default)', '')}
+                            </div>
+                            <div className="text-[12px] text-[var(--velum-ink-muted)] truncate mt-0.5">
+                              {tpl.category} · {tpl.description}
+                            </div>
+                          </button>
+                          {tpl.isCustom && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`Delete template ${tpl.label}`}
+                              onClick={() => {
+                                setCustomTemplates(deleteCustomDeckTemplate(tpl.id));
+                                emitCalqueToast({ title: 'Removed custom template', tone: 'info' });
+                              }}
+                              className="h-7 w-7 text-[var(--velum-danger)] shrink-0"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </Button>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </section>
             )}

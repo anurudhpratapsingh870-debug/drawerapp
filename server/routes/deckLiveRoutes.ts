@@ -695,6 +695,62 @@ export function registerDeckLiveRoutes(
     res.json({ ok: true, room });
   });
 
+  // Persistent Server-Side Deck Revision History (up to 50 revisions per deck)
+  const deckRevisionsFile = path.join(dataDir, 'deck-revisions.json');
+  interface ServerDeckRevision {
+    id: string;
+    label: string;
+    savedAt: string;
+    slideCount: number;
+    slides: Array<Record<string, unknown>>;
+  }
+
+  app.get('/api/deck-revisions/:deckId', async (req, res) => {
+    const deckId = String(req.params.deckId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80);
+    if (!deckId) {
+      res.status(400).json({ ok: false, error: 'Invalid deckId.' });
+      return;
+    }
+    const all = await readJsonMap<ServerDeckRevision[]>(deckRevisionsFile);
+    const list = Array.isArray(all[deckId]) ? all[deckId] : [];
+    res.json({ ok: true, revisions: list });
+  });
+
+  app.post('/api/deck-revisions/:deckId', async (req, res) => {
+    const deckId = String(req.params.deckId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80);
+    if (!deckId || !Array.isArray(req.body?.slides)) {
+      res.status(400).json({ ok: false, error: 'Invalid revision payload.' });
+      return;
+    }
+    const label = String(req.body?.label || 'Saved revision').trim().slice(0, 80) || 'Saved revision';
+    const slides = (req.body.slides as Array<Record<string, unknown>>).slice(0, 120);
+    if (slides.length === 0) {
+      res.status(400).json({ ok: false, error: 'Revision must contain at least one slide.' });
+      return;
+    }
+    const approxBytes = Buffer.byteLength(JSON.stringify(slides), 'utf8');
+    if (approxBytes > 5 * 1024 * 1024) {
+      res.status(413).json({ ok: false, error: 'Revision payload exceeds 5 MB limit.' });
+      return;
+    }
+    const revision: ServerDeckRevision = {
+      id: `rev_${Date.now().toString(36)}_${crypto.randomBytes(2).toString('hex')}`,
+      label,
+      savedAt: new Date().toISOString(),
+      slideCount: slides.length,
+      slides,
+    };
+    const nextList = await withFileLock(deckRevisionsFile, async () => {
+      const all = await readJsonMap<ServerDeckRevision[]>(deckRevisionsFile);
+      const existing = Array.isArray(all[deckId]) ? all[deckId] : [];
+      const updated = [revision, ...existing].slice(0, 50);
+      all[deckId] = updated;
+      await writeJsonMap(deckRevisionsFile, all);
+      return updated;
+    });
+    res.status(201).json({ ok: true, revision, revisions: nextList });
+  });
+
   return {
     getLiveSession: async (sessionId: string) => {
       const sessions = await readJsonMap<ServerDeckLiveSession>(deckLiveFile);

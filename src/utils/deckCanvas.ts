@@ -83,6 +83,7 @@ export interface DeckElementAnimation {
   enter: DeckEnterAnimation;
   emphasis?: DeckEmphasisAnimation;
   exit?: DeckExitAnimation;
+  trigger?: 'on-click' | 'with-previous' | 'after-previous';
   order: number;
   durationMs: number;
   delayMs: number;
@@ -209,6 +210,7 @@ export interface DeckCanvasElement {
   tableHeaderBg?: string;
   tableStriped?: boolean;
   tableBorderColor?: string;
+  tableMergeHeader?: boolean;
   portalSceneId?: string;
   qrValue?: string;
   // Video clip

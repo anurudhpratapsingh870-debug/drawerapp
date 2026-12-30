@@ -5,7 +5,7 @@ import cookieParser from "cookie-parser";
 import http from "http";
 import path15 from "path";
 import fs13 from "fs/promises";
-import crypto20 from "crypto";
+import crypto21 from "crypto";
 import { fileURLToPath } from "url";
 import { WebSocketServer, WebSocket } from "ws";
 import { GoogleGenAI as GoogleGenAI2, Type, ThinkingLevel } from "@google/genai";
@@ -5401,6 +5401,7 @@ ${prompt}`;
 // server/routes/deckLiveRoutes.ts
 import fs6 from "fs/promises";
 import path6 from "path";
+import crypto4 from "node:crypto";
 function registerDeckLiveRoutes(app, deps) {
   const { dataDir, analyticsResetLimiter, broadcastDeckLiveRoom: broadcastDeckLiveRoom2, broadcastToRoom: broadcastToRoom2 } = deps;
   const deckLiveFile = path6.join(dataDir, "deck-live-rooms.json");
@@ -5441,8 +5442,10 @@ function registerDeckLiveRoutes(app, deps) {
         const requestedId = typeof req.body?.sessionId === "string" ? req.body.sessionId.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48) : "";
         const sessionId = requestedId || `live_${Math.random().toString(36).slice(2, 8)}`;
         const existing = sessions2[sessionId];
+        const ownerToken2 = existing?.ownerToken || crypto4.randomBytes(18).toString("hex");
         const created = {
           sessionId,
+          ownerToken: ownerToken2,
           deckSceneId: String(req.body?.deckSceneId || existing?.deckSceneId || "scene_deck").slice(0, 120),
           deckTitle: String(req.body?.deckTitle || existing?.deckTitle || "Live Presentation").slice(0, 160),
           activeSlideIndex: Number.isFinite(Number(req.body?.activeSlideIndex)) ? Math.max(0, Number(req.body.activeSlideIndex)) : existing?.activeSlideIndex || 0,
@@ -5466,9 +5469,10 @@ function registerDeckLiveRoutes(app, deps) {
         await writeJsonMap(deckLiveFile, sessions2);
         return created;
       });
-      broadcastToRoom2(`deck-live:${next.sessionId}`, { type: "deck-live:update", session: next });
-      broadcastDeckLiveRoom2(next.sessionId, { type: "deck-live:update", session: next });
-      res.status(201).json({ ok: true, session: next });
+      const { ownerToken, ...publicSession } = next;
+      broadcastToRoom2(`deck-live:${next.sessionId}`, { type: "deck-live:update", session: publicSession });
+      broadcastDeckLiveRoom2(next.sessionId, { type: "deck-live:update", session: publicSession });
+      res.status(201).json({ ok: true, ownerToken, session: publicSession });
     } catch (err) {
       res.status(500).json({ ok: false, error: err instanceof Error ? err.message : "Failed to start live session." });
     }
@@ -5481,7 +5485,9 @@ function registerDeckLiveRoutes(app, deps) {
       res.status(404).json({ ok: false, error: "Live session not found or has ended." });
       return;
     }
-    res.json({ ok: true, session: found });
+    const { ownerToken: _omit, ...publicSession } = found;
+    void _omit;
+    res.json({ ok: true, session: publicSession });
   });
   app.post("/api/deck-live/:sessionId/interact", async (req, res) => {
     const sessionId = String(req.params.sessionId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48);
@@ -5602,17 +5608,28 @@ function registerDeckLiveRoutes(app, deps) {
       res.status(outcome.status).json({ ok: false, error: outcome.error });
       return;
     }
-    broadcastToRoom2(`deck-live:${sessionId}`, { type: "deck-live:update", session: outcome.session });
-    broadcastDeckLiveRoom2(sessionId, { type: "deck-live:update", session: outcome.session });
-    res.json({ ok: true, alreadyVoted: outcome.alreadyVoted, session: outcome.session });
+    const { ownerToken: _omitInteract, ...publicInteractSession } = outcome.session;
+    void _omitInteract;
+    broadcastToRoom2(`deck-live:${sessionId}`, { type: "deck-live:update", session: publicInteractSession });
+    broadcastDeckLiveRoom2(sessionId, { type: "deck-live:update", session: publicInteractSession });
+    res.json({ ok: true, alreadyVoted: outcome.alreadyVoted, session: publicInteractSession });
   });
   app.post("/api/deck-live/:sessionId/presenter", async (req, res) => {
     const sessionId = String(req.params.sessionId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48);
     const op = typeof req.body?.op === "string" ? req.body.op : "";
+    const suppliedToken = String(req.header("x-deck-owner-token") || req.body?.ownerToken || "").trim();
     const outcome = await withFileLock(deckLiveFile, async () => {
       const sessions2 = await readJsonMap(deckLiveFile);
       const session = sessions2[sessionId];
       if (!session) return { status: 404, error: "Live session not found." };
+      if (session.ownerToken) {
+        const expectedBuf = Buffer.from(session.ownerToken, "utf8");
+        const providedBuf = Buffer.from(suppliedToken, "utf8");
+        const okMatch = expectedBuf.length === providedBuf.length && crypto4.timingSafeEqual(expectedBuf, providedBuf);
+        if (!okMatch) {
+          return { status: 403, error: "Presenter owner token required." };
+        }
+      }
       if (op === "set-slide" && Number.isFinite(Number(req.body?.activeSlideIndex))) {
         session.activeSlideIndex = Math.max(
           0,
@@ -5690,9 +5707,11 @@ function registerDeckLiveRoutes(app, deps) {
       res.status(outcome.status).json({ ok: false, error: outcome.error });
       return;
     }
-    broadcastToRoom2(`deck-live:${sessionId}`, { type: "deck-live:update", session: outcome.session });
-    broadcastDeckLiveRoom2(sessionId, { type: "deck-live:update", session: outcome.session });
-    res.json({ ok: true, session: outcome.session });
+    const { ownerToken: _omitPresenter, ...publicPresenterSession } = outcome.session;
+    void _omitPresenter;
+    broadcastToRoom2(`deck-live:${sessionId}`, { type: "deck-live:update", session: publicPresenterSession });
+    broadcastDeckLiveRoom2(sessionId, { type: "deck-live:update", session: publicPresenterSession });
+    res.json({ ok: true, session: publicPresenterSession });
   });
   app.post("/api/deck-analytics/:deckId/event", async (req, res) => {
     try {
@@ -5899,6 +5918,51 @@ function registerDeckLiveRoutes(app, deps) {
     await writeJsonMap(deckRoomsFile, rooms);
     res.json({ ok: true, room });
   });
+  const deckRevisionsFile = path6.join(dataDir, "deck-revisions.json");
+  app.get("/api/deck-revisions/:deckId", async (req, res) => {
+    const deckId = String(req.params.deckId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 80);
+    if (!deckId) {
+      res.status(400).json({ ok: false, error: "Invalid deckId." });
+      return;
+    }
+    const all = await readJsonMap(deckRevisionsFile);
+    const list = Array.isArray(all[deckId]) ? all[deckId] : [];
+    res.json({ ok: true, revisions: list });
+  });
+  app.post("/api/deck-revisions/:deckId", async (req, res) => {
+    const deckId = String(req.params.deckId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 80);
+    if (!deckId || !Array.isArray(req.body?.slides)) {
+      res.status(400).json({ ok: false, error: "Invalid revision payload." });
+      return;
+    }
+    const label = String(req.body?.label || "Saved revision").trim().slice(0, 80) || "Saved revision";
+    const slides = req.body.slides.slice(0, 120);
+    if (slides.length === 0) {
+      res.status(400).json({ ok: false, error: "Revision must contain at least one slide." });
+      return;
+    }
+    const approxBytes = Buffer.byteLength(JSON.stringify(slides), "utf8");
+    if (approxBytes > 5 * 1024 * 1024) {
+      res.status(413).json({ ok: false, error: "Revision payload exceeds 5 MB limit." });
+      return;
+    }
+    const revision = {
+      id: `rev_${Date.now().toString(36)}_${crypto4.randomBytes(2).toString("hex")}`,
+      label,
+      savedAt: (/* @__PURE__ */ new Date()).toISOString(),
+      slideCount: slides.length,
+      slides
+    };
+    const nextList = await withFileLock(deckRevisionsFile, async () => {
+      const all = await readJsonMap(deckRevisionsFile);
+      const existing = Array.isArray(all[deckId]) ? all[deckId] : [];
+      const updated = [revision, ...existing].slice(0, 50);
+      all[deckId] = updated;
+      await writeJsonMap(deckRevisionsFile, all);
+      return updated;
+    });
+    res.status(201).json({ ok: true, revision, revisions: nextList });
+  });
   return {
     getLiveSession: async (sessionId) => {
       const sessions2 = await readJsonMap(deckLiveFile);
@@ -5908,7 +5972,7 @@ function registerDeckLiveRoutes(app, deps) {
 }
 
 // server/routes/phase1ApiRoutes.ts
-import crypto4 from "node:crypto";
+import crypto5 from "node:crypto";
 import fs7 from "node:fs/promises";
 import path7 from "node:path";
 
@@ -6377,7 +6441,7 @@ function registerPhase1ApiRoutes(app, deps) {
     }
     const now = (/* @__PURE__ */ new Date()).toISOString();
     const created = {
-      id: `folder_${crypto4.randomBytes(6).toString("hex")}`,
+      id: `folder_${crypto5.randomBytes(6).toString("hex")}`,
       name,
       parentId: parentCheck.parentId,
       color: typeof req.body?.color === "string" ? req.body.color.slice(0, 24) : "#4f46e5",
@@ -6482,7 +6546,7 @@ function registerPhase1ApiRoutes(app, deps) {
     const now = (/* @__PURE__ */ new Date()).toISOString();
     const type = req.body?.type === "map" ? "map" : "canvas";
     const linkAccess = isValidLinkAccessMode(req.body?.linkAccess) ? req.body.linkAccess : "no-link-access";
-    const id = `file_${crypto4.randomBytes(6).toString("hex")}`;
+    const id = `file_${crypto5.randomBytes(6).toString("hex")}`;
     const newScene = {
       id,
       title,
@@ -6627,7 +6691,7 @@ function registerPhase1ApiRoutes(app, deps) {
     }
     const now = (/* @__PURE__ */ new Date()).toISOString();
     const diagram = {
-      id: `dgm_${crypto4.randomBytes(6).toString("hex")}`,
+      id: `dgm_${crypto5.randomBytes(6).toString("hex")}`,
       fileId,
       title: typeof req.body?.title === "string" && req.body.title.trim() ? req.body.title.trim().slice(0, 140) : "Untitled Diagram",
       diagramType,
@@ -6713,7 +6777,7 @@ function registerPhase1ApiRoutes(app, deps) {
 }
 
 // server/routes/phase2DiagramRoutes.ts
-import crypto5 from "node:crypto";
+import crypto6 from "node:crypto";
 import fs8 from "node:fs/promises";
 import path8 from "node:path";
 
@@ -9973,7 +10037,7 @@ function registerPhase2DiagramRoutes(app, deps) {
     }
     const existing = await readCustomIcons();
     const icon2 = {
-      id: `icon_${crypto5.randomBytes(5).toString("hex")}`,
+      id: `icon_${crypto6.randomBytes(5).toString("hex")}`,
       name,
       svgSanitized: sanitized.svg,
       createdAt: (/* @__PURE__ */ new Date()).toISOString()
@@ -10144,12 +10208,12 @@ function registerPhase2DiagramRoutes(app, deps) {
 }
 
 // server/routes/phases3to8Routes.ts
-import crypto8 from "node:crypto";
+import crypto9 from "node:crypto";
 import fs9 from "node:fs/promises";
 import path9 from "node:path";
 
 // src/utils/eraserShareAndEmbedEngine.ts
-import crypto6 from "node:crypto";
+import crypto7 from "node:crypto";
 function evaluateLinkAccess(mode, isPrivate, actor) {
   if (actor.isAdmin || actor.isTeamMember) {
     return { canView: true, canEdit: true, mode, reason: "team-member" };
@@ -10198,7 +10262,7 @@ function signEmbedToken(secret, input) {
     exp
   };
   const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
-  const sig = crypto6.createHmac("sha256", secret).update(body).digest("base64url");
+  const sig = crypto7.createHmac("sha256", secret).update(body).digest("base64url");
   return {
     token: `emb_${body}.${sig}`,
     expiresAt: new Date(exp).toISOString(),
@@ -10213,11 +10277,11 @@ function verifyEmbedToken(secret, rawToken, state) {
   const parts = rest.split(".");
   if (parts.length !== 2) return { ok: false, error: "Malformed embed token." };
   const [body, sig] = parts;
-  const expected = crypto6.createHmac("sha256", secret).update(body).digest("base64url");
+  const expected = crypto7.createHmac("sha256", secret).update(body).digest("base64url");
   try {
     const a = Buffer.from(sig);
     const b = Buffer.from(expected);
-    if (a.length !== b.length || !crypto6.timingSafeEqual(a, b)) {
+    if (a.length !== b.length || !crypto7.timingSafeEqual(a, b)) {
       return { ok: false, error: "Embed token signature mismatch." };
     }
     const payload = JSON.parse(Buffer.from(body, "base64url").toString("utf-8"));
@@ -10662,7 +10726,7 @@ function verifyFreeformDiagram(input) {
 }
 
 // src/utils/eraserDataAndMapsEngine.ts
-import crypto7 from "node:crypto";
+import crypto8 from "node:crypto";
 var DATA_SOURCE_PROVIDERS = [
   "aws",
   "azure",
@@ -10675,12 +10739,12 @@ var DATA_SOURCE_PROVIDERS = [
   "file_upload"
 ];
 function deriveKey(rawSecret) {
-  return crypto7.createHash("sha256").update(rawSecret).digest();
+  return crypto8.createHash("sha256").update(rawSecret).digest();
 }
 function encryptCredentialSecret(plaintext, rawSecret) {
   const key = deriveKey(rawSecret);
-  const iv = crypto7.randomBytes(12);
-  const cipher = crypto7.createCipheriv("aes-256-gcm", key, iv);
+  const iv = crypto8.randomBytes(12);
+  const cipher = crypto8.createCipheriv("aes-256-gcm", key, iv);
   const ct = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
   const tag = cipher.getAuthTag();
   return {
@@ -11186,7 +11250,7 @@ function registerPhases3to8Routes(app, deps) {
       }
     } catch {
     }
-    const generated = crypto8.randomBytes(32).toString("hex");
+    const generated = crypto9.randomBytes(32).toString("hex");
     await safeAtomicWriteFile(embedSecretFile, generated, 384);
     cachedEmbedSecret = generated;
     return generated;
@@ -11204,7 +11268,7 @@ function registerPhases3to8Routes(app, deps) {
       }
     } catch {
     }
-    const generated = crypto8.randomBytes(32).toString("hex");
+    const generated = crypto9.randomBytes(32).toString("hex");
     await safeAtomicWriteFile(dsKeyFile, generated, 384);
     cachedDsKey = generated;
     return generated;
@@ -11232,7 +11296,7 @@ function registerPhases3to8Routes(app, deps) {
       if (match) {
         const a = Buffer.from(match[1].trim());
         const b = Buffer.from(configured);
-        if (a.length === b.length && crypto8.timingSafeEqual(a, b)) {
+        if (a.length === b.length && crypto9.timingSafeEqual(a, b)) {
           next();
           return;
         }
@@ -11498,13 +11562,13 @@ function registerPhases3to8Routes(app, deps) {
       const now = (/* @__PURE__ */ new Date()).toISOString();
       const presets = await readJson(presetsFile, []);
       const preset = {
-        id: `pst_${crypto8.randomBytes(6).toString("hex")}`,
+        id: `pst_${crypto9.randomBytes(6).toString("hex")}`,
         name,
         description: typeof req.body?.description === "string" ? req.body.description.slice(0, 1e3) : "",
         scope: req.body?.scope === "organization" ? "organization" : "team",
         isDefault: Boolean(req.body?.isDefault),
         rules: Array.isArray(req.body?.rules) ? req.body.rules.filter((r) => Boolean(r && typeof r === "object")).map((r) => ({
-          id: typeof r.id === "string" && r.id ? r.id : `rule_${crypto8.randomBytes(4).toString("hex")}`,
+          id: typeof r.id === "string" && r.id ? r.id : `rule_${crypto9.randomBytes(4).toString("hex")}`,
           statement: String(r.statement || "").trim().slice(0, 500),
           createdBy: typeof r.createdBy === "string" ? r.createdBy : actor,
           updatedAt: now
@@ -11538,7 +11602,7 @@ function registerPhases3to8Routes(app, deps) {
         scope: req.body?.scope === "organization" || req.body?.scope === "team" ? req.body.scope : prev.scope,
         isDefault: typeof req.body?.isDefault === "boolean" ? req.body.isDefault : prev.isDefault,
         rules: Array.isArray(req.body?.rules) ? req.body.rules.filter((r) => Boolean(r && typeof r === "object")).map((r) => ({
-          id: typeof r.id === "string" && r.id ? r.id : `rule_${crypto8.randomBytes(4).toString("hex")}`,
+          id: typeof r.id === "string" && r.id ? r.id : `rule_${crypto9.randomBytes(4).toString("hex")}`,
           statement: String(r.statement || "").trim().slice(0, 500),
           createdBy: typeof r.createdBy === "string" ? r.createdBy : actor,
           updatedAt: now
@@ -11599,7 +11663,7 @@ function registerPhases3to8Routes(app, deps) {
       }
       const styles = await readJson(stylesFile, []);
       const style = {
-        id: `sty_${crypto8.randomBytes(6).toString("hex")}`,
+        id: `sty_${crypto9.randomBytes(6).toString("hex")}`,
         name,
         description: typeof req.body?.description === "string" ? req.body.description.slice(0, 500) : "",
         isDefault: Boolean(req.body?.isDefault),
@@ -11685,7 +11749,7 @@ function registerPhases3to8Routes(app, deps) {
         modelRecordNames: Array.isArray(req.body?.modelRecordNames) ? req.body.modelRecordNames : void 0,
         standard: typeof req.body?.standard === "string" ? req.body.standard : void 0
       });
-      const requestId = `req_${crypto8.randomBytes(6).toString("hex")}`;
+      const requestId = `req_${crypto9.randomBytes(6).toString("hex")}`;
       const requests = await readJson(aiRequestsFile, []);
       const entry = {
         requestId,
@@ -11787,7 +11851,7 @@ function registerPhases3to8Routes(app, deps) {
       }
       const now = (/* @__PURE__ */ new Date()).toISOString();
       const record = {
-        id: `ds_${crypto8.randomBytes(6).toString("hex")}`,
+        id: `ds_${crypto9.randomBytes(6).toString("hex")}`,
         name,
         provider: providerRaw,
         status: encryptedCredential || providerRaw === "file_upload" ? "connected" : "pending",
@@ -11949,7 +12013,7 @@ function registerPhases3to8Routes(app, deps) {
         const title = typeof args.title === "string" && args.title.trim() ? args.title.trim().slice(0, 120) : "Untitled File";
         const now = (/* @__PURE__ */ new Date()).toISOString();
         const scene = {
-          id: `file_${crypto8.randomBytes(6).toString("hex")}`,
+          id: `file_${crypto9.randomBytes(6).toString("hex")}`,
           title,
           appType: args.fileKind === "map" ? "atlas" : "architect",
           folderId: typeof args.folderId === "string" ? args.folderId : null,
@@ -11979,7 +12043,7 @@ function registerPhases3to8Routes(app, deps) {
         }
         const folders = ws.folders;
         const parentId = typeof args.parentId === "string" && args.parentId.trim() ? args.parentId.trim() : void 0;
-        const folderId = `fld_${crypto8.randomBytes(6).toString("hex")}`;
+        const folderId = `fld_${crypto9.randomBytes(6).toString("hex")}`;
         const validation = validateFolderParent(folders, folderId, parentId);
         if (!validation.ok) {
           res.status(400).json({ ok: false, error: validation.error });
@@ -12017,7 +12081,7 @@ function registerPhases3to8Routes(app, deps) {
           return;
         }
         const diagram = {
-          id: `dgm_${crypto8.randomBytes(6).toString("hex")}`,
+          id: `dgm_${crypto9.randomBytes(6).toString("hex")}`,
           title: typeof args.title === "string" ? args.title : "Diagram",
           diagramType: detectCanonicalDiagramType(code),
           code,
@@ -12046,7 +12110,7 @@ function registerPhases3to8Routes(app, deps) {
         }
         const presets = await readJson(presetsFile, []);
         const preset = {
-          id: `pst_${crypto8.randomBytes(6).toString("hex")}`,
+          id: `pst_${crypto9.randomBytes(6).toString("hex")}`,
           name,
           description: typeof args.description === "string" ? args.description : "",
           scope: "team",
@@ -12166,7 +12230,7 @@ function registerPhases3to8Routes(app, deps) {
         return;
       }
       const user = {
-        id: `usr_${crypto8.randomBytes(6).toString("hex")}`,
+        id: `usr_${crypto9.randomBytes(6).toString("hex")}`,
         email,
         displayName,
         active: req.body?.active !== false,
@@ -12406,11 +12470,11 @@ function registerPhases3to8Routes(app, deps) {
 }
 
 // server/routes/schemaGovernanceRoutes.ts
-import crypto10 from "crypto";
+import crypto11 from "crypto";
 import path11 from "path";
 
 // packages/storage/src/index.ts
-import crypto9 from "node:crypto";
+import crypto10 from "node:crypto";
 import fs10 from "node:fs";
 import path10 from "node:path";
 import { createRequire } from "node:module";
@@ -12428,7 +12492,7 @@ function resolveEncryptionKey(dataDir) {
     if (/^[0-9a-fA-F]{64}$/.test(envKey)) {
       return Buffer.from(envKey, "hex");
     }
-    return crypto9.createHash("sha256").update(envKey, "utf8").digest();
+    return crypto10.createHash("sha256").update(envKey, "utf8").digest();
   }
   fs10.mkdirSync(dataDir, { recursive: true });
   const keyFile = path10.join(dataDir, ".calque-vault.key");
@@ -12439,13 +12503,13 @@ function resolveEncryptionKey(dataDir) {
     }
   } catch {
   }
-  const generated = crypto9.randomBytes(32).toString("hex");
+  const generated = crypto10.randomBytes(32).toString("hex");
   fs10.writeFileSync(keyFile, generated, { encoding: "utf8", mode: 384 });
   return Buffer.from(generated, "hex");
 }
 function encryptAesGcm(plaintext, key) {
-  const iv = crypto9.randomBytes(12);
-  const cipher = crypto9.createCipheriv("aes-256-gcm", key, iv);
+  const iv = crypto10.randomBytes(12);
+  const cipher = crypto10.createCipheriv("aes-256-gcm", key, iv);
   const encrypted = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
   const tag = cipher.getAuthTag();
   return `enc:v1:${iv.toString("base64url")}:${tag.toString("base64url")}:${encrypted.toString("base64url")}`;
@@ -12458,7 +12522,7 @@ function decryptAesGcm(payload, key) {
     const iv = Buffer.from(parts[2], "base64url");
     const tag = Buffer.from(parts[3], "base64url");
     const ciphertext = Buffer.from(parts[4], "base64url");
-    const decipher = crypto9.createDecipheriv("aes-256-gcm", key, iv);
+    const decipher = crypto10.createDecipheriv("aes-256-gcm", key, iv);
     decipher.setAuthTag(tag);
     const decrypted = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
     return decrypted.toString("utf8");
@@ -13693,11 +13757,11 @@ function verifyGithubHmacSignature(req, secret) {
   }
   const rawBody = req.rawBody;
   const payload = rawBody ?? Buffer.from(JSON.stringify(req.body || {}), "utf8");
-  const expected = "sha256=" + crypto10.createHmac("sha256", secret).update(payload).digest("hex");
+  const expected = "sha256=" + crypto11.createHmac("sha256", secret).update(payload).digest("hex");
   const a = Buffer.from(sigHeader, "utf8");
   const b = Buffer.from(expected, "utf8");
   if (a.length !== b.length) return false;
-  return crypto10.timingSafeEqual(a, b);
+  return crypto11.timingSafeEqual(a, b);
 }
 var SCHEMA_GOVERNANCE_MCP_TOOLS = [
   {
@@ -14372,7 +14436,7 @@ ${safeModelContext(models)}`,
 }
 
 // server/routes/schemaPlatformRoutes.ts
-import crypto11 from "crypto";
+import crypto12 from "crypto";
 import path12 from "path";
 
 // server/services/eraserbotPipeline.ts
@@ -14727,11 +14791,11 @@ function matchMonitorPaths(monitorPaths, changedFiles) {
 }
 function verifyGitHubSignature(rawPayload, signatureHeader, secret) {
   if (!signatureHeader || !secret) return false;
-  const expected = `sha256=${crypto11.createHmac("sha256", secret).update(rawPayload).digest("hex")}`;
+  const expected = `sha256=${crypto12.createHmac("sha256", secret).update(rawPayload).digest("hex")}`;
   const a = Buffer.from(signatureHeader);
   const b = Buffer.from(expected);
   if (a.length !== b.length) return false;
-  return crypto11.timingSafeEqual(a, b);
+  return crypto12.timingSafeEqual(a, b);
 }
 var platformStoreLocks = /* @__PURE__ */ new Map();
 function withPlatformStoreLock(dataDir, fn) {
@@ -14747,7 +14811,7 @@ function safeString(v, maxLen) {
   return typeof v === "string" ? v.trim().slice(0, maxLen) : "";
 }
 function hashToken(raw) {
-  return crypto11.createHash("sha256").update(raw).digest("hex");
+  return crypto12.createHash("sha256").update(raw).digest("hex");
 }
 async function loadSchemaPlatformStore(dataDir) {
   const storage = getStorageAdapter({ dataDir });
@@ -14777,7 +14841,7 @@ async function verifySchemaApiToken(dataDir, rawToken) {
       if (!t.tokenHash || typeof t.tokenHash !== "string") return false;
       const storedBuf = Buffer.from(t.tokenHash, "hex");
       if (storedBuf.length !== candidateHashBuf.length) return false;
-      return crypto11.timingSafeEqual(storedBuf, candidateHashBuf);
+      return crypto12.timingSafeEqual(storedBuf, candidateHashBuf);
     });
     if (!match) return { ok: false };
     if (match.expiresAt && Date.parse(match.expiresAt) <= now) return { ok: false };
@@ -14992,7 +15056,7 @@ async function executeSchemaMcpTool(dataDir, toolName, args) {
       const existing = storage.get("schema_versions", sceneId) || [];
       const nextRev = existing.reduce((max, v) => Math.max(max, Number(v.rev) || 0), 0) + 1;
       const rec = {
-        id: `ver_${crypto11.randomBytes(6).toString("hex")}`,
+        id: `ver_${crypto12.randomBytes(6).toString("hex")}`,
         sceneId,
         rev: nextRev,
         label: safeString(args.label, 120) || "MCP Checkpoint",
@@ -15081,7 +15145,7 @@ async function executeSchemaMcpTool(dataDir, toolName, args) {
         byKey.set(
           key,
           prev ? { ...prev, ...rec, key, id: prev.id, rev: prev.rev + 1, createdAt: prev.createdAt, updatedAt: now, lastSyncedAt: now } : {
-            id: rec.id || `mod_${crypto11.randomBytes(6).toString("hex")}`,
+            id: rec.id || `mod_${crypto12.randomBytes(6).toString("hex")}`,
             key,
             name: rec.name || key,
             kind: rec.kind || "Component",
@@ -15140,7 +15204,7 @@ async function executeSchemaMcpTool(dataDir, toolName, args) {
     const now = (/* @__PURE__ */ new Date()).toISOString();
     const paths = Array.isArray(args.paths) ? args.paths.map((p) => safeString(p, 200)).filter(Boolean).slice(0, 20) : [];
     const record = {
-      id: `mon_${crypto11.randomBytes(6).toString("hex")}`,
+      id: `mon_${crypto12.randomBytes(6).toString("hex")}`,
       name,
       repo,
       prompt: prompt || "Map architecture from repository.",
@@ -15205,7 +15269,7 @@ async function executeSchemaMcpTool(dataDir, toolName, args) {
       gov.models[existingIdx] = saved;
     } else {
       saved = {
-        id: `mod_${crypto11.randomBytes(6).toString("hex")}`,
+        id: `mod_${crypto12.randomBytes(6).toString("hex")}`,
         key,
         name,
         kind,
@@ -15256,7 +15320,7 @@ async function executeSchemaMcpTool(dataDir, toolName, args) {
     const bomDelta = computeProposalBomDelta(gov.models, targetModels);
     const appliedRuleCodes = Array.isArray(args.appliedRuleCodes) ? args.appliedRuleCodes.map((c) => safeString(c, 40)).filter(Boolean) : [];
     const proposal = {
-      id: `prop_${crypto11.randomBytes(6).toString("hex")}`,
+      id: `prop_${crypto12.randomBytes(6).toString("hex")}`,
       title,
       summary: safeString(args.summary, 600) || `Draft proposal for ${title}`,
       status: "draft",
@@ -15390,7 +15454,7 @@ function registerSchemaPlatformRoutes(app, opts) {
       const paths = Array.isArray(body.paths) ? body.paths.map((p) => safeString(p, 200)).filter(Boolean).slice(0, 20) : [];
       const now = (/* @__PURE__ */ new Date()).toISOString();
       const record = {
-        id: `mon_${crypto11.randomBytes(6).toString("hex")}`,
+        id: `mon_${crypto12.randomBytes(6).toString("hex")}`,
         name,
         repo,
         prompt: prompt || "Map production VPC, ingress, API services, and primary databases.",
@@ -15484,7 +15548,7 @@ function registerSchemaPlatformRoutes(app, opts) {
         }
         fresh.runs = [
           {
-            id: `run_${crypto11.randomBytes(6).toString("hex")}`,
+            id: `run_${crypto12.randomBytes(6).toString("hex")}`,
             deliveryId: `manual_${Date.now()}`,
             repo: monitor.repo,
             event: result.mode === "live-github" ? "manual_pr_fetch" : "manual_dry_run",
@@ -15527,14 +15591,14 @@ function registerSchemaPlatformRoutes(app, opts) {
     try {
       const body = req.body && typeof req.body === "object" ? req.body : {};
       const label = safeString(body.label, 80) || "CI / Diagramming Token";
-      const secret = `cs_${crypto11.randomBytes(24).toString("base64url")}`;
+      const secret = `cs_${crypto12.randomBytes(24).toString("base64url")}`;
       const prefix = secret.slice(0, 10);
       const rawScope = safeString(body.scope, 20);
       const scope = rawScope === "read" || rawScope === "admin" ? rawScope : "read-write";
       const expiresInDays = Number(body.expiresInDays);
       const expiresAt = Number.isFinite(expiresInDays) && expiresInDays > 0 && expiresInDays <= 365 ? new Date(Date.now() + expiresInDays * 864e5).toISOString() : void 0;
       const record = {
-        id: `tok_${crypto11.randomBytes(6).toString("hex")}`,
+        id: `tok_${crypto12.randomBytes(6).toString("hex")}`,
         label,
         prefix,
         tokenHash: hashToken(secret),
@@ -15624,7 +15688,7 @@ function registerSchemaPlatformRoutes(app, opts) {
             });
           } else {
             const normalized = {
-              id: rec.id || `mod_${crypto11.randomBytes(6).toString("hex")}`,
+              id: rec.id || `mod_${crypto12.randomBytes(6).toString("hex")}`,
               key: recKey,
               name: rec.name || recKey,
               kind: rec.kind || "Component",
@@ -15829,7 +15893,7 @@ function registerSchemaPlatformRoutes(app, opts) {
           store.seenDeliveries = [deliveryId, ...store.seenDeliveries].slice(0, 200);
         }
         const runRecord = {
-          id: `run_${crypto11.randomBytes(6).toString("hex")}`,
+          id: `run_${crypto12.randomBytes(6).toString("hex")}`,
           deliveryId,
           event: eventName,
           repo: repoFull || "unknown",
@@ -15916,7 +15980,7 @@ function registerSchemaPlatformRoutes(app, opts) {
       const existing = storage.get("schema_versions", sceneId) || [];
       const nextRev = existing.reduce((max, v) => Math.max(max, v.rev || 0), 0) + 1;
       const rec = {
-        id: `ver_${crypto11.randomBytes(6).toString("hex")}`,
+        id: `ver_${crypto12.randomBytes(6).toString("hex")}`,
         sceneId,
         rev: nextRev,
         label,
@@ -16005,7 +16069,7 @@ function registerSchemaPlatformRoutes(app, opts) {
   app.post("/api/schema/chats", requireAuth("read-write"), (req, res) => {
     const body = req.body && typeof req.body === "object" ? req.body : {};
     const storage = getStorageAdapter({ dataDir });
-    const id = safeString(body.id, 64) || `chat_${crypto11.randomBytes(6).toString("hex")}`;
+    const id = safeString(body.id, 64) || `chat_${crypto12.randomBytes(6).toString("hex")}`;
     const existing = storage.get("schema_chats", id);
     const role = body.role === "assistant" ? "assistant" : "user";
     const text = safeString(body.text, 8e3);
@@ -16039,10 +16103,10 @@ function registerSchemaPlatformRoutes(app, opts) {
 }
 
 // server/routes/collabCoreRoutes.ts
-import crypto15 from "node:crypto";
+import crypto16 from "node:crypto";
 
 // packages/storage/src/collabStore.ts
-import crypto12 from "node:crypto";
+import crypto13 from "node:crypto";
 function cleanSafeKey(raw, maxLen = 120) {
   return raw.replace(/[^a-zA-Z0-9_.-]/g, "").slice(0, maxLen);
 }
@@ -16055,7 +16119,7 @@ function saveBoardVersion(storage, input) {
     const list = storage.get("board_versions", fileKey) || [];
     const nextRev = list.reduce((max, v) => Math.max(max, v.rev || 0), 0) + 1;
     const rec = {
-      id: `bver_${crypto12.randomBytes(6).toString("hex")}`,
+      id: `bver_${crypto13.randomBytes(6).toString("hex")}`,
       fileId: fileKey,
       rev: nextRev,
       label: (input.label || "Checkpoint").trim().slice(0, 120),
@@ -16085,29 +16149,29 @@ function computeBoardVersionDiff(fromVer, toVer) {
 }
 
 // packages/auth-sync/src/sharePass.ts
-import crypto13 from "node:crypto";
+import crypto14 from "node:crypto";
 function hashShareToken(rawToken) {
-  return crypto13.createHash("sha256").update(rawToken).digest("hex");
+  return crypto14.createHash("sha256").update(rawToken).digest("hex");
 }
 function hashSharePassword(password) {
-  const salt = crypto13.randomBytes(16).toString("hex");
-  const derived = crypto13.scryptSync(password, salt, 32).toString("hex");
+  const salt = crypto14.randomBytes(16).toString("hex");
+  const derived = crypto14.scryptSync(password, salt, 32).toString("hex");
   return `${salt}:${derived}`;
 }
 function verifySharePassword(password, storedHash) {
   const [salt, hex] = storedHash.split(":");
   if (!salt || !hex) return false;
-  const derived = crypto13.scryptSync(password, salt, 32);
+  const derived = crypto14.scryptSync(password, salt, 32);
   const expected = Buffer.from(hex, "hex");
   if (derived.length !== expected.length) return false;
-  return crypto13.timingSafeEqual(derived, expected);
+  return crypto14.timingSafeEqual(derived, expected);
 }
 function generateSharePass(input) {
-  const plaintextToken = `csp_${crypto13.randomBytes(20).toString("base64url")}`;
+  const plaintextToken = `csp_${crypto14.randomBytes(20).toString("base64url")}`;
   const role = input.role === "editor" || input.role === "commenter" ? input.role : "viewer";
   const expiresAt = typeof input.expiresInHours === "number" && input.expiresInHours > 0 ? new Date(Date.now() + input.expiresInHours * 36e5).toISOString() : void 0;
   const record = {
-    id: `sp_${crypto13.randomBytes(6).toString("hex")}`,
+    id: `sp_${crypto14.randomBytes(6).toString("hex")}`,
     fileId: input.fileId,
     tokenHash: hashShareToken(plaintextToken),
     tokenPrefix: plaintextToken.slice(0, 10),
@@ -16146,7 +16210,7 @@ function evaluateSharePassAccess(pass, input = {}) {
 }
 
 // server/services/mediaStore.ts
-import crypto14 from "node:crypto";
+import crypto15 from "node:crypto";
 import fs11 from "node:fs/promises";
 import path13 from "node:path";
 var ALLOWED_MIME = /* @__PURE__ */ new Map([
@@ -16184,7 +16248,7 @@ async function saveMediaObject(dataDir, input) {
   if (mimeType === "image/svg+xml" && /<script\b|on\w+\s*=|javascript:/i.test(buf.toString("utf8"))) {
     return { ok: false, error: "SVG payload rejected: active script content is not permitted." };
   }
-  const key = `med_${Date.now()}_${crypto14.randomBytes(6).toString("hex")}${ext2}`;
+  const key = `med_${Date.now()}_${crypto15.randomBytes(6).toString("hex")}${ext2}`;
   const mediaDir = path13.join(dataDir, "media");
   await fs11.mkdir(mediaDir, { recursive: true });
   await fs11.writeFile(path13.join(mediaDir, key), buf);
@@ -16297,7 +16361,7 @@ function registerCollabCoreRoutes(app, deps) {
     }
     const now = (/* @__PURE__ */ new Date()).toISOString();
     const rec = {
-      id: `col_${crypto15.randomBytes(6).toString("hex")}`,
+      id: `col_${crypto16.randomBytes(6).toString("hex")}`,
       appId,
       name,
       icon: safeStr(body.icon, 40) || void 0,
@@ -16437,7 +16501,7 @@ function registerCollabCoreRoutes(app, deps) {
     const hit = storage.list("share_passes").find((r) => {
       if (!r.value.tokenHash || r.value.tokenHash.length !== targetHashBuf.length * 2) return false;
       try {
-        return crypto15.timingSafeEqual(Buffer.from(r.value.tokenHash, "hex"), targetHashBuf);
+        return crypto16.timingSafeEqual(Buffer.from(r.value.tokenHash, "hex"), targetHashBuf);
       } catch {
         return false;
       }
@@ -16483,7 +16547,7 @@ function registerCollabCoreRoutes(app, deps) {
     }
     const now = (/* @__PURE__ */ new Date()).toISOString();
     const rec = {
-      id: `cmt_${crypto15.randomBytes(6).toString("hex")}`,
+      id: `cmt_${crypto16.randomBytes(6).toString("hex")}`,
       fileId,
       author: safeStr(body.author, 80) || "Guest",
       body: text,
@@ -16558,7 +16622,7 @@ function registerCollabCoreRoutes(app, deps) {
 }
 
 // server/routes/traceRoutes.ts
-import crypto16 from "node:crypto";
+import crypto17 from "node:crypto";
 function safeStr2(v, maxLen, fallback = "") {
   return typeof v === "string" ? v.trim().slice(0, maxLen) : fallback;
 }
@@ -16737,7 +16801,7 @@ function registerTraceRoutes(app, deps) {
     const scope = rawScope === "team" || rawScope === "public" ? rawScope : "personal";
     const now = (/* @__PURE__ */ new Date()).toISOString();
     const rec = {
-      id: `lib_${crypto16.randomBytes(6).toString("hex")}`,
+      id: `lib_${crypto17.randomBytes(6).toString("hex")}`,
       scope,
       name,
       description: safeStr2(body.description, 400),
@@ -16780,7 +16844,7 @@ function registerTraceRoutes(app, deps) {
     const elements = Array.isArray(body.elements) ? body.elements : [];
     const title = safeStr2(body.title, 80, "TraceWireframe");
     const code = convertElementsToReactWireframe(title, elements);
-    const genId = `tgen_${crypto16.randomBytes(6).toString("hex")}`;
+    const genId = `tgen_${crypto17.randomBytes(6).toString("hex")}`;
     storage.set("trace_generations", genId, {
       id: genId,
       fileId: cleanSafeKey(safeStr2(body.fileId, 120, "untitled")),
@@ -16870,7 +16934,7 @@ function registerTraceRoutes(app, deps) {
 }
 
 // server/routes/huddleRoutes.ts
-import crypto17 from "node:crypto";
+import crypto18 from "node:crypto";
 function safeStr3(v, maxLen, fallback = "") {
   return typeof v === "string" ? v.trim().slice(0, maxLen) : fallback;
 }
@@ -16951,10 +17015,10 @@ function registerHuddleRoutes(app, deps) {
   app.post("/api/huddle/sessions", requireAuth("read-write"), (req, res) => {
     const body = req.body && typeof req.body === "object" ? req.body : {};
     const title = safeStr3(body.title, 160) || "Untitled Huddle";
-    const fileId = cleanSafeKey(safeStr3(body.fileId, 120) || `ws_${crypto17.randomBytes(4).toString("hex")}`);
+    const fileId = cleanSafeKey(safeStr3(body.fileId, 120) || `ws_${crypto18.randomBytes(4).toString("hex")}`);
     const now = (/* @__PURE__ */ new Date()).toISOString();
     const rec = {
-      id: `hs_${crypto17.randomBytes(6).toString("hex")}`,
+      id: `hs_${crypto18.randomBytes(6).toString("hex")}`,
       fileId,
       title,
       templateId: safeStr3(body.templateId, 80) || void 0,
@@ -17000,10 +17064,10 @@ function registerHuddleRoutes(app, deps) {
     }
     const body = req.body && typeof req.body === "object" ? req.body : {};
     const rec = {
-      id: `brk_${crypto17.randomBytes(6).toString("hex")}`,
+      id: `brk_${crypto18.randomBytes(6).toString("hex")}`,
       sessionId,
       name: safeStr3(body.name, 100) || "Breakout Room",
-      targetSceneId: cleanSafeKey(safeStr3(body.targetSceneId, 120) || `brk_scene_${crypto17.randomBytes(4).toString("hex")}`),
+      targetSceneId: cleanSafeKey(safeStr3(body.targetSceneId, 120) || `brk_scene_${crypto18.randomBytes(4).toString("hex")}`),
       participantIds: Array.isArray(body.participantIds) ? body.participantIds.map((x) => safeStr3(x, 80)).filter(Boolean) : [],
       status: "open",
       createdAt: (/* @__PURE__ */ new Date()).toISOString()
@@ -17019,7 +17083,7 @@ function registerHuddleRoutes(app, deps) {
     }
     const body = req.body && typeof req.body === "object" ? req.body : {};
     const rec = {
-      id: `vote_${crypto17.randomBytes(6).toString("hex")}`,
+      id: `vote_${crypto18.randomBytes(6).toString("hex")}`,
       sessionId,
       roundNum: Number.isFinite(Number(body.roundNum)) ? Number(body.roundNum) : 1,
       title: safeStr3(body.title, 120) || "Priority Vote",
@@ -17115,7 +17179,7 @@ function registerHuddleRoutes(app, deps) {
       return;
     }
     const rec = {
-      id: `poll_${crypto17.randomBytes(6).toString("hex")}`,
+      id: `poll_${crypto18.randomBytes(6).toString("hex")}`,
       sessionId,
       question,
       options,
@@ -17163,7 +17227,7 @@ function registerHuddleRoutes(app, deps) {
       return;
     }
     const rec = {
-      id: `tt_${crypto17.randomBytes(6).toString("hex")}`,
+      id: `tt_${crypto18.randomBytes(6).toString("hex")}`,
       fileId,
       title: safeStr3(body.title, 160) || "Board Walkthrough",
       mediaStorageKey,
@@ -17220,7 +17284,7 @@ function registerHuddleRoutes(app, deps) {
     }
     const now = (/* @__PURE__ */ new Date()).toISOString();
     const rec = {
-      id: `act_${crypto17.randomBytes(6).toString("hex")}`,
+      id: `act_${crypto18.randomBytes(6).toString("hex")}`,
       fileId,
       sourceElementId: safeStr3(body.sourceElementId, 120) || void 0,
       title,
@@ -17413,7 +17477,7 @@ var CALQUE_APP_MANIFESTS = {
 };
 
 // src/utils/serverAuth.ts
-import crypto18 from "crypto";
+import crypto19 from "crypto";
 import fs12 from "fs/promises";
 import { readFileSync } from "fs";
 import path14 from "path";
@@ -17482,7 +17546,7 @@ var ServerSessionSigner = class {
       }
     } catch {
     }
-    const generated = crypto18.randomBytes(32).toString("hex");
+    const generated = crypto19.randomBytes(32).toString("hex");
     await fs12.mkdir(path14.dirname(this.secretFile), { recursive: true });
     await fs12.writeFile(this.secretFile, generated, { mode: 384 });
     this.secretHex = generated;
@@ -17490,7 +17554,7 @@ var ServerSessionSigner = class {
   }
   async issueGuestToken(label = "Local Workspace User", ttlMs = 12 * 36e5) {
     const secret = await this.getSecret();
-    const uid = `guest_${crypto18.randomBytes(6).toString("hex")}`;
+    const uid = `guest_${crypto19.randomBytes(6).toString("hex")}`;
     const exp = Date.now() + ttlMs;
     const payload = Buffer.from(
       JSON.stringify({
@@ -17501,7 +17565,7 @@ var ServerSessionSigner = class {
         exp
       })
     ).toString("base64url");
-    const sig = crypto18.createHmac("sha256", secret).update(payload).digest("base64url");
+    const sig = crypto19.createHmac("sha256", secret).update(payload).digest("base64url");
     return {
       token: `vlm_sess_${payload}.${sig}`,
       expiresAt: new Date(exp).toISOString(),
@@ -17516,11 +17580,11 @@ var ServerSessionSigner = class {
     const [payload, sig] = parts;
     if (!payload || !sig) return null;
     const secret = await this.getSecret();
-    const expectedSig = crypto18.createHmac("sha256", secret).update(payload).digest("base64url");
+    const expectedSig = crypto19.createHmac("sha256", secret).update(payload).digest("base64url");
     try {
       const a = Buffer.from(sig);
       const b = Buffer.from(expectedSig);
-      if (a.length !== b.length || !crypto18.timingSafeEqual(a, b)) return null;
+      if (a.length !== b.length || !crypto19.timingSafeEqual(a, b)) return null;
       const decoded = JSON.parse(Buffer.from(payload, "base64url").toString("utf-8"));
       if (decoded.typ !== "guest-session" || !decoded.uid || !decoded.exp || decoded.exp < Date.now()) {
         return null;
@@ -18824,7 +18888,7 @@ var ServerObservabilityTracker = class {
 };
 
 // src/utils/serverOAuthHelpers.ts
-import crypto19 from "node:crypto";
+import crypto20 from "node:crypto";
 var STATE_TTL_MS = 10 * 60 * 1e3;
 var MAX_PENDING_STATES = 1e3;
 var SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1e3;
@@ -18948,11 +19012,11 @@ function getRedirectUri(callbackPath = "/auth/callback") {
   return `${getAppUrl()}${callbackPath}`;
 }
 function sha256Hex2(value) {
-  return crypto19.createHash("sha256").update(value, "utf8").digest("hex");
+  return crypto20.createHash("sha256").update(value, "utf8").digest("hex");
 }
 function createPkceVerifierAndChallenge() {
-  const codeVerifier = crypto19.randomBytes(32).toString("base64url");
-  const codeChallenge = crypto19.createHash("sha256").update(codeVerifier, "ascii").digest("base64url");
+  const codeVerifier = crypto20.randomBytes(32).toString("base64url");
+  const codeChallenge = crypto20.createHash("sha256").update(codeVerifier, "ascii").digest("base64url");
   return { codeVerifier, codeChallenge };
 }
 function createOAuthState(provider, options) {
@@ -18965,8 +19029,8 @@ function createOAuthState(provider, options) {
     if (!oldest) break;
     pendingStates.delete(oldest);
   }
-  const state = crypto19.randomBytes(32).toString("hex");
-  const nonce = crypto19.randomBytes(32).toString("hex");
+  const state = crypto20.randomBytes(32).toString("hex");
+  const nonce = crypto20.randomBytes(32).toString("hex");
   let codeVerifier;
   let codeChallenge;
   if (options?.withPkce) {
@@ -18992,7 +19056,7 @@ function consumeOAuthState(expectedProvider, incomingState, cookieNonce) {
   }
   const expectedBuf = Buffer.from(entry.nonceHash, "utf8");
   const actualBuf = Buffer.from(sha256Hex2(cookieNonce), "utf8");
-  if (expectedBuf.length !== actualBuf.length || !crypto19.timingSafeEqual(expectedBuf, actualBuf)) {
+  if (expectedBuf.length !== actualBuf.length || !crypto20.timingSafeEqual(expectedBuf, actualBuf)) {
     return { ok: false };
   }
   return { ok: true, codeVerifier: entry.codeVerifier };
@@ -19007,7 +19071,7 @@ function saveProviderSessionToken(existingSessionId, provider, record) {
     if (!oldest) break;
     sessions.delete(oldest);
   }
-  const sessionId = existingSessionId && sessions.has(existingSessionId) ? existingSessionId : crypto19.randomBytes(32).toString("hex");
+  const sessionId = existingSessionId && sessions.has(existingSessionId) ? existingSessionId : crypto20.randomBytes(32).toString("hex");
   const current = sessions.get(sessionId);
   const nextEntry = {
     providers: {
@@ -23016,7 +23080,7 @@ ${folderContext ? `Context: ${folderContext}` : ""}`,
         `Synced ${sceneTitle || sceneId || "board"} (${syncMode || "bidirectional"}) via branch ${cleanBranch} (PR #${prNumber})`
       );
       const notification = {
-        id: `notif_git_${Date.now()}_${crypto20.randomBytes(3).toString("hex")}`,
+        id: `notif_git_${Date.now()}_${crypto21.randomBytes(3).toString("hex")}`,
         type: "git_sync",
         title: `Eraserbot PR #${prNumber} synced`,
         preview: `${sceneTitle || "Board"} \u2192 ${cleanPath} (${cleanBranch})`,
