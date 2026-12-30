@@ -15,6 +15,7 @@ import {
   resolveEffectiveSlide,
 } from '../../utils/deckEngine';
 import { computeAudioEnvelopeGain } from '../../utils/deckAudioSync';
+import { buildRehearsalPacingReport } from '../../utils/deckPresenterSync';
 import { DECK_LOCAL_AUDIO } from '../../utils/deckMediaCatalog';
 import { BLOB_URI_PREFIX, getVaultBlob } from '../../utils/offlineVault';
 import { generateQrMatrix } from '../../utils/qrCodeSvg';
@@ -1796,7 +1797,18 @@ export function DeckPresenterModal({
       )}
 
       {/* Rehearsal Timing Report Overlay */}
-      {rehearsalOpen && (
+      {rehearsalOpen && (() => {
+        const pacing = buildRehearsalPacingReport(
+          presentable.map((sl, idx) => ({
+            slideId: sl.id,
+            title: sl.title || `Slide ${idx + 1}`,
+            actualSec: slideTimings[sl.id] || 0,
+            targetSec: Math.max(1, Math.round(sl.sceneDurationSec || 5)),
+            noteWords: (sl.speakerNotes || '').trim().split(/\s+/).filter(Boolean).length,
+          }))
+        );
+        const flagMap = new Map(pacing.flaggedSlides.map((f) => [f.slideId, f.status]));
+        return (
         <div
           role="dialog"
           aria-label="Rehearsal timing report"
@@ -1807,7 +1819,7 @@ export function DeckPresenterModal({
               <div>
                 <h2 className="text-[15px] font-semibold text-zinc-100">Rehearsal timing report</h2>
                 <p className="text-[12px] text-zinc-400 tabular-nums">
-                  Total elapsed: {formatTimer(elapsedSec)} across {presentable.length} slides
+                  Total elapsed: {formatTimer(elapsedSec)} across {presentable.length} slides · Target {pacing.totalTargetSec}s ({pacing.overUnderSec >= 0 ? `+${pacing.overUnderSec}s` : `${pacing.overUnderSec}s`}) · {pacing.avgWpm} WPM
                 </p>
               </div>
               <button
@@ -1826,6 +1838,7 @@ export function DeckPresenterModal({
                     <th className="px-3 py-2 font-medium text-right">Target</th>
                     <th className="px-3 py-2 font-medium text-right">Actual</th>
                     <th className="px-3 py-2 font-medium text-right">Delta</th>
+                    <th className="px-3 py-2 font-medium text-right">Pace</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-800/80 text-zinc-200">
@@ -1833,13 +1846,23 @@ export function DeckPresenterModal({
                     const target = Math.max(1, Math.round(sl.sceneDurationSec || 5));
                     const actual = slideTimings[sl.id] || 0;
                     const delta = actual - target;
+                    const flag = flagMap.get(sl.id);
                     return (
                       <tr key={sl.id}>
-                        <td className="px-3 py-2 truncate max-w-[280px]">{idx + 1}. {sl.title || 'Untitled'}</td>
+                        <td className="px-3 py-2 truncate max-w-[260px]">{idx + 1}. {sl.title || 'Untitled'}</td>
                         <td className="px-3 py-2 text-right tabular-nums text-zinc-400">{target}s</td>
                         <td className="px-3 py-2 text-right tabular-nums">{actual}s</td>
                         <td className={`px-3 py-2 text-right tabular-nums ${actual === 0 ? 'text-zinc-500' : delta > 0 ? 'text-amber-400' : 'text-emerald-400'}`}>
                           {actual === 0 ? '—' : `${delta > 0 ? '+' : ''}${delta}s`}
+                        </td>
+                        <td className="px-3 py-2 text-right text-[11px]">
+                          {flag === 'over' ? (
+                            <span className="text-amber-400 font-medium">Over</span>
+                          ) : flag === 'under' ? (
+                            <span className="text-sky-400 font-medium">Fast</span>
+                          ) : (
+                            <span className="text-zinc-500">On pace</span>
+                          )}
                         </td>
                       </tr>
                     );
@@ -1849,7 +1872,8 @@ export function DeckPresenterModal({
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* Canva-style Presenter Grid Jump Overlay (G key / quick button) */}
       {presenterGridOpen && (

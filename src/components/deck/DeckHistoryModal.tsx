@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { History } from 'lucide-react';
 import type { SceneDocument } from '../../types/excalidraw';
-import type { DeckSlide } from '../../utils/deckEngine';
+import type { DeckSlide, DeckState } from '../../utils/deckEngine';
+import { computeDeckVersionDiff } from '../../utils/deckVersionDiff';
 import { DeckScaledSlideThumb } from './DeckScaledSlideThumb';
 import {
   Button,
@@ -135,11 +136,16 @@ export function DeckHistoryModal({
               />
             ) : (
               items.map((snap, sIdx) => {
-                const delta = snap.slides.length - currentSlides.length;
                 const coverSlide = snap.slides[0];
-                const changedTitles = snap.slides.filter(
-                  (sl, idx) => currentSlides[idx]?.title !== sl.title
-                ).length;
+                const diff = computeDeckVersionDiff(
+                  { slides: snap.slides } as DeckState,
+                  { slides: currentSlides } as DeckState
+                );
+                const diffSummary: string[] = [];
+                if (diff.addedSlides > 0) diffSummary.push(`+${diff.addedSlides} added`);
+                if (diff.removedSlides > 0) diffSummary.push(`-${diff.removedSlides} removed`);
+                if (diff.modifiedSlides > 0) diffSummary.push(`~${diff.modifiedSlides} modified`);
+                if (diff.totalWordDelta !== 0) diffSummary.push(`${diff.totalWordDelta > 0 ? '+' : ''}${diff.totalWordDelta} words`);
                 return (
                   <div
                     key={snap.id}
@@ -179,15 +185,12 @@ export function DeckHistoryModal({
                         <span>
                           · {snap.slides.length} {snap.slides.length === 1 ? 'page' : 'pages'}
                         </span>
-                        {delta !== 0 && (
+                        {diffSummary.length > 0 ? (
                           <span className="text-[var(--velum-accent-brand)] font-medium">
-                            ({delta > 0 ? `+${delta}` : delta} pages)
+                            · {diffSummary.join(' · ')}
                           </span>
-                        )}
-                        {changedTitles > 0 && delta === 0 && (
-                          <span>
-                            · {changedTitles} title {changedTitles === 1 ? 'diff' : 'diffs'}
-                          </span>
+                        ) : (
+                          <span>· Identical to current</span>
                         )}
                       </div>
                     </div>
