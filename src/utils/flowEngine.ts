@@ -2628,11 +2628,21 @@ export function analyzeProcessEventLogCsv(
     return out;
   };
 
+  // Resolve named fields before loose legacy matches such as "case owner" or "actor".
+  // A named activity can be at index zero, even though its positional default is one.
   const headers = parseCsvLine(rows[0]).map((h) => h.toLowerCase());
-  const caseIdx = Math.max(0, headers.findIndex((h) => h.includes('case')));
-  const actIdx = Math.max(1, headers.findIndex((h) => h.includes('act') || h.includes('step')));
-  const tsIdx = headers.findIndex((h) => h.includes('time') || h.includes('date') || h.includes('start'));
-  const durIdx = headers.findIndex((h) => h.includes('dur') || h.includes('min'));
+  const normalized = headers.map((h) => h.replace(/[\s_-]+/g, ''));
+  const column = (names: string[], legacy: RegExp, fallback = -1) => {
+    for (const name of names) {
+      const index = normalized.indexOf(name);
+      if (index !== -1) return index;
+    }
+    return Math.max(fallback, headers.findIndex((h) => legacy.test(h)));
+  };
+  const caseIdx = column(['caseid', 'case'], /case/, 0);
+  const actIdx = column(['activity', 'activityname', 'step', 'action'], /act|step/, 1);
+  const tsIdx = column(['timestamp'], /time|date|start/);
+  const durIdx = column(['durationmin', 'durationminutes', 'duration', 'minutes'], /dur|min/);
 
   const byCase = new Map<string, { activity: string; tsMs: number; durMins?: number }[]>();
   let totalEvents = 0;

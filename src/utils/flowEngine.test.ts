@@ -74,6 +74,42 @@ test('default Flow state seeds 4 swimlanes, BPMN nodes, and hydrates cleanly', (
   assert.equal((clearedHydrated.dmnTables || []).length, 0);
 });
 
+test('Flow event logs preserve case paths and timings when activity is the first column', () => {
+  const state = createDefaultFlowState();
+  const csv = [
+    'activity,case_id,timestamp,duration_min',
+    'Automated KYB Check,"Order, 42",2026-12-10T09:05:00Z,7',
+    'Submit Enterprise Order,Order-43,2026-12-10T09:01:00Z,6',
+    'Submit Enterprise Order,"Order, 42",2026-12-10T09:00:00Z,4',
+    'Manual follow-up,Order-43,2026-12-10T09:07:00Z,12',
+  ].join('\r\n');
+  const overlay = analyzeProcessEventLogCsv(csv, state);
+  assert.equal(overlay.totalCases, 2);
+  assert.equal(overlay.totalEvents, 4);
+  assert.equal(overlay.conformancePct, 50);
+  assert.deepEqual(overlay.unmatchedActivities, ['Manual follow-up']);
+  assert.equal(overlay.nodeStats.fn_1.observedCount, 2);
+  assert.equal(overlay.nodeStats.fn_1.avgObservedMinutes, 5);
+  assert.equal(overlay.nodeStats.fn_2.avgObservedMinutes, 7);
+});
+
+test('Flow event logs prefer named fields over similar metadata and still accept legacy headers', () => {
+  const state = createDefaultFlowState();
+  const csv = [
+    'Actor,Case Owner,Updated By,Admin,Duration Min,Timestamp,Case ID,Activity',
+    'Ops,Team A,Editor,1,7,2026-12-10T09:05:00Z,42,Automated KYB Check',
+    'Ops,Team A,Editor,1,4,2026-12-10T09:00:00Z,42,Submit Enterprise Order',
+    'Ops,Team A,Editor,1,6,2026-12-10T09:03:00Z,43,Submit Enterprise Order',
+  ].join('\n');
+  const overlay = analyzeProcessEventLogCsv(csv, state);
+  assert.equal(overlay.totalCases, 2);
+  assert.equal(overlay.conformancePct, 100);
+  assert.equal(overlay.nodeStats.fn_2.avgObservedMinutes, 7);
+
+  const legacy = analyzeProcessEventLogCsv('Step,Case,Minutes\nAutomated KYB Check,42,8', state);
+  assert.equal(legacy.nodeStats.fn_2.avgObservedMinutes, 8);
+});
+
 test('lintFlowProcess detects gateway probability/fallback warnings and dead-ends, and autoFix resolves them', () => {
   const state = createDefaultFlowState();
   const initialLint = lintFlowProcess(state);
