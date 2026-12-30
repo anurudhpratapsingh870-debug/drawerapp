@@ -22,6 +22,7 @@ import {
   Image as ImageIcon,
   LayoutGrid,
   Link2,
+  MessageSquare,
   Search,
   Maximize2,
   Mic,
@@ -34,6 +35,7 @@ import {
   QrCode,
   Blocks,
   Shapes,
+  Sparkles,
   Table2,
   Trash2,
   Type,
@@ -47,8 +49,15 @@ import {
   DECK_STARTER_TEMPLATES,
   DECK_TEXT_PRESETS,
   DECK_THEME_PRESETS,
+  type DeckApprovalState,
+  type DeckAudioTrack,
   type DeckCanvasElement,
+  type DeckEnterAnimation,
+  type DeckMotionCurve,
+  type DeckPinnedComment,
+  type DeckRichTextSpan,
   type DeckShapeType,
+  type DeckSlideTransition,
   insertDeckObject,
   alignMultipleElementsOnSlide,
   applyMagicAnimateChoreography,
@@ -60,11 +69,13 @@ import {
   distributeElementsOnSlide,
   duplicateElementsOnSlide,
   findAndReplaceInDeck,
+  findOpenCanvasPosition,
   getDeckCanvasSize,
   groupElementsOnSlide,
   moveElementToLayerTarget,
   reorderElementZ,
   resizeDeckStateMagic,
+  tidyUpElementsOnSlide,
   ungroupElementsOnSlide,
   updateElementOnSlide,
   DeckAiPatchResult,
@@ -160,7 +171,7 @@ import { DeckCanvasStage } from './DeckCanvasStage';
 import { DeckObjectInspector } from './DeckObjectInspector';
 import { DeckScaledSlideThumb } from './DeckScaledSlideThumb';
 import { DeckMotionTimeline } from './DeckMotionTimeline';
-import { DeckCanvaToolbar } from './DeckCanvaToolbar';
+import { DeckCanvaToolbar, type DeckAiRewriteMode } from './DeckCanvaToolbar';
 import { DECK_VECTOR_ICONS } from './DeckVectorIcons';
 import { exportDeckAsVisualPdfBlob, exportDeckAsWebmVideo, exportSlideAsImageBlob, exportSlideAsSvgString } from '../../utils/deckExporter';
 import { DeckInspectorPanel } from './DeckInspectorPanel';
@@ -177,6 +188,26 @@ import { DeckProjectTabs } from './DeckProjectTabs';
 import { DeckOutlineView } from './DeckOutlineView';
 import { DeckAssetsDrawer, type DeckToolRailTab } from './DeckAssetsDrawer';
 import { DeckDocToDeckModal } from './DeckDocToDeckModal';
+import { DeckBottomPagesStrip } from './DeckBottomPagesStrip';
+import { DeckHistoryModal } from './DeckHistoryModal';
+import { DeckExportModal } from './DeckExportModal';
+import { DeckSharePermissionsModal } from './DeckSharePermissionsModal';
+import { DeckCommentsDrawer } from './DeckCommentsDrawer';
+import { DeckMagicDesignModal, type DeckMagicTab } from './DeckMagicDesignModal';
+import { DeckQuickActionsPopover, type DeckQuickActionId } from './DeckQuickActionsPopover';
+import { DeckChartDataModal } from './DeckChartDataModal';
+import type { DeckRichTextEditorHandle } from './DeckRichTextEditor';
+import { useDeckShortcuts } from './hooks/useDeckShortcuts';
+import { useDeckCollab, useDeckRevisions } from './hooks/useDeckPersistence';
+import { buildDeckDiagramElements } from '../../utils/deckDiagrams';
+import {
+  type DeckBackgroundPreset,
+  type DeckMediaItem,
+  DECK_PHOTO_FRAME_PRESETS,
+  buildPhotoFrameElements,
+} from '../../utils/deckMediaCatalog';
+import { applyStyleToRange } from '../../utils/deckRichText';
+import { requestInlineRewrite } from '../../utils/deckAiDesign';
 import {
   type DeckTabsStorage,
   type DeckWorkspaceMode,
@@ -302,7 +333,24 @@ export function DeckStudioApp({
   const [activeDeckTool, setActiveDeckTool] = useState<'select' | 'text' | 'shape' | 'image' | 'chart' | 'table' | 'audio' | 'link'>('select');
   const [selectedElIds, setSelectedElIds] = useState<string[]>([]);
   const [editingTextId, setEditingTextId] = useState<string | null>(null);
-  const [clipboardEl, setClipboardEl] = useState<DeckCanvasElement | null>(null);
+  const [clipboardEls, setClipboardEls] = useState<DeckCanvasElement[]>([]);
+  const [cropElementId, setCropElementId] = useState<string | null>(null);
+  const [selectedTableCells, setSelectedTableCells] = useState<{ elementId: string; cells: string[] } | null>(null);
+  const [drawingMotionCurveForId, setDrawingMotionCurveForId] = useState<string | null>(null);
+  const [guidesLocked, setGuidesLocked] = useState(false);
+  const [quickActionsState, setQuickActionsState] = useState<{
+    open: boolean;
+    anchor: { clientX: number; clientY: number } | null;
+    canvasPos: { x: number; y: number } | null;
+  }>({ open: false, anchor: null, canvasPos: null });
+  const [chartDataModalElId, setChartDataModalElId] = useState<string | null>(null);
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [commentPinMode, setCommentPinMode] = useState(false);
+  const [activeCommentId, setActiveCommentId] = useState<string | null>(null);
+  const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [magicModalOpen, setMagicModalOpen] = useState(false);
+  const [magicModalTab, setMagicModalTab] = useState<DeckMagicTab>('design');
+  const richTextEditorRef = useRef<DeckRichTextEditorHandle | null>(null);
   const [previewTransitionKey, setPreviewTransitionKey] = useState(0);
   const [shapeMenuOpen, setShapeMenuOpen] = useState(false);
   const [textMenuOpen, setTextMenuOpen] = useState(false);
@@ -316,10 +364,13 @@ export function DeckStudioApp({
   const [findQuery, setFindQuery] = useState('');
   const [replaceQuery, setReplaceQuery] = useState('');
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
-  const [snapshotLabel, setSnapshotLabel] = useState('');
-  const [serverRevisions, setServerRevisions] = useState<{ id: string; label: string; savedAt: string; slideCount: number; slides: DeckSlide[] }[]>([]);
-  const [revisionsError, setRevisionsError] = useState<string | null>(null);
-  const [revisionsLoading, setRevisionsLoading] = useState(false);
+  const {
+    serverRevisions,
+    revisionsError,
+    revisionsLoading,
+    loadServerRevisions,
+    saveServerRevision,
+  } = useDeckRevisions(scene.id, historyModalOpen);
   const [requestedInspectorTab, setRequestedInspectorTab] = useState<{ tab: 'design' | 'layers' | 'animate'; nonce: number } | null>(null);
   const [visualPdfPct, setVisualPdfPct] = useState<number | null>(null);
   const [timelineOpen, setTimelineOpen] = useState(false);
@@ -607,7 +658,7 @@ export function DeckStudioApp({
   }, []);
 
   const commitDeckState = useCallback(
-    (nextState: DeckState, overrideTitle?: string, options?: { skipHistory?: boolean }) => {
+    (nextState: DeckState, overrideTitle?: string, options?: { skipHistory?: boolean; fromRemote?: boolean }) => {
       const latestScene = sceneRef.current;
       const nextTitle = overrideTitle !== undefined ? overrideTitle : latestScene.title;
       if (!options?.skipHistory) {
@@ -617,6 +668,9 @@ export function DeckStudioApp({
       }
       deckStateRef.current = nextState;
       setDeckState(nextState);
+      if (!options?.fromRemote) {
+        pushCollabStateRef.current?.(nextState);
+      }
       const previewElements = syncDeckToPreviewElements(nextTitle, nextState);
       try {
         window.localStorage.setItem(
@@ -639,6 +693,16 @@ export function DeckStudioApp({
     },
     [onUpdateScene]
   );
+  const pushCollabStateRef = useRef<((next: DeckState) => void) | null>(null);
+  const { collaborators, pushLocalState } = useDeckCollab({
+    sceneId: scene.id,
+    userName: 'Designer',
+    deckStateRef,
+    onApplyRemoteState: (remoteState) => {
+      commitDeckState(remoteState, undefined, { skipHistory: true, fromRemote: true });
+    },
+  });
+  pushCollabStateRef.current = pushLocalState;
 
   const rememberCanvasEdit = useCallback(() => {
     const checkpoint = { state: deckStateRef.current, title: sceneRef.current.title };
@@ -888,58 +952,22 @@ export function DeckStudioApp({
     }
   };
 
-  const loadServerRevisions = useCallback(async (deckId: string) => {
-    setRevisionsLoading(true);
-    setRevisionsError(null);
-    try {
-      const r = await fetch(`/api/deck-revisions/${encodeURIComponent(deckId)}`);
-      const j = (await r.json()) as { ok?: boolean; error?: string; revisions?: { id: string; label: string; savedAt: string; slideCount: number; slides: DeckSlide[] }[] };
-      if (!r.ok || !j?.ok || !Array.isArray(j.revisions)) {
-        throw new Error(j?.error || `Failed to load revisions (HTTP ${r.status}).`);
-      }
-      setServerRevisions(j.revisions);
-    } catch (err) {
-      setRevisionsError(err instanceof Error ? err.message : 'Unable to reach revision history server.');
-    } finally {
-      setRevisionsLoading(false);
-    }
-  }, []);
-
-  const handleSaveSnapshot = useCallback(() => {
-    const label = snapshotLabel.trim() || `Snapshot ${(deckStateRef.current.snapshots?.length || 0) + 1}`;
-    const snap = {
-      id: `snap_${Date.now().toString(36)}`,
-      label,
-      savedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      slides: structuredClone(deckStateRef.current.slides),
-    };
-    const nextSnaps = [snap, ...(deckStateRef.current.snapshots || [])].slice(0, 12);
-    commitDeckState({ ...deckStateRef.current, snapshots: nextSnaps }, undefined, { skipHistory: true });
-    setSnapshotLabel('');
-    setRevisionsError(null);
-    void fetch(`/api/deck-revisions/${encodeURIComponent(sceneRef.current.id)}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ label, slides: snap.slides }),
-    })
-      .then(async (r) => {
-        const j = (await r.json()) as { ok?: boolean; error?: string; revisions?: { id: string; label: string; savedAt: string; slideCount: number; slides: DeckSlide[] }[] };
-        if (!r.ok || !j?.ok || !Array.isArray(j.revisions)) {
-          throw new Error(j?.error || `HTTP ${r.status}`);
-        }
-        setServerRevisions(j.revisions);
-      })
-      .catch((err) => {
-        const msg = err instanceof Error ? err.message : 'Server unavailable';
-        setRevisionsError(`Saved locally; server sync failed (${msg}).`);
-      });
-    showToast(`Saved "${label}"`);
-  }, [commitDeckState, showToast, snapshotLabel]);
-
-  useEffect(() => {
-    if (!historyModalOpen) return;
-    void loadServerRevisions(scene.id);
-  }, [historyModalOpen, loadServerRevisions, scene.id]);
+  const handleSaveSnapshot = useCallback(
+    (rawLabel?: string) => {
+      const label = (rawLabel || '').trim() || `Snapshot ${(deckStateRef.current.snapshots?.length || 0) + 1}`;
+      const snap = {
+        id: `snap_${Date.now().toString(36)}`,
+        label,
+        savedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        slides: structuredClone(deckStateRef.current.slides),
+      };
+      const nextSnaps = [snap, ...(deckStateRef.current.snapshots || [])].slice(0, 12);
+      commitDeckState({ ...deckStateRef.current, snapshots: nextSnaps }, undefined, { skipHistory: true });
+      void saveServerRevision(sceneRef.current.id, label, snap.slides);
+      showToast(`Saved "${label}"`);
+    },
+    [commitDeckState, saveServerRevision, showToast]
+  );
 
   const handleExportWebm = async () => {
     setExportIssue(null);
@@ -956,78 +984,7 @@ export function DeckStudioApp({
     }
   };
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (deckStateRef.current.mode !== 'edit' || e.defaultPrevented || presenterOpen) return;
-      const tgt = e.target as HTMLElement | null;
-      if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA' || tgt.tagName === 'SELECT' || tgt.isContentEditable)) return;
-      if (tgt?.closest('[role="dialog"], [role="menu"], [role="listbox"], [role="tablist"], [role="slider"]')) return;
-      const mod = e.metaKey || e.ctrlKey;
-      if (!mod && !e.altKey && !e.repeat && e.key.toLowerCase() === 't') {
-        e.preventDefault();
-        const { width, height } = getDeckCanvasSize(deckStateRef.current);
-        const boxWidth = Math.min(520, width * 0.8);
-        handleInsertCanvasElement(createDeckCanvasElement('text', {
-          x: (width - boxWidth) / 2, y: (height - 100) / 2, width: boxWidth,
-        }), true);
-        return;
-      }
-      if (!mod && !e.altKey && e.key.toLowerCase() === 'v') {
-        setActiveDeckTool('select');
-        return;
-      }
-      if (e.key === 'Escape') { setSelectedElIds([]); setEditingTextId(null); return; }
-      if (mod && e.key.toLowerCase() === 'f') { e.preventDefault(); setFindModalOpen(true); return; }
-      if (!mod && e.key === '?') { e.preventDefault(); setShortcutsModalOpen(true); return; }
-      if (e.shiftKey && !mod && e.key.toLowerCase() === 'r') { e.preventDefault(); setShowGuides((v) => !v); showToast('Toggled rulers & guides'); return; }
-      if (mod && e.key.toLowerCase() === 'a') {
-        e.preventDefault();
-        const allIds = (deckStateRef.current.slides.find((s) => s.id === activeSlideId)?.elements || []).filter((x) => !x.hidden).map((x) => x.id);
-        setSelectedElIds(allIds);
-        return;
-      }
-      if (mod && e.key.toLowerCase() === 'g' && selectedElIds.length > 0) {
-        e.preventDefault();
-        if (e.shiftKey) {
-          handleUpdateSlideByFn((sl) => ungroupElementsOnSlide(sl, selectedElIds));
-          showToast('Ungrouped elements');
-        } else if (selectedElIds.length >= 2) {
-          handleUpdateSlideByFn((sl) => groupElementsOnSlide(sl, selectedElIds).slide);
-          showToast('Grouped elements');
-        }
-        return;
-      }
-      if (mod && e.key === ']' && selectedElement) { e.preventDefault(); handleUpdateSlideByFn((sl) => reorderElementZ(sl, selectedElement.id, e.shiftKey ? 'front' : 'forward')); return; }
-      if (mod && e.key === '[' && selectedElement) { e.preventDefault(); handleUpdateSlideByFn((sl) => reorderElementZ(sl, selectedElement.id, e.shiftKey ? 'back' : 'backward')); return; }
-      if (mod && selectedElement?.kind === 'text' && ['b', 'i', 'u'].includes(e.key.toLowerCase())) {
-        e.preventDefault();
-        const k = e.key.toLowerCase();
-        if (k === 'b') handleUpdateSlideByFn((sl) => updateElementOnSlide(sl, selectedElement.id, { fontWeight: (selectedElement.fontWeight || 400) >= 600 ? 400 : 700 }));
-        if (k === 'i') handleUpdateSlideByFn((sl) => updateElementOnSlide(sl, selectedElement.id, { italic: !selectedElement.italic }));
-        if (k === 'u') handleUpdateSlideByFn((sl) => updateElementOnSlide(sl, selectedElement.id, { underline: !selectedElement.underline }));
-        return;
-      }
-      if (mod && e.shiftKey && e.key.toLowerCase() === 'c' && selectedElement) { e.preventDefault(); handleCopyStyle(selectedElement); return; }
-      if (mod && e.shiftKey && e.key.toLowerCase() === 'v' && selectedElement && copiedStyle) { e.preventDefault(); handlePasteStyle(selectedElement.id); return; }
-      if (mod && e.key.toLowerCase() === 'c' && selectedElement) { setClipboardEl(structuredClone(selectedElement)); showToast('Copied element'); return; }
-      if (mod && e.key.toLowerCase() === 'v' && clipboardEl) { e.preventDefault(); handleInsertCanvasElement(createDeckCanvasElement(clipboardEl.kind, { ...structuredClone(clipboardEl), id: undefined, x: clipboardEl.x + 28, y: clipboardEl.y + 28 })); return; }
-      if (mod && e.key.toLowerCase() === 'd' && selectedElIds.length > 0) { e.preventDefault(); let ids: string[] = []; handleUpdateSlideByFn((sl) => { const r = duplicateElementsOnSlide(sl, selectedElIds); ids = r.newIds; return r.slide; }); if (ids.length) setSelectedElIds(ids); return; }
-      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedElIds.length > 0) { e.preventDefault(); handleUpdateSlideByFn((sl) => deleteElementsFromSlide(sl, selectedElIds)); setSelectedElIds([]); showToast('Removed element'); return; }
-      if (selectedElIds.length && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
-        e.preventDefault();
-        const step = e.shiftKey ? 10 : 2;
-        const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
-        const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
-        handleUpdateSlideByFn(slide => ({
-          ...slide,
-          elements: slide.elements?.map(el => selectedElIds.includes(el.id) && !el.locked
-            ? { ...el, x: el.x + dx, y: el.y + dy }
-            : el),
-        }), e.repeat);
-      }
-    };
-    window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey);
-  }, [presenterOpen, activeSlideId, clipboardEl, copiedStyle, handleCopyStyle, handleInsertCanvasElement, handlePasteStyle, handleUpdateSlideByFn, selectedElIds, selectedElement, showToast]);
+  // Unified keyboard shortcuts moved into hooks/useDeckShortcuts.ts (mounted below handlers)
 
   useEffect(() => {
     thumbListRef.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -1072,129 +1029,411 @@ export function DeckStudioApp({
     [commitDeckState, deckState, isRecording, recordSeconds]
   );
 
-  // Keyboard shortcuts (1-4 switch mode, / quick-insert, Escape closes modals)
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (presenterOpen || e.defaultPrevented) return;
-      const target = e.target as HTMLElement | null;
-      const editing =
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable);
+  // Phase A-D helper handlers
+  const handleAddSlideAfter = useCallback(
+    (afterId?: string) => {
+      const targetId = afterId || activeSlide?.id;
+      const { state: next, newSlideId } = addDeckSlide(deckStateRef.current, 'split', targetId);
+      commitDeckState(next);
+      setActiveSlideId(newSlideId);
+    },
+    [activeSlide?.id, commitDeckState]
+  );
 
-      if (e.key === 'Escape') {
-        if (addSlideMenuOpen) setAddSlideMenuOpen(false);
-        else if (slashModalOpen) setSlashModalOpen(false);
-        else if (brandModalOpen) setBrandModalOpen(false);
-        else if (auditModalOpen) setAuditModalOpen(false);
-        else if (portalModalOpen) setPortalModalOpen(false);
-        else if (aiModalOpen) setAiModalOpen(false);
-        else if (exportModalOpen) setExportModalOpen(false);
-        else if (boardMenuOpen) setBoardMenuOpen(false);
-        else if (moreMenuOpen) setMoreMenuOpen(false);
-        else if (showAssistant && aiCommandInputRef.current === document.activeElement) {
-          setShowAssistant(false);
-          assistantTriggerRef.current?.focus();
-        } else if (inspectorOpen && inspectorTriggerRef.current?.offsetWidth) {
-          setInspectorOpen(false);
-          inspectorTriggerRef.current.focus();
-        } else if (focusEditing && focusTriggerRef.current?.offsetWidth) {
-          setFocusEditing(false);
-          focusTriggerRef.current.focus();
+  const handleInsertMultipleElements = useCallback(
+    (els: DeckCanvasElement[], label: string) => {
+      handleUpdateSlideByFn((sl) => ({ ...sl, elements: [...(sl.elements || []), ...els] }));
+      setSelectedElIds(els.map((e) => e.id));
+      showToast(label);
+    },
+    [handleUpdateSlideByFn, showToast]
+  );
+
+  const handleTidyUp = useCallback(
+    (ids: string[]) => {
+      const targetIds = ids.length >= 2 ? ids : selectedElIds;
+      if (targetIds.length < 2) return;
+      handleUpdateSlideByFn((sl) => tidyUpElementsOnSlide(sl, targetIds, canvasW, canvasH));
+      showToast('Tidied up alignment & spacing');
+    },
+    [canvasW, canvasH, handleUpdateSlideByFn, selectedElIds, showToast]
+  );
+
+  const handleUpdateSlideTransition = useCallback(
+    (slideId: string, transition: DeckSlideTransition, durationSec: number, applyAll: boolean) => {
+      const curr = deckStateRef.current;
+      const nextSlides = curr.slides.map((sl) =>
+        applyAll || sl.id === slideId
+          ? { ...sl, transition, transitionDurationSec: durationSec }
+          : sl
+      );
+      commitDeckState({ ...curr, slides: nextSlides });
+      if (applyAll) showToast(`Applied ${transition} to all pages`);
+      else if (transition === 'match-move') showToast('Enabled Match & Move transition');
+    },
+    [commitDeckState, showToast]
+  );
+
+  const handleQuickAction = useCallback(
+    (actionId: DeckQuickActionId, canvasPos?: { x: number; y: number } | null) => {
+      const sl = deckStateRef.current.slides.find((s) => s.id === activeSlideId);
+      const els = sl?.elements || [];
+      const cx = canvasPos?.x ?? Math.round(canvasW * 0.35);
+      const cy = canvasPos?.y ?? Math.round(canvasH * 0.3);
+      const posFor = (w: number, h: number) =>
+        canvasPos
+          ? { x: Math.max(20, Math.min(canvasW - w - 20, Math.round(cx - w / 2))), y: Math.max(20, Math.min(canvasH - h - 20, Math.round(cy - h / 2))) }
+          : findOpenCanvasPosition(els, w, h, canvasW, canvasH, { x: cx, y: cy });
+
+      if (actionId === 'text') {
+        const p = posFor(480, 96);
+        handleInsertCanvasElement(createDeckCanvasElement('text', { ...p, width: 480 }), true);
+      } else if (actionId === 'rect') {
+        const p = posFor(220, 140);
+        handleInsertCanvasElement(createDeckCanvasElement('shape', { shapeType: 'rounded', ...p, width: 220, height: 140, borderRadius: 12 }));
+      } else if (actionId === 'circle') {
+        const p = posFor(180, 180);
+        handleInsertCanvasElement(createDeckCanvasElement('shape', { shapeType: 'circle', ...p, width: 180, height: 180 }));
+      } else if (actionId === 'line') {
+        const p = posFor(320, 28);
+        handleInsertCanvasElement(createDeckCanvasElement('shape', { shapeType: 'line', ...p, width: 320, height: 28, strokeWidth: 4 }));
+      } else if (actionId === 'arrow') {
+        const p = posFor(280, 36);
+        handleInsertCanvasElement(createDeckCanvasElement('shape', { shapeType: 'arrow', ...p, width: 280, height: 36, strokeWidth: 4 }));
+      } else if (actionId === 'pie-chart' || actionId === 'bar-chart') {
+        const p = posFor(640, 340);
+        const chart = createDeckCanvasElement('chart', { ...p, width: 640, height: 340 });
+        if (chart.chartData) chart.chartData.chartType = actionId === 'pie-chart' ? 'pie' : 'bar';
+        handleInsertCanvasElement(chart);
+      } else if (actionId === 'table') {
+        const p = posFor(680, 260);
+        handleInsertCanvasElement(createDeckCanvasElement('table', { ...p, width: 680, height: 260 }));
+      } else if (actionId === 'swot-diagram') {
+        handleInsertMultipleElements(buildDeckDiagramElements('swot', canvasW, canvasH), 'Inserted SWOT Analysis');
+      } else if (actionId === 'flowchart-diagram') {
+        handleInsertMultipleElements(buildDeckDiagramElements('process', canvasW, canvasH), 'Inserted Process Flow');
+      } else if (actionId === 'photo-frame') {
+        const frame = DECK_PHOTO_FRAME_PRESETS[0];
+        if (frame) {
+          handleInsertMultipleElements(buildPhotoFrameElements(frame.frameShape, Math.round(canvasW * 0.35), Math.round(canvasH * 0.25)), `Inserted ${frame.label}`);
         }
-        return;
+      } else if (actionId === 'add-page') {
+        handleAddSlideAfter(activeSlideId);
+      } else if (actionId === 'tidy-up') {
+        handleTidyUp(selectedElIds);
+      } else if (actionId === 'magic-design') {
+        setMagicModalTab('design');
+        setMagicModalOpen(true);
       }
+    },
+    [activeSlideId, canvasW, canvasH, handleAddSlideAfter, handleInsertCanvasElement, handleInsertMultipleElements, handleTidyUp, selectedElIds]
+  );
 
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'i') {
-        e.preventDefault();
-        openAssistant();
-        return;
-      }
+  const handleMergeTableCells = useCallback(
+    (elId: string) => {
+      handleUpdateSlideByFn((sl) => {
+        const target = (sl.elements || []).find((e) => e.id === elId);
+        if (!target || target.kind !== 'table' || !target.tableData) return sl;
+        return updateElementOnSlide(sl, elId, {
+          tableMergeHeader: !target.tableMergeHeader,
+        });
+      });
+      showToast('Toggled merged header row');
+    },
+    [handleUpdateSlideByFn, showToast]
+  );
 
-      if ((e.metaKey || e.ctrlKey) && !editing && e.key.toLowerCase() === 'z') {
-        e.preventDefault();
-        if (e.shiftKey) handleRedo();
-        else handleUndo();
-        return;
+  const handlePropagateMasterComponent = useCallback(
+    (el: DeckCanvasElement) => {
+      const matchKey = el.matchMoveKey || el.name;
+      if (!matchKey) return;
+      const curr = deckStateRef.current;
+      let count = 0;
+      const nextSlides = curr.slides.map((sl) => {
+        let changed = false;
+        const nextEls = (sl.elements || []).map((item) => {
+          if (item.id === el.id) return item;
+          if (
+            (el.matchMoveKey && item.matchMoveKey === el.matchMoveKey) ||
+            (!el.matchMoveKey && item.name === matchKey && item.kind === el.kind)
+          ) {
+            changed = true;
+            count += 1;
+            return {
+              ...item,
+              fill: el.fill,
+              color: el.color,
+              stroke: el.stroke,
+              fontFamily: el.fontFamily,
+              fontWeight: el.fontWeight,
+              borderRadius: el.borderRadius,
+              textEffects: el.textEffects,
+            };
+          }
+          return item;
+        });
+        return changed ? { ...sl, elements: nextEls } : sl;
+      });
+      if (count > 0) {
+        commitDeckState({ ...curr, slides: nextSlides });
+        showToast(`Propagated styling to ${count} matching ${count === 1 ? 'instance' : 'instances'}`);
+      } else {
+        showToast('No other matching instances found across deck');
       }
-      if ((e.metaKey || e.ctrlKey) && !editing && e.key.toLowerCase() === 'y') {
-        e.preventDefault();
-        handleRedo();
-        return;
-      }
-      if ((e.metaKey || e.ctrlKey) && !editing && e.key.toLowerCase() === 'd' && activeSlideId) {
-        e.preventDefault();
-        handleDuplicateSlide(activeSlideId);
-        return;
-      }
+    },
+    [commitDeckState, showToast]
+  );
 
-      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'p') {
-        e.preventDefault();
-        setPresenterOpen(true);
-        return;
-      }
-
-      if (editing || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.key === '/') {
-        e.preventDefault();
-        setSlashModalOpen(true);
-        return;
-      }
-      if (
-        (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowUp') &&
-        (deckState.mode === 'edit' || deckState.mode === 'notes' || deckState.mode === 'grid') &&
-        !slashModalOpen &&
-        !brandModalOpen &&
-        !auditModalOpen &&
-        !portalModalOpen &&
-        !aiModalOpen &&
-        !exportModalOpen &&
-        !target?.closest('[role="tablist"], [role="menu"], [role="listbox"], [data-testid="deck-inspector-panel"]')
-      ) {
-        e.preventDefault();
-        const delta = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1;
-        const nextIdx = Math.max(0, Math.min(deckState.slides.length - 1, activeSlideIndex + delta));
-        if (deckState.slides[nextIdx]) {
-          setActiveSlideId(deckState.slides[nextIdx].id);
-        }
-        return;
-      }
-      const byKey: Record<string, DeckStudioMode> = {
-        '1': 'edit',
-        '2': 'grid',
-        '3': 'notes',
-        '4': 'analytics',
+  const handleAddComment = useCallback(
+    (payload: { slideId: string; xPct: number; yPct: number; text: string; assignee?: string; mentions?: string[] }) => {
+      const nextComment: DeckPinnedComment = {
+        id: `cmt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+        slideId: payload.slideId,
+        xPct: payload.xPct,
+        yPct: payload.yPct,
+        author: 'Designer',
+        text: payload.text,
+        assignee: payload.assignee,
+        mentions: payload.mentions,
+        resolved: false,
+        createdAt: new Date().toISOString(),
+        replies: [],
       };
-      if (byKey[e.key]) {
-        e.preventDefault();
-        commitDeckState({ ...deckState, mode: byKey[e.key] });
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+      const curr = deckStateRef.current;
+      commitDeckState({ ...curr, comments: [...(curr.comments || []), nextComment] });
+      setActiveCommentId(nextComment.id);
+      setCommentPinMode(false);
+      showToast('Added comment');
+    },
+    [commitDeckState, showToast]
+  );
+
+  const handleReplyComment = useCallback(
+    (commentId: string, text: string) => {
+      const curr = deckStateRef.current;
+      const nextComments = (curr.comments || []).map((c) =>
+        c.id === commentId
+          ? {
+              ...c,
+              replies: [
+                ...(c.replies || []),
+                {
+                  id: `rpl_${Date.now().toString(36)}`,
+                  author: 'Designer',
+                  text,
+                  createdAt: new Date().toISOString(),
+                },
+              ],
+            }
+          : c
+      );
+      commitDeckState({ ...curr, comments: nextComments });
+    },
+    [commitDeckState]
+  );
+
+  const handleToggleResolveComment = useCallback(
+    (commentId: string) => {
+      const curr = deckStateRef.current;
+      const nextComments = (curr.comments || []).map((c) =>
+        c.id === commentId ? { ...c, resolved: !c.resolved } : c
+      );
+      commitDeckState({ ...curr, comments: nextComments });
+    },
+    [commitDeckState]
+  );
+
+  const handleDeleteComment = useCallback(
+    (commentId: string) => {
+      const curr = deckStateRef.current;
+      commitDeckState({ ...curr, comments: (curr.comments || []).filter((c) => c.id !== commentId) });
+      if (activeCommentId === commentId) setActiveCommentId(null);
+      showToast('Deleted comment');
+    },
+    [activeCommentId, commitDeckState, showToast]
+  );
+
+  const handleChangeApproval = useCallback(
+    (status: DeckApprovalState['status'], note?: string) => {
+      const curr = deckStateRef.current;
+      const nowIso = new Date().toISOString();
+      const prevLog = curr.approval?.log || [];
+      const approval: DeckApprovalState = {
+        status,
+        reviewer: 'Designer',
+        updatedAt: nowIso,
+        log: [...prevLog, { status, actor: 'Designer', note, ts: nowIso }].slice(-30),
+      };
+      commitDeckState({ ...curr, approval });
+      showToast(`Review status: ${status.replace('_', ' ')}`);
+    },
+    [commitDeckState, showToast]
+  );
+
+  const handleEscapeTopmost = useCallback(() => {
+    if (quickActionsState.open) {
+      setQuickActionsState((p) => ({ ...p, open: false }));
+      return true;
+    }
+    if (drawingMotionCurveForId) {
+      setDrawingMotionCurveForId(null);
+      return true;
+    }
+    if (cropElementId) {
+      setCropElementId(null);
+      return true;
+    }
+    if (commentPinMode) {
+      setCommentPinMode(false);
+      return true;
+    }
+    if (commentsOpen) {
+      setCommentsOpen(false);
+      return true;
+    }
+    if (magicModalOpen) {
+      setMagicModalOpen(false);
+      return true;
+    }
+    if (shareModalOpen) {
+      setShareModalOpen(false);
+      return true;
+    }
+    if (chartDataModalElId) {
+      setChartDataModalElId(null);
+      return true;
+    }
+    if (addSlideMenuOpen) { setAddSlideMenuOpen(false); return true; }
+    if (slashModalOpen) { setSlashModalOpen(false); return true; }
+    if (brandModalOpen) { setBrandModalOpen(false); return true; }
+    if (auditModalOpen) { setAuditModalOpen(false); return true; }
+    if (portalModalOpen) { setPortalModalOpen(false); return true; }
+    if (aiModalOpen) { setAiModalOpen(false); return true; }
+    if (exportModalOpen) { setExportModalOpen(false); return true; }
+    if (historyModalOpen) { setHistoryModalOpen(false); return true; }
+    if (boardMenuOpen) { setBoardMenuOpen(false); return true; }
+    if (moreMenuOpen) { setMoreMenuOpen(false); return true; }
+    if (showAssistant && aiCommandInputRef.current === document.activeElement) {
+      setShowAssistant(false);
+      assistantTriggerRef.current?.focus();
+      return true;
+    }
+    if (inspectorOpen && inspectorTriggerRef.current?.offsetWidth) {
+      setInspectorOpen(false);
+      inspectorTriggerRef.current.focus();
+      return true;
+    }
+    if (focusEditing && focusTriggerRef.current?.offsetWidth) {
+      setFocusEditing(false);
+      focusTriggerRef.current.focus();
+      return true;
+    }
+    return false;
   }, [
-    activeSlideIndex,
+    quickActionsState.open,
+    drawingMotionCurveForId,
+    cropElementId,
+    commentPinMode,
+    commentsOpen,
+    magicModalOpen,
+    shareModalOpen,
+    chartDataModalElId,
     addSlideMenuOpen,
-    focusEditing,
-    inspectorOpen,
+    slashModalOpen,
+    brandModalOpen,
+    auditModalOpen,
+    portalModalOpen,
+    aiModalOpen,
+    exportModalOpen,
+    historyModalOpen,
+    boardMenuOpen,
     moreMenuOpen,
     showAssistant,
-    aiModalOpen,
-    auditModalOpen,
-    boardMenuOpen,
-    brandModalOpen,
-    commitDeckState,
-    deckState,
-    exportModalOpen,
-    handleRedo,
-    handleUndo,
-    activeSlideId,
-    portalModalOpen,
-    presenterOpen,
-    slashModalOpen,
+    inspectorOpen,
+    focusEditing,
   ]);
+
+  const anyModalOpen =
+    presenterOpen ||
+    slashModalOpen ||
+    brandModalOpen ||
+    auditModalOpen ||
+    portalModalOpen ||
+    aiModalOpen ||
+    exportModalOpen ||
+    historyModalOpen ||
+    shareModalOpen ||
+    magicModalOpen ||
+    Boolean(chartDataModalElId) ||
+    findModalOpen ||
+    shortcutsModalOpen ||
+    audioModalOpen ||
+    gridOverviewOpen ||
+    docModalOpen ||
+    sectionDialogOpen;
+
+  useDeckShortcuts({
+    enabled: !presenterOpen,
+    deckStateRef,
+    activeSlideId,
+    activeSlideIndex,
+    selectedElIds,
+    selectedElement,
+    clipboardEls,
+    setClipboardEls,
+    copiedStyle,
+    onSetSelectedElIds: setSelectedElIds,
+    onSetEditingTextId: setEditingTextId,
+    onSetActiveDeckTool: setActiveDeckTool,
+    onSetActiveSlideId: setActiveSlideId,
+    onCommitDeckState: commitDeckState,
+    onUpdateSlideByFn: handleUpdateSlideByFn,
+    onInsertCanvasElement: handleInsertCanvasElement,
+    onInsertMultipleElements: handleInsertMultipleElements,
+    onDuplicateSlide: (sid) => {
+      const { state: next, newSlideId } = duplicateDeckSlide(deckStateRef.current, sid);
+      commitDeckState(next);
+      setActiveSlideId(newSlideId);
+      showToast('Duplicated slide');
+    },
+    onCopyStyle: handleCopyStyle,
+    onPasteStyle: handlePasteStyle,
+    onUndo: handleUndo,
+    onRedo: handleRedo,
+    onOpenAssistant: openAssistant,
+    onOpenFindModal: () => setFindModalOpen(true),
+    onOpenShortcutsModal: () => setShortcutsModalOpen(true),
+    onOpenQuickActionsAtCenter: () => {
+      const rect = stageScrollerRef.current?.getBoundingClientRect();
+      setQuickActionsState({
+        open: true,
+        anchor: rect
+          ? { clientX: Math.round(rect.left + rect.width / 2 - 150), clientY: Math.round(rect.top + 96) }
+          : { clientX: 480, clientY: 160 },
+        canvasPos: null,
+      });
+    },
+    onOpenLayersPanel: () => {
+      if (typeof window !== 'undefined' && window.innerWidth < 1600) setToolRailTab(null);
+      setInspectorOpen(true);
+      setRequestedInspectorTab({ tab: 'layers', nonce: Date.now() });
+    },
+    onToggleGuides: () => {
+      setShowGuides((v) => !v);
+      showToast('Toggled rulers & guides');
+    },
+    onToggleGuidesLocked: () => {
+      setGuidesLocked((v) => {
+        const next = !v;
+        showToast(next ? 'Locked ruler guides' : 'Unlocked ruler guides');
+        return next;
+      });
+    },
+    onOpenPresenter: () => setPresenterOpen(true),
+    onEscapeTopmost: handleEscapeTopmost,
+    onNotify: showToast,
+    anyModalOpen,
+  });
 
   const handleCommitTitle = () => {
     const trimmed = titleDraft.trim() || 'Untitled Deck';
@@ -2025,12 +2264,48 @@ export function DeckStudioApp({
               </DropdownMenuContent>
             </DropdownMenu>
 
+            {!compactHeader && (
+              <>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  data-testid="deck-magic-open-btn"
+                  aria-label="Magic Studio"
+                  title="Magic Design, Magic Switch & Design Critic"
+                  onClick={() => {
+                    setMagicModalTab('design');
+                    setMagicModalOpen(true);
+                  }}
+                  className="!h-7 !px-2 gap-1 text-[12px]"
+                >
+                  <Sparkles size={14} className="text-[var(--velum-accent-brand)]" />
+                  <span className="hidden xl:inline">Magic</span>
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  data-testid="deck-comments-toggle-btn"
+                  aria-label="Comments and approvals"
+                  aria-expanded={commentsOpen}
+                  title="Comments & approval workflow"
+                  onClick={() => setCommentsOpen((v) => !v)}
+                  className={`!h-7 !px-2 gap-1 text-[12px] ${commentsOpen ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)]' : ''}`}
+                >
+                  <MessageSquare size={14} />
+                  {(deckState.comments?.filter((c) => !c.resolved).length || 0) > 0 && (
+                    <span className="tabular-nums text-[11px] font-semibold">
+                      {deckState.comments?.filter((c) => !c.resolved).length}
+                    </span>
+                  )}
+                </Button>
+              </>
+            )}
             {!compactHeader && presentControl}
             <button
               type="button"
               ref={shareTrigger} data-testid="deck-share-btn"
               aria-label="Share deck"
-              onClick={() => { returnToShare.current = true; setFileTab('export'); setExportModalOpen(true); }}
+              onClick={() => { returnToShare.current = true; setShareModalOpen(true); }}
               className="calque-btn-primary !h-8 !px-3.5"
             >
               <span>Share</span>
@@ -2404,22 +2679,37 @@ export function DeckStudioApp({
                   showToast(label);
                 }}
                 onInsertChart={(chartType) => {
+                  const w = Math.min(820, Math.round(canvasW * 0.72));
+                  const h = Math.min(400, Math.round(canvasH * 0.56));
+                  const pos = findOpenCanvasPosition(activeSlide.elements || [], w, h, canvasW, canvasH, { x: Math.round(canvasW * 0.14), y: Math.round(canvasH * 0.2) });
                   const base = createDeckCanvasElement('chart', {
-                    x: Math.round(canvasW * 0.14),
-                    y: Math.round(canvasH * 0.2),
-                    width: Math.min(820, Math.round(canvasW * 0.72)),
-                    height: Math.min(400, Math.round(canvasH * 0.56)),
+                    x: pos.x,
+                    y: pos.y,
+                    width: w,
+                    height: h,
                   });
                   if (base.chartData) base.chartData.chartType = chartType;
                   handleInsertCanvasElement(base);
                   showToast(`Added ${chartType.replace('_', ' ')} chart`);
                 }}
                 onInsertTable={() => {
-                  handleInsertCanvasElement(createDeckCanvasElement('table'));
+                  const pos = findOpenCanvasPosition(activeSlide.elements || [], 680, 260, canvasW, canvasH);
+                  handleInsertCanvasElement(createDeckCanvasElement('table', { x: pos.x, y: pos.y, width: 680, height: 260 }));
                   showToast('Added editable table');
                 }}
                 onInsertPortal={() => setPortalModalOpen(true)}
                 onInsertTextPreset={(preset) => {
+                  const pos = findOpenCanvasPosition(
+                    activeSlide.elements || [],
+                    preset.width,
+                    preset.height,
+                    canvasW,
+                    canvasH,
+                    {
+                      x: Math.round((canvasW - preset.width) / 2),
+                      y: Math.round(canvasH * 0.34),
+                    }
+                  );
                   handleInsertCanvasElement(
                     createDeckCanvasElement('text', {
                       text: preset.text,
@@ -2428,8 +2718,8 @@ export function DeckStudioApp({
                       fontFamily: preset.fontFamily,
                       width: preset.width,
                       height: preset.height,
-                      x: Math.round((canvasW - preset.width) / 2),
-                      y: Math.round(canvasH * 0.34),
+                      x: pos.x,
+                      y: pos.y,
                     }),
                     true
                   );
@@ -2437,32 +2727,37 @@ export function DeckStudioApp({
                 onInsertShape={(st) => {
                   const isLine = st === 'line' || st === 'arrow' || st === 'divider';
                   const isSq = st === 'circle' || st === 'diamond' || st === 'star' || st === 'badge';
+                  const w = isLine ? Math.min(360, canvasW * 0.5) : isSq ? 180 : 240;
+                  const h = isLine ? 32 : isSq ? 180 : st === 'arch' ? 240 : 140;
+                  const pos = findOpenCanvasPosition(activeSlide.elements || [], w, h, canvasW, canvasH, { x: Math.round(canvasW * 0.36), y: Math.round(canvasH * 0.32) });
                   handleInsertCanvasElement(
                     createDeckCanvasElement('shape', {
                       shapeType: st,
-                      x: Math.round(canvasW * 0.36),
-                      y: Math.round(canvasH * 0.32),
-                      width: isLine ? Math.min(360, canvasW * 0.5) : isSq ? 180 : 240,
-                      height: isLine ? 32 : isSq ? 180 : st === 'arch' ? 240 : 140,
+                      x: pos.x,
+                      y: pos.y,
+                      width: w,
+                      height: h,
                       strokeWidth: isLine ? (st === 'divider' ? 2 : 4) : 0,
                       borderRadius: st === 'rect' ? 0 : st === 'pill' ? 999 : 16,
                     })
                   );
                 }}
                 onInsertIcon={(iconId, label) => {
+                  const pos = findOpenCanvasPosition(activeSlide.elements || [], 104, 104, canvasW, canvasH, { x: Math.round(canvasW / 2 - 52), y: Math.round(canvasH / 2 - 52) });
                   handleInsertCanvasElement(
                     createDeckCanvasElement('icon', {
                       iconName: iconId,
                       name: label,
-                      x: Math.round(canvasW / 2 - 52),
-                      y: Math.round(canvasH / 2 - 52),
+                      x: pos.x,
+                      y: pos.y,
                     })
                   );
                   showToast(`Added ${label} icon`);
                 }}
                 onInsertQr={() => {
+                  const pos = findOpenCanvasPosition(activeSlide.elements || [], 180, 180, canvasW, canvasH, { x: Math.round(canvasW * 0.72), y: Math.round(canvasH * 0.62) });
                   handleInsertCanvasElement(
-                    createDeckCanvasElement('qr', { x: Math.round(canvasW * 0.72), y: Math.round(canvasH * 0.62) })
+                    createDeckCanvasElement('qr', { x: pos.x, y: pos.y })
                   );
                   showToast('Added editable QR code');
                 }}
@@ -2471,17 +2766,21 @@ export function DeckStudioApp({
                     setInspectorOpen(true);
                     showToast('Use Link in the right inspector');
                   } else {
-                    handleInsertCanvasElement(createDeckCanvasElement('link'));
+                    const pos = findOpenCanvasPosition(activeSlide.elements || [], 220, 56, canvasW, canvasH);
+                    handleInsertCanvasElement(createDeckCanvasElement('link', { x: pos.x, y: pos.y }));
                     showToast('Added clickable link button');
                   }
                 }}
                 onInsertVideo={() => {
+                  const w = Math.min(640, Math.round(canvasW * 0.6));
+                  const h = Math.min(360, Math.round(canvasH * 0.5));
+                  const pos = findOpenCanvasPosition(activeSlide.elements || [], w, h, canvasW, canvasH, { x: Math.round(canvasW * 0.2), y: Math.round(canvasH * 0.22) });
                   handleInsertCanvasElement(
                     createDeckCanvasElement('video', {
-                      x: Math.round(canvasW * 0.2),
-                      y: Math.round(canvasH * 0.22),
-                      width: Math.min(640, Math.round(canvasW * 0.6)),
-                      height: Math.min(360, Math.round(canvasH * 0.5)),
+                      x: pos.x,
+                      y: pos.y,
+                      width: w,
+                      height: h,
                     })
                   );
                   showToast('Added video clip frame');
@@ -2529,6 +2828,110 @@ export function DeckStudioApp({
                 onApplyDeckState={(next, label) => {
                   commitDeckState(next);
                   showToast(label);
+                }}
+                onApplyBackground={(preset: DeckBackgroundPreset, applyAll: boolean) => {
+                  const patch: Partial<DeckSlide> = {
+                    backgroundColor: preset.backgroundColor,
+                    backgroundGradient: preset.backgroundGradient ?? null,
+                    backgroundTexture: preset.backgroundTexture,
+                    surface: preset.surface,
+                    backgroundVisible: true,
+                  };
+                  if (applyAll) {
+                    commitDeckState({
+                      ...deckStateRef.current,
+                      slides: deckStateRef.current.slides.map((sl) => ({ ...sl, ...patch })),
+                    });
+                    showToast(`Applied "${preset.label}" background to all pages`);
+                  } else {
+                    commitDeckState(updateDeckSlide(deckStateRef.current, activeSlide.id, patch));
+                    showToast(`Applied "${preset.label}" background`);
+                  }
+                }}
+                onApplyAllTemplateSlides={(newSlides, matched, collection) => {
+                  commitDeckState({ ...deckStateRef.current, slides: newSlides });
+                  if (newSlides[0]) setActiveSlideId(newSlides[0].id);
+                  showToast(
+                    matched
+                      ? `Applied "${collection.label}" (${newSlides.length} pages) matching style`
+                      : `Applied "${collection.label}" (${newSlides.length} pages)`
+                  );
+                }}
+                onToggleFavoriteTemplate={(templateId) => {
+                  const curr = deckStateRef.current.starredTemplateIds || [];
+                  const next = curr.includes(templateId)
+                    ? curr.filter((id) => id !== templateId)
+                    : [...curr, templateId];
+                  commitDeckState({ ...deckStateRef.current, starredTemplateIds: next }, undefined, { skipHistory: true });
+                }}
+                onInsertPhotoFrame={(els, label) => {
+                  handleInsertMultipleElements(els, `Inserted ${label}`);
+                }}
+                onSelectMasterSlide={(masterId) => {
+                  commitDeckState(updateDeckSlide(deckStateRef.current, activeSlide.id, { masterSlideId: masterId || undefined }));
+                  showToast(masterId ? 'Applied master slide layout' : 'Cleared master slide layout');
+                }}
+                onInsertMediaItem={(item: DeckMediaItem) => {
+                  if (item.kind === 'audio') {
+                    const track: DeckAudioTrack = {
+                      src: item.src,
+                      title: item.title,
+                      volume: 0.75,
+                      fadeInSec: 1,
+                      fadeOutSec: 1.5,
+                    };
+                    commitDeckState({ ...deckStateRef.current, audioTrack: track });
+                    setTimelineOpen(true);
+                    showToast(`Added "${item.title}" background music`);
+                    return;
+                  }
+                  if (item.kind === 'video') {
+                    const w = Math.min(640, Math.round(canvasW * 0.56));
+                    const h = Math.round((w * 9) / 16);
+                    const pos = findOpenCanvasPosition(activeSlide.elements || [], w, h, canvasW, canvasH);
+                    handleInsertCanvasElement(
+                      createDeckCanvasElement('video', {
+                        src: item.src,
+                        name: item.title,
+                        ...pos,
+                        width: w,
+                        height: h,
+                      })
+                    );
+                    showToast(`Added video "${item.title}"`);
+                    return;
+                  }
+                  if (item.kind === 'icon') {
+                    const pos = findOpenCanvasPosition(activeSlide.elements || [], 120, 120, canvasW, canvasH);
+                    handleInsertCanvasElement(
+                      createDeckCanvasElement('image', {
+                        src: item.src,
+                        alt: item.title,
+                        name: item.title,
+                        ...pos,
+                        width: 120,
+                        height: 120,
+                        objectFit: 'contain',
+                      })
+                    );
+                    showToast(`Added ${item.title}`);
+                    return;
+                  }
+                  const w = Math.min(520, Math.round(canvasW * 0.44));
+                  const h = Math.round((w * 2) / 3);
+                  const pos = findOpenCanvasPosition(activeSlide.elements || [], w, h, canvasW, canvasH);
+                  handleInsertCanvasElement(
+                    createDeckCanvasElement('image', {
+                      src: item.src,
+                      alt: item.title,
+                      name: item.title,
+                      ...pos,
+                      width: w,
+                      height: h,
+                      objectFit: 'cover',
+                    })
+                  );
+                  showToast(`Added "${item.title}"`);
                 }}
                 onNotify={showToast}
               />
@@ -2579,6 +2982,7 @@ export function DeckStudioApp({
                 <DeckCanvaToolbar
                   slide={activeSlide}
                   selectedElement={selectedElement}
+                  selectedIds={selectedElIds}
                   canvasWidth={canvasW}
                   canvasHeight={canvasH}
                   formatId={deckState.formatId}
@@ -2614,6 +3018,68 @@ export function DeckStudioApp({
                   }}
                   onReorderElement={(id, dir) => handleUpdateSlideByFn((sl) => reorderElementZ(sl, id, dir))}
                   onTriggerReplaceImage={() => canvasImageInputRef.current?.click()}
+                  onStartCropImage={(id) => setCropElementId((prev) => (prev === id ? null : id))}
+                  onFormatRichSpan={(id, patch: Partial<DeckRichTextSpan>) => {
+                    if (editingTextId === id && richTextEditorRef.current?.applyFormatPatch(patch)) {
+                      return;
+                    }
+                    handleUpdateSlideByFn((sl) => {
+                      const el = (sl.elements || []).find((x) => x.id === id);
+                      if (!el) return sl;
+                      const len = (el.text || '').length;
+                      const nextSpans = applyStyleToRange(el.richSpans || [], 0, len, patch);
+                      return updateElementOnSlide(sl, id, {
+                        richSpans: nextSpans,
+                        ...(patch.bold !== undefined ? { fontWeight: patch.bold ? 700 : 400 } : {}),
+                        ...(patch.italic !== undefined ? { italic: patch.italic } : {}),
+                        ...(patch.underline !== undefined ? { underline: patch.underline } : {}),
+                        ...(patch.color ? { color: patch.color } : {}),
+                      });
+                    });
+                  }}
+                  onOpenAiRewrite={(id, mode: DeckAiRewriteMode) => {
+                    const el = (activeSlide.elements || []).find((x) => x.id === id);
+                    if (!el || !el.text?.trim()) return;
+                    showToast(`Rewriting (${mode})…`);
+                    void requestInlineRewrite(mode, el.text).then((res) => {
+                      handleUpdateSlideByFn((sl) => updateElementOnSlide(sl, id, { text: res.text }));
+                      showToast(res.source === 'ai' ? `Rewrote text (${res.model || 'AI'})` : 'Rewrote text (local deterministic)');
+                    });
+                  }}
+                  onEditPhotoPanel={(id) => {
+                    setSelectedElIds([id]);
+                    if (typeof window !== 'undefined' && window.innerWidth < 1600) setToolRailTab(null);
+                    setInspectorOpen(true);
+                    setRequestedInspectorTab({ tab: 'design', nonce: Date.now() });
+                  }}
+                  onRemoveBg={(id) => {
+                    handleUpdateSlideByFn((sl) => updateElementOnSlide(sl, id, { maskShape: 'rounded', shadow: true }));
+                    showToast('Applied clean subject framing (full AI BG removal needs provider key)');
+                  }}
+                  onMergeTableCells={handleMergeTableCells}
+                  onOpenChartDataModal={(id) => setChartDataModalElId(id)}
+                  onTidyUp={handleTidyUp}
+                  onGroupSelected={(ids) => {
+                    handleUpdateSlideByFn((sl) => groupElementsOnSlide(sl, ids).slide);
+                    showToast('Grouped elements');
+                  }}
+                  onUngroupSelected={(ids) => {
+                    handleUpdateSlideByFn((sl) => ungroupElementsOnSlide(sl, ids));
+                    showToast('Ungrouped elements');
+                  }}
+                  onAlignSelected={(ids, align) => {
+                    handleUpdateSlideByFn((sl) => alignMultipleElementsOnSlide(sl, ids, align, canvasW, canvasH));
+                  }}
+                  onOpenPositionPanel={() => {
+                    if (typeof window !== 'undefined' && window.innerWidth < 1600) setToolRailTab(null);
+                    setInspectorOpen(true);
+                    setRequestedInspectorTab({ tab: 'design', nonce: Date.now() });
+                  }}
+                  onOpenAnimatePanel={() => {
+                    if (typeof window !== 'undefined' && window.innerWidth < 1600) setToolRailTab(null);
+                    setInspectorOpen(true);
+                    setRequestedInspectorTab({ tab: 'animate', nonce: Date.now() });
+                  }}
                 />
               )}
 
@@ -2691,6 +3157,58 @@ export function DeckStudioApp({
                     onRequestPickPortal={() => setPortalModalOpen(true)}
                     onVotePoll={(optId) => commitDeckState(voteDeckSlidePoll(deckState, activeSlide.id, optId))}
                     onSubmitWord={(word) => { commitDeckState(submitWordCloudEntry(deckState, activeSlide.id, word)); showToast(`Added "${word}" to word cloud`); }}
+                    masterSlides={deckState.masterSlides}
+                    stageScrollerRef={stageScrollerRef}
+                    onZoomScaleChange={(nextScale) => {
+                      setAutoFitZoom(false);
+                      setSlideZoomPct(Math.max(25, Math.min(200, Math.round(nextScale * 100))));
+                    }}
+                    cropElementId={cropElementId}
+                    onCropElementIdChange={setCropElementId}
+                    richTextEditorRef={richTextEditorRef}
+                    onCommitRichText={(id, text, richSpans) => {
+                      handleUpdateSlideByFn((sl) => updateElementOnSlide(sl, id, { text, richSpans }));
+                    }}
+                    selectedTableCells={selectedTableCells}
+                    onSelectTableCells={setSelectedTableCells}
+                    onInsertDroppedElements={(els, label) => handleInsertMultipleElements(els, label || 'Dropped onto slide')}
+                    onInsertDroppedTemplateSlide={(newSlide) => {
+                      const idx = deckStateRef.current.slides.findIndex((s) => s.id === activeSlide.id);
+                      const nextSlides = [...deckStateRef.current.slides];
+                      nextSlides.splice(Math.max(0, idx + 1), 0, newSlide);
+                      commitDeckState({ ...deckStateRef.current, slides: nextSlides });
+                      setActiveSlideId(newSlide.id);
+                      showToast('Added template slide');
+                    }}
+                    drawingMotionCurveForId={drawingMotionCurveForId}
+                    onFinishMotionCurveDraw={(elementId, curve: DeckMotionCurve) => {
+                      handleUpdateSlideByFn((sl) => updateElementOnSlide(sl, elementId, { motionCurve: curve }));
+                      setDrawingMotionCurveForId(null);
+                      showToast('Saved custom motion path');
+                    }}
+                    onCancelMotionCurveDraw={() => setDrawingMotionCurveForId(null)}
+                    previousSlide={activeSlideIndex > 0 ? deckState.slides[activeSlideIndex - 1] : undefined}
+                    matchMoveActive={activeSlide.transition === 'match-move' && isMotionPlaying}
+                    matchMoveProgress={Math.min(1, playheadSec / Math.max(0.2, activeSlide.transitionDurationSec || 0.8))}
+                    comments={deckState.comments || []}
+                    commentPinMode={commentPinMode}
+                    activeCommentId={activeCommentId}
+                    onAddCommentPin={(xPct, yPct) => {
+                      setCommentsOpen(true);
+                      handleAddComment({ slideId: activeSlide.id, xPct, yPct, text: 'Pinned note' });
+                    }}
+                    onSelectCommentPin={(cmtId) => {
+                      setActiveCommentId(cmtId);
+                      setCommentsOpen(true);
+                    }}
+                    collaborators={collaborators}
+                    onOpenQuickActions={(clientX, clientY, canvasX, canvasY) => {
+                      setQuickActionsState({
+                        open: true,
+                        anchor: { clientX, clientY },
+                        canvasPos: { x: canvasX, y: canvasY },
+                      });
+                    }}
                   />
                 </div>
 
@@ -2803,184 +3321,31 @@ export function DeckStudioApp({
                     </div>
                   )}
 
-                  {/* Canva Horizontal Bottom Pages Filmstrip (replaces left column, hidden when Timeline is open) */}
+                  {/* Canva Horizontal Bottom Pages Filmstrip with inline + and transition pills */}
                   {!timelineOpen && !focusEditing && pagesStripOpen && (
-                    <aside className="deck-filmstrip deck-pages-strip" aria-label="Slides" data-testid="deck-bottom-pages-strip">
-                      {selectedSlideIds.length > 0 && (
-                        <div className="px-3 h-8 border-b border-[var(--velum-border)] bg-[var(--velum-accent-brand-soft)]/60 flex items-center justify-between gap-2 text-[11.5px] shrink-0">
-                          <span className="font-semibold text-[var(--velum-accent-brand)] tabular-nums">
-                            {selectedSlideIds.length} selected
-                          </span>
-                          <div className="flex items-center gap-1.5">
-                            <button type="button" aria-label="Duplicate selected slides" onClick={handleBulkDuplicateSlides} className="h-6 px-2.5 rounded-full bg-[var(--velum-surface)] text-[var(--velum-ink)] font-medium shadow-xs hover:bg-[var(--velum-surface-hover)] cursor-pointer transition-colors">Duplicate</button>
-                            <button type="button" aria-label="Delete selected slides" onClick={handleBulkDeleteSlides} className="h-6 px-2.5 rounded-full bg-[var(--velum-surface)] text-[var(--velum-danger)] font-medium shadow-xs hover:bg-[var(--velum-danger)]/10 cursor-pointer transition-colors">Delete</button>
-                            <button type="button" aria-label="Clear slide selection" onClick={() => setSelectedSlideIds([])} className="h-6 w-6 rounded-full text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface)] flex items-center justify-center cursor-pointer transition-colors">×</button>
-                          </div>
-                        </div>
-                      )}
-                      <div
-                        ref={thumbListRef}
-                        data-testid="deck-thumb-rail-list"
-                        onKeyDown={(event) => {
-                          if (event.altKey || event.ctrlKey || event.metaKey) return;
-                          const item = (event.target as HTMLElement).closest<HTMLElement>('[data-deck-thumb-idx]');
-                          if (!item) return;
-                          const current = Number(item.dataset.deckThumbIdx);
-                          const last = deckState.slides.length - 1;
-                          const targets: Record<string, number> = {
-                            ArrowLeft: current - 1,
-                            ArrowUp: current - 1,
-                            ArrowRight: current + 1,
-                            ArrowDown: current + 1,
-                            Home: 0,
-                            End: last,
-                          };
-                          const target = targets[event.key];
-                          if (target === undefined) return;
-                          event.preventDefault();
-                          const index = Math.min(last, Math.max(0, target));
-                          handleSelectSlide(deckState.slides[index].id);
-                          event.currentTarget.querySelector<HTMLElement>(`[data-deck-thumb-idx="${index}"]`)?.focus();
-                        }}
-                        onDragOver={(e) => {
-                          e.preventDefault();
-                          e.dataTransfer.dropEffect = 'move';
-                          const nextIdx = getInsertIndex(e);
-                          dropInsertIdxRef.current = nextIdx;
-                          if (dropInsertIdx !== nextIdx) setDropInsertIdx(nextIdx);
-                        }}
-                        onDragLeave={(e) => {
-                          if (thumbListRef.current && (!e.relatedTarget || !thumbListRef.current.contains(e.relatedTarget as Node))) {
-                            dropInsertIdxRef.current = null;
-                            setDropInsertIdx(null);
-                          }
-                        }}
-                        onDrop={(e) => {
-                          e.preventDefault();
-                          const sourceId = dragSlideIdRef.current || dragSlideId || e.dataTransfer.getData('text/plain');
-                          const srcIdx = deckState.slides.findIndex((s) => s.id === sourceId);
-                          const rawTarget = dropInsertIdxRef.current ?? getInsertIndex(e);
-                          if (sourceId && srcIdx !== -1) {
-                            const finalIdx = rawTarget > srcIdx ? Math.min(deckState.slides.length - 1, rawTarget - 1) : Math.max(0, rawTarget);
-                            if (finalIdx !== srcIdx) {
-                              commitDeckState(moveDeckSlideToIndex(deckState, sourceId, finalIdx));
-                              showToast('Reordered slide');
-                            }
-                          }
-                          dragSlideIdRef.current = null;
-                          dropInsertIdxRef.current = null;
-                          setDragSlideId(null);
-                          setDropInsertIdx(null);
-                        }}
-                        className="deck-filmstrip-list velum-thin-scroll"
-                      >
-                        {deckState.slides.map((slide, idx) => {
-                          const isSelected = slide.id === activeSlide?.id;
-                          const isDragging = dragSlideId === slide.id;
-                          const srcIdx = dragSlideId ? deckState.slides.findIndex((s) => s.id === dragSlideId) : -1;
-                          const showBarBefore = dragSlideId !== null && dropInsertIdx === idx && srcIdx !== idx && srcIdx !== idx - 1;
-                          return (
-                            <React.Fragment key={slide.id}>
-                              {showBarBefore && <div data-testid="deck-thumb-drop-indicator" className="deck-filmstrip-drop" />}
-                              <div className="group/thumb relative shrink-0">
-                                <button
-                                  type="button"
-                                  draggable
-                                  data-deck-thumb-idx={idx}
-                                  data-testid={`deck-thumb-${slide.id}`}
-                                  onDragStart={(e) => {
-                                    dragSlideIdRef.current = slide.id;
-                                    setDragSlideId(slide.id);
-                                    e.dataTransfer.effectAllowed = 'move';
-                                    e.dataTransfer.setData('text/plain', slide.id);
-                                  }}
-                                  onDragEnd={() => {
-                                    dragSlideIdRef.current = null;
-                                    dropInsertIdxRef.current = null;
-                                    setDragSlideId(null);
-                                    setDropInsertIdx(null);
-                                  }}
-                                  onClick={(e) => {
-                                    if (e.shiftKey) {
-                                      e.preventDefault();
-                                      const slidesNow = deckStateRef.current.slides;
-                                      const anchorIdx = slidesNow.findIndex((s) => s.id === activeSlideId);
-                                      const targetIdx = slidesNow.findIndex((s) => s.id === slide.id);
-                                      if (anchorIdx >= 0 && targetIdx >= 0) {
-                                        const lo = Math.min(anchorIdx, targetIdx);
-                                        const hi = Math.max(anchorIdx, targetIdx);
-                                        const rangeIds = slidesNow.slice(lo, hi + 1).map((s) => s.id);
-                                        setSelectedSlideIds((prev) => Array.from(new Set([...prev, ...rangeIds])));
-                                        return;
-                                      }
-                                    }
-                                    if (e.ctrlKey || e.metaKey) {
-                                      e.preventDefault();
-                                      toggleSlideBulkSelect(slide.id);
-                                      return;
-                                    }
-                                    handleSelectSlide(slide.id);
-                                  }}
-                                  aria-label={`Slide ${idx + 1}: ${slide.title || 'Untitled slide'}${slide.hidden ? ', hidden' : ''}`}
-                                  aria-current={isSelected}
-                                  data-multi-selected={selectedSlideIds.includes(slide.id)}
-                                  data-dragging={isDragging}
-                                  data-slide-hidden={Boolean(slide.hidden)}
-                                  className={`deck-filmstrip-slide ${selectedSlideIds.includes(slide.id) ? 'ring-2 ring-[var(--velum-accent-brand)]' : ''}`}
-                                >
-                                  <DeckScaledSlideThumb slide={slide} allScenes={allScenes} canvasWidth={canvasW} canvasHeight={canvasH} />
-                                  <span className="deck-filmstrip-number" aria-hidden="true">{idx + 1}</span>
-                                </button>
-                                <DropdownMenu>
-                                  <DropdownMenuTrigger asChild>
-                                    <button
-                                      type="button"
-                                      aria-label={`Page ${idx + 1} options`}
-                                      onClick={(e) => e.stopPropagation()}
-                                      className="opacity-0 group-hover/thumb:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 absolute top-1 right-1 h-5 w-5 rounded-[5px] bg-[var(--velum-surface)]/95 shadow-xs flex items-center justify-center text-[var(--velum-ink)] cursor-pointer transition-opacity"
-                                    >
-                                      <MoreHorizontal className="w-3 h-3" />
-                                    </button>
-                                  </DropdownMenuTrigger>
-                                  <DropdownMenuContent align="start" side="top" className="w-44">
-                                    <DropdownMenuItem onSelect={() => { setActiveSlideId(slide.id); handleAddSlide('split'); }}>
-                                      <IconPlus size={13} />
-                                      <span>Add page after</span>
-                                    </DropdownMenuItem>
-                                    <DropdownMenuItem onSelect={() => handleDuplicateSlide(slide.id)}>
-                                      <Copy className="w-3.5 h-3.5" />
-                                      <span>Duplicate page</span>
-                                    </DropdownMenuItem>
-                                    <DropdownMenuItem onSelect={() => commitDeckState(toggleSlideHidden(deckState, slide.id))}>
-                                      {slide.hidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-                                      <span>{slide.hidden ? 'Show page' : 'Hide page'}</span>
-                                    </DropdownMenuItem>
-                                    <DropdownMenuSeparator />
-                                    <DropdownMenuItem disabled={deckState.slides.length <= 1} variant="destructive" onSelect={() => handleDeleteSlide(slide.id)}>
-                                      <Trash2 className="w-3.5 h-3.5" />
-                                      <span>Delete page</span>
-                                    </DropdownMenuItem>
-                                  </DropdownMenuContent>
-                                </DropdownMenu>
-                              </div>
-                            </React.Fragment>
-                          );
-                        })}
-                        {dragSlideId !== null && dropInsertIdx === deckState.slides.length && deckState.slides.findIndex((s) => s.id === dragSlideId) !== deckState.slides.length - 1 && (
-                          <div data-testid="deck-thumb-drop-indicator" className="deck-filmstrip-drop" />
-                        )}
-                        <button
-                          type="button"
-                          data-testid="deck-add-slide-btn"
-                          aria-label="Add slide"
-                          title="Add page"
-                          onClick={() => handleAddSlide('split')}
-                          className="deck-pages-add-btn"
-                        >
-                          <Plus className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </aside>
+                    <DeckBottomPagesStrip
+                      slides={deckState.slides}
+                      activeSlideId={activeSlide?.id || ''}
+                      selectedSlideIds={selectedSlideIds}
+                      allScenes={allScenes}
+                      canvasWidth={canvasW}
+                      canvasHeight={canvasH}
+                      thumbListRef={thumbListRef}
+                      onSelectSlide={handleSelectSlide}
+                      onSetSelectedSlideIds={setSelectedSlideIds}
+                      onToggleSlideBulkSelect={toggleSlideBulkSelect}
+                      onBulkDuplicateSlides={handleBulkDuplicateSlides}
+                      onBulkDeleteSlides={handleBulkDeleteSlides}
+                      onAddSlideAfter={handleAddSlideAfter}
+                      onDuplicateSlide={handleDuplicateSlide}
+                      onDeleteSlide={handleDeleteSlide}
+                      onToggleSlideHidden={(sid) => commitDeckState(toggleSlideHidden(deckState, sid))}
+                      onReorderSlide={(sourceId, finalIdx) => {
+                        commitDeckState(moveDeckSlideToIndex(deckState, sourceId, finalIdx));
+                        showToast('Reordered slide');
+                      }}
+                      onUpdateSlideTransition={handleUpdateSlideTransition}
+                    />
                   )}
 
                   {/* Unified Canva-grade Bottom Command Bar */}
@@ -3207,6 +3572,30 @@ export function DeckStudioApp({
                     canvasWidth={canvasW}
                     canvasHeight={canvasH}
                     activeSlideId={activeSlide.id}
+                    audioTrack={deckState.audioTrack || null}
+                    canUndo={undoStack.length > 0}
+                    canRedo={redoStack.length > 0}
+                    onUndo={handleUndo}
+                    onRedo={handleRedo}
+                    onChangeTransition={(sid, tr) =>
+                      handleUpdateSlideTransition(
+                        sid,
+                        tr,
+                        deckStateRef.current.slides.find((s) => s.id === sid)?.transitionDurationSec ?? 0.5,
+                        false
+                      )
+                    }
+                    onUpdateAudioTrack={(track) => {
+                      commitDeckState({ ...deckStateRef.current, audioTrack: track });
+                      showToast(track ? `Updated audio: ${track.title}` : 'Removed background audio');
+                    }}
+                    onSnapSlidesToBeats={(nextSlides) => {
+                      commitDeckState({ ...deckStateRef.current, slides: nextSlides });
+                      showToast('Snapped slide durations to audio beats');
+                    }}
+                    onUpdateMotionCurve={(id, curve) =>
+                      handleUpdateSlideByFn((sl) => updateElementOnSlide(sl, id, { motionCurve: curve }))
+                    }
                     onSelectScene={(sid) => {
                       setActiveSlideId(sid);
                       setIsMotionScrubbing(false);
@@ -3388,6 +3777,20 @@ export function DeckStudioApp({
                   onOpenAudioRecorder={() => setAudioModalOpen(true)}
                   onCloseMobile={() => { setInspectorOpen(false); inspectorTriggerRef.current?.focus(); }}
                   onNotify={showToast}
+                  onPreviewAnimation={(enter: DeckEnterAnimation) => {
+                    if (!selectedElement) return;
+                    setPreviewTransitionKey((k) => k + 1);
+                    setPlayheadSec(0);
+                    setIsMotionPlaying(true);
+                    window.setTimeout(() => setIsMotionPlaying(false), 900);
+                    showToast(`Previewing ${enter}`);
+                  }}
+                  onStartDrawMotionCurve={(id) => {
+                    setDrawingMotionCurveForId(id);
+                    showToast('Drag on the slide to draw a motion path (Esc to cancel)');
+                  }}
+                  onPropagateComponent={handlePropagateMasterComponent}
+                  onOpenChartDataModal={(id) => setChartDataModalElId(id)}
                 />
               </div>
             )}
@@ -3502,6 +3905,8 @@ export function DeckStudioApp({
           title={scene.title}
           slides={deckState.slides}
           brandKit={deckState.brandKit}
+          masterSlides={deckState.masterSlides}
+          audioTrack={deckState.audioTrack || null}
           canvasWidth={canvasW}
           canvasHeight={canvasH}
           initialSlideId={activeSlide?.id}
@@ -3772,316 +4177,64 @@ export function DeckStudioApp({
         </DialogContent>
       </Dialog>
 
-      {/* EXPORT & IMPORT MODAL (.PPTX, HTML, PDF, MARKDOWN) */}
-      <Dialog open={exportModalOpen} onOpenChange={setExportModalOpen}>
-        <DialogContent
-          hideCloseButton
-          size="md"
-          aria-labelledby="deck-export-title"
-          data-testid="deck-export-modal"
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            (returnToShare.current ? shareTrigger : fileTrigger).current?.focus();
-            returnToShare.current = false;
-          }}
-          className="max-w-lg rounded-[10px] p-0 max-h-[85vh] oc-floating-paper"
-        >
-          <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between shrink-0">
-            <DialogTitle id="deck-export-title" className="text-[14px] font-semibold">
-              Presentation files
-            </DialogTitle>
-            <button
-              type="button"
-              onClick={() => setExportModalOpen(false)}
-              aria-label="Close presentation files"
-              className="calque-icon-btn"
-            >
-              <IconClose size={14} />
-            </button>
-          </div>
-
-          <div className="shrink-0 px-5 pt-4">
-            <StudioSegmentedControl ariaLabel="File action" value={fileTab} onChange={setFileTab}
-              options={[{ id: 'import', label: 'Import' }, { id: 'export', label: 'Export' }]} />
-          </div>
-          <div key={fileTab} className="p-5 space-y-2 text-[13px] overflow-y-auto velum-thin-scroll">
-            {fileTab === 'export' ? <>
-              <DeckPagePicker action="Export" scope={exportScope} range={exportRange} total={deckState.slides.length}
-                count={exportPages.slides.length} error={exportPages.error}
-                onScope={scope => { setExportScope(scope); setExportIssue(null); }}
-                onRange={range => { setExportRange(range); setExportIssue(null); }} />
-              {exportScope === 'all' && deckState.slides.some(sl => sl.hidden) && <p>All skips hidden pages. Choose a range to include them.</p>}
-              {exportIssue && <ErrorState compact title="Download failed" message={exportIssue.message} onRetry={exportIssue.retry} />}
-              {exportBusyLabel && <p role="status" className="tabular-nums">{exportBusyLabel}</p>}
-              <fieldset className="min-w-0 space-y-2 disabled:opacity-60" disabled={Boolean(exportPages.error) || exporting} aria-busy={exporting}>
-              <div className="pb-2.5 mb-1 border-b border-[var(--velum-border)] space-y-2">
-                <div className="flex items-center justify-between text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] tabular-nums">
-                  <span>{exportPages.slides.length > 1 ? "Images (ZIP) and video" : "Images and video"}</span>
-                  <span>{canvasW}×{canvasH}</span>
-                </div>
-                <label className="inline-flex items-center gap-2 text-[12px] text-[var(--velum-ink-secondary)] cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={transparentPng}
-                    onChange={(e) => setTransparentPng(e.target.checked)}
-                    className="accent-[var(--velum-accent-brand)]"
-                  />
-                  <span>Transparent background (PNG)</span>
-                </label>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                  <button
-                    type="button"
-                    data-testid="deck-export-png-1x"
-                    disabled={Boolean(exportBusyLabel)}
-                    onClick={() => void handleExportImages('png', 1)}
-                    className="calque-btn-secondary !rounded-md !shadow-none !min-h-11 sm:!min-h-9 !h-8 !px-2 justify-center !text-[13px] disabled:opacity-50"
-                  >
-                    PNG 1×
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="deck-export-png-2x"
-                    disabled={Boolean(exportBusyLabel)}
-                    onClick={() => void handleExportImages('png', 2)}
-                    className="calque-btn-secondary !rounded-md !shadow-none !min-h-11 sm:!min-h-9 !h-8 !px-2 justify-center !text-[13px] disabled:opacity-50"
-                  >
-                    PNG 2×
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="deck-export-jpg-2x"
-                    disabled={Boolean(exportBusyLabel)}
-                    onClick={() => void handleExportImages('jpeg', 2)}
-                    className="calque-btn-secondary !rounded-md !shadow-none !min-h-11 sm:!min-h-9 !h-8 !px-2 justify-center !text-[13px] disabled:opacity-50"
-                  >
-                    JPG 2×
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="deck-export-svg-btn"
-                    onClick={() => void handleExportImages('svg')}
-                    className="calque-btn-secondary !rounded-md !shadow-none !min-h-11 sm:!min-h-9 !h-8 !px-2 justify-center !text-[13px]"
-                  >
-                    SVG
-                  </button>
-                </div>
-                <button
-                  type="button"
-                  data-testid="deck-export-webm-btn"
-                  disabled={videoExportPct !== null}
-                  onClick={() => void handleExportWebm()}
-                  className="calque-btn-secondary !rounded-md !shadow-none !min-h-11 sm:!min-h-9 w-full !h-9 !px-3.5 justify-between font-medium disabled:opacity-65"
-                >
-                  <span>
-                    {videoExportPct !== null
-                      ? `Rendering video… ${videoExportPct}%`
-                      : 'Animated video (.webm)'}
-                  </span>
-                  <Film size={14} />
-                </button>
-                {videoExportPct !== null && (
-                  <div className="h-1.5 w-full rounded-full bg-[var(--velum-surface-muted)] overflow-hidden">
-                    <div
-                      className="h-full bg-[var(--velum-accent-brand)] transition-all duration-150"
-                      style={{ width: `${videoExportPct}%` }}
-                    />
-                  </div>
-                )}
-              </div>
-
-              <button
-                type="button"
-                data-testid="deck-export-pptx-btn"
-                onClick={() => {
-                  const bytes = exportDeckToPptxBytes(scene.title, exportState, allScenes);
-                  const copy = new Uint8Array(bytes.byteLength);
-                  copy.set(bytes);
-                  triggerDownload(
-                    `${scene.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'calque-deck'}.pptx`,
-                    copy.buffer,
-                    'application/vnd.openxmlformats-officedocument.presentationml.presentation'
-                  );
-                  showToast('Downloaded PowerPoint presentation');
-                }}
-                className="calque-btn-secondary !rounded-md !shadow-none !min-h-11 sm:!min-h-9 w-full !h-10 !px-4 justify-between"
-              >
-                <span className="flex items-center gap-2"><Presentation size={16} className="text-[var(--velum-ink-secondary)]" />PowerPoint (.pptx)</span>
-                <IconDownload size={14} />
-              </button>
-
-              <p className="text-xs text-[var(--velum-ink-secondary)]">PowerPoint keeps basic text and shapes editable. Effects, animations and linked media may differ.</p>
-              <button
-                type="button"
-                data-testid="deck-export-html-btn"
-                onClick={() => {
-                  const html = exportDeckToStandaloneHtml(scene.title, exportState, allScenes);
-                  triggerDownload(
-                    `${scene.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'calque-deck'}.html`,
-                    html,
-                    'text/html;charset=utf-8'
-                  );
-                  showToast('Downloaded standalone interactive HTML deck');
-                }}
-                className="calque-btn-secondary !rounded-md !shadow-none !min-h-11 sm:!min-h-9 w-full !h-10 !px-4 justify-between"
-              >
-                <span className="flex items-center gap-2"><FileCode size={16} className="text-[var(--velum-ink-secondary)]" />Interactive HTML</span>
-                <IconDownload size={14} />
-              </button>
-
-              <button
-                type="button"
-                data-testid="deck-export-pdf-btn"
-                disabled={visualPdfPct !== null}
-                onClick={() => void handleExportVisualPdf()}
-                className="calque-btn-secondary !rounded-md !shadow-none !min-h-11 sm:!min-h-9 w-full !h-10 !px-4 justify-between font-semibold disabled:opacity-60"
-              >
-                <span>
-                  {visualPdfPct !== null
-                    ? `Rendering PDF pages… ${visualPdfPct}%`
-                    : `PDF (${activeFormatLabel})`}
-                </span>
-                <IconDownload size={14} />
-              </button>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  data-testid="deck-print-pdf-btn"
-                  onClick={() => {
-                    setExportModalOpen(false);
-                    setPrintPages(exportPages.slides);
-                    window.setTimeout(() => {
-                      window.print();
-                      setPrintPages(null);
-                    }, 120);
-                  }}
-                  className="calque-btn-secondary !rounded-md !shadow-none !min-h-11 sm:!min-h-9 !h-9 !px-3 justify-between !text-[13px]"
-                >
-                  <span className="flex items-center gap-2"><Printer size={16} className="text-[var(--velum-ink-secondary)]" />Print slides</span>
-                  <IconDownload size={13} />
-                </button>
-
-                <button
-                  type="button"
-                  data-testid="deck-export-md-btn"
-                  onClick={() => {
-                    const md = exportDeckToMarkdownHandout(scene.title, exportState);
-                    triggerDownload(
-                      `${scene.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'calque-deck'}-handout.md`,
-                      md,
-                      'text/markdown;charset=utf-8'
-                    );
-                    showToast('Downloaded Markdown Handout');
-                  }}
-                  className="calque-btn-secondary !rounded-md !shadow-none !min-h-11 sm:!min-h-9 !h-9 !px-3 justify-between !text-[13px]"
-                >
-                  <span className="flex items-center gap-2"><FileText size={16} className="text-[var(--velum-ink-secondary)]" />Markdown handout</span>
-                  <IconDownload size={13} />
-                </button>
-              </div>
-              </fieldset>
-            </> : (
-              <div className="space-y-4">
-                <div className="flex items-center gap-2 font-semibold">
-                  <Presentation size={18} className="text-[var(--velum-accent-brand)]" /> PowerPoint
-                </div>
-                <div aria-busy={pptx?.phase === 'loading'} className="min-w-0">
-                  <input
-                    ref={pptxInput}
-                    aria-label="PowerPoint file"
-                    type="file"
-                    accept=".pptx"
-                    data-testid="deck-import-pptx-input"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      e.target.value = '';
-                      if (f) void handleImportPptxFile(f);
-                    }}
-                    className="hidden"
-                  />
-                  {!pptx && (
-                    <EmptyState compact title="Import PowerPoint"
-                      description="Choose a .pptx file to review before adding slides."
-                      actionSlot={<Button variant="primary" className="min-h-11 sm:min-h-9" onClick={() => pptxInput.current?.click()}>Choose file</Button>}
-                    />
-                  )}
-                  {pptx?.phase === 'loading' && (
-                    <div role="status" className="space-y-2">
-                      <span className="sr-only">Reading PowerPoint slides…</span>
-                      <Skeleton className="h-5 w-2/3" />
-                      <Skeleton className="h-10 w-full" />
-                      <Skeleton className="h-11 w-full" />
-                      <Skeleton className="h-11 w-full" />
-                    </div>
-                  )}
-                  {pptx?.phase === 'error' && (
-                    <div tabIndex={-1} ref={focusImportError} aria-label="PowerPoint import failed">
-                      <ErrorState compact title="Couldn’t import PowerPoint" message={pptx.message}
-                        onRetry={() => pptxInput.current?.click()} />
-                    </div>
-                  )}
-                  {pptx?.phase === 'ready' && (
-                    <div className="min-w-0 space-y-2">
-                      <div role="status" className="flex min-w-0 items-center gap-2 font-medium">
-                        <span className="min-w-0 truncate" title={pptx.name}>{pptx.name}</span>
-                        <span className="shrink-0 tabular-nums">{pptx.deck.slides.length} {pptx.deck.slides.length === 1 ? 'slide' : 'slides'}</span>
-                      </div>
-                      {pptx.deck.slides.length > 1 && <DeckPagePicker action="Import" scope={importScope} range={importRange}
-                        total={pptx.deck.slides.length} count={importPages.slides.length} error={importPages.error}
-                        onScope={setImportScope} onRange={setImportRange} />}
-                      <div className="flex gap-2 overflow-x-auto py-2" aria-label="Imported slides">
-                        {importPages.slides.slice(0, 6).map(slide => (
-                          <div key={slide.id} className="w-36 shrink-0 aspect-video overflow-hidden rounded-md border border-[var(--velum-border)]">
-                            <DeckScaledSlideThumb slide={slide} canvasWidth={pptx.deck.canvasWidth} canvasHeight={pptx.deck.canvasHeight} />
-                          </div>
-                        ))}
-                      </div>
-                      <p className="text-[var(--velum-ink-secondary)]">
-                        Supported text, shapes and images stay editable. Fonts, charts and animations may change or be missing.
-                      </p>
-                      <label className="flex min-h-11 cursor-pointer items-center gap-2">
-                        <input autoFocus type="checkbox" checked={replaceDeck} onChange={(event) => setReplaceDeck(event.target.checked)}
-                          className="size-4 shrink-0 accent-[var(--velum-accent-brand)] focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)]" />
-                        Replace the entire deck, including slides, title, brand and settings
-                      </label>
-                      <div className="flex flex-col gap-2 sm:flex-row">
-                        <Button variant="primary" className="min-h-11 sm:min-h-9" disabled={Boolean(importPages.error)} onClick={applyPptxImport}>
-                          {replaceDeck ? 'Replace deck' : 'Append slides'}
-                        </Button>
-                        <Button variant="secondary" className="min-h-11 sm:min-h-9" onClick={() => pptxInput.current?.click()}>
-                          Choose another file
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <label htmlFor="deck-markdown" className="flex items-center gap-2 pt-4 border-t border-[var(--velum-border)] font-semibold">
-                  <FileText size={18} className="text-[var(--velum-ink-secondary)]" /> Markdown outline
-                </label>
-                <textarea id="deck-markdown"
-                  rows={3}
-                  data-testid="deck-import-md-input"
-                  aria-label="Markdown slides"
-                  value={mdImportDraft}
-                  onChange={(e) => setMdImportDraft(e.target.value)}
-                  placeholder={'Paste Markdown slides separated by ---\n# Slide Title\n- Point A\n- Point B'}
-                  className="w-full p-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] tabular-nums text-[11px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
-                />
-                <button
-                  type="button"
-                  data-testid="deck-import-md-btn"
-                  disabled={!mdImportDraft.trim()}
-                  onClick={() => handleImportMarkdown(mdImportDraft)}
-                  className="calque-btn-secondary !rounded-md !shadow-none !min-h-11 sm:!min-h-9 w-full !h-9 justify-center font-semibold disabled:opacity-45"
-                >
-                  Append Markdown slides
-                </button>
-              </div>
-            )}
-            </div>
-        </DialogContent>
-      </Dialog>
+      {/* EXPORT & IMPORT MODAL (.PPTX, .XLSX, HTML, PDF, GIF, WEBM, MARKDOWN) */}
+      <DeckExportModal
+        open={exportModalOpen}
+        onOpenChange={setExportModalOpen}
+        fileTab={fileTab}
+        onFileTabChange={setFileTab}
+        sceneTitle={scene.title}
+        deckState={deckState}
+        exportState={exportState}
+        exportPages={exportPages}
+        importPages={importPages}
+        exportScope={exportScope}
+        exportRange={exportRange}
+        importScope={importScope}
+        importRange={importRange}
+        onExportScope={setExportScope}
+        onExportRange={setExportRange}
+        onImportScope={setImportScope}
+        onImportRange={setImportRange}
+        canvasWidth={canvasW}
+        canvasHeight={canvasH}
+        activeFormatLabel={activeFormatLabel}
+        allScenes={allScenes}
+        transparentPng={transparentPng}
+        onTransparentPngChange={setTransparentPng}
+        exportBusyLabel={exportBusyLabel}
+        exportIssue={exportIssue}
+        onClearExportIssue={() => setExportIssue(null)}
+        videoExportPct={videoExportPct}
+        visualPdfPct={visualPdfPct}
+        onExportImages={handleExportImages}
+        onExportWebm={handleExportWebm}
+        onExportVisualPdf={handleExportVisualPdf}
+        onPrintPages={(pages) => {
+          setPrintPages(pages);
+          window.setTimeout(() => {
+            window.print();
+            setPrintPages(null);
+          }, 120);
+        }}
+        pptx={pptx}
+        replaceDeck={replaceDeck}
+        onReplaceDeckChange={setReplaceDeck}
+        onImportPptxFile={handleImportPptxFile}
+        onApplyPptxImport={applyPptxImport}
+        mdImportDraft={mdImportDraft}
+        onMdImportDraftChange={setMdImportDraft}
+        onImportMarkdown={handleImportMarkdown}
+        onInsertXlsxElement={(el, label) => {
+          handleInsertCanvasElement(el);
+          showToast(label);
+        }}
+        onNotify={showToast}
+        onCloseFocusReturn={() => {
+          (returnToShare.current ? shareTrigger : fileTrigger).current?.focus();
+          returnToShare.current = false;
+        }}
+      />
 
       {/* INLINE SLIDE AUDIO DIALOG (Stays inside Edit mode) */}
       <Dialog open={audioModalOpen} onOpenChange={setAudioModalOpen}>
@@ -4154,108 +4307,127 @@ export function DeckStudioApp({
         </DialogContent>
       </Dialog>
 
-      {/* VERSION HISTORY SNAPSHOTS */}
-      <Dialog open={historyModalOpen} onOpenChange={setHistoryModalOpen}>
-        <DialogContent size="md" className="max-w-lg rounded-[16px] p-0 overflow-hidden oc-floating-paper">
-          <div className="px-6 py-4 border-b border-[var(--velum-border)] flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <DialogTitle className="text-[15px] font-semibold text-[var(--velum-ink)]">Version history</DialogTitle>
-              <DialogDescription className="text-[12px] text-[var(--velum-ink-muted)] mt-0.5">
-                Save named checkpoints and roll back any slide change cleanly.
-              </DialogDescription>
-            </div>
-          </div>
-          <div className="p-6 space-y-5 text-[13px]">
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                handleSaveSnapshot();
-              }}
-              className="flex items-center gap-2"
-            >
-              <input
-                type="text"
-                aria-label="Version label"
-                value={snapshotLabel}
-                onChange={(e) => setSnapshotLabel(e.target.value)}
-                placeholder="Name this version (e.g. Pre-review draft)"
-                className="flex-1 h-9 px-3.5 rounded-[9px] bg-[var(--velum-surface-muted)] border border-transparent text-[13px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:bg-[var(--velum-surface)] focus:border-[var(--velum-accent-brand)] transition-colors"
-              />
-              <Button type="submit" variant="primary" size="md" className="shrink-0">
-                Save version
-              </Button>
-            </form>
-            {revisionsError && (
-              <div role="alert" className="rounded-[10px] bg-[var(--velum-danger)]/10 px-3.5 py-2.5 flex items-center justify-between gap-2 text-[12px] text-[var(--velum-danger)]">
-                <span className="min-w-0 truncate">{revisionsError}</span>
-                <button type="button" onClick={() => void loadServerRevisions(scene.id)} className="shrink-0 font-semibold underline cursor-pointer">Retry</button>
-              </div>
-            )}
-            <div className="relative space-y-1 max-h-72 overflow-y-auto velum-thin-scroll pr-1">
-              {revisionsLoading && serverRevisions.length === 0 ? (
-                <div className="space-y-2 py-2" aria-busy="true">
-                  <div className="h-14 rounded-[10px] bg-[var(--velum-surface-muted)] animate-pulse" />
-                  <div className="h-14 rounded-[10px] bg-[var(--velum-surface-muted)] animate-pulse" />
-                </div>
-              ) : serverRevisions.length === 0 && !(deckState.snapshots && deckState.snapshots.length) ? (
-                <div className="py-8 text-center space-y-1">
-                  <History className="w-5 h-5 mx-auto text-[var(--velum-ink-muted)] opacity-60" />
-                  <p className="text-[13px] font-medium text-[var(--velum-ink)]">No saved versions yet</p>
-                  <p className="text-[12px] text-[var(--velum-ink-muted)]">Save a checkpoint before big edits or client reviews.</p>
-                </div>
-              ) : (
-                (serverRevisions.length > 0
-                  ? serverRevisions.map((r) => ({ id: r.id, label: r.label, savedAt: new Date(r.savedAt).toLocaleString(), slides: r.slides, source: 'Server' as const }))
-                  : (deckState.snapshots || []).map((s) => ({ ...s, source: 'Local' as const }))
-                ).map((snap, sIdx) => {
-                  const delta = snap.slides.length - deckState.slides.length;
-                  return (
-                    <div key={snap.id} className="group flex items-center gap-3 px-3 py-2.5 rounded-[10px] hover:bg-[var(--velum-surface-muted)]/75 transition-colors">
-                      <span
-                        className={`w-2 h-2 rounded-full shrink-0 ${sIdx === 0 ? 'bg-[var(--velum-accent-brand)]' : 'bg-[var(--velum-border-strong)]'}`}
-                        aria-hidden="true"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="text-[13px] font-semibold text-[var(--velum-ink)] truncate">{snap.label}</span>
-                          <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-medium shrink-0 ${snap.source === 'Server' ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)]' : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)]'}`}>
-                            {snap.source}
-                          </span>
-                          {delta !== 0 && (
-                            <span className="text-[10.5px] font-medium tabular-nums text-[var(--velum-ink-muted)] shrink-0">
-                              ({delta > 0 ? `+${delta}` : delta})
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-[11.5px] text-[var(--velum-ink-muted)] tabular-nums mt-0.5">
-                          {snap.savedAt} · {snap.slides.length} {snap.slides.length === 1 ? 'page' : 'pages'}
-                        </div>
-                      </div>
-                      <Button
-                        variant="secondary"
-                        size="xs"
-                        onClick={() => {
-                          if (!Array.isArray(snap.slides) || snap.slides.length === 0) {
-                            showToast('Snapshot has no slides to restore');
-                            return;
-                          }
-                          commitDeckState({ ...deckState, slides: structuredClone(snap.slides) });
-                          setActiveSlideId(snap.slides[0]?.id || '');
-                          setHistoryModalOpen(false);
-                          showToast(`Restored "${snap.label}"`);
-                        }}
-                        className="shrink-0"
-                      >
-                        Restore
-                      </Button>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
+      {/* VERSION HISTORY SNAPSHOTS WITH MINI-SLIDE COVERS */}
+      <DeckHistoryModal
+        open={historyModalOpen}
+        onOpenChange={setHistoryModalOpen}
+        currentSlides={deckState.slides}
+        localSnapshots={deckState.snapshots}
+        serverRevisions={serverRevisions}
+        revisionsLoading={revisionsLoading}
+        revisionsError={revisionsError}
+        allScenes={allScenes}
+        canvasWidth={canvasW}
+        canvasHeight={canvasH}
+        onRetryLoad={() => void loadServerRevisions(scene.id)}
+        onSaveSnapshot={handleSaveSnapshot}
+        onRestoreSlides={(slides, label) => {
+          commitDeckState({ ...deckState, slides });
+          setActiveSlideId(slides[0]?.id || '');
+          showToast(`Restored "${label}"`);
+        }}
+      />
+
+      {/* PHASE A-D OVERLAYS: QUICK ACTIONS, CHART DATA, SHARE PERMISSIONS, COMMENTS, MAGIC STUDIO */}
+      <DeckQuickActionsPopover
+        open={quickActionsState.open}
+        anchorPosition={quickActionsState.anchor}
+        canvasPosition={quickActionsState.canvasPos}
+        onSelectAction={handleQuickAction}
+        onClose={() => setQuickActionsState((p) => ({ ...p, open: false }))}
+      />
+
+      {(() => {
+        const chartEl = chartDataModalElId
+          ? (activeSlide?.elements || []).find((el) => el.id === chartDataModalElId && el.kind === 'chart')
+          : null;
+        if (!chartEl?.chartData) return null;
+        return (
+          <DeckChartDataModal
+            open={Boolean(chartEl)}
+            onOpenChange={(open) => {
+              if (!open) setChartDataModalElId(null);
+            }}
+            chartData={chartEl.chartData}
+            allScenes={allScenes}
+            onApply={(nextChartData) => {
+              handleUpdateSlideByFn((sl) => updateElementOnSlide(sl, chartEl.id, { chartData: nextChartData }));
+              showToast('Updated chart data');
+            }}
+          />
+        );
+      })()}
+
+      <DeckSharePermissionsModal
+        open={shareModalOpen}
+        onOpenChange={setShareModalOpen}
+        sceneId={scene.id}
+        deckTitle={scene.title}
+        deckState={deckState}
+        onOpenExportModal={() => {
+          setFileTab('export');
+          setExportModalOpen(true);
+        }}
+        onNotify={showToast}
+      />
+
+      <DeckCommentsDrawer
+        open={commentsOpen}
+        onClose={() => {
+          setCommentsOpen(false);
+          setCommentPinMode(false);
+        }}
+        slides={deckState.slides}
+        activeSlideId={activeSlide?.id || ''}
+        comments={deckState.comments || []}
+        commentPinMode={commentPinMode}
+        activeCommentId={activeCommentId}
+        currentUserName="Designer"
+        approval={deckState.approval}
+        onTogglePinMode={() => setCommentPinMode((v) => !v)}
+        onSelectComment={(cmt) => {
+          setActiveCommentId(cmt.id);
+          if (cmt.slideId && cmt.slideId !== activeSlide?.id) {
+            setActiveSlideId(cmt.slideId);
+          }
+        }}
+        onAddComment={handleAddComment}
+        onReplyComment={handleReplyComment}
+        onToggleResolve={handleToggleResolveComment}
+        onDeleteComment={handleDeleteComment}
+        onChangeApproval={handleChangeApproval}
+      />
+
+      {activeSlide && (
+        <DeckMagicDesignModal
+          open={magicModalOpen}
+          onOpenChange={setMagicModalOpen}
+          initialTab={magicModalTab}
+          activeSlide={activeSlide}
+          deckState={deckState}
+          allScenes={allScenes}
+          canvasWidth={canvasW}
+          canvasHeight={canvasH}
+          onApplySlideVariant={(nextSlide, label) => {
+            commitDeckState(updateDeckSlide(deckStateRef.current, activeSlide.id, nextSlide));
+            showToast(`Applied "${label}" redesign`);
+          }}
+          onApplyCriticFixes={(fixedElements) => {
+            commitDeckState(updateDeckSlide(deckStateRef.current, activeSlide.id, { elements: fixedElements }));
+            showToast('Applied Design Critic auto-fixes');
+          }}
+          onApplySwitchSlides={(nextSlides, target) => {
+            const patch: Partial<DeckState> =
+              target === 'reel-9x16'
+                ? { slides: nextSlides, formatId: 'story-9-16', canvasWidth: 720, canvasHeight: 1280 }
+                : { slides: nextSlides };
+            commitDeckState({ ...deckStateRef.current, ...patch });
+            if (nextSlides[0]) setActiveSlideId(nextSlides[0].id);
+            showToast(target === 'reel-9x16' ? 'Converted deck to 9:16 Reel' : 'Applied translated deck');
+          }}
+          onNotify={showToast}
+        />
+      )}
 
       {/* KEYBOARD SHORTCUTS CHEAT-SHEET */}
       <Dialog open={shortcutsModalOpen} onOpenChange={setShortcutsModalOpen}>
@@ -4265,15 +4437,19 @@ export function DeckStudioApp({
           </div>
           <div className="p-5 grid grid-cols-1 gap-2 text-[12.5px]">
             {[
+              ['Quick actions menu', '/'],
+              ['Insert Text / Rect / Circle / Line', 'T / R / C / L'],
+              ['Open Layers panel', 'Alt+1 / Opt+1'],
               ['Select all on page', '⌘A / Ctrl+A'],
               ['Group / Ungroup', '⌘G / ⌘⇧G'],
-              ['Copy / Paste / Duplicate', '⌘C / ⌘V / ⌘D'],
+              ['Cut / Copy / Paste / Duplicate', '⌘X / ⌘C / ⌘V / ⌘D'],
               ['Copy / Paste style', '⌘⇧C / ⌘⇧V'],
               ['Bold / Italic / Underline', '⌘B / ⌘I / ⌘U'],
               ['Bring forward / Send back', '⌘] / ⌘['],
               ['Bring to front / Send to back', '⌘⇧] / ⌘⇧['],
-              ['Nudge / Big nudge', 'Arrows / Shift+Arrows'],
-              ['Rulers & composition guides', '⇧R'],
+              ['Nudge (1px) / Big nudge (10px)', 'Arrows / Shift+Arrows'],
+              ['Rulers & guides / Lock guides', '⇧R / Alt+⌘;'],
+              ['Pan canvas / Zoom at cursor', 'Space+Drag / Ctrl+Wheel'],
               ['Undo / Redo', '⌘Z / ⌘⇧Z'],
               ['Free drag (ignore snap)', 'Hold Alt'],
               ['Present / Exit', '⌘P / Esc'],

@@ -858,6 +858,7 @@ export interface RemoteCollaborator {
   color: string;
   x: number;
   y: number;
+  slideId?: string;
   laserPoint?: Point | null;
   selectedIds?: string[];
   lastSeen: number;

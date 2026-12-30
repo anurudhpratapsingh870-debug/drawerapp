@@ -59,6 +59,7 @@ interface CollabHandlers {
   onPeersChange: (peers: RemoteCollaborator[]) => void;
   onRemoteElements: (elements: ExcalidrawElement[]) => void;
   onRemoteComments?: (comments: CommentThread[]) => void;
+  onYDocSync?: (doc: Y.Doc) => void;
   onChatSync?: (messages: RoomChatMessage[]) => void;
   onChatTyping?: (payload: { clientId: string; name: string; typing: boolean }) => void;
   onConnectionChange?: (connected: boolean) => void;
@@ -164,6 +165,10 @@ export class CollabRoomClient {
     return this.uniqueId;
   }
 
+  public getYDoc(): Y.Doc {
+    return this.ydoc;
+  }
+
   public updateIdentity(next: { name?: string; uniqueId?: string; color?: string }) {
     if (next.name?.trim()) this.userName = next.name.trim().slice(0, 60);
     if (next.uniqueId?.trim()) this.uniqueId = next.uniqueId.trim().slice(0, 32);
@@ -242,6 +247,7 @@ export class CollabRoomClient {
               if (mergedComments.length > 0) {
                 this.handlers.onRemoteComments?.(mergedComments);
               }
+              this.handlers.onYDocSync?.(this.ydoc);
             } else {
               if (Array.isArray(msg.elements) && msg.elements.length > 0) {
                 applyElementsToYDoc(this.ydoc, msg.elements, 'remote');
@@ -300,6 +306,7 @@ export class CollabRoomClient {
             if (JSON.stringify(afterComments) !== JSON.stringify(beforeComments)) {
               this.handlers.onRemoteComments?.(afterComments);
             }
+            this.handlers.onYDocSync?.(this.ydoc);
             if (msg.type === 'yjs:sync-step2' && typeof msg.stateVector === 'string') {
               try {
                 const serverVector = Uint8Array.from(atob(msg.stateVector), (c) => c.charCodeAt(0));
@@ -336,6 +343,7 @@ export class CollabRoomClient {
               color: msg.color || '#6965db',
               x: Number(msg.x) || 0,
               y: Number(msg.y) || 0,
+              slideId: typeof msg.slideId === 'string' ? msg.slideId : undefined,
               laserPoint: msg.laserPoint || null,
               selectedIds: Array.isArray(msg.selectedIds) ? msg.selectedIds : [],
               lastSeen: Date.now(),
@@ -457,7 +465,12 @@ export class CollabRoomClient {
     }
   }
 
-  public sendCursor(point: Point, selectedIds: string[] = [], laserPoint: Point | null = null) {
+  public sendCursor(
+    point: Point,
+    selectedIds: string[] = [],
+    laserPoint: Point | null = null,
+    slideId?: string
+  ) {
     const now = Date.now();
     if (now - this.lastCursorEmit < 45) return;
     this.lastCursorEmit = now;
@@ -467,6 +480,7 @@ export class CollabRoomClient {
       y: Math.round(point.y),
       selectedIds,
       laserPoint,
+      ...(slideId !== undefined ? { slideId } : {}),
     });
   }
 

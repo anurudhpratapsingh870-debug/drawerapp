@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Clock, Disc, EyeOff, ExternalLink, LayoutGrid, Maximize2, Minimize2, Pause, Play, Sparkles, Square } from 'lucide-react';
+import { Camera, CameraOff, Clock, Disc, EyeOff, ExternalLink, LayoutGrid, Maximize2, Minimize2, Pause, Play, Smartphone, Sparkles, Square, Volume2, VolumeX } from 'lucide-react';
 import { SceneDocument } from '../../types/excalidraw';
 import {
+  DECK_CANVAS_WIDTH,
+  DeckAudioTrack,
   DeckBrandKit,
   DeckLiveSessionState,
   DeckSlide,
@@ -10,19 +12,24 @@ import {
   exportEngagementToMarkdown,
   getPresentableSlides,
   getSlideBuildStepCount,
+  resolveEffectiveSlide,
 } from '../../utils/deckEngine';
+import { computeAudioEnvelopeGain } from '../../utils/deckAudioSync';
+import { DECK_LOCAL_AUDIO } from '../../utils/deckMediaCatalog';
+import { BLOB_URI_PREFIX, getVaultBlob } from '../../utils/offlineVault';
 import { generateQrMatrix } from '../../utils/qrCodeSvg';
 import { IconClose, IconDownload } from '../icons/VelumIcons';
 import { DeckSlideStage } from './DeckSlideStage';
 import { DeckCanvasStage } from './DeckCanvasStage';
 import { DeckScaledSlideThumb } from './DeckScaledSlideThumb';
-import { DECK_CANVAS_WIDTH } from '../../utils/deckEngine';
 
 interface DeckPresenterModalProps {
   deckId: string;
   title: string;
   slides: DeckSlide[];
   brandKit?: DeckBrandKit;
+  masterSlides?: DeckSlide[];
+  audioTrack?: DeckAudioTrack | null;
   canvasWidth?: number;
   canvasHeight?: number;
   initialSlideId?: string;
@@ -62,6 +69,8 @@ export function DeckPresenterModal({
   title,
   slides,
   brandKit,
+  masterSlides,
+  audioTrack = null,
   canvasWidth = DECK_CANVAS_WIDTH,
   canvasHeight = 720,
   initialSlideId,
@@ -91,10 +100,28 @@ export function DeckPresenterModal({
   const [rehearsalOpen, setRehearsalOpen] = useState(false);
   const [slideTimings, setSlideTimings] = useState<Record<string, number>>({});
   const [screenRecActive, setScreenRecActive] = useState(false);
+  const [teleprompterActive, setTeleprompterActive] = useState(false);
+  const [teleprompterWpm, setTeleprompterWpm] = useState(130);
+  const [webcamActive, setWebcamActive] = useState(false);
+  const [webcamError, setWebcamError] = useState<string | null>(null);
+  const [musicEnabled, setMusicEnabled] = useState(true);
+  const [resolvedBlobUrls, setResolvedBlobUrls] = useState<Record<string, string>>({});
+  const [prevSlideForTransition, setPrevSlideForTransition] = useState<DeckSlide | null>(null);
+  const [matchMoveActive, setMatchMoveActive] = useState(false);
+  const [matchMoveProgress, setMatchMoveProgress] = useState(1);
+  const [remoteCopied, setRemoteCopied] = useState(false);
   const screenRecorderRef = useRef<MediaRecorder | null>(null);
   const screenChunksRef = useRef<Blob[]>([]);
   const ownerTokenRef = useRef<string>('');
   const channelRef = useRef<BroadcastChannel | null>(null);
+  const notesContainerRef = useRef<HTMLDivElement | null>(null);
+  const webcamVideoRef = useRef<HTMLVideoElement | null>(null);
+  const webcamStreamRef = useRef<MediaStream | null>(null);
+  const presenterAudioRef = useRef<HTMLAudioElement | null>(null);
+  const presenterSynthTimerRef = useRef<number | null>(null);
+  const presenterSynthCtxRef = useRef<AudioContext | null>(null);
+  const resolvedBlobCacheRef = useRef<Record<string, string>>({});
+  const prevSlideIdxRef = useRef<number>(startIdx);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [laserLatched, setLaserLatched] = useState(false);
   const [laserHeld, setLaserHeld] = useState(false);
@@ -157,6 +184,314 @@ export function DeckPresenterModal({
     if (!currentSlide || !liveSession) return currentSlide;
     return liveSession.slides.find((s) => s.id === currentSlide.id) || currentSlide;
   }, [currentSlide, liveSession]);
+
+  // Resolve master slide inheritance + any velum-blob:// media URIs
+  const resolveSlideMediaUris = useCallback(
+    (rawSlide: DeckSlide | undefined): DeckSlide | undefined => {
+      if (!rawSlide) return rawSlide;
+      const effective = resolveEffectiveSlide(
+        rawSlide,
+        masterSlides?.length ? { masterSlides } : undefined
+      );
+      const hasBlobElement = effective.elements?.some(
+        (el) => typeof el.src === 'string' && el.src.startsWith(BLOB_URI_PREFIX) && resolvedBlobUrls[el.src]
+      );
+      const hasBlobMedia =
+        typeof effective.mediaUrl === 'string' &&
+        effective.mediaUrl.startsWith(BLOB_URI_PREFIX) &&
+        resolvedBlobUrls[effective.mediaUrl];
+      if (!hasBlobElement && !hasBlobMedia) return effective;
+      return {
+        ...effective,
+        ...(hasBlobMedia && effective.mediaUrl ? { mediaUrl: resolvedBlobUrls[effective.mediaUrl] } : {}),
+        elements: effective.elements?.map((el) =>
+          typeof el.src === 'string' && el.src.startsWith(BLOB_URI_PREFIX) && resolvedBlobUrls[el.src]
+            ? { ...el, src: resolvedBlobUrls[el.src] }
+            : el
+        ),
+      };
+    },
+    [masterSlides, resolvedBlobUrls]
+  );
+
+  const effectiveCurrentSlide = useMemo(
+    () => resolveSlideMediaUris(mergedCurrentSlide),
+    [mergedCurrentSlide, resolveSlideMediaUris]
+  );
+
+  const effectivePrevSlide = useMemo(
+    () => resolveSlideMediaUris(prevSlideForTransition ?? undefined),
+    [prevSlideForTransition, resolveSlideMediaUris]
+  );
+
+  // Collect and resolve velum-blob:// URIs from slides & audioTrack with clean revocation
+  useEffect(() => {
+    const uris = new Set<string>();
+    for (const sl of presentable) {
+      const eff = resolveEffectiveSlide(sl, masterSlides?.length ? { masterSlides } : undefined);
+      if (eff.mediaUrl?.startsWith(BLOB_URI_PREFIX)) uris.add(eff.mediaUrl);
+      if (eff.narration?.mediaUrl?.startsWith(BLOB_URI_PREFIX)) uris.add(eff.narration.mediaUrl);
+      for (const el of eff.elements || []) {
+        if (el.src?.startsWith(BLOB_URI_PREFIX)) uris.add(el.src);
+      }
+    }
+    if (audioTrack?.src?.startsWith(BLOB_URI_PREFIX)) uris.add(audioTrack.src);
+
+    let cancelled = false;
+    void (async () => {
+      let changed = false;
+      for (const uri of uris) {
+        if (resolvedBlobCacheRef.current[uri]) continue;
+        const stored = await getVaultBlob(uri);
+        if (cancelled || !stored) continue;
+        if (typeof stored === 'string') {
+          resolvedBlobCacheRef.current[uri] = stored;
+          changed = true;
+        } else if (stored instanceof Blob) {
+          resolvedBlobCacheRef.current[uri] = URL.createObjectURL(stored);
+          changed = true;
+        }
+      }
+      if (!cancelled && changed) {
+        setResolvedBlobUrls({ ...resolvedBlobCacheRef.current });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [audioTrack?.src, masterSlides, presentable]);
+
+  useEffect(() => {
+    return () => {
+      for (const url of Object.values(resolvedBlobCacheRef.current)) {
+        if (url.startsWith('blob:')) URL.revokeObjectURL(url);
+      }
+      resolvedBlobCacheRef.current = {};
+    };
+  }, []);
+
+  // Trigger Match & Move transition animation when changing slides
+  useEffect(() => {
+    const prevIdx = prevSlideIdxRef.current;
+    if (prevIdx === slideIdx) return;
+    const prevSlide = presentable[prevIdx] || null;
+    prevSlideIdxRef.current = slideIdx;
+
+    if (!prevSlide || currentSlide?.transition !== 'match-move') {
+      setPrevSlideForTransition(null);
+      setMatchMoveActive(false);
+      setMatchMoveProgress(1);
+      return;
+    }
+
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    if (reducedMotion) {
+      setPrevSlideForTransition(null);
+      setMatchMoveActive(false);
+      setMatchMoveProgress(1);
+      return;
+    }
+
+    setPrevSlideForTransition(prevSlide);
+    setMatchMoveActive(true);
+    setMatchMoveProgress(0);
+
+    const durMs = Math.max(250, (currentSlide.transitionDurationSec || 0.65) * 1000);
+    const startTs = performance.now();
+    let rafId = 0;
+
+    const tick = (now: number) => {
+      const t = Math.max(0, Math.min(1, (now - startTs) / durMs));
+      setMatchMoveProgress(t);
+      if (t < 1) {
+        rafId = window.requestAnimationFrame(tick);
+      } else {
+        setMatchMoveActive(false);
+        setPrevSlideForTransition(null);
+      }
+    };
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [currentSlide?.transition, currentSlide?.transitionDurationSec, presentable, slideIdx]);
+
+  // Teleprompter smooth auto-scroll on speaker notes
+  useEffect(() => {
+    if (!teleprompterActive || !showNotes) return;
+    let rafId = 0;
+    let lastTs = performance.now();
+    const tick = (now: number) => {
+      const dt = Math.min(0.1, Math.max(0, (now - lastTs) / 1000));
+      lastTs = now;
+      const el = notesContainerRef.current;
+      if (el && el.scrollHeight > el.clientHeight) {
+        const pxPerSec = (teleprompterWpm / 130) * 26;
+        el.scrollTop = Math.min(el.scrollHeight - el.clientHeight, el.scrollTop + pxPerSec * dt);
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [showNotes, slideIdx, teleprompterActive, teleprompterWpm]);
+
+  // Reset notes scroll when changing slides
+  useEffect(() => {
+    if (notesContainerRef.current) {
+      notesContainerRef.current.scrollTop = 0;
+    }
+  }, [slideIdx]);
+
+  // Webcam PiP lifecycle
+  const toggleWebcamPip = useCallback(async () => {
+    if (webcamActive) {
+      webcamStreamRef.current?.getTracks().forEach((t) => t.stop());
+      webcamStreamRef.current = null;
+      setWebcamActive(false);
+      setWebcamError(null);
+      return;
+    }
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      setWebcamError('Camera capture is not supported in this browser.');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      webcamStreamRef.current = stream;
+      setWebcamError(null);
+      setWebcamActive(true);
+    } catch {
+      setWebcamError('Camera permission denied or no camera available.');
+      setWebcamActive(false);
+    }
+  }, [webcamActive]);
+
+  useEffect(() => {
+    if (webcamActive && webcamVideoRef.current && webcamStreamRef.current) {
+      webcamVideoRef.current.srcObject = webcamStreamRef.current;
+    }
+  }, [webcamActive]);
+
+  useEffect(() => {
+    return () => {
+      webcamStreamRef.current?.getTracks().forEach((t) => t.stop());
+      webcamStreamRef.current = null;
+    };
+  }, []);
+
+  // Background audioTrack playback during autoplay / recording
+  const totalDeckDurationSec = useMemo(
+    () =>
+      Math.max(
+        5,
+        presentable.reduce((sum, s) => sum + Math.max(1, s.sceneDurationSec || 5), 0)
+      ),
+    [presentable]
+  );
+
+  const resolvedAudioTrackSrc = useMemo(() => {
+    if (!audioTrack?.src) return '';
+    if (audioTrack.src.startsWith(BLOB_URI_PREFIX)) {
+      return resolvedBlobUrls[audioTrack.src] || '';
+    }
+    return audioTrack.src;
+  }, [audioTrack?.src, resolvedBlobUrls]);
+
+  useEffect(() => {
+    const stopSynth = () => {
+      if (presenterSynthTimerRef.current !== null) {
+        window.clearInterval(presenterSynthTimerRef.current);
+        presenterSynthTimerRef.current = null;
+      }
+      if (presenterSynthCtxRef.current) {
+        void presenterSynthCtxRef.current.close().catch(() => undefined);
+        presenterSynthCtxRef.current = null;
+      }
+    };
+
+    const shouldPlay =
+      Boolean(audioTrack) &&
+      !audioTrack?.muted &&
+      musicEnabled &&
+      (autoplayActive || screenRecActive) &&
+      !blackoutActive &&
+      !whiteoutActive;
+
+    if (!shouldPlay || !audioTrack) {
+      presenterAudioRef.current?.pause();
+      stopSynth();
+      return;
+    }
+
+    const gain = computeAudioEnvelopeGain(elapsedSec, totalDeckDurationSec, audioTrack);
+
+    if (audioTrack.src.startsWith('calque-synth://')) {
+      presenterAudioRef.current?.pause();
+      if (presenterSynthTimerRef.current === null && typeof window !== 'undefined') {
+        const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        const preset = DECK_LOCAL_AUDIO.find((a) => a.src === audioTrack.src) || DECK_LOCAL_AUDIO[0];
+        if (AudioCtx && preset?.audioPreset) {
+          try {
+            const ctx = new AudioCtx();
+            presenterSynthCtxRef.current = ctx;
+            const notes = preset.audioPreset.notesHz || [261.63, 329.63, 392.0];
+            const stepMs = Math.max(250, Math.round((60 / Math.max(60, preset.audioPreset.bpm)) * 1000));
+            let stepIdx = 0;
+            const trigger = () => {
+              if (!presenterSynthCtxRef.current || presenterSynthCtxRef.current.state === 'closed') return;
+              const osc = ctx.createOscillator();
+              const gNode = ctx.createGain();
+              const curGain = Math.max(0.001, gain * 0.14);
+              osc.type = 'sine';
+              osc.frequency.value = notes[stepIdx % notes.length];
+              gNode.gain.setValueAtTime(0.001, ctx.currentTime);
+              gNode.gain.exponentialRampToValueAtTime(curGain, ctx.currentTime + 0.04);
+              gNode.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + stepMs / 1000);
+              osc.connect(gNode);
+              gNode.connect(ctx.destination);
+              osc.start();
+              osc.stop(ctx.currentTime + stepMs / 1000 + 0.02);
+              stepIdx += 1;
+            };
+            trigger();
+            presenterSynthTimerRef.current = window.setInterval(trigger, stepMs);
+          } catch {
+            // ignore Web Audio autoplay restrictions
+          }
+        }
+      }
+      return () => stopSynth();
+    }
+
+    stopSynth();
+    const audioEl = presenterAudioRef.current;
+    if (audioEl && resolvedAudioTrackSrc) {
+      audioEl.volume = Math.max(0, Math.min(1, gain));
+      const startOff = Math.max(0, audioTrack.startOffsetSec || 0);
+      const trimEnd = audioTrack.trimEndSec && audioTrack.trimEndSec > startOff ? audioTrack.trimEndSec : undefined;
+      if (audioEl.currentTime < startOff) {
+        audioEl.currentTime = startOff;
+      }
+      if (trimEnd && audioEl.currentTime >= trimEnd) {
+        audioEl.currentTime = startOff;
+      }
+      if (audioEl.paused) {
+        void audioEl.play().catch(() => undefined);
+      }
+    }
+    return undefined;
+  }, [
+    audioTrack,
+    autoplayActive,
+    blackoutActive,
+    elapsedSec,
+    musicEnabled,
+    resolvedAudioTrackSrc,
+    screenRecActive,
+    totalDeckDurationSec,
+    whiteoutActive,
+  ]);
 
   const pinnedQa = useMemo(() => {
     if (!liveSession) return null;
@@ -649,15 +984,22 @@ export function DeckPresenterModal({
     return `${window.location.origin}/deck-live/${liveSession.sessionId}`;
   }, [liveSession]);
 
+  const liveRemoteUrl = useMemo(() => {
+    if (!liveSession) return '';
+    return `${window.location.origin}/deck-live/${liveSession.sessionId}?tab=remote`;
+  }, [liveSession]);
+
   const qrMatrix = useMemo(
     () => (liveJoinUrl ? generateQrMatrix(liveJoinUrl) : []),
     [liveJoinUrl]
   );
 
-  if (!currentSlide || !mergedCurrentSlide) return null;
+  if (!currentSlide || !mergedCurrentSlide || !effectiveCurrentSlide) return null;
 
   const transitionClass =
-    currentSlide.transition === 'scale'
+    currentSlide.transition === 'match-move'
+      ? ''
+      : currentSlide.transition === 'scale'
       ? 'deck-trans-scale'
       : currentSlide.transition === 'push'
       ? slideDirection === 'forward'
@@ -730,6 +1072,9 @@ export function DeckPresenterModal({
       onPointerMove={handlePresenterPointerMove}
       className="fixed inset-0 z-50 bg-zinc-950 text-white flex flex-col overflow-hidden"
     >
+      {resolvedAudioTrackSrc && !resolvedAudioTrackSrc.startsWith('calque-synth://') && (
+        <audio ref={presenterAudioRef} src={resolvedAudioTrackSrc} loop className="hidden" />
+      )}
       {/* Top Presenter HUD */}
       <div className="h-14 shrink-0 px-4 sm:px-6 border-b border-zinc-800 flex items-center justify-between gap-2 overflow-x-auto">
         <div className="flex items-center gap-3 min-w-0">
@@ -850,6 +1195,39 @@ export function DeckPresenterModal({
 
           <button
             type="button"
+            data-testid="deck-presenter-webcam-btn"
+            aria-pressed={webcamActive}
+            onClick={() => void toggleWebcamPip()}
+            className={`h-8 px-2.5 rounded-[8px] border text-[12px] font-medium whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer ${
+              webcamActive
+                ? 'bg-emerald-600 border-emerald-600 text-white'
+                : 'border-zinc-800 hover:border-white'
+            }`}
+          >
+            {webcamActive ? <Camera className="w-3.5 h-3.5" /> : <CameraOff className="w-3.5 h-3.5" />}
+            <span className="hidden sm:inline">Cam PiP</span>
+          </button>
+
+          {audioTrack && (
+            <button
+              type="button"
+              data-testid="deck-presenter-audio-toggle"
+              aria-pressed={musicEnabled && !audioTrack.muted}
+              title={`Background Music: ${audioTrack.title}`}
+              onClick={() => setMusicEnabled((v) => !v)}
+              className={`h-8 px-2.5 rounded-[8px] border text-[12px] font-medium whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer ${
+                musicEnabled && !audioTrack.muted
+                  ? 'border-indigo-500/70 bg-indigo-500/15 text-indigo-200'
+                  : 'border-zinc-800 text-zinc-400 hover:border-white'
+              }`}
+            >
+              {musicEnabled && !audioTrack.muted ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+              <span className="hidden xl:inline truncate max-w-[110px]">{audioTrack.title}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
             data-testid="deck-presenter-notes-toggle"
             onClick={() => setShowNotes((v) => !v)}
             className={`h-8 px-2.5 rounded-[8px] border text-[12px] font-medium whitespace-nowrap cursor-pointer ${
@@ -877,14 +1255,34 @@ export function DeckPresenterModal({
       {/* Presenter Stage + Drawers */}
       <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden relative">
         <div className="flex-1 min-w-0 min-h-[260px] flex flex-col p-3 sm:p-5 overflow-y-auto overflow-x-hidden">
+          {webcamError && (
+            <div
+              role="status"
+              data-testid="deck-presenter-webcam-status"
+              className="w-full max-w-5xl mx-auto mb-2 px-3 py-1.5 rounded-[8px] bg-amber-950/70 border border-amber-700/60 text-amber-200 text-[12px] flex items-center justify-between gap-2"
+            >
+              <span>{webcamError}</span>
+              <button
+                type="button"
+                onClick={() => setWebcamError(null)}
+                className="text-[11px] underline cursor-pointer shrink-0"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
           <div
             ref={slideStageBoxRef}
-            key={`${currentSlide.id}_${slideIdx}`}
+            key={currentSlide.transition === 'match-move' ? 'match_move_stage' : `${currentSlide.id}_${slideIdx}`}
             className={`w-full max-w-5xl mx-auto my-auto relative overflow-hidden rounded-[10px] ${transitionClass}`}
           >
-            {(mergedCurrentSlide.elements?.length || 0) > 0 ? (
+            {(effectiveCurrentSlide.elements?.length || 0) > 0 ? (
               <DeckCanvasStage
-                slide={mergedCurrentSlide}
+                slide={effectiveCurrentSlide}
+                previousSlide={effectivePrevSlide}
+                matchMoveActive={matchMoveActive}
+                matchMoveProgress={matchMoveProgress}
+                masterSlides={masterSlides}
                 slideNumber={slideIdx + 1}
                 totalSlides={presentable.length}
                 allScenes={allScenes}
@@ -928,7 +1326,7 @@ export function DeckPresenterModal({
               />
             ) : (
               <DeckSlideStage
-                slide={mergedCurrentSlide}
+                slide={effectiveCurrentSlide}
                 slideNumber={slideIdx + 1}
                 totalSlides={presentable.length}
                 allScenes={allScenes}
@@ -1054,6 +1452,22 @@ export function DeckPresenterModal({
           </div>
         </div>
 
+        {/* Webcam PiP Floating Bubble */}
+        {webcamActive && (
+          <div
+            data-testid="deck-presenter-webcam-bubble"
+            className="fixed bottom-20 right-6 z-[58] w-28 h-28 sm:w-36 sm:h-36 rounded-full overflow-hidden border-2 border-white/80 shadow-xl bg-zinc-900"
+          >
+            <video
+              ref={webcamVideoRef}
+              autoPlay
+              muted
+              playsInline
+              className="w-full h-full object-cover scale-x-[-1]"
+            />
+          </div>
+        )}
+
         {/* Live Audience Floating Reactions Overlay */}
         {recentReactions.length > 0 && (
           <div className="fixed bottom-20 left-6 z-[55] flex items-center gap-2 pointer-events-none">
@@ -1126,6 +1540,29 @@ export function DeckPresenterModal({
                   >
                     Audience Window (/deck-live/{liveSession.sessionId}) ↗
                   </a>
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    <a
+                      href={liveRemoteUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      data-testid="deck-live-mobile-remote-link"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-[10.5px] text-zinc-100"
+                    >
+                      <Smartphone className="w-3 h-3" />
+                      <span>Mobile Remote ↗</span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(liveRemoteUrl).catch(() => undefined);
+                        setRemoteCopied(true);
+                        window.setTimeout(() => setRemoteCopied(false), 1800);
+                      }}
+                      className="px-2 py-0.5 rounded border border-zinc-700 hover:border-zinc-500 text-[10.5px] text-zinc-200 cursor-pointer"
+                    >
+                      {remoteCopied ? 'Copied!' : 'Copy Remote URL'}
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -1284,12 +1721,46 @@ export function DeckPresenterModal({
         {showNotes && (
           <aside
             data-testid="deck-presenter-notes-drawer"
-            className="flex w-full h-32 shrink-0 border-t border-zinc-800 bg-zinc-900 flex-col p-3.5 gap-2 lg:w-[240px] xl:w-[270px] lg:h-auto lg:border-t-0 lg:border-l lg:p-5 lg:gap-4"
+            className="flex w-full h-36 shrink-0 border-t border-zinc-800 bg-zinc-900 flex-col p-3.5 gap-2 lg:w-[240px] xl:w-[270px] lg:h-auto lg:border-t-0 lg:border-l lg:p-5 lg:gap-3"
           >
-            <div className="tabular-nums text-[11px] uppercase tracking-[0.06em] opacity-60">
-              Speaker Notes · Slide {slideIdx + 1} of {presentable.length}
+            <div className="flex items-center justify-between gap-2">
+              <div className="tabular-nums text-[11px] uppercase tracking-[0.06em] opacity-60">
+                Notes · {slideIdx + 1}/{presentable.length}
+              </div>
+              <button
+                type="button"
+                data-testid="deck-presenter-teleprompter-toggle"
+                aria-pressed={teleprompterActive}
+                onClick={() => setTeleprompterActive((v) => !v)}
+                className={`h-6 px-2 rounded-[5px] border text-[10.5px] font-medium cursor-pointer transition-colors ${
+                  teleprompterActive
+                    ? 'border-indigo-400 bg-indigo-500/20 text-indigo-200'
+                    : 'border-zinc-700 text-zinc-300 hover:border-zinc-500'
+                }`}
+              >
+                {teleprompterActive ? 'Teleprompter On' : 'Teleprompter'}
+              </button>
             </div>
-            <div className="flex-1 overflow-y-auto velum-thin-scroll text-[14px] leading-relaxed opacity-90 whitespace-pre-wrap">
+            {teleprompterActive && (
+              <div className="flex items-center gap-2 text-[11px] text-zinc-300 tabular-nums">
+                <span className="shrink-0">Pace</span>
+                <input
+                  type="range"
+                  aria-label="Teleprompter speed in words per minute"
+                  min={60}
+                  max={240}
+                  step={10}
+                  value={teleprompterWpm}
+                  onChange={(e) => setTeleprompterWpm(Number(e.target.value) || 130)}
+                  className="flex-1 accent-indigo-400"
+                />
+                <span className="w-14 text-right shrink-0">{teleprompterWpm} wpm</span>
+              </div>
+            )}
+            <div
+              ref={notesContainerRef}
+              className="flex-1 overflow-y-auto velum-thin-scroll text-[14px] leading-relaxed opacity-90 whitespace-pre-wrap"
+            >
               {currentSlide.speakerNotes.trim() || 'No speaker notes for this slide.'}
             </div>
             {presentable[slideIdx + 1] && (

@@ -333,6 +333,83 @@ async function readLegacyV1Snapshot(): Promise<OfflineVaultSnapshot | null> {
   }
 }
 
+const memoryVaultBlobs = new Map<string, Blob | string>();
+
+function hashBlobBytes(bytes: Uint8Array): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  for (let i = 0; i < bytes.byteLength; i++) {
+    const c = bytes[i];
+    h1 ^= c;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= c + (i & 0xff);
+    h2 = Math.imul(h2, 0x85ebca6b);
+  }
+  const p1 = (h1 >>> 0).toString(16).padStart(8, '0');
+  const p2 = (h2 >>> 0).toString(16).padStart(8, '0');
+  return `${p1}${p2}_${bytes.byteLength.toString(36)}`;
+}
+
+/**
+ * Stores a Blob or Data URL directly into STORE_BLOBS of velum_offline_vault_v2
+ * and returns its content-addressed `velum-blob://<id>` URI.
+ */
+export async function putVaultBlob(blobOrDataUrl: Blob | string): Promise<string> {
+  let id: string;
+  if (typeof blobOrDataUrl === 'string') {
+    id = hashBlobContent(blobOrDataUrl);
+  } else {
+    const buf = await blobOrDataUrl.arrayBuffer();
+    id = `blob_${hashBlobBytes(new Uint8Array(buf))}`;
+  }
+
+  memoryVaultBlobs.set(id, blobOrDataUrl);
+
+  if (hasIndexedDB()) {
+    try {
+      const db = await openVaultV2DB();
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction([STORE_BLOBS], 'readwrite');
+        tx.objectStore(STORE_BLOBS).put(blobOrDataUrl, id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error || new Error('Failed to store blob in IndexedDB v2 vault'));
+      });
+      db.close();
+    } catch {
+      // Fallback remains populated in memoryVaultBlobs
+    }
+  }
+
+  return `${BLOB_URI_PREFIX}${id}`;
+}
+
+/**
+ * Retrieves a Blob or Data URL previously persisted in STORE_BLOBS via `velum-blob://<id>`.
+ */
+export async function getVaultBlob(uri: string): Promise<Blob | string | null> {
+  if (!uri || typeof uri !== 'string') return null;
+  const id = uri.startsWith(BLOB_URI_PREFIX) ? uri.slice(BLOB_URI_PREFIX.length) : uri;
+  if (!id) return null;
+
+  if (hasIndexedDB()) {
+    try {
+      const db = await openVaultV2DB();
+      const record = await new Promise<Blob | string | null>((resolve, reject) => {
+        const tx = db.transaction([STORE_BLOBS], 'readonly');
+        const req = tx.objectStore(STORE_BLOBS).get(id);
+        req.onsuccess = () => resolve((req.result as Blob | string | undefined) ?? null);
+        req.onerror = () => reject(req.error || new Error('Failed to read blob from IndexedDB v2 vault'));
+      });
+      db.close();
+      if (record !== null) return record;
+    } catch {
+      // Fall back to in-memory cache if IndexedDB is unavailable
+    }
+  }
+
+  return memoryVaultBlobs.get(id) ?? null;
+}
+
 /**
  * Saves a single scene atomically into the per-scene IndexedDB v2 store,
  * extracting any embedded images into the content-addressed blob store.

@@ -34,6 +34,7 @@ import {
   orderGeminiModelsForExecution,
 } from './src/utils/aiProviderLayer.ts';
 import { registerDeckLiveRoutes } from './server/routes/deckLiveRoutes.ts';
+import { registerDeckMediaRoutes } from './server/routes/deckMediaRoutes.ts';
 import { registerPhase1ApiRoutes } from './server/routes/phase1ApiRoutes.ts';
 import { registerPhase2DiagramRoutes } from './server/routes/phase2DiagramRoutes.ts';
 import { registerPhases3to8Routes } from './server/routes/phases3to8Routes.ts';
@@ -222,6 +223,7 @@ interface RoomPeer {
   color: string;
   x: number;
   y: number;
+  slideId?: string;
 }
 
 interface ServerChatMessage {
@@ -299,6 +301,7 @@ function getRoomRoster(room: CollabRoom) {
     color: p.color,
     x: p.x,
     y: p.y,
+    ...(p.slideId !== undefined ? { slideId: p.slideId } : {}),
   }));
 }
 
@@ -4505,6 +4508,10 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
     }
   });
 
+  registerDeckMediaRoutes(app, {
+    requireAuth,
+  });
+
   const { getLiveSession: getDeckLiveSession } = registerDeckLiveRoutes(app, {
     dataDir,
     analyticsResetLimiter,
@@ -4733,6 +4740,7 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
           y?: number;
           zoom?: number;
           pageId?: string;
+          slideId?: string;
           laserPoint?: { x: number; y: number } | null;
           selectedIds?: string[];
           elements?: unknown[];
@@ -4805,7 +4813,7 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
               elements: yjsElements.length > 0 ? yjsElements : room.latestElements || null,
               comments: yjsComments.length > 0 ? yjsComments : room.comments || null,
               chatMessages: room.chatMessages,
-              yjsUpdate: yjsElements.length > 0 || yjsComments.length > 0 ? yjsRoomStore.encodeSyncStep2(roomId) : undefined,
+              yjsUpdate: yjsRoomStore.hasRoomData(roomId) ? yjsRoomStore.encodeSyncStep2(roomId) : undefined,
               yjsStateVector: yjsRoomStore.encodeStateVector(roomId),
               breakoutState: room.breakoutState || null,
               breakoutPages: room.breakoutPages || null,
@@ -4894,6 +4902,7 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
         } else if (msg.type === 'cursor:moved') {
           activePeer.x = Number(msg.x) || 0;
           activePeer.y = Number(msg.y) || 0;
+          activePeer.slideId = typeof msg.slideId === 'string' ? msg.slideId.slice(0, 64) : undefined;
           broadcastToRoom(
             activePeer.roomId,
             {
@@ -4904,6 +4913,7 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
               color: activePeer.color,
               x: activePeer.x,
               y: activePeer.y,
+              ...(activePeer.slideId !== undefined ? { slideId: activePeer.slideId } : {}),
               laserPoint: msg.laserPoint || null,
               selectedIds: Array.isArray(msg.selectedIds) ? msg.selectedIds.slice(0, 50) : [],
             },

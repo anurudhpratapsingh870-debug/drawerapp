@@ -25,8 +25,11 @@ const ALLOWED_BLOB_MIMES = new Set([
   'audio/ogg',
   'audio/mp4',
   'audio/mpeg',
+  'audio/wav',
+  'audio/aac',
   'video/webm',
   'video/mp4',
+  'video/ogg',
 ]);
 
 const MAX_BLOB_BYTES = 10 * 1024 * 1024; // 10MB max asset size
@@ -62,7 +65,7 @@ export class ServerBlobStore {
   }): Promise<StoredBlobMetadata> {
     const cleanMime = input.mimeType.split(';')[0].trim().toLowerCase();
     if (!ALLOWED_BLOB_MIMES.has(cleanMime)) {
-      throw new Error(`Unsupported asset MIME type "${cleanMime}". Allowed: PNG, JPEG, WebP, GIF, SVG, PDF.`);
+      throw new Error(`Unsupported asset MIME type "${cleanMime}". Allowed: PNG, JPEG, WebP, GIF, SVG, PDF, audio/*, video/*.`);
     }
     if (!input.bytes || input.bytes.byteLength === 0) {
       throw new Error('Empty asset payload.');

@@ -18,7 +18,67 @@ export type DeckSlideLayout =
   | 'word-cloud'
   | 'code-quote'
   | 'closing';
-export type DeckSlideTransition = 'fade' | 'slide' | 'push' | 'scale';
+export type DeckSlideTransition = 'fade' | 'slide' | 'push' | 'scale' | 'match-move';
+export type DeckSlideBackgroundTexture = 'none' | 'grain' | 'dots' | 'grid' | 'mesh';
+
+export interface DeckPinnedCommentReply {
+  id: string;
+  author: string;
+  text: string;
+  createdAt: string;
+}
+
+export interface DeckPinnedComment {
+  id: string;
+  slideId: string;
+  xPct: number;
+  yPct: number;
+  author: string;
+  text: string;
+  mentions?: string[];
+  assignee?: string;
+  resolved?: boolean;
+  createdAt: string;
+  replies?: DeckPinnedCommentReply[];
+}
+
+export interface DeckApprovalLogEntry {
+  status: string;
+  actor: string;
+  note?: string;
+  ts: string;
+}
+
+export interface DeckApprovalState {
+  status: 'draft' | 'in_review' | 'approved' | 'needs_changes';
+  reviewer?: string;
+  updatedAt?: string;
+  log?: DeckApprovalLogEntry[];
+}
+
+export interface DeckSharePermissions {
+  permission: 'view' | 'comment' | 'edit';
+  hasPassword?: boolean;
+  expiresAt?: string | null;
+  disableDownloads?: boolean;
+}
+
+export interface DeckAudioTrack {
+  src: string;
+  title: string;
+  volume: number;
+  fadeInSec: number;
+  fadeOutSec: number;
+  startOffsetSec?: number;
+  trimEndSec?: number;
+  muted?: boolean;
+  beatTimesSec?: number[];
+}
+
+export interface DeckCustomFont {
+  name: string;
+  dataUrl: string;
+}
 export type DeckSlideSurface = 'paper' | 'cream' | 'ink';
 export type DeckSlideStatus = 'draft' | 'review' | 'approved';
 export type DeckChartType =
@@ -132,7 +192,11 @@ export interface DeckSlide {
   sceneDurationSec?: number;
   backgroundColor?: string;
   backgroundGradient?: DeckElementGradient | null;
+  backgroundTexture?: DeckSlideBackgroundTexture;
   backgroundVisible?: boolean;
+  masterSlideId?: string;
+  isMaster?: boolean;
+  comments?: DeckPinnedComment[];
   elements?: DeckCanvasElement[];
   bodyFont?: DeckFontFamily;
   status?: DeckSlideStatus;
@@ -182,11 +246,70 @@ export interface DeckState {
   showPageNumbers?: boolean;
   showFooterBar?: boolean;
   snapshots?: { id: string; label: string; savedAt: string; slides: DeckSlide[] }[];
+  audioTrack?: DeckAudioTrack | null;
+  starredFonts?: string[];
+  recentFonts?: string[];
+  customFonts?: DeckCustomFont[];
+  starredTemplateIds?: string[];
+  recentColors?: string[];
+  masterSlides?: DeckSlide[];
+  approval?: DeckApprovalState;
+  comments?: DeckPinnedComment[];
+  shareSettings?: DeckSharePermissions;
   brandKit: DeckBrandKit;
   reviewRoom: DeckReviewRoomConfig;
   slides: DeckSlide[];
   walkthroughChapters: DeckWalkthroughChapter[];
   aspectRatio: '16:9';
+}
+
+export function resolveEffectiveSlide(
+  slide: DeckSlide,
+  deckState?: Pick<DeckState, 'masterSlides'>
+): DeckSlide {
+  if (!slide.masterSlideId || !deckState?.masterSlides?.length) {
+    return slide;
+  }
+  const master = deckState.masterSlides.find((m) => m.id === slide.masterSlideId);
+  if (!master || master.id === slide.id) {
+    return slide;
+  }
+
+  const slideEls = slide.elements || [];
+  const slideIds = new Set(slideEls.map((el) => el.id));
+  const slideMatchKeys = new Set(
+    slideEls.map((el) => el.matchMoveKey).filter((k): k is string => Boolean(k))
+  );
+
+  const keptMasterEls = (master.elements || []).filter(
+    (mEl) => !slideIds.has(mEl.id) && !(mEl.matchMoveKey && slideMatchKeys.has(mEl.matchMoveKey))
+  );
+
+  let mergedElements = slide.elements;
+  if (keptMasterEls.length > 0) {
+    const minSlideZ = slideEls.length > 0
+      ? Math.min(...slideEls.map((el) => el.zIndex ?? 1))
+      : 1;
+    const maxMasterZ = Math.max(...keptMasterEls.map((el, i) => el.zIndex ?? i + 1));
+    const shift = maxMasterZ >= minSlideZ ? maxMasterZ - minSlideZ + 1 : 0;
+    const shiftedMasterEls = keptMasterEls.map((el, i) => ({
+      ...el,
+      zIndex: (el.zIndex ?? i + 1) - shift,
+    }));
+    mergedElements = [...shiftedMasterEls, ...slideEls];
+  }
+
+  return {
+    ...slide,
+    surface: slide.surface || master.surface,
+    backgroundColor: slide.backgroundColor ?? master.backgroundColor,
+    backgroundGradient:
+      slide.backgroundGradient !== undefined ? slide.backgroundGradient : master.backgroundGradient,
+    backgroundTexture: slide.backgroundTexture ?? master.backgroundTexture,
+    backgroundVisible:
+      slide.backgroundVisible !== undefined ? slide.backgroundVisible : master.backgroundVisible,
+    elements: mergedElements,
+  };
 }
 
 export interface TeamMasterSlide {
@@ -791,6 +914,16 @@ export function hydrateDeckState(scene: SceneDocument): DeckState {
       ...(typeof raw.formatId === 'string' ? { formatId: raw.formatId } : {}),
       ...(typeof raw.canvasWidth === 'number' && raw.canvasWidth >= 200 ? { canvasWidth: Math.round(raw.canvasWidth) } : {}),
       ...(typeof raw.canvasHeight === 'number' && raw.canvasHeight >= 200 ? { canvasHeight: Math.round(raw.canvasHeight) } : {}),
+      ...(raw.audioTrack !== undefined ? { audioTrack: raw.audioTrack } : {}),
+      ...(Array.isArray(raw.starredFonts) ? { starredFonts: raw.starredFonts } : {}),
+      ...(Array.isArray(raw.recentFonts) ? { recentFonts: raw.recentFonts } : {}),
+      ...(Array.isArray(raw.customFonts) ? { customFonts: raw.customFonts } : {}),
+      ...(Array.isArray(raw.starredTemplateIds) ? { starredTemplateIds: raw.starredTemplateIds } : {}),
+      ...(Array.isArray(raw.recentColors) ? { recentColors: raw.recentColors } : {}),
+      ...(Array.isArray(raw.masterSlides) ? { masterSlides: raw.masterSlides } : {}),
+      ...(raw.approval ? { approval: raw.approval } : {}),
+      ...(Array.isArray(raw.comments) ? { comments: raw.comments } : {}),
+      ...(raw.shareSettings ? { shareSettings: raw.shareSettings } : {}),
       brandKit: {
         ...DEFAULT_BRAND_KIT,
         ...(raw.brandKit || {}),
@@ -2233,7 +2366,8 @@ export function exportDeckToPptxBytes(
       )
     );
 
-    const canvas = slide.elements ? exportCanvasSlide(slide, num, files, escapeXml) : null;
+    const effectiveSlide = resolveEffectiveSlide(slide, state);
+    const canvas = effectiveSlide.elements ? exportCanvasSlide(effectiveSlide, num, files, escapeXml) : null;
     const slideXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
   <p:cSld>
@@ -2307,6 +2441,7 @@ export function exportDeckToPptxBytes(
   <Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>
   ${slideContentTypes.join('\n  ')}
   ${notesContentTypes.join('\n  ')}
+  ${Object.keys(files).filter((p) => /^ppt\/charts\/chart\d+\.xml$/i.test(p)).map((p) => `<Override PartName="/${p}" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>`).join('\n  ')}
 </Types>`
   );
 

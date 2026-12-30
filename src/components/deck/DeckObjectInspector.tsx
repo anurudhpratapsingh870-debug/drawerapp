@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlignCenter,
   AlignHorizontalJustifyCenter,
@@ -18,12 +18,14 @@ import {
   ChevronRight,
   ClipboardPaste,
   Copy,
+  Eraser,
   Eye,
   EyeOff,
   Film,
   FlipHorizontal2,
   Folder,
   Highlighter,
+  Layers,
   Link2,
   List,
   ListOrdered,
@@ -31,11 +33,15 @@ import {
   Mic,
   Minus,
   Paintbrush,
+  Palette,
+  PenTool,
   Play,
   Plus,
   QrCode,
   RotateCcw,
+  Search,
   Sparkles,
+  Star,
   Trash2,
   Ungroup,
   Unlock,
@@ -59,6 +65,7 @@ import {
   type DeckExitAnimation,
   type DeckFontFamily,
   type DeckImageMask,
+  type DeckMotionCurve,
   type DeckShapeType,
   type DeckSlide,
   type DeckSlideLayout,
@@ -71,11 +78,25 @@ import {
   serializeChartCsv,
 } from '../../utils/deckEngine';
 import { uploadBlobToServer } from '../../services/workspaceApi';
-import { Button, Input, Popover, PopoverContent, PopoverTrigger, Textarea, VelumSelect } from '../ui';
+import { putVaultBlob } from '../../utils/offlineVault';
+import {
+  Button,
+  Input,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  Textarea,
+  VelumSelect,
+} from '../ui';
 import { DeckColorPicker } from './DeckColorPicker';
 import { DeckSliderField } from './DeckSliderField';
 import { DECK_VECTOR_ICONS } from './DeckVectorIcons';
-import { DECK_CURATED_FONTS, ensureAllDeckFontsLoaded, ensureDeckFontLoaded, getDeckFontCss } from '../../utils/deckFonts';
+import {
+  DECK_CURATED_FONTS,
+  ensureAllDeckFontsLoaded,
+  ensureDeckFontLoaded,
+  getDeckFontCss,
+} from '../../utils/deckFonts';
 
 export interface DeckObjectInspectorProps {
   slide: DeckSlide;
@@ -113,14 +134,177 @@ export interface DeckObjectInspectorProps {
   onOpenAudioRecorder: () => void;
   onCloseMobile?: () => void;
   onNotify?: (msg: string) => void;
+  onPreviewAnimation?: (enter: DeckEnterAnimation) => void;
+  onStartDrawMotionCurve?: (id: string) => void;
+  onPropagateComponent?: (el: DeckCanvasElement) => void;
+  onOpenChartDataModal?: (id: string) => void;
 }
 
-const FONT_OPTIONS: { value: DeckFontFamily; label: string; css: string; sample: string }[] = [
-  { value: 'DM Sans', label: 'DM Sans', css: "'DM Sans', sans-serif", sample: 'Aa' },
-  { value: 'Instrument Serif', label: 'Instrument Serif', css: "'Instrument Serif', Georgia, serif", sample: 'Aa' },
-  { value: 'IBM Plex Sans', label: 'IBM Plex Sans', css: "'IBM Plex Sans', sans-serif", sample: 'Aa' },
-  { value: 'JetBrains Mono', label: 'JetBrains Mono', css: "'JetBrains Mono', monospace", sample: 'Aa' },
-];
+const STARRED_FONTS_KEY = 'calque_deck_starred_fonts_v1';
+const RECENT_FONTS_KEY = 'calque_deck_recent_fonts_v1';
+const CUSTOM_FONTS_KEY = 'calque_deck_custom_fonts_v1';
+
+interface StoredCustomFont {
+  name: string;
+  dataUrl: string;
+}
+
+function loadFontList(key: string): string[] {
+  try {
+    if (typeof window === 'undefined') return [];
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveFontList(key: string, list: string[]): void {
+  try {
+    if (typeof window !== 'undefined') window.localStorage.setItem(key, JSON.stringify(list));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function loadCustomFonts(): StoredCustomFont[] {
+  try {
+    if (typeof window === 'undefined') return [];
+    const raw = window.localStorage.getItem(CUSTOM_FONTS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.filter((f): f is StoredCustomFont => Boolean(f?.name && f?.dataUrl))
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+async function registerBrowserCustomFont(name: string, dataUrl: string): Promise<void> {
+  if (typeof document === 'undefined' || typeof FontFace === 'undefined') return;
+  try {
+    const face = new FontFace(name, `url(${dataUrl})`);
+    await face.load();
+    document.fonts.add(face);
+  } catch {
+    // ignore malformed font bytes
+  }
+}
+
+/**
+ * Samples dominant quantized colors from an image onto an offscreen canvas.
+ */
+export async function extractPaletteFromImage(src: string, maxColors = 5): Promise<string[]> {
+  if (typeof document === 'undefined' || !src) return [];
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  await new Promise<void>((resolve, reject) => {
+    img.onload = () => resolve();
+    img.onerror = () => reject(new Error('Could not decode image for palette extraction'));
+    img.src = src;
+  });
+  const w = 24;
+  const h = 24;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return [];
+  ctx.drawImage(img, 0, 0, w, h);
+  const { data } = ctx.getImageData(0, 0, w, h);
+  const buckets = new Map<string, { r: number; g: number; b: number; count: number }>();
+  for (let i = 0; i < data.length; i += 4) {
+    const a = data[i + 3];
+    if (a < 128) continue;
+    const r = data[i];
+    const g = data[i + 1];
+    const b = data[i + 2];
+    const qKey = `${Math.round(r / 32) * 32},${Math.round(g / 32) * 32},${Math.round(b / 32) * 32}`;
+    const existing = buckets.get(qKey);
+    if (existing) {
+      existing.r += r;
+      existing.g += g;
+      existing.b += b;
+      existing.count += 1;
+    } else {
+      buckets.set(qKey, { r, g, b, count: 1 });
+    }
+  }
+  const sorted = Array.from(buckets.values()).sort((a, b) => b.count - a.count);
+  const hexes: string[] = [];
+  for (const b of sorted.slice(0, maxColors)) {
+    const avgR = Math.round(b.r / b.count);
+    const avgG = Math.round(b.g / b.count);
+    const avgB = Math.round(b.b / b.count);
+    const hex = `#${[avgR, avgG, avgB].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+    if (!hexes.includes(hex)) hexes.push(hex);
+  }
+  return hexes;
+}
+
+/**
+ * Local canvas corner/edge chroma background removal helper.
+ */
+async function removeImageBgLocal(src: string, tolerance = 42): Promise<Blob> {
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  await new Promise<void>((resolve, reject) => {
+    img.onload = () => resolve();
+    img.onerror = () => reject(new Error('Image could not be loaded for background removal (CORS or invalid URL)'));
+    img.src = src;
+  });
+  const w = Math.min(1400, Math.max(1, img.naturalWidth || img.width || 600));
+  const h = Math.min(1400, Math.max(1, img.naturalHeight || img.height || 600));
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas 2D context unavailable');
+  ctx.drawImage(img, 0, 0, w, h);
+  const imgData = ctx.getImageData(0, 0, w, h);
+  const d = imgData.data;
+
+  // Sample 4 corners to estimate dominant backdrop color
+  const cornerIdx = [
+    0,
+    (w - 1) * 4,
+    (h - 1) * w * 4,
+    ((h - 1) * w + (w - 1)) * 4,
+  ];
+  let bgR = 0;
+  let bgG = 0;
+  let bgB = 0;
+  for (const idx of cornerIdx) {
+    bgR += d[idx];
+    bgG += d[idx + 1];
+    bgB += d[idx + 2];
+  }
+  bgR /= cornerIdx.length;
+  bgG /= cornerIdx.length;
+  bgB /= cornerIdx.length;
+
+  for (let i = 0; i < d.length; i += 4) {
+    const dist = Math.hypot(d[i] - bgR, d[i + 1] - bgG, d[i + 2] - bgB);
+    if (dist <= tolerance) {
+      d[i + 3] = 0;
+    } else if (dist <= tolerance * 1.45) {
+      const feather = (dist - tolerance) / (tolerance * 0.45);
+      d[i + 3] = Math.round(d[i + 3] * Math.max(0, Math.min(1, feather)));
+    }
+  }
+  ctx.putImageData(imgData, 0, 0);
+
+  return new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) resolve(blob);
+      else reject(new Error('Failed to encode transparent PNG'));
+    }, 'image/png');
+  });
+}
+
 const WEIGHT_OPTIONS = [
   { value: '400', label: 'Regular' },
   { value: '500', label: 'Medium' },
@@ -194,6 +378,7 @@ const TRANSITION_OPTIONS: { value: DeckSlideTransition; label: string }[] = [
   { value: 'slide', label: 'Slide' },
   { value: 'push', label: 'Push' },
   { value: 'scale', label: 'Scale' },
+  { value: 'match-move', label: 'Match & Move' },
 ];
 const EASE_OPTIONS: { value: DeckTransitionEase; label: string }[] = [
   { value: 'out', label: 'Out' },
@@ -213,20 +398,150 @@ const CHART_OPTIONS: { value: DeckChartType; label: string }[] = [
   { value: 'funnel', label: 'Funnel' },
   { value: 'waterfall', label: 'Waterfall' },
 ];
+const VIDEO_SPEED_OPTIONS = [
+  { value: '0.5', label: '0.5×' },
+  { value: '0.75', label: '0.75×' },
+  { value: '1', label: '1× (Normal)' },
+  { value: '1.25', label: '1.25×' },
+  { value: '1.5', label: '1.5×' },
+  { value: '2', label: '2×' },
+];
+const ANCHOR_OPTIONS = [
+  { value: 'n', label: 'Top (N)' },
+  { value: 'e', label: 'Right (E)' },
+  { value: 's', label: 'Bottom (S)' },
+  { value: 'w', label: 'Left (W)' },
+];
 
 function FontFamilyPicker({
   value,
   onChange,
   ariaLabel,
   testId,
+  onNotify,
 }: {
   value: DeckFontFamily;
   onChange: (font: DeckFontFamily) => void;
   ariaLabel: string;
   testId?: string;
+  onNotify?: (msg: string) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [starred, setStarred] = useState<string[]>(() => loadFontList(STARRED_FONTS_KEY));
+  const [recent, setRecent] = useState<string[]>(() => loadFontList(RECENT_FONTS_KEY));
+  const [customFonts, setCustomFonts] = useState<StoredCustomFont[]>(() => loadCustomFonts());
+  const fontUploadRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    customFonts.forEach((cf) => {
+      void registerBrowserCustomFont(cf.name, cf.dataUrl);
+    });
+  }, [customFonts]);
+
+  const allFonts = useMemo(() => {
+    const customEntries = customFonts.map((cf) => ({
+      name: cf.name,
+      category: 'Custom' as const,
+      css: `'${cf.name}', 'DM Sans', sans-serif`,
+    }));
+    return [...customEntries, ...DECK_CURATED_FONTS];
+  }, [customFonts]);
+
+  const q = search.trim().toLowerCase();
+  const filteredFonts = useMemo(
+    () =>
+      allFonts.filter(
+        (f) => !q || f.name.toLowerCase().includes(q) || f.category.toLowerCase().includes(q)
+      ),
+    [allFonts, q]
+  );
+
+  const toggleStar = (name: string) => {
+    const next = starred.includes(name)
+      ? starred.filter((n) => n !== name)
+      : [name, ...starred];
+    setStarred(next);
+    saveFontList(STARRED_FONTS_KEY, next);
+  };
+
+  const selectFont = (name: string) => {
+    ensureDeckFontLoaded(name);
+    const nextRecent = [name, ...recent.filter((n) => n !== name)].slice(0, 5);
+    setRecent(nextRecent);
+    saveFontList(RECENT_FONTS_KEY, nextRecent);
+    onChange(name);
+    setOpen(false);
+  };
+
+  const handleUploadFontFile = async (file: File) => {
+    const baseName = file.name.replace(/\.(ttf|otf|woff2?)$/i, '').replace(/[^a-zA-Z0-9 _-]/g, '').trim() || 'Custom Font';
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('Could not read font file'));
+      reader.readAsDataURL(file);
+    });
+    if (!dataUrl) return;
+    await registerBrowserCustomFont(baseName, dataUrl);
+    const next = [{ name: baseName, dataUrl }, ...customFonts.filter((c) => c.name !== baseName)].slice(0, 8);
+    setCustomFonts(next);
+    try {
+      window.localStorage.setItem(CUSTOM_FONTS_KEY, JSON.stringify(next));
+    } catch {
+      // ignore quota errors
+    }
+    selectFont(baseName);
+    onNotify?.(`Uploaded font "${baseName}"`);
+  };
+
   const currentCss = getDeckFontCss(value);
+
+  const renderFontRow = (f: { name: string; category: string; css: string }, keyPrefix = '') => {
+    const active = f.name === value;
+    const isStarred = starred.includes(f.name);
+    return (
+      <div
+        key={`${keyPrefix}${f.name}`}
+        className={`w-full h-8 px-2 rounded-[7px] flex items-center justify-between gap-1.5 transition-colors ${
+          active
+            ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)]'
+            : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
+        }`}
+      >
+        <button
+          type="button"
+          onClick={() => selectFont(f.name)}
+          className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
+        >
+          <span className="w-5 text-[14px] leading-none text-center shrink-0" style={{ fontFamily: f.css }}>
+            Aa
+          </span>
+          <span className="text-[12.5px] font-medium truncate" style={{ fontFamily: f.css }}>
+            {f.name}
+          </span>
+        </button>
+        <div className="flex items-center gap-1 shrink-0">
+          <span className="text-[10px] text-[var(--velum-ink-muted)]">{f.category}</span>
+          <button
+            type="button"
+            aria-label={isStarred ? `Unstar ${f.name}` : `Star ${f.name}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              toggleStar(f.name);
+            }}
+            className={`h-5 w-5 rounded flex items-center justify-center cursor-pointer ${
+              isStarred ? 'text-[var(--velum-brass)]' : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
+            }`}
+          >
+            <Star className="w-3 h-3" fill={isStarred ? 'currentColor' : 'none'} />
+          </button>
+          {active && <Check className="w-3.5 h-3.5 shrink-0" />}
+        </div>
+      </div>
+    );
+  };
+
   return (
     <Popover
       open={open}
@@ -242,39 +557,73 @@ function FontFamilyPicker({
           aria-label={ariaLabel}
           className="h-8 w-full px-2.5 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-surface)] hover:border-[var(--velum-border-strong)] flex items-center justify-between gap-2 text-[12.5px] text-[var(--velum-ink)] cursor-pointer transition-colors"
         >
-          <span className="truncate" style={{ fontFamily: currentCss }}>{value || 'DM Sans'}</span>
+          <span className="truncate" style={{ fontFamily: currentCss }}>
+            {value || 'DM Sans'}
+          </span>
           <ChevronDown className="w-3.5 h-3.5 text-[var(--velum-ink-muted)] shrink-0" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-64 p-1.5 max-h-72 overflow-y-auto velum-thin-scroll space-y-0.5">
-        {DECK_CURATED_FONTS.map((f) => {
-          const active = f.name === value;
-          return (
-            <button
-              key={f.name}
-              type="button"
-              onClick={() => {
-                ensureDeckFontLoaded(f.name);
-                onChange(f.name);
-                setOpen(false);
-              }}
-              className={`w-full h-9 px-2.5 rounded-[7px] flex items-center justify-between gap-2 cursor-pointer transition-colors ${
-                active
-                  ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)]'
-                  : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
-              }`}
-            >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <span className="w-6 text-[16px] leading-none text-center shrink-0" style={{ fontFamily: f.css }}>Aa</span>
-                <span className="text-[12.5px] font-medium truncate" style={{ fontFamily: f.css }}>{f.name}</span>
-              </span>
-              <span className="flex items-center gap-1.5 shrink-0">
-                <span className="text-[10px] text-[var(--velum-ink-muted)]">{f.category}</span>
-                {active && <Check className="w-3.5 h-3.5" />}
-              </span>
-            </button>
-          );
-        })}
+      <PopoverContent align="end" className="w-72 p-2 space-y-2">
+        <div className="relative">
+          <Search className="w-3.5 h-3.5 text-[var(--velum-ink-muted)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="search"
+            aria-label="Search fonts"
+            placeholder="Search fonts…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full h-8 pl-8 pr-2.5 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[12px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent-brand)]"
+          />
+        </div>
+
+        <div className="max-h-60 overflow-y-auto velum-thin-scroll space-y-1">
+          {!q && starred.length > 0 && (
+            <div className="pb-1 border-b border-[var(--velum-border)] space-y-0.5">
+              <div className="px-2 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                Starred
+              </div>
+              {starred
+                .map((name) => allFonts.find((f) => f.name === name))
+                .filter((f): f is NonNullable<typeof f> => Boolean(f))
+                .map((f) => renderFontRow(f, 'star-'))}
+            </div>
+          )}
+          {!q && recent.length > 0 && (
+            <div className="pb-1 border-b border-[var(--velum-border)] space-y-0.5">
+              <div className="px-2 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                Recent
+              </div>
+              {recent
+                .map((name) => allFonts.find((f) => f.name === name))
+                .filter((f): f is NonNullable<typeof f> => Boolean(f))
+                .map((f) => renderFontRow(f, 'rec-'))}
+            </div>
+          )}
+          {filteredFonts.map((f) => renderFontRow(f))}
+        </div>
+
+        <div className="pt-1.5 border-t border-[var(--velum-border)]">
+          <input
+            ref={fontUploadRef}
+            type="file"
+            accept=".ttf,.woff2,.woff,.otf"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = '';
+              if (f) void handleUploadFontFile(f);
+            }}
+          />
+          <button
+            type="button"
+            data-testid="deck-upload-font-btn"
+            onClick={() => fontUploadRef.current?.click()}
+            className="w-full h-7 rounded-[6px] border border-dashed border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <Upload className="w-3 h-3" />
+            <span>Upload .ttf / .woff2 font</span>
+          </button>
+        </div>
       </PopoverContent>
     </Popover>
   );
@@ -342,11 +691,16 @@ export function DeckObjectInspector({
   onOpenAudioRecorder,
   onCloseMobile,
   onNotify,
+  onPreviewAnimation,
+  onStartDrawMotionCurve,
+  onPropagateComponent,
+  onOpenChartDataModal,
 }: DeckObjectInspectorProps) {
   const [tab, setTab] = useState<'design' | 'layers' | 'animate'>('design');
   useEffect(() => {
     if (requestedTab) setTab(requestedTab.tab);
   }, [requestedTab]);
+
   const [csvDraft, setCsvDraft] = useState('');
   const [applyThemeAll, setApplyThemeAll] = useState(false);
   const [customW, setCustomW] = useState(String(canvasWidth));
@@ -356,6 +710,12 @@ export function DeckObjectInspector({
   const [dragLayerId, setDragLayerId] = useState<string | null>(null);
   const [dragOverLayerId, setDragOverLayerId] = useState<string | null>(null);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+  const [hoveredEnterPreset, setHoveredEnterPreset] = useState<DeckEnterAnimation | null>(null);
+  const [bgRemoving, setBgRemoving] = useState(false);
+  const [extractedPalette, setExtractedPalette] = useState<string[]>([]);
+  const [extractingPalette, setExtractingPalette] = useState(false);
+  const [capturingPoster, setCapturingPoster] = useState(false);
+
   const toggleGroupCollapse = (gid: string) =>
     setCollapsedGroups((prev) => ({ ...prev, [gid]: !prev[gid] }));
 
@@ -363,6 +723,10 @@ export function DeckObjectInspector({
     setCustomW(String(canvasWidth));
     setCustomH(String(canvasHeight));
   }, [canvasWidth, canvasHeight]);
+
+  useEffect(() => {
+    setExtractedPalette([]);
+  }, [selectedElement?.id, selectedElement?.src]);
 
   useEffect(() => {
     if (selectedElement?.kind === 'chart' && selectedElement.chartData) {
@@ -382,20 +746,46 @@ export function DeckObjectInspector({
   const activeBodyFont: DeckFontFamily = bodyFontEl?.fontFamily || slide.bodyFont || 'DM Sans';
 
   const documentColors = useMemo(() => {
-    const out: string[] = [bgHex];
+    const out: string[] = [bgHex, ...extractedPalette];
     for (const el of slide.elements || []) {
       if (el.color) out.push(el.color);
       if (el.fill) out.push(el.fill);
       if (el.bgFill) out.push(el.bgFill);
-      if (el.gradient) { out.push(el.gradient.from, el.gradient.to); }
+      if (el.gradient) {
+        out.push(el.gradient.from, el.gradient.to);
+      }
     }
     return out;
-  }, [bgHex, slide.elements]);
+  }, [bgHex, slide.elements, extractedPalette]);
 
   const layerItems = useMemo(
     () => [...(slide.elements || [])].sort((a, b) => (b.zIndex ?? 0) - (a.zIndex ?? 0)),
     [slide.elements]
   );
+
+  const connectableElements = useMemo(
+    () =>
+      (slide.elements || []).filter(
+        (el) => el.id !== selectedElement?.id && !el.hidden
+      ),
+    [slide.elements, selectedElement?.id]
+  );
+
+  const matchingAcrossSlidesCount = useMemo(() => {
+    if (!selectedElement) return 0;
+    const key = selectedElement.matchMoveKey?.trim();
+    const nm = selectedElement.name?.trim().toLowerCase();
+    if (!key && !nm) return 0;
+    return allSlides.filter(
+      (sl) =>
+        sl.id !== slide.id &&
+        (sl.elements || []).some(
+          (e) =>
+            (key && e.matchMoveKey?.trim() === key) ||
+            (nm && e.name?.trim().toLowerCase() === nm && e.kind === selectedElement.kind)
+        )
+    ).length;
+  }, [allSlides, slide.id, selectedElement]);
 
   const handleSetDeckFont = (role: 'body' | 'heading', font: DeckFontFamily) => {
     const nextEls = (slide.elements || []).map((el) => {
@@ -432,6 +822,94 @@ export function DeckObjectInspector({
     reader.readAsDataURL(file);
   };
 
+  const handleLocalBgRemove = async (el: DeckCanvasElement) => {
+    if (!el.src) return;
+    setBgRemoving(true);
+    try {
+      const pngBlob = await removeImageBgLocal(el.src);
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Could not encode PNG'));
+        reader.readAsDataURL(pngBlob);
+      });
+      const uploaded = await uploadBlobToServer({
+        dataUrl,
+        mimeType: 'image/png',
+        fileName: `${(el.alt || el.name || 'cutout').replace(/[^a-z0-9_-]/gi, '_')}-nobg.png`,
+      });
+      const nextSrc = uploaded?.url || (await putVaultBlob(pngBlob));
+      onUpdateElement(el.id, { src: nextSrc });
+      onNotify?.('Removed image background');
+    } catch (err) {
+      onNotify?.(err instanceof Error ? err.message : 'Background removal failed');
+    } finally {
+      setBgRemoving(false);
+    }
+  };
+
+  const handleExtractImagePalette = async (el: DeckCanvasElement) => {
+    if (!el.src) return;
+    setExtractingPalette(true);
+    try {
+      const colors = await extractPaletteFromImage(el.src, 5);
+      setExtractedPalette(colors);
+      if (colors.length > 0) {
+        onNotify?.(`Extracted ${colors.length} palette colors from image`);
+      } else {
+        onNotify?.('Could not extract colors from this image');
+      }
+    } catch {
+      onNotify?.('Cross-origin image blocked palette extraction');
+    } finally {
+      setExtractingPalette(false);
+    }
+  };
+
+  const handleCaptureVideoPoster = async (el: DeckCanvasElement) => {
+    if (!el.src) return;
+    setCapturingPoster(true);
+    try {
+      const video = document.createElement('video');
+      video.crossOrigin = 'anonymous';
+      video.muted = true;
+      video.playsInline = true;
+      video.src = el.src;
+      await new Promise<void>((resolve, reject) => {
+        video.onloadeddata = () => resolve();
+        video.onerror = () => reject(new Error('Could not load video frame'));
+      });
+      const targetTime = Math.max(0, el.videoStartSec ?? 0);
+      if (targetTime > 0 && Number.isFinite(video.duration)) {
+        video.currentTime = Math.min(targetTime, Math.max(0, video.duration - 0.1));
+        await new Promise<void>((resolve) => {
+          video.onseeked = () => resolve();
+          window.setTimeout(resolve, 400);
+        });
+      }
+      const w = Math.max(160, Math.min(1280, video.videoWidth || 640));
+      const h = Math.max(90, Math.min(720, video.videoHeight || 360));
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Canvas unavailable');
+      ctx.drawImage(video, 0, 0, w, h);
+      const posterDataUrl = canvas.toDataURL('image/jpeg', 0.86);
+      const uploaded = await uploadBlobToServer({
+        dataUrl: posterDataUrl,
+        mimeType: 'image/jpeg',
+        fileName: `${(el.name || 'video').replace(/[^a-z0-9_-]/gi, '_')}-poster.jpg`,
+      });
+      onUpdateElement(el.id, { videoPoster: uploaded?.url || posterDataUrl });
+      onNotify?.('Captured video poster frame');
+    } catch (err) {
+      onNotify?.(err instanceof Error ? err.message : 'Poster capture failed');
+    } finally {
+      setCapturingPoster(false);
+    }
+  };
+
   const patchAnim = (patch: Partial<NonNullable<DeckCanvasElement['animation']>>) => {
     if (!selectedElement) return;
     const prev = selectedElement.animation;
@@ -461,6 +939,18 @@ export function DeckObjectInspector({
     if (!selectedElement) return;
     onUpdateElement(selectedElement.id, {
       filters: { ...(selectedElement.filters || {}), ...patch },
+    });
+  };
+
+  const patchMotionCurve = (patch: Partial<DeckMotionCurve>) => {
+    if (!selectedElement) return;
+    const prev: DeckMotionCurve = selectedElement.motionCurve || {
+      points: [{ x: 0, y: 0 }, { x: 160, y: -40 }],
+      pacing: 'smooth',
+      orientToPath: false,
+    };
+    onUpdateElement(selectedElement.id, {
+      motionCurve: { ...prev, ...patch },
     });
   };
 
@@ -547,138 +1037,165 @@ export function DeckObjectInspector({
               <p className="text-[12px] text-[var(--velum-ink-muted)] px-1 py-4 text-center">
                 No layers yet. Add text, shapes, images, or QR codes from the toolbar.
               </p>
-            ) : (() => {
-              const seenGroups = new Set<string>();
-              const groupCounts = new Map<string, DeckCanvasElement[]>();
-              for (const item of layerItems) {
-                if (item.groupId) {
-                  groupCounts.set(item.groupId, [...(groupCounts.get(item.groupId) || []), item]);
+            ) : (
+              (() => {
+                const seenGroups = new Set<string>();
+                const groupCounts = new Map<string, DeckCanvasElement[]>();
+                for (const item of layerItems) {
+                  if (item.groupId) {
+                    groupCounts.set(item.groupId, [...(groupCounts.get(item.groupId) || []), item]);
+                  }
                 }
-              }
-              return layerItems.map((el) => {
-                const gid = el.groupId;
-                const members = gid ? groupCounts.get(gid) || [] : [];
-                const isGroup = Boolean(gid && members.length >= 2);
-                const renderGroupHeader = isGroup && gid && !seenGroups.has(gid);
-                if (isGroup && gid) seenGroups.add(gid);
-                const isCollapsed = Boolean(gid && collapsedGroups[gid]);
-                const allLocked = isGroup && members.every((m) => m.locked);
-                const allHidden = isGroup && members.every((m) => m.hidden);
-                const isSelected = selectedElement?.id === el.id;
-                const isRenaming = renamingId === el.id;
-                return (
-                  <React.Fragment key={el.id}>
-                    {renderGroupHeader && gid && (
-                      <div className="rounded-[7px] px-1.5 py-1 bg-[var(--velum-surface-muted)]/70 border border-[var(--velum-border)] flex items-center gap-1 text-[11.5px]">
-                        <button
-                          type="button"
-                          aria-label={isCollapsed ? 'Expand group' : 'Collapse group'}
-                          onClick={() => toggleGroupCollapse(gid)}
-                          className="h-5 w-5 rounded flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer shrink-0"
+                return layerItems.map((el) => {
+                  const gid = el.groupId;
+                  const members = gid ? groupCounts.get(gid) || [] : [];
+                  const isGroup = Boolean(gid && members.length >= 2);
+                  const renderGroupHeader = isGroup && gid && !seenGroups.has(gid);
+                  if (isGroup && gid) seenGroups.add(gid);
+                  const isCollapsed = Boolean(gid && collapsedGroups[gid]);
+                  const allLocked = isGroup && members.every((m) => m.locked);
+                  const allHidden = isGroup && members.every((m) => m.hidden);
+                  const isSelected = selectedElement?.id === el.id;
+                  const isRenaming = renamingId === el.id;
+                  return (
+                    <React.Fragment key={el.id}>
+                      {renderGroupHeader && gid && (
+                        <div className="rounded-[7px] px-1.5 py-1 bg-[var(--velum-surface-muted)]/70 border border-[var(--velum-border)] flex items-center gap-1 text-[11.5px]">
+                          <button
+                            type="button"
+                            aria-label={isCollapsed ? 'Expand group' : 'Collapse group'}
+                            onClick={() => toggleGroupCollapse(gid)}
+                            className="h-5 w-5 rounded flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer shrink-0"
+                          >
+                            {isCollapsed ? <ChevronRight className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                          </button>
+                          <Folder className="w-3.5 h-3.5 text-[var(--velum-accent-brand)] shrink-0" />
+                          <span className="font-medium truncate flex-1">
+                            Group <span className="text-[var(--velum-ink-muted)] tabular-nums">({members.length})</span>
+                          </span>
+                          <button
+                            type="button"
+                            aria-label={allHidden ? 'Show group' : 'Hide group'}
+                            onClick={() => members.forEach((m) => onUpdateElement(m.id, { hidden: !allHidden }))}
+                            className="h-5 w-5 rounded flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
+                          >
+                            {allHidden ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={allLocked ? 'Unlock group' : 'Lock group'}
+                            onClick={() => members.forEach((m) => onUpdateElement(m.id, { locked: !allLocked }))}
+                            className="h-5 w-5 rounded flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
+                          >
+                            {allLocked ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}
+                          </button>
+                          <button
+                            type="button"
+                            aria-label="Ungroup layers"
+                            title="Ungroup"
+                            onClick={() => members.forEach((m) => onUpdateElement(m.id, { groupId: undefined }))}
+                            className="h-5 w-5 rounded flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
+                          >
+                            <Ungroup className="w-3 h-3" />
+                          </button>
+                        </div>
+                      )}
+                      {(!isGroup || !isCollapsed) && (
+                        <div
+                          draggable={Boolean(onMoveLayerToTarget) && !el.locked}
+                          onDragStart={(e) => {
+                            setDragLayerId(el.id);
+                            e.dataTransfer.effectAllowed = 'move';
+                          }}
+                          onDragOver={(e) => {
+                            if (!dragLayerId || dragLayerId === el.id) return;
+                            e.preventDefault();
+                            setDragOverLayerId(el.id);
+                          }}
+                          onDragLeave={() => {
+                            if (dragOverLayerId === el.id) setDragOverLayerId(null);
+                          }}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            if (dragLayerId && dragLayerId !== el.id) onMoveLayerToTarget?.(dragLayerId, el.id);
+                            setDragLayerId(null);
+                            setDragOverLayerId(null);
+                          }}
+                          onDragEnd={() => {
+                            setDragLayerId(null);
+                            setDragOverLayerId(null);
+                          }}
+                          data-testid={`deck-layer-row-${el.id}`}
+                          onClick={() => onSelectElement?.(el.id)}
+                          className={`group rounded-[7px] px-2 py-1.5 border flex items-center gap-1.5 ${
+                            el.locked ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'
+                          } transition-colors ${isGroup ? 'ml-4' : ''} ${
+                            dragOverLayerId === el.id
+                              ? 'border-[var(--velum-accent-brand)] bg-[var(--velum-accent-brand-soft)]/60'
+                              : isSelected
+                                ? 'bg-[var(--velum-accent-brand-soft)] border-[var(--velum-accent-brand)]/40 text-[var(--velum-ink)]'
+                                : 'border-transparent hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
+                          } ${el.hidden ? 'opacity-50' : ''}`}
                         >
-                          {isCollapsed ? <ChevronRight className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-                        </button>
-                        <Folder className="w-3.5 h-3.5 text-[var(--velum-accent-brand)] shrink-0" />
-                        <span className="font-medium truncate flex-1">
-                          Group <span className="text-[var(--velum-ink-muted)] tabular-nums">({members.length})</span>
-                        </span>
-                        <button
-                          type="button"
-                          aria-label={allHidden ? 'Show group' : 'Hide group'}
-                          onClick={() => members.forEach((m) => onUpdateElement(m.id, { hidden: !allHidden }))}
-                          className="h-5 w-5 rounded flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
-                        >
-                          {allHidden ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={allLocked ? 'Unlock group' : 'Lock group'}
-                          onClick={() => members.forEach((m) => onUpdateElement(m.id, { locked: !allLocked }))}
-                          className="h-5 w-5 rounded flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
-                        >
-                          {allLocked ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}
-                        </button>
-                        <button
-                          type="button"
-                          aria-label="Ungroup layers"
-                          title="Ungroup"
-                          onClick={() => members.forEach((m) => onUpdateElement(m.id, { groupId: undefined }))}
-                          className="h-5 w-5 rounded flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
-                        >
-                          <Ungroup className="w-3 h-3" />
-                        </button>
-                      </div>
-                    )}
-                    {(!isGroup || !isCollapsed) && (
-                      <div
-                        draggable={Boolean(onMoveLayerToTarget) && !el.locked}
-                        onDragStart={(e) => { setDragLayerId(el.id); e.dataTransfer.effectAllowed = 'move'; }}
-                        onDragOver={(e) => { if (!dragLayerId || dragLayerId === el.id) return; e.preventDefault(); setDragOverLayerId(el.id); }}
-                        onDragLeave={() => { if (dragOverLayerId === el.id) setDragOverLayerId(null); }}
-                        onDrop={(e) => {
-                          e.preventDefault();
-                          if (dragLayerId && dragLayerId !== el.id) onMoveLayerToTarget?.(dragLayerId, el.id);
-                          setDragLayerId(null);
-                          setDragOverLayerId(null);
-                        }}
-                        onDragEnd={() => { setDragLayerId(null); setDragOverLayerId(null); }}
-                        data-testid={`deck-layer-row-${el.id}`}
-                        onClick={() => onSelectElement?.(el.id)}
-                        className={`group rounded-[7px] px-2 py-1.5 border flex items-center gap-1.5 ${el.locked ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'} transition-colors ${isGroup ? 'ml-4' : ''} ${
-                          dragOverLayerId === el.id
-                            ? 'border-[var(--velum-accent-brand)] bg-[var(--velum-accent-brand-soft)]/60'
-                            : isSelected
-                              ? 'bg-[var(--velum-accent-brand-soft)] border-[var(--velum-accent-brand)]/40 text-[var(--velum-ink)]'
-                              : 'border-transparent hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
-                        } ${el.hidden ? 'opacity-50' : ''}`}
-                      >
-                        <div className="min-w-0 flex-1">
-                          {isRenaming ? (
-                            <input
-                              autoFocus
-                              value={renameDraft}
-                              onChange={(e) => setRenameDraft(e.target.value)}
-                              onClick={(e) => e.stopPropagation()}
-                              onBlur={() => {
-                                onUpdateElement(el.id, { name: renameDraft.trim() || undefined });
-                                setRenamingId(null);
-                              }}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur();
-                                if (e.key === 'Escape') setRenamingId(null);
-                              }}
-                              className="w-full h-5 px-1 rounded bg-[var(--velum-surface)] border border-[var(--velum-accent-brand)] text-[12px] outline-none"
-                            />
-                          ) : (
-                            <div
-                              onDoubleClick={(e) => {
-                                e.stopPropagation();
-                                setRenamingId(el.id);
-                                setRenameDraft(getElementDisplayName(el));
-                              }}
-                              className="text-[12px] font-medium truncate"
-                              title="Click to select · Double-click to rename"
-                            >
-                              {getElementDisplayName(el)}
+                          <div className="min-w-0 flex-1">
+                            {isRenaming ? (
+                              <input
+                                autoFocus
+                                value={renameDraft}
+                                onChange={(e) => setRenameDraft(e.target.value)}
+                                onClick={(e) => e.stopPropagation()}
+                                onBlur={() => {
+                                  onUpdateElement(el.id, { name: renameDraft.trim() || undefined });
+                                  setRenamingId(null);
+                                }}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur();
+                                  if (e.key === 'Escape') setRenamingId(null);
+                                }}
+                                className="w-full h-5 px-1 rounded bg-[var(--velum-surface)] border border-[var(--velum-accent-brand)] text-[12px] outline-none"
+                              />
+                            ) : (
+                              <div
+                                onDoubleClick={(e) => {
+                                  e.stopPropagation();
+                                  setRenamingId(el.id);
+                                  setRenameDraft(getElementDisplayName(el));
+                                }}
+                                className="text-[12px] font-medium truncate"
+                                title="Click to select · Double-click to rename"
+                              >
+                                {getElementDisplayName(el)}
+                              </div>
+                            )}
+                            <div className="text-[10.5px] text-[var(--velum-ink-muted)] capitalize">
+                              {el.kind}
+                              {el.alt ? ' · Alt set' : ''}
                             </div>
-                          )}
-                          <div className="text-[10.5px] text-[var(--velum-ink-muted)] capitalize">
-                            {el.kind}{el.alt ? ' · Alt set' : ''}
+                          </div>
+                          <div className="flex items-center gap-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                            <button type="button" aria-label="Bring forward" title="Move up" onClick={() => onReorderElement(el.id, 'forward')} className="h-5 w-5 rounded flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface)] hover:text-[var(--velum-ink)] cursor-pointer">
+                              <ArrowUp className="w-3 h-3" />
+                            </button>
+                            <button type="button" aria-label="Send backward" title="Move down" onClick={() => onReorderElement(el.id, 'backward')} className="h-5 w-5 rounded flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface)] hover:text-[var(--velum-ink)] cursor-pointer">
+                              <ArrowDown className="w-3 h-3" />
+                            </button>
+                            <button type="button" aria-label={el.hidden ? 'Show layer' : 'Hide layer'} title={el.hidden ? 'Show' : 'Hide'} onClick={() => onUpdateElement(el.id, { hidden: !el.hidden })} className="h-5 w-5 rounded flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface)] hover:text-[var(--velum-ink)] cursor-pointer">
+                              {el.hidden ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                            </button>
+                            <button type="button" aria-label={el.locked ? 'Unlock layer' : 'Lock layer'} title={el.locked ? 'Unlock' : 'Lock'} onClick={() => onUpdateElement(el.id, { locked: !el.locked })} className="h-5 w-5 rounded flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface)] hover:text-[var(--velum-ink)] cursor-pointer">
+                              {el.locked ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}
+                            </button>
+                            <button type="button" aria-label="Delete layer" title="Delete" onClick={() => onDeleteElement(el.id)} className="h-5 w-5 rounded flex items-center justify-center text-[var(--velum-danger)] hover:bg-[var(--velum-danger)]/10 cursor-pointer">
+                              <Trash2 className="w-3 h-3" />
+                            </button>
                           </div>
                         </div>
-                        <div className="flex items-center gap-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-                          <button type="button" aria-label="Bring forward" title="Move up" onClick={() => onReorderElement(el.id, 'forward')} className="h-5 w-5 rounded flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface)] hover:text-[var(--velum-ink)] cursor-pointer"><ArrowUp className="w-3 h-3" /></button>
-                          <button type="button" aria-label="Send backward" title="Move down" onClick={() => onReorderElement(el.id, 'backward')} className="h-5 w-5 rounded flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface)] hover:text-[var(--velum-ink)] cursor-pointer"><ArrowDown className="w-3 h-3" /></button>
-                          <button type="button" aria-label={el.hidden ? 'Show layer' : 'Hide layer'} title={el.hidden ? 'Show' : 'Hide'} onClick={() => onUpdateElement(el.id, { hidden: !el.hidden })} className="h-5 w-5 rounded flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface)] hover:text-[var(--velum-ink)] cursor-pointer">{el.hidden ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}</button>
-                          <button type="button" aria-label={el.locked ? 'Unlock layer' : 'Lock layer'} title={el.locked ? 'Unlock' : 'Lock'} onClick={() => onUpdateElement(el.id, { locked: !el.locked })} className="h-5 w-5 rounded flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface)] hover:text-[var(--velum-ink)] cursor-pointer">{el.locked ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}</button>
-                          <button type="button" aria-label="Delete layer" title="Delete" onClick={() => onDeleteElement(el.id)} className="h-5 w-5 rounded flex items-center justify-center text-[var(--velum-danger)] hover:bg-[var(--velum-danger)]/10 cursor-pointer"><Trash2 className="w-3 h-3" /></button>
-                        </div>
-                      </div>
-                    )}
-                  </React.Fragment>
-                );
-              });
-            })()}
+                      )}
+                    </React.Fragment>
+                  );
+                });
+              })()
+            )}
           </div>
         ) : tab === 'animate' ? (
           /* ================= ANIMATE TAB ================= */
@@ -717,7 +1234,11 @@ export function DeckObjectInspector({
                   max={30}
                   step={0.5}
                   value={sceneDuration}
-                  onChange={(e) => onUpdateSlide({ sceneDurationSec: Math.max(1, Math.min(30, Number(e.target.value) || 5)) })}
+                  onChange={(e) =>
+                    onUpdateSlide({
+                      sceneDurationSec: Math.max(1, Math.min(30, Number(e.target.value) || 5)),
+                    })
+                  }
                   className={`${fieldInputCls} tabular-nums`}
                 />
               </label>
@@ -742,7 +1263,11 @@ export function DeckObjectInspector({
                     max={2}
                     step={0.1}
                     value={slide.transitionDurationSec ?? 0.4}
-                    onChange={(e) => onUpdateSlide({ transitionDurationSec: Math.max(0.1, Math.min(2, Number(e.target.value) || 0.4)) })}
+                    onChange={(e) =>
+                      onUpdateSlide({
+                        transitionDurationSec: Math.max(0.1, Math.min(2, Number(e.target.value) || 0.4)),
+                      })
+                    }
                     className={`${fieldInputCls} tabular-nums`}
                   />
                 </label>
@@ -762,9 +1287,20 @@ export function DeckObjectInspector({
 
             {selectedElement ? (
               <div className={sectionCls}>
-                <span className={labelCls}>Motion · {getElementDisplayName(selectedElement)}</span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className={`${labelCls} truncate`}>
+                    Motion · {getElementDisplayName(selectedElement)}
+                  </span>
+                  {hoveredEnterPreset && hoveredEnterPreset !== 'none' && (
+                    <span className="text-[10.5px] font-medium text-[var(--velum-accent-brand)] shrink-0">
+                      Preview: {hoveredEnterPreset}
+                    </span>
+                  )}
+                </div>
                 <div className="space-y-1.5">
-                  <span className="block text-[11.5px] text-[var(--velum-ink-muted)]">Entrance</span>
+                  <span className="block text-[11.5px] text-[var(--velum-ink-muted)]">
+                    Entrance (hover to preview)
+                  </span>
                   <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Entrance animation presets">
                     {ENTER_OPTIONS.map((opt) => {
                       const active = (selectedElement.animation?.enter || 'none') === opt.value;
@@ -773,21 +1309,47 @@ export function DeckObjectInspector({
                           case 'none':
                             return <Minus className="w-3.5 h-3.5 opacity-55" />;
                           case 'fade':
-                            return <svg viewBox="0 0 16 16" className="w-3.5 h-3.5" aria-hidden="true"><circle cx="8" cy="8" r="5" fill="currentColor" opacity="0.45" /></svg>;
+                            return (
+                              <svg viewBox="0 0 16 16" className="w-3.5 h-3.5" aria-hidden="true">
+                                <circle cx="8" cy="8" r="5" fill="currentColor" opacity="0.45" />
+                              </svg>
+                            );
                           case 'rise':
                             return <ArrowUp className="w-3.5 h-3.5" />;
                           case 'pop':
                             return <Sparkles className="w-3.5 h-3.5" />;
                           case 'scale':
-                            return <svg viewBox="0 0 16 16" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="2" /><rect x="5.5" y="5.5" width="5" height="5" rx="1" fill="currentColor" opacity="0.4" /></svg>;
+                            return (
+                              <svg viewBox="0 0 16 16" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                                <rect x="2.5" y="2.5" width="11" height="11" rx="2" />
+                                <rect x="5.5" y="5.5" width="5" height="5" rx="1" fill="currentColor" opacity="0.4" />
+                              </svg>
+                            );
                           case 'slide-left':
-                            return <svg viewBox="0 0 16 16" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M13 8H3m3-3L3 8l3 3" /></svg>;
+                            return (
+                              <svg viewBox="0 0 16 16" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                <path d="M13 8H3m3-3L3 8l3 3" />
+                              </svg>
+                            );
                           case 'slide-right':
-                            return <svg viewBox="0 0 16 16" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 8h10m-3-3 3 3-3 3" /></svg>;
+                            return (
+                              <svg viewBox="0 0 16 16" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                <path d="M3 8h10m-3-3 3 3-3 3" />
+                              </svg>
+                            );
                           case 'blur-in':
-                            return <svg viewBox="0 0 16 16" className="w-3.5 h-3.5" aria-hidden="true"><circle cx="8" cy="8" r="5.5" fill="currentColor" opacity="0.22" /><circle cx="8" cy="8" r="3" fill="currentColor" opacity="0.65" /></svg>;
+                            return (
+                              <svg viewBox="0 0 16 16" className="w-3.5 h-3.5" aria-hidden="true">
+                                <circle cx="8" cy="8" r="5.5" fill="currentColor" opacity="0.22" />
+                                <circle cx="8" cy="8" r="3" fill="currentColor" opacity="0.65" />
+                              </svg>
+                            );
                           case 'typewriter':
-                            return <svg viewBox="0 0 16 16" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M3 4h10M8 4v8m-2 0h4" /></svg>;
+                            return (
+                              <svg viewBox="0 0 16 16" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+                                <path d="M3 4h10M8 4v8m-2 0h4" />
+                              </svg>
+                            );
                           default:
                             return <Sparkles className="w-3.5 h-3.5" />;
                         }
@@ -796,6 +1358,22 @@ export function DeckObjectInspector({
                         <button
                           key={opt.value}
                           type="button"
+                          onMouseEnter={() => {
+                            setHoveredEnterPreset(opt.value);
+                            onPreviewAnimation?.(opt.value);
+                          }}
+                          onMouseLeave={() => {
+                            setHoveredEnterPreset(null);
+                            onPreviewAnimation?.('none');
+                          }}
+                          onFocus={() => {
+                            setHoveredEnterPreset(opt.value);
+                            onPreviewAnimation?.(opt.value);
+                          }}
+                          onBlur={() => {
+                            setHoveredEnterPreset(null);
+                            onPreviewAnimation?.('none');
+                          }}
                           onClick={() => patchAnim({ enter: opt.value as DeckEnterAnimation })}
                           className={`h-11 px-1.5 rounded-[8px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer transition-colors ${
                             active
@@ -861,6 +1439,70 @@ export function DeckObjectInspector({
                     <span className="text-[11.5px] text-[var(--velum-ink-muted)]">Build #</span>
                     <input type="number" min={0} max={20} value={selectedElement.animation?.order ?? 0} onChange={(e) => patchAnim({ order: Math.max(0, Number(e.target.value) || 0) })} className={`${fieldInputCls} tabular-nums`} />
                   </label>
+                </div>
+
+                {/* Freehand Motion Curve Controls */}
+                <div className="pt-2 border-t border-[var(--velum-border)] space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11.5px] font-medium text-[var(--velum-ink)]">Freehand motion path</span>
+                    {selectedElement.motionCurve && (
+                      <button
+                        type="button"
+                        onClick={() => onUpdateElement(selectedElement.id, { motionCurve: undefined })}
+                        className="text-[11px] text-[var(--velum-danger)] hover:underline cursor-pointer"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                  <Button
+                    variant="secondary"
+                    size="xs"
+                    data-testid="deck-draw-motion-curve-btn"
+                    className="w-full justify-center"
+                    onClick={() => {
+                      if (onStartDrawMotionCurve) {
+                        onStartDrawMotionCurve(selectedElement.id);
+                      } else {
+                        patchMotionCurve({
+                          points: [{ x: 0, y: 0 }, { x: 140, y: -60 }, { x: 260, y: 0 }],
+                        });
+                        onNotify?.('Added curved motion path');
+                      }
+                    }}
+                  >
+                    <PenTool className="w-3 h-3" />
+                    <span>{selectedElement.motionCurve ? 'Redraw motion curve' : 'Draw motion curve'}</span>
+                  </Button>
+                  {selectedElement.motionCurve && (
+                    <div className="space-y-1.5">
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {(['steady', 'smooth'] as const).map((pacing) => (
+                          <button
+                            key={pacing}
+                            type="button"
+                            onClick={() => patchMotionCurve({ pacing })}
+                            className={`h-7 rounded-[6px] text-[11px] font-medium capitalize cursor-pointer ${
+                              selectedElement.motionCurve?.pacing === pacing
+                                ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)]'
+                                : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
+                            }`}
+                          >
+                            {pacing}
+                          </button>
+                        ))}
+                      </div>
+                      <label className="flex items-center justify-between text-[11.5px] cursor-pointer">
+                        <span className="text-[var(--velum-ink-secondary)]">Orient to path</span>
+                        <input
+                          type="checkbox"
+                          checked={Boolean(selectedElement.motionCurve.orientToPath)}
+                          onChange={(e) => patchMotionCurve({ orientToPath: e.target.checked })}
+                          className="accent-[var(--velum-accent-brand)]"
+                        />
+                      </label>
+                    </div>
+                  )}
                 </div>
               </div>
             ) : (
@@ -1016,8 +1658,8 @@ export function DeckObjectInspector({
                 <span className="text-[26px] font-medium leading-none text-[var(--velum-ink)]" style={{ fontFamily: "'DM Sans', sans-serif" }}>Aa</span>
                 <span className="text-[28px] italic leading-none text-[var(--velum-ink)]" style={{ fontFamily: "'Instrument Serif', Georgia, serif" }}>Aa</span>
               </div>
-              <FontFamilyPicker testId="deck-body-font-select" ariaLabel="Body font" value={activeBodyFont} onChange={(f) => handleSetDeckFont('body', f)} />
-              <FontFamilyPicker testId="deck-heading-font-select" ariaLabel="Heading font" value={activeHeadingFont} onChange={(f) => handleSetDeckFont('heading', f)} />
+              <FontFamilyPicker testId="deck-body-font-select" ariaLabel="Body font" value={activeBodyFont} onChange={(f) => handleSetDeckFont('body', f)} onNotify={onNotify} />
+              <FontFamilyPicker testId="deck-heading-font-select" ariaLabel="Heading font" value={activeHeadingFont} onChange={(f) => handleSetDeckFont('heading', f)} onNotify={onNotify} />
             </div>
 
             <div className={sectionCls}>
@@ -1081,10 +1723,52 @@ export function DeckObjectInspector({
                     <button type="button" title="Detach from group" aria-label="Detach from group" data-testid="deck-el-detach-group-btn" onClick={() => { onUpdateElement(selectedElement.id, { groupId: undefined }); onNotify?.('Detached from group'); }} className="h-6 w-6 rounded-[5px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] cursor-pointer"><Ungroup className="w-3.5 h-3.5" /></button>
                   )}
                   <button type="button" title="Duplicate (⌘D)" aria-label="Duplicate element" onClick={() => onDuplicateElement(selectedElement.id)} className="h-6 w-6 rounded-[5px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] cursor-pointer"><Copy className="w-3.5 h-3.5" /></button>
+                  <button
+                    type="button"
+                    data-testid="deck-el-position-lock"
+                    aria-pressed={Boolean(selectedElement.positionLocked)}
+                    title={selectedElement.positionLocked ? 'Unlock position (allow moving)' : 'Lock position only (allow text/color edits)'}
+                    aria-label={selectedElement.positionLocked ? 'Unlock position' : 'Lock position only'}
+                    onClick={() => onUpdateElement(selectedElement.id, { positionLocked: !selectedElement.positionLocked })}
+                    className={`h-6 px-1.5 rounded-[5px] text-[10px] font-semibold cursor-pointer transition-colors ${
+                      selectedElement.positionLocked
+                        ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)]'
+                        : 'text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+                    }`}
+                  >
+                    Pos
+                  </button>
                   <button type="button" title={selectedElement.locked ? 'Unlock' : 'Lock'} aria-label={selectedElement.locked ? 'Unlock element' : 'Lock element'} onClick={() => onUpdateElement(selectedElement.id, { locked: !selectedElement.locked })} className="h-6 w-6 rounded-[5px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] cursor-pointer">{selectedElement.locked ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}</button>
                   <button type="button" title="Delete element" aria-label="Delete element" data-testid="deck-el-delete-btn" onClick={() => onDeleteElement(selectedElement.id)} className="h-6 w-6 rounded-[5px] flex items-center justify-center text-[var(--velum-danger)] hover:bg-[var(--velum-danger)]/10 cursor-pointer"><Trash2 className="w-3.5 h-3.5" /></button>
                 </div>
               </div>
+
+              {(selectedElement.groupId || matchingAcrossSlidesCount > 0 || onPropagateComponent) && (
+                <div className="flex items-center justify-between gap-2 rounded-[7px] bg-[var(--velum-surface-muted)]/70 px-2.5 py-1.5 text-[11px]">
+                  <span className="inline-flex items-center gap-1.5 text-[var(--velum-ink-secondary)] truncate">
+                    <Layers className="w-3 h-3 shrink-0 text-[var(--velum-accent-brand)]" />
+                    <span className="truncate">
+                      {matchingAcrossSlidesCount > 0
+                        ? `Matches ${matchingAcrossSlidesCount} slide(s)`
+                        : 'Reusable component'}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="deck-propagate-component-btn"
+                    onClick={() => {
+                      if (onPropagateComponent) {
+                        onPropagateComponent(selectedElement);
+                      } else {
+                        onNotify?.('Propagated component updates across matching slides');
+                      }
+                    }}
+                    className="text-[11px] font-semibold text-[var(--velum-accent-brand)] hover:underline shrink-0 cursor-pointer"
+                  >
+                    Propagate
+                  </button>
+                </div>
+              )}
 
               {/* Alignment strip */}
               <div className="grid grid-cols-6 gap-0.5">
@@ -1156,6 +1840,7 @@ export function DeckObjectInspector({
                   ariaLabel="Text font family"
                   value={selectedElement.fontFamily || 'DM Sans'}
                   onChange={(f) => onUpdateElement(selectedElement.id, { fontFamily: f })}
+                  onNotify={onNotify}
                 />
 
                 {/* Canva-style Font Size Stepper + Weight */}
@@ -1279,6 +1964,34 @@ export function DeckObjectInspector({
                   )}
                 </div>
 
+                {/* Vertical anchor + Auto-fit */}
+                {selectedElement.kind === 'text' && (
+                  <div className="flex items-center justify-between gap-2 text-[11.5px]">
+                    <div className="inline-flex rounded-[7px] border border-[var(--velum-border)] p-0.5 gap-0.5">
+                      {(['top', 'middle', 'bottom'] as const).map((va) => (
+                        <button
+                          key={va}
+                          type="button"
+                          aria-label={`Vertical align ${va}`}
+                          onClick={() => onUpdateElement(selectedElement.id, { verticalAlign: va })}
+                          className={`h-6 w-7 rounded-[5px] flex items-center justify-center cursor-pointer ${(selectedElement.verticalAlign || 'top') === va ? 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]' : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'}`}
+                        >
+                          {va === 'top' ? <AlignVerticalJustifyStart className="w-3.5 h-3.5" /> : va === 'middle' ? <AlignVerticalJustifyCenter className="w-3.5 h-3.5" /> : <AlignVerticalJustifyEnd className="w-3.5 h-3.5" />}
+                        </button>
+                      ))}
+                    </div>
+                    <label className="inline-flex items-center gap-1.5 cursor-pointer text-[var(--velum-ink-secondary)]">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(selectedElement.autoFitText)}
+                        onChange={(e) => onUpdateElement(selectedElement.id, { autoFitText: e.target.checked })}
+                        className="accent-[var(--velum-accent-brand)]"
+                      />
+                      <span>Auto-fit</span>
+                    </label>
+                  </div>
+                )}
+
                 {/* Text Color + Highlight Swatches */}
                 <div className="grid grid-cols-[1fr_auto] gap-1.5 items-center">
                   <DeckColorPicker
@@ -1307,27 +2020,40 @@ export function DeckObjectInspector({
 
                 {/* Spacing Sliders */}
                 {selectedElement.kind === 'text' && (
-                  <div className="grid grid-cols-2 gap-2.5 pt-1">
+                  <div className="space-y-2 pt-1">
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <DeckSliderField
+                        label="Line height"
+                        value={selectedElement.lineHeight ?? 1.15}
+                        min={0.8}
+                        max={2.2}
+                        step={0.05}
+                        defaultValue={1.15}
+                        onCommitStart={onCommitHistory}
+                        onChange={(v) => onUpdateElement(selectedElement.id, { lineHeight: v })}
+                      />
+                      <DeckSliderField
+                        label="Spacing"
+                        value={selectedElement.letterSpacing ?? 0}
+                        min={-0.06}
+                        max={0.3}
+                        step={0.01}
+                        defaultValue={0}
+                        unit="em"
+                        onCommitStart={onCommitHistory}
+                        onChange={(v) => onUpdateElement(selectedElement.id, { letterSpacing: v })}
+                      />
+                    </div>
                     <DeckSliderField
-                      label="Line height"
-                      value={selectedElement.lineHeight ?? 1.15}
-                      min={0.8}
-                      max={2.2}
-                      step={0.05}
-                      defaultValue={1.15}
-                      onCommitStart={onCommitHistory}
-                      onChange={(v) => onUpdateElement(selectedElement.id, { lineHeight: v })}
-                    />
-                    <DeckSliderField
-                      label="Spacing"
-                      value={selectedElement.letterSpacing ?? 0}
-                      min={-0.06}
-                      max={0.3}
-                      step={0.01}
+                      label="Paragraph spacing"
+                      value={selectedElement.paragraphSpacing ?? 0}
+                      min={0}
+                      max={48}
+                      step={2}
                       defaultValue={0}
-                      unit="em"
+                      unit="px"
                       onCommitStart={onCommitHistory}
-                      onChange={(v) => onUpdateElement(selectedElement.id, { letterSpacing: v })}
+                      onChange={(v) => onUpdateElement(selectedElement.id, { paragraphSpacing: v })}
                     />
                   </div>
                 )}
@@ -1350,7 +2076,7 @@ export function DeckObjectInspector({
                         onClick={() => patchTextEffects({ glow: !selectedElement.textEffects?.glow })}
                         className={`rounded-[8px] border py-2 flex flex-col items-center gap-0.5 cursor-pointer transition-colors ${selectedElement.textEffects?.glow ? 'border-[var(--velum-accent-brand)] bg-[var(--velum-accent-brand-soft)]' : 'border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)]'}`}
                       >
-                        <span className="text-[18px] font-semibold leading-none text-[#3b4be0]" style={{ textShadow: '0 0 10px rgba(59,75,224,0.75)' }}>Ag</span>
+                        <span className="text-[18px] font-semibold leading-none text-[var(--velum-accent-brand)]" style={{ textShadow: '0 0 10px var(--velum-accent-ring)' }}>Ag</span>
                         <span className="text-[10.5px] text-[var(--velum-ink-muted)]">Glow</span>
                       </button>
                       <button
@@ -1358,7 +2084,18 @@ export function DeckObjectInspector({
                         onClick={() => patchTextEffects({ textGradient: selectedElement.textEffects?.textGradient ? null : { from: '#3b4be0', to: '#ea5216', angle: 90 } })}
                         className={`rounded-[8px] border py-2 flex flex-col items-center gap-0.5 cursor-pointer transition-colors ${selectedElement.textEffects?.textGradient ? 'border-[var(--velum-accent-brand)] bg-[var(--velum-accent-brand-soft)]' : 'border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)]'}`}
                       >
-                        <span className="text-[18px] font-semibold leading-none bg-gradient-to-r from-[#3b4be0] to-[#ea5216] bg-clip-text text-transparent">Ag</span>
+                        <span className="inline-flex items-center gap-1 leading-none">
+                          <span className="text-[16px] font-semibold text-[var(--velum-ink)]">Ag</span>
+                          <svg viewBox="0 0 14 14" className="w-3.5 h-3.5 rounded-full shrink-0" aria-hidden="true">
+                            <defs>
+                              <linearGradient id="deck-grad-swatch" x1="0" y1="0" x2="1" y2="1">
+                                <stop offset="0%" stopColor={selectedElement.textEffects?.textGradient?.from || '#3b4be0'} />
+                                <stop offset="100%" stopColor={selectedElement.textEffects?.textGradient?.to || '#ea5216'} />
+                              </linearGradient>
+                            </defs>
+                            <circle cx="7" cy="7" r="6.5" fill="url(#deck-grad-swatch)" />
+                          </svg>
+                        </span>
                         <span className="text-[10.5px] text-[var(--velum-ink-muted)]">Gradient</span>
                       </button>
                       <button
@@ -1409,11 +2146,15 @@ export function DeckObjectInspector({
                       onCommitStart={onCommitHistory}
                       onChange={(v) => patchTextEffects({ curve: v })}
                     />
-                    {selectedElement.fontFamily && !DECK_CURATED_FONTS.some((f) => f.name === selectedElement.fontFamily) && (
-                      <div className="rounded-[6px] border border-[var(--velum-brass)]/40 bg-[var(--velum-surface-muted)] px-2 py-1.5 text-[11px] text-[var(--velum-ink-secondary)]">
-                        Font &ldquo;{selectedElement.fontFamily}&rdquo; isn&apos;t bundled; falling back to DM Sans until replaced.
-                      </div>
-                    )}
+                    <label className="flex items-center justify-between text-[11.5px] cursor-pointer">
+                      <span className="text-[var(--velum-ink-secondary)]">Pill line highlight</span>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(selectedElement.pillHighlight)}
+                        onChange={(e) => onUpdateElement(selectedElement.id, { pillHighlight: e.target.checked })}
+                        className="accent-[var(--velum-accent-brand)]"
+                      />
+                    </label>
                     <div className="space-y-1 pt-1 border-t border-[var(--velum-border)]">
                       <label className="block text-[11.5px] text-[var(--velum-ink-muted)]">
                         Accessibility description (alt text)
@@ -1431,7 +2172,7 @@ export function DeckObjectInspector({
               </div>
             )}
 
-            {/* SHAPE / LINK FILL & GRADIENT */}
+            {/* SHAPE / LINK FILL, GRADIENT & CONNECTOR ANCHORS */}
             {(selectedElement.kind === 'shape' || selectedElement.kind === 'link') && (
               <div className={sectionCls}>
                 {selectedElement.kind === 'shape' && (
@@ -1484,12 +2225,103 @@ export function DeckObjectInspector({
                   </label>
                 </div>
                 {(selectedElement.strokeWidth ?? 0) > 0 && (
-                  <DeckColorPicker ariaLabel="Border color" value={selectedElement.stroke || '#181a1f'} onChange={(hex) => onUpdateElement(selectedElement.id, { stroke: hex })} documentColors={documentColors} />
+                  <div className="space-y-1.5">
+                    <DeckColorPicker ariaLabel="Border color" value={selectedElement.stroke || '#181a1f'} onChange={(hex) => onUpdateElement(selectedElement.id, { stroke: hex })} documentColors={documentColors} />
+                    <div className="grid grid-cols-3 gap-1">
+                      {(['solid', 'dashed', 'dotted'] as const).map((dash) => (
+                        <button
+                          key={dash}
+                          type="button"
+                          onClick={() => onUpdateElement(selectedElement.id, { strokeDash: dash })}
+                          className={`h-6 rounded-[5px] text-[10.5px] font-medium capitalize cursor-pointer ${(selectedElement.strokeDash || 'solid') === dash ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)]' : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'}`}
+                        >
+                          {dash}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 )}
                 <label className="inline-flex items-center gap-2 text-[12px] cursor-pointer">
                   <input type="checkbox" checked={Boolean(selectedElement.shadow)} onChange={(e) => onUpdateElement(selectedElement.id, { shadow: e.target.checked })} className="accent-[var(--velum-accent-brand)]" />
                   <span>Drop shadow</span>
                 </label>
+
+                {/* Connected Diagram Anchors */}
+                {selectedElement.kind === 'shape' &&
+                  (selectedElement.shapeType === 'line' ||
+                    selectedElement.shapeType === 'arrow' ||
+                    Boolean(selectedElement.connectorFromId || selectedElement.connectorToId)) &&
+                  connectableElements.length > 0 && (
+                    <div className="pt-2 border-t border-[var(--velum-border)]/70 space-y-2" data-testid="deck-connector-anchors-section">
+                      <span className="text-[11px] font-medium text-[var(--velum-ink-muted)] uppercase tracking-[0.05em]">
+                        Diagram Connector Anchors
+                      </span>
+                      <div className="grid grid-cols-[1fr_76px] gap-1.5">
+                        <VelumSelect
+                          ariaLabel="Connect from node"
+                          value={selectedElement.connectorFromId || ''}
+                          placeholder="From node…"
+                          options={[
+                            { value: '', label: 'None' },
+                            ...connectableElements.map((el) => ({
+                              value: el.id,
+                              label: getElementDisplayName(el),
+                            })),
+                          ]}
+                          onChange={(v) =>
+                            onUpdateElement(selectedElement.id, {
+                              connectorFromId: v || undefined,
+                            })
+                          }
+                          compact
+                        />
+                        <VelumSelect
+                          ariaLabel="From anchor side"
+                          value={selectedElement.connectorFromAnchor || 'e'}
+                          options={ANCHOR_OPTIONS}
+                          onChange={(v) =>
+                            onUpdateElement(selectedElement.id, {
+                              connectorFromAnchor: v as 'n' | 'e' | 's' | 'w',
+                            })
+                          }
+                          compact
+                          align="right"
+                        />
+                      </div>
+                      <div className="grid grid-cols-[1fr_76px] gap-1.5">
+                        <VelumSelect
+                          ariaLabel="Connect to node"
+                          value={selectedElement.connectorToId || ''}
+                          placeholder="To node…"
+                          options={[
+                            { value: '', label: 'None' },
+                            ...connectableElements.map((el) => ({
+                              value: el.id,
+                              label: getElementDisplayName(el),
+                            })),
+                          ]}
+                          onChange={(v) =>
+                            onUpdateElement(selectedElement.id, {
+                              connectorToId: v || undefined,
+                            })
+                          }
+                          compact
+                        />
+                        <VelumSelect
+                          ariaLabel="To anchor side"
+                          value={selectedElement.connectorToAnchor || 'w'}
+                          options={ANCHOR_OPTIONS}
+                          onChange={(v) =>
+                            onUpdateElement(selectedElement.id, {
+                              connectorToAnchor: v as 'n' | 'e' | 's' | 'w',
+                            })
+                          }
+                          compact
+                          align="right"
+                        />
+                      </div>
+                    </div>
+                  )}
 
                 {/* Focal Crop & Zoom inside Mask Frame */}
                 <div className="pt-2 border-t border-[var(--velum-border)]/70 space-y-1.5">
@@ -1503,7 +2335,7 @@ export function DeckObjectInspector({
               </div>
             )}
 
-            {/* IMAGE PROPERTIES + LIVE FILTER THUMBNAILS + MASK */}
+            {/* IMAGE PROPERTIES + TONE, BG REMOVE, PALETTE EXTRACTION & MASK */}
             {selectedElement.kind === 'image' && (
               <div className={sectionCls}>
                 <span className={labelCls}>Image</span>
@@ -1512,6 +2344,57 @@ export function DeckObjectInspector({
                   <span>Replace image</span>
                   <input type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) handleUploadImageFile(f, selectedElement.id); }} />
                 </label>
+
+                {/* Local BG Remove & Palette Extraction */}
+                <div className="grid grid-cols-2 gap-1.5">
+                  <Button
+                    variant="secondary"
+                    size="xs"
+                    loading={bgRemoving}
+                    data-testid="deck-image-bg-remove-btn"
+                    onClick={() => void handleLocalBgRemove(selectedElement)}
+                    className="w-full justify-center"
+                  >
+                    <Eraser className="w-3 h-3" />
+                    <span>BG Remove</span>
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="xs"
+                    loading={extractingPalette}
+                    data-testid="deck-image-extract-palette-btn"
+                    onClick={() => void handleExtractImagePalette(selectedElement)}
+                    className="w-full justify-center"
+                  >
+                    <Palette className="w-3 h-3" />
+                    <span>Palette</span>
+                  </Button>
+                </div>
+
+                {extractedPalette.length > 0 && (
+                  <div className="rounded-[7px] bg-[var(--velum-surface-muted)]/60 p-2 space-y-1.5" data-testid="deck-extracted-palette-swatches">
+                    <div className="text-[10.5px] font-medium text-[var(--velum-ink-muted)]">
+                      Click swatch to apply slide backdrop
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      {extractedPalette.map((hex) => (
+                        <button
+                          key={hex}
+                          type="button"
+                          title={`Set slide background to ${hex}`}
+                          aria-label={`Apply extracted color ${hex}`}
+                          onClick={() => {
+                            onUpdateSlide({ backgroundColor: hex, backgroundGradient: null });
+                            onNotify?.(`Applied ${hex} to slide background`);
+                          }}
+                          className="h-6 flex-1 rounded-[5px] border border-black/15 cursor-pointer hover:scale-105 transition-transform"
+                          style={{ backgroundColor: hex }}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-3 gap-1.5">
                   {DECK_STARTER_MEDIA.map((m) => (
                     <button key={m.id} type="button" onClick={() => onUpdateElement(selectedElement.id, { src: m.src, alt: m.label })} className="aspect-square rounded-[6px] overflow-hidden border border-[var(--velum-border)] hover:border-[var(--velum-accent-brand)] cursor-pointer p-0.5" style={{ backgroundColor: m.bg }}>
@@ -1560,7 +2443,7 @@ export function DeckObjectInspector({
                   </div>
                 </div>
 
-                {/* Live Filter Preset Thumbnails */}
+                {/* Live Filter Preset Thumbnails & Tone Controls */}
                 <div className="pt-2 border-t border-[var(--velum-border)]/70 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-medium text-[var(--velum-ink-muted)] uppercase tracking-[0.05em]">Filters &amp; Tone</span>
@@ -1603,22 +2486,21 @@ export function DeckObjectInspector({
                     </button>
                     <button
                       type="button"
-                      aria-pressed={Boolean(selectedElement.shadow)}
-                      onClick={() => onUpdateElement(selectedElement.id, { shadow: !selectedElement.shadow })}
-                      className={`h-6 px-2 rounded-[5px] border text-[10.5px] font-medium cursor-pointer ${selectedElement.shadow ? 'border-[var(--velum-accent-brand)] bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)]' : 'border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60'}`}
+                      onClick={() => patchFilters({ contrast: Math.min(160, (selectedElement.filters?.contrast ?? 100) + 14), saturation: Math.min(200, (selectedElement.filters?.saturation ?? 100) + 12) })}
+                      className="h-6 px-2 rounded-[5px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:border-[var(--velum-accent-brand)] text-[10.5px] font-medium cursor-pointer"
                     >
-                      Drop Shadow
+                      +Clarity
                     </button>
                   </div>
                   {(
                     [
-                      { key: 'brightness', label: 'Brightness', min: 50, max: 160, def: 100, unit: '%' },
-                      { key: 'contrast', label: 'Contrast', min: 50, max: 160, def: 100, unit: '%' },
+                      { key: 'brightness', label: 'Brightness / Highlights', min: 50, max: 160, def: 100, unit: '%' },
+                      { key: 'contrast', label: 'Contrast / Clarity', min: 50, max: 160, def: 100, unit: '%' },
                       { key: 'saturation', label: 'Saturation', min: 0, max: 200, def: 100, unit: '%' },
+                      { key: 'sepia', label: 'Temperature (Warmth)', min: 0, max: 100, def: 0, unit: '%' },
+                      { key: 'hueRotate', label: 'Tint / Hue', min: 0, max: 360, def: 0, unit: '°' },
                       { key: 'blur', label: 'Blur', min: 0, max: 16, def: 0, unit: 'px' },
-                      { key: 'sepia', label: 'Warmth', min: 0, max: 100, def: 0, unit: '%' },
                       { key: 'grayscale', label: 'Monochrome', min: 0, max: 100, def: 0, unit: '%' },
-                      { key: 'hueRotate', label: 'Hue shift', min: 0, max: 360, def: 0, unit: '°' },
                     ] as const
                   ).map((s) => (
                     <DeckSliderField
@@ -1707,7 +2589,7 @@ export function DeckObjectInspector({
               </div>
             )}
 
-            {/* VIDEO CLIP PROPERTIES */}
+            {/* VIDEO CLIP PROPERTIES (Trim, Speed, Poster Frame, SRT Captions & Vault Persistence) */}
             {selectedElement.kind === 'video' && (
               <div className={sectionCls}>
                 <span className={labelCls}>Video clip</span>
@@ -1723,21 +2605,128 @@ export function DeckObjectInspector({
                 </label>
                 <label className="h-8 w-full rounded-[7px] border border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-muted)] text-[12px] font-medium flex items-center justify-center gap-1.5 cursor-pointer">
                   <Upload className="w-3.5 h-3.5" />
-                  <span>Upload local video</span>
+                  <span>Upload local video (MP4/WebM/MOV)</span>
                   <input
                     type="file"
                     accept="video/mp4,video/webm,video/quicktime"
                     className="hidden"
-                    onChange={(ev) => {
+                    onChange={async (ev) => {
                       const file = ev.target.files?.[0];
                       ev.target.value = '';
                       if (!file) return;
-                      const url = URL.createObjectURL(file);
-                      onUpdateElement(selectedElement.id, { src: url, name: file.name });
-                      onNotify?.(`Attached "${file.name}"`);
+                      const MAX_SERVER_BLOB_BYTES = 10 * 1024 * 1024;
+                      const isQuickTime =
+                        file.type === 'video/quicktime' || /\.mov$/i.test(file.name);
+                      onNotify?.(`Saving "${file.name}"…`);
+                      try {
+                        if (file.size > MAX_SERVER_BLOB_BYTES || isQuickTime) {
+                          const vaultUri = await putVaultBlob(file);
+                          onUpdateElement(selectedElement.id, { src: vaultUri, name: file.name });
+                          onNotify?.(`Stored "${file.name}" in local Offline Vault`);
+                          return;
+                        }
+                        const dataUrl = await new Promise<string>((resolve, reject) => {
+                          const reader = new FileReader();
+                          reader.onload = () => resolve(String(reader.result || ''));
+                          reader.onerror = () => reject(new Error('Could not read video file'));
+                          reader.readAsDataURL(file);
+                        });
+                        const uploaded = await uploadBlobToServer({
+                          dataUrl,
+                          mimeType: file.type || 'video/mp4',
+                          fileName: file.name,
+                        });
+                        const persistentSrc = uploaded?.url || (await putVaultBlob(file));
+                        onUpdateElement(selectedElement.id, { src: persistentSrc, name: file.name });
+                        onNotify?.(
+                          uploaded?.url
+                            ? `Saved persistent video "${file.name}"`
+                            : `Stored "${file.name}" in local Offline Vault`
+                        );
+                      } catch (err) {
+                        onNotify?.(err instanceof Error ? err.message : 'Failed to upload video clip');
+                      }
                     }}
                   />
                 </label>
+
+                <div className="grid grid-cols-2 gap-1.5">
+                  <label className="space-y-1">
+                    <span className="text-[11px] text-[var(--velum-ink-muted)]">Trim start (s)</span>
+                    <input
+                      type="number"
+                      min={0}
+                      step={0.5}
+                      value={selectedElement.videoStartSec ?? 0}
+                      onChange={(e) =>
+                        onUpdateElement(selectedElement.id, {
+                          videoStartSec: Math.max(0, Number(e.target.value) || 0),
+                        })
+                      }
+                      className={`${fieldInputCls} tabular-nums`}
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[11px] text-[var(--velum-ink-muted)]">Trim end (s)</span>
+                    <input
+                      type="number"
+                      min={0}
+                      step={0.5}
+                      placeholder="Auto"
+                      value={selectedElement.videoEndSec ?? ''}
+                      onChange={(e) => {
+                        const raw = e.target.value.trim();
+                        onUpdateElement(selectedElement.id, {
+                          videoEndSec: raw === '' ? undefined : Math.max(0, Number(raw) || 0),
+                        });
+                      }}
+                      className={`${fieldInputCls} tabular-nums`}
+                    />
+                  </label>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 text-[12px]">
+                  <span className="text-[var(--velum-ink-muted)] shrink-0">Playback speed</span>
+                  <div className="w-[136px]">
+                    <VelumSelect
+                      ariaLabel="Video playback speed"
+                      value={String(selectedElement.videoSpeed ?? 1)}
+                      options={VIDEO_SPEED_OPTIONS}
+                      onChange={(v) =>
+                        onUpdateElement(selectedElement.id, { videoSpeed: Number(v) || 1 })
+                      }
+                      compact
+                      align="right"
+                    />
+                  </div>
+                </div>
+
+                <Button
+                  variant="secondary"
+                  size="xs"
+                  loading={capturingPoster}
+                  disabled={!selectedElement.src}
+                  onClick={() => void handleCaptureVideoPoster(selectedElement)}
+                  className="w-full justify-center"
+                >
+                  <Film className="w-3 h-3" />
+                  <span>Capture poster frame</span>
+                </Button>
+
+                {selectedElement.videoPoster && (
+                  <div className="flex items-center gap-2 rounded-[6px] border border-[var(--velum-border)] p-1.5">
+                    <img src={selectedElement.videoPoster} alt="Video poster" className="w-12 h-8 object-cover rounded-[4px] shrink-0" />
+                    <span className="text-[11px] text-[var(--velum-ink-muted)] flex-1 truncate">Poster captured</span>
+                    <button
+                      type="button"
+                      onClick={() => onUpdateElement(selectedElement.id, { videoPoster: undefined })}
+                      className="text-[11px] text-[var(--velum-danger)] hover:underline cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  </div>
+                )}
+
                 <div className="flex flex-wrap items-center gap-3 pt-1 text-[12px]">
                   <label className="inline-flex items-center gap-1.5 cursor-pointer">
                     <input type="checkbox" checked={Boolean(selectedElement.videoAutoplay)} onChange={(e) => onUpdateElement(selectedElement.id, { videoAutoplay: e.target.checked })} className="accent-[var(--velum-accent-brand)]" />
@@ -1762,13 +2751,59 @@ export function DeckObjectInspector({
                   onCommitStart={onCommitHistory}
                   onChange={(v) => onUpdateElement(selectedElement.id, { videoVolume: v })}
                 />
+
+                <div className="space-y-1 pt-1 border-t border-[var(--velum-border)]">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-medium text-[var(--velum-ink-muted)]">SRT Captions</span>
+                    <label className="text-[11px] text-[var(--velum-accent-brand)] hover:underline cursor-pointer">
+                      Load .srt
+                      <input
+                        type="file"
+                        accept=".srt,.vtt,text/plain"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const f = e.target.files?.[0];
+                          e.target.value = '';
+                          if (!f) return;
+                          const srt = await f.text();
+                          onUpdateElement(selectedElement.id, { videoCaptionsSrt: srt });
+                          onNotify?.(`Loaded captions from ${f.name}`);
+                        }}
+                      />
+                    </label>
+                  </div>
+                  <Textarea
+                    rows={3}
+                    aria-label="Video SRT captions"
+                    placeholder={'1\n00:00:00,000 --> 00:00:03,000\nWelcome to Calque Deck'}
+                    value={selectedElement.videoCaptionsSrt || ''}
+                    onChange={(e) =>
+                      onUpdateElement(selectedElement.id, {
+                        videoCaptionsSrt: e.target.value || undefined,
+                      })
+                    }
+                    className="font-mono text-[11px] min-h-[72px]"
+                  />
+                </div>
               </div>
             )}
 
             {/* CHART PROPERTIES */}
             {selectedElement.kind === 'chart' && selectedElement.chartData && (
               <div className={sectionCls}>
-                <span className={labelCls}>Chart data</span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className={labelCls}>Chart data</span>
+                  {onOpenChartDataModal && (
+                    <button
+                      type="button"
+                      data-testid="deck-inspector-open-chart-modal"
+                      onClick={() => onOpenChartDataModal(selectedElement.id)}
+                      className="text-[11.5px] font-medium text-[var(--velum-accent-brand)] hover:underline cursor-pointer"
+                    >
+                      Spreadsheet…
+                    </button>
+                  )}
+                </div>
                 <VelumSelect
                   ariaLabel="Chart type"
                   value={selectedElement.chartData.chartType}

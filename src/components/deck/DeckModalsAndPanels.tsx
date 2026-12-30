@@ -1,8 +1,13 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Check, Copy, Layers, Lock, Palette, Sparkles, Upload, Wand2 } from 'lucide-react';
 import { SceneDocument } from '../../types/excalidraw';
 import {
+  DECK_CANVAS_HEIGHT,
+  DECK_CANVAS_WIDTH,
   DECK_SLASH_COMMANDS,
+  DEFAULT_BRAND_KIT,
   DeckBrandKit,
+  DeckCanvasElement,
   DeckReadabilityIssue,
   DeckReviewRoomConfig,
   DeckSlashCommandId,
@@ -11,7 +16,14 @@ import {
   DeckState,
   DeckViewerAnalyticsSummary,
   TeamMasterSlide,
+  nextDeckElId,
 } from '../../utils/deckEngine';
+import {
+  auditAndFixSlideDesign,
+  requestDesignCritic,
+  requestMagicSwitch,
+  type DeckDesignCriticIssue,
+} from '../../utils/deckAiDesign';
 import { uploadBlobToServer } from '../../services/workspaceApi';
 import { resolveSceneSubApp, SUB_APP_DEFINITIONS } from '../../utils/subAppEngine';
 import { IconClose, IconPlay, IconTrash } from '../icons/VelumIcons';
@@ -21,11 +33,15 @@ import { ErrorState } from '../ui/ErrorState';
 import { Skeleton, SkeletonTableRows } from '../ui/Skeleton';
 import { playTactileSound } from '../../utils/tactileSound';
 import {
+  Badge,
+  Button,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogTitle,
+  Input,
   Select,
+  StudioSegmentedControl,
 } from '@/src/components/ui';
 
 // ============================================================================
@@ -111,24 +127,216 @@ export function DeckSlashCommandModal({
 }
 
 // ============================================================================
-// 2. BRAND KIT LOCK & TEAM MASTER SLIDES MODAL
+// 2. BRAND KIT LOCK, GUARDRAILS, PALETTE EXTRACTION & MASTER SLIDE LAYOUTS
 // ============================================================================
+
+async function extractPaletteFromImageFile(file: File): Promise<string[]> {
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Failed to read image file'));
+    reader.readAsDataURL(file);
+  });
+
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error('Could not decode image'));
+    image.src = dataUrl;
+  });
+
+  const canvas = document.createElement('canvas');
+  const size = 28;
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return [];
+  ctx.drawImage(img, 0, 0, size, size);
+  const { data } = ctx.getImageData(0, 0, size, size);
+
+  const buckets = new Map<string, { r: number; g: number; b: number; count: number }>();
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 128) continue;
+    const r = data[i];
+    const g = data[i + 1];
+    const b = data[i + 2];
+    const qr = Math.round(r / 32) * 32;
+    const qg = Math.round(g / 32) * 32;
+    const qb = Math.round(b / 32) * 32;
+    const key = `${qr},${qg},${qb}`;
+    const existing = buckets.get(key);
+    if (existing) {
+      existing.r += r;
+      existing.g += g;
+      existing.b += b;
+      existing.count += 1;
+    } else {
+      buckets.set(key, { r, g, b, count: 1 });
+    }
+  }
+
+  return Array.from(buckets.values())
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 5)
+    .map((entry) => {
+      const r = Math.min(255, Math.round(entry.r / entry.count));
+      const g = Math.min(255, Math.round(entry.g / entry.count));
+      const b = Math.min(255, Math.round(entry.b / entry.count));
+      return `#${[r, g, b].map((c) => c.toString(16).padStart(2, '0')).join('')}`;
+    });
+}
 
 export function DeckBrandKitModal({
   brandKit,
   masters,
+  deckState,
+  activeSlide,
   onUpdateBrandKit,
+  onUpdateDeckState,
   onInsertMaster,
   onDeleteMaster,
   onClose,
 }: {
   brandKit: DeckBrandKit;
   masters: TeamMasterSlide[];
+  deckState?: DeckState;
+  activeSlide?: DeckSlide;
   onUpdateBrandKit: (next: DeckBrandKit) => void;
+  onUpdateDeckState?: (next: DeckState) => void;
   onInsertMaster: (master: TeamMasterSlide) => void;
   onDeleteMaster: (masterId: string) => void;
   onClose: () => void;
 }) {
+  const [extractedPalette, setExtractedPalette] = useState<string[]>([]);
+  const [extractingPalette, setExtractingPalette] = useState(false);
+  const [paletteError, setPaletteError] = useState<string | null>(null);
+  const [guardrailNotice, setGuardrailNotice] = useState<string | null>(null);
+  const paletteInputRef = useRef<HTMLInputElement | null>(null);
+
+  const expectedHeadingFont =
+    brandKit.headingFont === 'editorial'
+      ? 'Instrument Serif'
+      : brandKit.headingFont === 'mono'
+        ? 'JetBrains Mono'
+        : 'DM Sans';
+
+  const offBrandSlidesCount = useMemo(() => {
+    if (!deckState) return 0;
+    return deckState.slides.filter((sl) =>
+      (sl.elements || []).some(
+        (el) =>
+          el.kind === 'text' &&
+          (el.role === 'display' || el.role === 'heading') &&
+          el.fontFamily &&
+          el.fontFamily !== expectedHeadingFont
+      )
+    ).length;
+  }, [deckState, expectedHeadingFont]);
+
+  const masterSlides = deckState?.masterSlides || [];
+
+  const handleEnforceBrandKit = () => {
+    if (!deckState || !onUpdateDeckState) return;
+    const nextSlides = deckState.slides.map((sl) => ({
+      ...sl,
+      elements: sl.elements?.map((el) => {
+        if (el.kind === 'text' && (el.role === 'display' || el.role === 'heading')) {
+          return { ...el, fontFamily: expectedHeadingFont };
+        }
+        return el;
+      }),
+    }));
+    onUpdateDeckState({
+      ...deckState,
+      brandKit,
+      slides: nextSlides,
+    });
+    setGuardrailNotice(`Enforced ${expectedHeadingFont} & locked brand rules across ${nextSlides.length} slides.`);
+    window.setTimeout(() => setGuardrailNotice(null), 2600);
+  };
+
+  const handleExtractPaletteFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setExtractingPalette(true);
+    setPaletteError(null);
+    try {
+      const colors = await extractPaletteFromImageFile(file);
+      if (colors.length === 0) {
+        setPaletteError('No distinct colors detected in this image.');
+      } else {
+        setExtractedPalette(colors);
+      }
+    } catch (err) {
+      setPaletteError(err instanceof Error ? err.message : 'Failed to extract palette from image.');
+    } finally {
+      setExtractingPalette(false);
+    }
+  };
+
+  const handleCreateMasterFromSlide = () => {
+    if (!deckState || !activeSlide || !onUpdateDeckState) return;
+    const masterId = nextDeckElId('master');
+    const masterLayout: DeckSlide = {
+      ...structuredClone(activeSlide),
+      id: masterId,
+      isMaster: true,
+      masterSlideId: undefined,
+      title: activeSlide.title?.trim() || `Master ${masterSlides.length + 1}`,
+    };
+    const nextSlides = deckState.slides.map((s) =>
+      s.id === activeSlide.id ? { ...s, masterSlideId: masterId } : s
+    );
+    onUpdateDeckState({
+      ...deckState,
+      masterSlides: [...masterSlides, masterLayout],
+      slides: nextSlides,
+    });
+    setGuardrailNotice(`Saved "${masterLayout.title}" as Master Slide Layout`);
+    window.setTimeout(() => setGuardrailNotice(null), 2400);
+  };
+
+  const handleAssignMaster = (masterId: string) => {
+    if (!deckState || !activeSlide || !onUpdateDeckState) return;
+    const nextSlides = deckState.slides.map((s) =>
+      s.id === activeSlide.id ? { ...s, masterSlideId: masterId || undefined } : s
+    );
+    onUpdateDeckState({ ...deckState, slides: nextSlides });
+  };
+
+  const handleApplyMasterToAll = (masterId: string) => {
+    if (!deckState || !onUpdateDeckState) return;
+    const nextSlides = deckState.slides.map((s) => ({ ...s, masterSlideId: masterId }));
+    onUpdateDeckState({ ...deckState, slides: nextSlides });
+    setGuardrailNotice('Applied Master Layout to all slides');
+    window.setTimeout(() => setGuardrailNotice(null), 2200);
+  };
+
+  const handleDeleteDeckMaster = (masterId: string) => {
+    if (!deckState || !onUpdateDeckState) return;
+    onUpdateDeckState({
+      ...deckState,
+      masterSlides: masterSlides.filter((m) => m.id !== masterId),
+      slides: deckState.slides.map((s) =>
+        s.masterSlideId === masterId ? { ...s, masterSlideId: undefined } : s
+      ),
+    });
+  };
+
+  const handleCycleMasterSurface = (masterId: string) => {
+    if (!deckState || !onUpdateDeckState) return;
+    const surfaces: DeckSlide['surface'][] = ['paper', 'cream', 'ink'];
+    onUpdateDeckState({
+      ...deckState,
+      masterSlides: masterSlides.map((m) => {
+        if (m.id !== masterId) return m;
+        const idx = surfaces.indexOf(m.surface);
+        return { ...m, surface: surfaces[(idx + 1) % surfaces.length] };
+      }),
+    });
+  };
+
   return (
     <Dialog open onOpenChange={(next) => { if (!next) onClose(); }}>
       <DialogContent
@@ -140,7 +348,7 @@ export function DeckBrandKitModal({
       >
         <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between shrink-0">
           <DialogTitle className="text-[14px] font-semibold">
-            Brand Kit &amp; Team Master Slides
+            Brand Kit, Guardrails &amp; Master Layouts
           </DialogTitle>
           <button
             type="button"
@@ -153,8 +361,17 @@ export function DeckBrandKitModal({
         </div>
 
         <div className="p-5 overflow-y-auto velum-thin-scroll space-y-6 text-[13px]">
+          {guardrailNotice && (
+            <div
+              role="status"
+              className="px-3 py-2 rounded-[8px] bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] text-[12px] font-medium"
+            >
+              {guardrailNotice}
+            </div>
+          )}
+
           <section className="space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
               <span className="tabular-nums text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 Deck Brand Kit
               </span>
@@ -168,6 +385,32 @@ export function DeckBrandKitModal({
                 className="text-[12px] font-medium"
               />
             </div>
+
+            {brandKit.locked && (
+              <div
+                data-testid="deck-brand-guardrails-banner"
+                className="rounded-[8px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface-muted)]/60 p-3 flex flex-wrap items-center justify-between gap-2 text-[12px]"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <Lock className="w-3.5 h-3.5 text-[var(--velum-accent-brand)] shrink-0" />
+                  <span className="truncate">
+                    {offBrandSlidesCount > 0
+                      ? `${offBrandSlidesCount} slide${offBrandSlidesCount === 1 ? '' : 's'} drift from ${expectedHeadingFont}.`
+                      : `Guardrails active: headings locked to ${expectedHeadingFont}.`}
+                  </span>
+                </div>
+                {deckState && onUpdateDeckState && (
+                  <Button
+                    size="xs"
+                    variant="secondary"
+                    data-testid="deck-brand-enforce-btn"
+                    onClick={handleEnforceBrandKit}
+                  >
+                    Enforce Brand Kit
+                  </Button>
+                )}
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="block space-y-1">
@@ -204,7 +447,27 @@ export function DeckBrandKitModal({
                 />
               </div>
 
-              <label className="block space-y-1 sm:col-span-2">
+              <label className="block space-y-1">
+                <span className="tabular-nums text-[11px] uppercase text-[var(--velum-ink-muted)]">Brand Accent Color</span>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="color"
+                    aria-label="Brand accent color picker"
+                    value={/^#[0-9a-fA-F]{6}$/.test(brandKit.accentColor) ? brandKit.accentColor : DEFAULT_BRAND_KIT.accentColor}
+                    onChange={(e) => onUpdateBrandKit({ ...brandKit, accentColor: e.target.value })}
+                    className="h-9 w-11 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] cursor-pointer p-0.5"
+                  />
+                  <input
+                    type="text"
+                    aria-label="Brand accent hex"
+                    value={brandKit.accentColor}
+                    onChange={(e) => onUpdateBrandKit({ ...brandKit, accentColor: e.target.value })}
+                    className="flex-1 h-9 px-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] font-mono text-[12px] text-[var(--velum-ink)]"
+                  />
+                </div>
+              </label>
+
+              <label className="block space-y-1">
                 <span className="tabular-nums text-[11px] uppercase text-[var(--velum-ink-muted)]">Locked Slide Footer</span>
                 <input
                   type="text"
@@ -217,7 +480,153 @@ export function DeckBrandKitModal({
                 />
               </label>
             </div>
+
+            {/* Palette from Image Extraction */}
+            <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/35 p-3 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[12px] font-medium flex items-center gap-1.5">
+                  <Palette className="w-3.5 h-3.5 text-[var(--velum-accent-brand)]" />
+                  <span>Extract Brand Palette from Image</span>
+                </span>
+                <input
+                  ref={paletteInputRef}
+                  type="file"
+                  accept="image/*"
+                  aria-label="Upload image for brand palette extraction"
+                  onChange={handleExtractPaletteFile}
+                  className="hidden"
+                />
+                <Button
+                  size="xs"
+                  variant="secondary"
+                  loading={extractingPalette}
+                  data-testid="deck-brand-extract-palette-btn"
+                  onClick={() => paletteInputRef.current?.click()}
+                >
+                  <Upload className="w-3 h-3" />
+                  <span>Upload Image</span>
+                </Button>
+              </div>
+              {paletteError && (
+                <p role="alert" className="text-[11.5px] text-[var(--velum-danger)]">
+                  {paletteError}
+                </p>
+              )}
+              {extractedPalette.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  {extractedPalette.map((hex) => (
+                    <button
+                      key={hex}
+                      type="button"
+                      onClick={() => {
+                        onUpdateBrandKit({ ...brandKit, accentColor: hex });
+                        setGuardrailNotice(`Applied ${hex} as Brand Accent`);
+                      }}
+                      title={`Apply ${hex} as brand accent`}
+                      className="h-7 px-2 rounded-[6px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] flex items-center gap-1.5 text-[11px] font-mono cursor-pointer hover:border-[var(--velum-accent-brand)]"
+                    >
+                      <span className="w-3.5 h-3.5 rounded-[3px] border border-[var(--velum-border)]" style={{ backgroundColor: hex }} />
+                      <span>{hex}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </section>
+
+          {/* Master Slide Layouts (Deck-level inheritance via resolveEffectiveSlide) */}
+          {deckState && onUpdateDeckState && (
+            <section
+              data-testid="deck-master-layouts-section"
+              className="space-y-3 pt-4 border-t border-[var(--velum-border)]"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="tabular-nums text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] flex items-center gap-1.5">
+                  <Layers className="w-3.5 h-3.5" />
+                  <span>Master Slide Layouts ({masterSlides.length})</span>
+                </div>
+                {activeSlide && (
+                  <Button
+                    size="xs"
+                    variant="secondary"
+                    data-testid="deck-create-master-btn"
+                    onClick={handleCreateMasterFromSlide}
+                  >
+                    Save Current Slide as Master
+                  </Button>
+                )}
+              </div>
+
+              {activeSlide && masterSlides.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[12px] text-[var(--velum-ink-secondary)]">Active slide master:</span>
+                  <div className="w-56">
+                    <Select
+                      ariaLabel="Assign master slide layout"
+                      value={activeSlide.masterSlideId || ''}
+                      onChange={handleAssignMaster}
+                      options={[
+                        { value: '', label: 'None (Detached)' },
+                        ...masterSlides.map((m) => ({ value: m.id, label: m.title || m.id })),
+                      ]}
+                    />
+                  </div>
+                  {activeSlide.masterSlideId && (
+                    <Button size="xs" variant="ghost" onClick={() => handleAssignMaster('')}>
+                      Detach Master
+                    </Button>
+                  )}
+                </div>
+              )}
+
+              {masterSlides.length === 0 ? (
+                <EmptyState
+                  compact
+                  title="No custom Master Layouts yet"
+                  description="Save the active slide as a Master Layout so shared backgrounds and headers inherit across slides."
+                  actionLabel={activeSlide ? 'Create Master from Slide' : undefined}
+                  onAction={activeSlide ? handleCreateMasterFromSlide : undefined}
+                />
+              ) : (
+                <div className="space-y-2">
+                  {masterSlides.map((m) => (
+                    <div
+                      key={m.id}
+                      className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/35 p-3 flex flex-wrap items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-semibold truncate">{m.title || 'Master Layout'}</div>
+                        <div className="tabular-nums text-[11px] text-[var(--velum-ink-muted)]">
+                          Surface: {m.surface} · {(m.elements || []).length} inherited layers
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                        <Button size="xs" variant="secondary" onClick={() => handleCycleMasterSurface(m.id)}>
+                          Surface ({m.surface})
+                        </Button>
+                        {activeSlide && (
+                          <Button size="xs" variant="secondary" onClick={() => handleAssignMaster(m.id)}>
+                            Assign
+                          </Button>
+                        )}
+                        <Button size="xs" variant="secondary" onClick={() => handleApplyMasterToAll(m.id)}>
+                          Apply All
+                        </Button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteDeckMaster(m.id)}
+                          aria-label={`Delete master ${m.title}`}
+                          className="calque-icon-btn hover:text-[var(--velum-danger)]"
+                        >
+                          <IconTrash size={12} />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
 
           <section className="space-y-3 pt-4 border-t border-[var(--velum-border)]">
             <div className="tabular-nums text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
@@ -267,18 +676,56 @@ export function DeckBrandKitModal({
 }
 
 // ============================================================================
-// 3. BACK-ROW READABILITY AUDITOR DRAWER
+// 3. BACK-ROW READABILITY AUDITOR & DESIGN CRITIC AUTO-FIX MODAL
 // ============================================================================
 
 export function DeckReadabilityModal({
   issues,
+  activeSlide,
+  canvasWidth = DECK_CANVAS_WIDTH,
+  canvasHeight = DECK_CANVAS_HEIGHT,
+  onApplyCriticFix,
   onSelectSlide,
   onClose,
 }: {
   issues: DeckReadabilityIssue[];
+  activeSlide?: DeckSlide;
+  canvasWidth?: number;
+  canvasHeight?: number;
+  onApplyCriticFix?: (slideId: string, fixedElements: DeckCanvasElement[]) => void;
   onSelectSlide: (slideId: string) => void;
   onClose: () => void;
 }) {
+  const localCritic = useMemo(
+    () => (activeSlide ? auditAndFixSlideDesign(activeSlide, canvasWidth, canvasHeight) : null),
+    [activeSlide, canvasHeight, canvasWidth]
+  );
+  const [aiCriticState, setAiCriticState] = useState<{
+    issues: DeckDesignCriticIssue[];
+    fixedElements: DeckCanvasElement[];
+    source: string;
+  } | null>(null);
+  const [runningAiCritic, setRunningAiCritic] = useState(false);
+  const [fixApplied, setFixApplied] = useState(false);
+
+  const criticIssues = aiCriticState?.issues ?? localCritic?.issues ?? [];
+  const fixedElements = aiCriticState?.fixedElements ?? localCritic?.fixedElements ?? [];
+
+  const handleRunRemoteCritic = async () => {
+    if (!activeSlide) return;
+    setRunningAiCritic(true);
+    try {
+      const res = await requestDesignCritic(activeSlide, canvasWidth, canvasHeight);
+      setAiCriticState({
+        issues: res.issues,
+        fixedElements: res.fixedElements,
+        source: res.source === 'ai' ? 'AI' : 'Local · Deterministic',
+      });
+    } finally {
+      setRunningAiCritic(false);
+    }
+  };
+
   return (
     <Dialog open onOpenChange={(next) => { if (!next) onClose(); }}>
       <DialogContent
@@ -286,17 +733,17 @@ export function DeckReadabilityModal({
         size="md"
         aria-label="Deck Readability Audit"
         data-testid="deck-readability-modal"
-        className="max-w-lg rounded-[10px] p-0 max-h-[80vh] oc-floating-paper"
+        className="max-w-lg rounded-[10px] p-0 max-h-[85vh] oc-floating-paper"
       >
         <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between shrink-0">
           <div>
             <DialogTitle className="text-[14px] font-semibold">
-              Readability &amp; Back-Row Audit
+              Readability &amp; Design Critic
             </DialogTitle>
             <DialogDescription className="text-[11.5px] text-[var(--velum-ink-muted)]">
-              {issues.length === 0
-                ? 'All slides pass legibility and speaker-note readiness checks.'
-                : `${issues.length} legibility or review items detected`}
+              {issues.length === 0 && criticIssues.length === 0
+                ? 'All slides pass legibility, contrast, and layout checks.'
+                : `${issues.length + criticIssues.length} legibility or layout items detected`}
             </DialogDescription>
           </div>
           <button
@@ -308,38 +755,298 @@ export function DeckReadabilityModal({
             <IconClose size={14} />
           </button>
         </div>
-        <div className="p-4 overflow-y-auto velum-thin-scroll space-y-2 text-[12.5px]">
-          {issues.length === 0 ? (
-            <div className="rounded-[8px] border border-[var(--velum-pine)] bg-[var(--velum-pine)]/10 text-[var(--velum-ink)] p-4 font-medium">
-              All slides are crisp, scannable, and presenter-ready.
+        <div className="p-4 overflow-y-auto velum-thin-scroll space-y-4 text-[12.5px]">
+          {activeSlide && (
+            <section
+              data-testid="deck-design-critic-section"
+              className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40 p-3 space-y-2.5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <Wand2 className="w-3.5 h-3.5 text-[var(--velum-accent-brand)]" />
+                  <span className="font-semibold">Active Slide Critic</span>
+                  {aiCriticState && <Badge variant="neutral">{aiCriticState.source}</Badge>}
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    size="xs"
+                    variant="secondary"
+                    loading={runningAiCritic}
+                    onClick={() => void handleRunRemoteCritic()}
+                  >
+                    Re-scan
+                  </Button>
+                  {criticIssues.length > 0 && onApplyCriticFix && (
+                    <Button
+                      size="xs"
+                      variant="primary"
+                      data-testid="deck-readability-autofix-btn"
+                      onClick={() => {
+                        onApplyCriticFix(activeSlide.id, fixedElements);
+                        setFixApplied(true);
+                      }}
+                    >
+                      <Sparkles className="w-3 h-3" />
+                      <span>{fixApplied ? 'Auto-Fixed' : 'Auto-Fix Slide'}</span>
+                    </Button>
+                  )}
+                </div>
+              </div>
+              {criticIssues.length === 0 ? (
+                <p className="text-[12px] text-[var(--velum-ink-secondary)]">
+                  No overlaps, off-canvas clips, or low-contrast text detected on the active slide.
+                </p>
+              ) : (
+                <div className="space-y-1.5">
+                  {criticIssues.map((ci) => (
+                    <div
+                      key={ci.id}
+                      className="rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] px-2.5 py-2 text-[12px] space-y-0.5"
+                    >
+                      <div className="flex items-center justify-between text-[10.5px] uppercase tabular-nums">
+                        <span className={ci.severity === 'error' ? 'text-[var(--velum-danger)] font-bold' : 'text-[var(--velum-brass)] font-bold'}>
+                          {ci.kind}
+                        </span>
+                        <span className="text-[var(--velum-ink-muted)]">
+                          {ci.autoFixed ? 'Auto-fix ready' : 'Manual review'}
+                        </span>
+                      </div>
+                      <div className="text-[var(--velum-ink-secondary)]">{ci.message}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
+          <div className="space-y-2">
+            {issues.length === 0 ? (
+              <div className="rounded-[8px] border border-[var(--velum-pine)] bg-[var(--velum-pine)]/10 text-[var(--velum-ink)] p-4 font-medium">
+                All slides are crisp, scannable, and presenter-ready.
+              </div>
+            ) : (
+              issues.map((issue) => (
+                <button
+                  key={issue.id}
+                  type="button"
+                  onClick={() => {
+                    onSelectSlide(issue.slideId);
+                    onClose();
+                  }}
+                  className="w-full text-left rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-muted)] p-3 space-y-1 cursor-pointer transition-colors"
+                >
+                  <div className="flex items-center justify-between tabular-nums text-[11px] uppercase">
+                    <span
+                      className={
+                        issue.severity === 'warning'
+                          ? 'text-[var(--velum-brass)] font-bold'
+                          : 'text-[var(--velum-ink-muted)]'
+                      }
+                    >
+                      {issue.severity} · Slide {issue.slideIndex + 1}
+                    </span>
+                    <span className="text-[var(--velum-accent-brand)] hover:underline">Jump →</span>
+                  </div>
+                  <div className="font-semibold truncate">{issue.slideTitle}</div>
+                  <div className="text-[var(--velum-ink-secondary)]">{issue.message}</div>
+                </button>
+              ))
+            )}
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ============================================================================
+// 3B. MAGIC SWITCH PANEL (SUMMARY DOC / 9:16 SOCIAL REEL / TRANSLATE)
+// ============================================================================
+
+export function DeckMagicSwitchModal({
+  deckState,
+  onApplySlides,
+  onClose,
+}: {
+  deckState: DeckState;
+  onApplySlides?: (
+    slides: DeckSlide[],
+    meta?: { canvasWidth?: number; canvasHeight?: number; formatId?: string }
+  ) => void;
+  onClose: () => void;
+}) {
+  const [target, setTarget] = useState<'summary-doc' | 'reel-9x16' | 'translate'>('summary-doc');
+  const [language, setLanguage] = useState('es');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [sourceBadge, setSourceBadge] = useState<string | null>(null);
+  const [summaryMarkdown, setSummaryMarkdown] = useState<string>('');
+  const [convertedSlides, setConvertedSlides] = useState<DeckSlide[] | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const runTransform = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    setCopied(false);
+    try {
+      const res = await requestMagicSwitch(target, deckState, { language });
+      setSourceBadge(res.source === 'ai' ? 'AI' : 'Local · Deterministic');
+      if (target === 'summary-doc') {
+        setSummaryMarkdown(res.summaryMarkdown || '');
+        setConvertedSlides(null);
+      } else {
+        setConvertedSlides(res.slides || []);
+        setSummaryMarkdown('');
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Magic Switch conversion failed.');
+    } finally {
+      setLoading(false);
+    }
+  }, [deckState, language, target]);
+
+  useEffect(() => {
+    void runTransform();
+  }, [runTransform]);
+
+  return (
+    <Dialog open onOpenChange={(next) => { if (!next) onClose(); }}>
+      <DialogContent
+        hideCloseButton
+        size="lg"
+        aria-label="Magic Switch"
+        data-testid="deck-magic-switch-modal"
+        className="max-w-2xl rounded-[10px] p-0 max-h-[85vh] oc-floating-paper"
+      >
+        <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <Sparkles className="w-4 h-4 text-[var(--velum-accent-brand)] shrink-0" />
+            <DialogTitle className="text-[14px] font-semibold truncate">Magic Switch</DialogTitle>
+            {sourceBadge && <Badge variant="neutral">{sourceBadge}</Badge>}
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close Magic Switch" className="calque-icon-btn">
+            <IconClose size={14} />
+          </button>
+        </div>
+
+        <div className="p-5 overflow-y-auto velum-thin-scroll space-y-4 text-[13px]">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <StudioSegmentedControl
+              ariaLabel="Magic Switch Target"
+              value={target}
+              onChange={(val) => setTarget(val)}
+              options={[
+                { id: 'summary-doc', label: 'Summary Doc' },
+                { id: 'reel-9x16', label: '9:16 Social Reel' },
+                { id: 'translate', label: 'Translate' },
+              ]}
+            />
+            {target === 'translate' && (
+              <div className="w-40">
+                <Select
+                  ariaLabel="Target language"
+                  value={language}
+                  onChange={setLanguage}
+                  options={[
+                    { value: 'es', label: 'Spanish (ES)' },
+                    { value: 'fr', label: 'French (FR)' },
+                    { value: 'de', label: 'German (DE)' },
+                    { value: 'pt', label: 'Portuguese (PT)' },
+                    { value: 'ja', label: 'Japanese (JA)' },
+                  ]}
+                />
+              </div>
+            )}
+          </div>
+
+          {loading ? (
+            <div className="space-y-2" aria-busy="true">
+              <Skeleton className="h-6 w-48" />
+              <Skeleton className="h-44 w-full rounded-[8px]" />
+            </div>
+          ) : error ? (
+            <ErrorState
+              compact
+              title="Magic Switch failed"
+              message={error}
+              onRetry={() => void runTransform()}
+              retrying={loading}
+            />
+          ) : target === 'summary-doc' ? (
+            summaryMarkdown ? (
+              <div className="space-y-3">
+                <pre className="max-h-72 overflow-y-auto velum-thin-scroll rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 p-3 text-[12px] font-mono whitespace-pre-wrap">
+                  {summaryMarkdown}
+                </pre>
+                <div className="flex items-center justify-end gap-2">
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(summaryMarkdown).catch(() => undefined);
+                      setCopied(true);
+                      window.setTimeout(() => setCopied(false), 1800);
+                    }}
+                  >
+                    {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copied ? 'Copied Markdown' : 'Copy Summary Doc'}</span>
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <EmptyState
+                compact
+                title="No slide content to summarize"
+                description="Add slides to your deck before generating a summary document."
+              />
+            )
+          ) : convertedSlides && convertedSlides.length > 0 ? (
+            <div className="space-y-3">
+              <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40 p-3 space-y-2 max-h-64 overflow-y-auto velum-thin-scroll">
+                {convertedSlides.map((sl, idx) => (
+                  <div key={sl.id} className="flex items-center justify-between gap-2 text-[12.5px]">
+                    <span className="truncate font-medium">
+                      <span className="tabular-nums text-[var(--velum-ink-muted)] mr-2">{idx + 1}.</span>
+                      {sl.title}
+                    </span>
+                    <span className="tabular-nums text-[11px] text-[var(--velum-ink-muted)] shrink-0">
+                      {(sl.elements || []).length} layers
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <div className="flex items-center justify-end gap-2">
+                <Button size="sm" variant="secondary" onClick={() => void runTransform()}>
+                  Regenerate
+                </Button>
+                {onApplySlides && (
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    data-testid="deck-magic-switch-apply-btn"
+                    onClick={() => {
+                      onApplySlides(
+                        convertedSlides,
+                        target === 'reel-9x16'
+                          ? { canvasWidth: 1080, canvasHeight: 1920, formatId: 'reel' }
+                          : undefined
+                      );
+                      onClose();
+                    }}
+                  >
+                    {target === 'reel-9x16' ? 'Apply 9:16 Reel to Deck' : 'Apply Translation'}
+                  </Button>
+                )}
+              </div>
             </div>
           ) : (
-            issues.map((issue) => (
-              <button
-                key={issue.id}
-                type="button"
-                onClick={() => {
-                  onSelectSlide(issue.slideId);
-                  onClose();
-                }}
-                className="w-full text-left rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-muted)] p-3 space-y-1 cursor-pointer transition-colors"
-              >
-                <div className="flex items-center justify-between tabular-nums text-[11px] uppercase">
-                  <span
-                    className={
-                      issue.severity === 'warning'
-                        ? 'text-[var(--velum-brass)] font-bold'
-                        : 'text-[var(--velum-ink-muted)]'
-                    }
-                  >
-                    {issue.severity} · Slide {issue.slideIndex + 1}
-                  </span>
-                  <span className="text-[var(--velum-accent-brand)] hover:underline">Jump →</span>
-                </div>
-                <div className="font-semibold truncate">{issue.slideTitle}</div>
-                <div className="text-[var(--velum-ink-secondary)]">{issue.message}</div>
-              </button>
-            ))
+            <EmptyState
+              compact
+              title="No slides converted"
+              description="Retry Magic Switch to generate converted slides."
+              actionLabel="Retry"
+              onAction={() => void runTransform()}
+            />
           )}
         </div>
       </DialogContent>

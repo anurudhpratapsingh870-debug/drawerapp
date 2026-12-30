@@ -173,6 +173,12 @@ export class ServerYjsRoomStore {
     return encodeStateVectorBase64(rec.doc);
   }
 
+  public hasRoomData(roomId: string): boolean {
+    const rec = this.rooms.get(roomId);
+    if (!rec) return false;
+    return Y.encodeStateAsUpdate(rec.doc).byteLength > 2;
+  }
+
   public async flushAllRooms(): Promise<void> {
     const ids = new Set<string>();
     for (const [id, rec] of this.rooms.entries()) {

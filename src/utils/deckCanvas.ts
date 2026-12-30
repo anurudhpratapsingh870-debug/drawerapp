@@ -149,6 +149,55 @@ export function getImageMaskClipPath(mask?: DeckImageMask): string | undefined {
   }
 }
 
+export interface DeckRichTextSpan {
+  text: string;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  strikethrough?: boolean;
+  color?: string;
+  bgFill?: string;
+  fontSize?: number;
+  link?: string;
+  listKind?: 'none' | 'bullet' | 'number' | 'alpha' | 'roman';
+  indent?: number;
+}
+
+export interface DeckMotionCurve {
+  points: { x: number; y: number }[];
+  pacing: 'steady' | 'smooth';
+  orientToPath?: boolean;
+}
+
+export interface DeckTableCellStyle {
+  align?: 'left' | 'center' | 'right';
+  bg?: string;
+  color?: string;
+  bold?: boolean;
+  colSpan?: number;
+  rowSpan?: number;
+  hiddenByMerge?: boolean;
+}
+
+export function sanitizeDeckLinkUrl(url?: string): string | undefined {
+  if (typeof url !== 'string') return undefined;
+  const cleaned = url.replace(/[\u0000-\u001F\u007F]/g, '').trim();
+  if (!cleaned) return undefined;
+  try {
+    const parsed = new URL(cleaned);
+    const proto = parsed.protocol.toLowerCase();
+    if (proto === 'http:' || proto === 'https:') {
+      return parsed.hostname ? cleaned : undefined;
+    }
+    if (proto === 'mailto:') {
+      return parsed.pathname ? cleaned : undefined;
+    }
+    return undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export interface DeckCanvasElement {
   id: string;
   kind: DeckElementKind;
@@ -164,12 +213,16 @@ export interface DeckCanvasElement {
   blendMode?: DeckBlendMode;
   zIndex?: number;
   locked?: boolean;
+  positionLocked?: boolean;
   hidden?: boolean;
   link?: DeckElementLink | null;
   animation?: DeckElementAnimation;
   motionPath?: DeckPositionKeyframe[];
+  motionCurve?: DeckMotionCurve;
+  matchMoveKey?: string;
   // Text
   text?: string;
+  richSpans?: DeckRichTextSpan[];
   role?: 'display' | 'heading' | 'body' | 'caption' | 'kicker';
   fontFamily?: DeckFontFamily;
   fontSize?: number;
@@ -179,22 +232,30 @@ export interface DeckCanvasElement {
   strikethrough?: boolean;
   color?: string;
   align?: 'left' | 'center' | 'right';
+  verticalAlign?: 'top' | 'middle' | 'bottom';
   direction?: 'ltr' | 'rtl';
   lineHeight?: number;
   letterSpacing?: number;
+  paragraphSpacing?: number;
+  autoFitText?: boolean;
+  pillHighlight?: boolean;
   bgFill?: string;
   textEffects?: DeckTextEffects;
-  // Shape
+  // Shape & Connectors
   shapeType?: DeckShapeType;
   fill?: string;
   gradient?: DeckElementGradient | null;
   stroke?: string;
   strokeWidth?: number;
-  strokeDash?: 'solid' | 'dashed';
+  strokeDash?: 'solid' | 'dashed' | 'dotted';
   borderRadius?: number;
   shadow?: boolean;
   label?: string;
-  // Image
+  connectorFromId?: string;
+  connectorToId?: string;
+  connectorFromAnchor?: 'n' | 'e' | 's' | 'w';
+  connectorToAnchor?: 'n' | 'e' | 's' | 'w';
+  // Image & Photo Frames
   src?: string;
   alt?: string;
   objectFit?: 'cover' | 'contain';
@@ -204,6 +265,8 @@ export interface DeckCanvasElement {
   imageZoom?: number; // 1..2.5 inside frame mask
   filters?: DeckImageFilters;
   maskShape?: DeckImageMask;
+  isPhotoFrame?: boolean;
+  frameShape?: 'circle' | 'arch' | 'diamond' | 'pill' | 'rounded' | 'collage-2x2';
   // Chart / Table / Portal / QR
   chartData?: DeckChartData;
   tableData?: { headers: string[]; rows: string[][] };
@@ -211,6 +274,9 @@ export interface DeckCanvasElement {
   tableStriped?: boolean;
   tableBorderColor?: string;
   tableMergeHeader?: boolean;
+  tableColWidths?: number[];
+  tableBorderPreset?: 'all' | 'horizontal' | 'minimal' | 'none';
+  tableCellStyles?: Record<string, DeckTableCellStyle>;
   portalSceneId?: string;
   qrValue?: string;
   // Video clip
@@ -219,6 +285,10 @@ export interface DeckCanvasElement {
   videoAutoplay?: boolean;
   videoVolume?: number; // 0..100
   videoPoster?: string;
+  videoStartSec?: number;
+  videoEndSec?: number;
+  videoSpeed?: number;
+  videoCaptionsSrt?: string;
 }
 
 export interface DeckThemePreset {
@@ -393,9 +463,89 @@ export function addElementToSlide(slide: DeckSlide, element: DeckCanvasElement):
 }
 
 export function updateElementOnSlide(slide: DeckSlide, elementId: string, patch: Partial<DeckCanvasElement>): DeckSlide {
+  const normalizedPatch =
+    patch.text !== undefined && patch.richSpans === undefined
+      ? { ...patch, richSpans: undefined }
+      : patch;
   return {
     ...slide,
-    elements: (slide.elements || []).map((el) => (el.id === elementId ? { ...el, ...patch } : el)),
+    elements: (slide.elements || []).map((el) => (el.id === elementId ? { ...el, ...normalizedPatch } : el)),
+  };
+}
+
+export function findOpenCanvasPosition(
+  existing: DeckCanvasElement[],
+  width: number,
+  height: number,
+  canvasWidth: number,
+  canvasHeight: number,
+  preferred?: { x?: number; y?: number }
+): { x: number; y: number } {
+  const baseX = preferred?.x ?? Math.round(Math.max(40, (canvasWidth - width) / 2));
+  const baseY = preferred?.y ?? Math.round(Math.max(40, (canvasHeight - height) / 2));
+  const overlaps = (cx: number, cy: number) =>
+    existing.some(
+      (el) =>
+        !el.hidden &&
+        cx < el.x + el.width - 12 &&
+        cx + width > el.x + 12 &&
+        cy < el.y + el.height - 12 &&
+        cy + height > el.y + 12
+    );
+  if (!overlaps(baseX, baseY)) return { x: baseX, y: baseY };
+  for (let step = 1; step <= 8; step++) {
+    const cx = Math.min(Math.max(24, canvasWidth - width - 24), baseX + step * 36);
+    const cy = Math.min(Math.max(24, canvasHeight - height - 24), baseY + step * 36);
+    if (!overlaps(cx, cy)) return { x: cx, y: cy };
+  }
+  const offset = (existing.length % 6) * 28;
+  return {
+    x: Math.min(Math.max(24, canvasWidth - width - 24), baseX + offset),
+    y: Math.min(Math.max(24, canvasHeight - height - 24), baseY + offset),
+  };
+}
+
+export function tidyUpElementsOnSlide(
+  slide: DeckSlide,
+  ids: string[],
+  canvasWidth: number,
+  canvasHeight: number
+): DeckSlide {
+  const list = slide.elements || [];
+  const targets = list.filter((el) => ids.includes(el.id) && !el.locked && !el.positionLocked);
+  if (targets.length < 2) return slide;
+  const minX = Math.min(...targets.map((t) => t.x));
+  const maxX = Math.max(...targets.map((t) => t.x + t.width));
+  const minY = Math.min(...targets.map((t) => t.y));
+  const maxY = Math.max(...targets.map((t) => t.y + t.height));
+  const horizontal = maxX - minX >= maxY - minY;
+  const sorted = [...targets].sort((a, b) => (horizontal ? a.x - b.x : a.y - b.y));
+  const gap = 24;
+  const patches = new Map<string, { x: number; y: number }>();
+  if (horizontal) {
+    const avgCy = Math.round(targets.reduce((s, t) => s + t.y + t.height / 2, 0) / targets.length);
+    let cursorX = Math.max(32, Math.min(canvasWidth - 64, minX));
+    for (const el of sorted) {
+      patches.set(el.id, {
+        x: Math.round(cursorX),
+        y: Math.round(Math.max(24, Math.min(canvasHeight - el.height - 24, avgCy - el.height / 2))),
+      });
+      cursorX += el.width + gap;
+    }
+  } else {
+    const avgCx = Math.round(targets.reduce((s, t) => s + t.x + t.width / 2, 0) / targets.length);
+    let cursorY = Math.max(32, Math.min(canvasHeight - 64, minY));
+    for (const el of sorted) {
+      patches.set(el.id, {
+        x: Math.round(Math.max(24, Math.min(canvasWidth - el.width - 24, avgCx - el.width / 2))),
+        y: Math.round(cursorY),
+      });
+      cursorY += el.height + gap;
+    }
+  }
+  return {
+    ...slide,
+    elements: list.map((el) => (patches.has(el.id) ? { ...el, ...patches.get(el.id)! } : el)),
   };
 }
 
@@ -667,17 +817,22 @@ export function findAndReplaceInDeck(
     title: swap(sl.title) ?? sl.title,
     subtitle: swap(sl.subtitle) ?? sl.subtitle,
     bullets: sl.bullets.map((b) => swap(b) ?? b),
-    elements: sl.elements?.map((el) => ({
-      ...el,
-      text: el.text !== undefined ? swap(el.text) : undefined,
-      label: el.label !== undefined ? swap(el.label) : undefined,
-      tableData: el.tableData
-        ? {
-            headers: el.tableData.headers.map((h) => swap(h) ?? h),
-            rows: el.tableData.rows.map((r) => r.map((c) => swap(c) ?? c)),
-          }
-        : undefined,
-    })),
+    elements: sl.elements?.map((el) => {
+      const nextText = el.text !== undefined ? swap(el.text) : undefined;
+      const textMutated = el.text !== undefined && nextText !== el.text;
+      return {
+        ...el,
+        text: nextText,
+        ...(textMutated ? { richSpans: undefined } : {}),
+        label: el.label !== undefined ? swap(el.label) : undefined,
+        tableData: el.tableData
+          ? {
+              headers: el.tableData.headers.map((h) => swap(h) ?? h),
+              rows: el.tableData.rows.map((r) => r.map((c) => swap(c) ?? c)),
+            }
+          : undefined,
+      };
+    }),
   }));
 
   return { state: { ...state, slides }, count };

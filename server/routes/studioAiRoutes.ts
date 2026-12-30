@@ -6,6 +6,26 @@ import {
   getAiCapabilitiesSummary,
 } from '../ai/providerRouter';
 import { type AiTaskComplexity, normalizeAiSpeedProfile } from '../../src/utils/aiProviderLayer';
+import {
+  auditAndFixSlideDesign,
+  generateLocalMagicDesignVariants,
+  localInlineRewrite,
+  localMagicSwitch,
+  type DeckDesignCriticIssue,
+  type DeckMagicDesignVariant,
+} from '../../src/utils/deckAiDesign';
+import {
+  DECK_CANVAS_HEIGHT,
+  DECK_CANVAS_WIDTH,
+  nextDeckElId,
+  type DeckCanvasElement,
+} from '../../src/utils/deckCanvas';
+import {
+  createDefaultDeckState,
+  type DeckBrandKit,
+  type DeckSlide,
+  type DeckState,
+} from '../../src/utils/deckEngine';
 
 export type AuthorizedAiResult =
   | {
@@ -99,16 +119,6 @@ export function registerStudioAiRoutes(app: Express, deps: StudioAiRoutesDeps): 
 
   // POST /api/ai/studio-assist — Structured Gemini Interactions API for Calque Studio Co-Planners & Triage
   app.post('/api/ai/studio-assist', requireAuth('read-write'), aiAssistLimiter, async (req, res) => {
-    const aiAuth = await resolveAuthorizedAiClient();
-    if (!aiAuth.ok) {
-      res.status(aiAuth.status).json({
-        ok: false,
-        error: aiAuth.error,
-      });
-      return;
-    }
-    const ai = aiAuth.ai;
-
     const action = typeof req.body?.action === 'string' ? req.body.action.trim() : '';
     const rawPrompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
     if (rawPrompt.length > 16000) {
@@ -119,6 +129,531 @@ export function registerStudioAiRoutes(app: Express, deps: StudioAiRoutesDeps): 
       return;
     }
     const prompt = rawPrompt;
+
+    const aiAuth = await resolveAuthorizedAiClient();
+    const isDeckDesignAction =
+      action === 'deck-magic-design' ||
+      action === 'deck-magic-switch' ||
+      action === 'deck-inline-rewrite' ||
+      action === 'deck-design-critic';
+
+    if (!aiAuth.ok && isDeckDesignAction && aiAuth.reason === 'disabled') {
+      res.status(aiAuth.status).json({
+        ok: false,
+        error: aiAuth.error,
+      });
+      return;
+    }
+
+    if (action === 'deck-magic-design') {
+      const slide = req.body?.slide as DeckSlide | undefined;
+      if (!slide || typeof slide !== 'object') {
+        res.status(400).json({ ok: false, error: 'A slide payload is required for Magic Design.' });
+        return;
+      }
+      const deckTheme = typeof req.body?.deckTheme === 'string' ? req.body.deckTheme : undefined;
+      const brandKit =
+        req.body?.brandKit && typeof req.body.brandKit === 'object'
+          ? (req.body.brandKit as DeckBrandKit)
+          : undefined;
+
+      if (aiAuth.ok) {
+        try {
+          const slideDigest = {
+            title: slide.title,
+            kicker: slide.kicker,
+            subtitle: slide.subtitle,
+            bullets: slide.bullets,
+            metrics: slide.metrics,
+            elements: (slide.elements || []).slice(0, 20).map((e) => ({
+              id: e.id,
+              kind: e.kind,
+              role: e.role,
+              text: e.text?.slice(0, 220),
+              src: e.src,
+            })),
+          };
+          const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson<{
+            variants?: Array<{
+              id?: string;
+              name?: string;
+              description?: string;
+              backgroundColor?: string;
+              surface?: 'paper' | 'cream' | 'ink';
+              elements?: Array<Partial<DeckCanvasElement>>;
+            }>;
+          }>(req, aiAuth, {
+            complexity: 'standard',
+            timeoutMs: 10000,
+            system_instruction:
+              'You are a Principal Presentation Art Director designing 3 genuinely distinct 1280x720 slide layout variants ("Editorial Split", "Dark Spotlight", "Metric Grid Cards"). Preserve all factual text and metrics. Keep every element strictly inside x:[48..1232], y:[48..672] with WCAG AA contrast.',
+            input: `Theme: ${deckTheme || 'default'}\nBrandKit: ${JSON.stringify(brandKit || {})}\nSlide:\n${JSON.stringify(slideDigest)}`,
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: {
+                type: 'object',
+                properties: {
+                  variants: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        id: { type: 'string' },
+                        name: { type: 'string' },
+                        description: { type: 'string' },
+                        backgroundColor: { type: 'string' },
+                        surface: { type: 'string', enum: ['paper', 'cream', 'ink'] },
+                        elements: {
+                          type: 'array',
+                          items: {
+                            type: 'object',
+                            properties: {
+                              kind: { type: 'string', enum: ['text', 'shape', 'image', 'link'] },
+                              x: { type: 'number' },
+                              y: { type: 'number' },
+                              width: { type: 'number' },
+                              height: { type: 'number' },
+                              zIndex: { type: 'number' },
+                              text: { type: 'string' },
+                              role: { type: 'string', enum: ['display', 'heading', 'body', 'caption', 'kicker'] },
+                              fontFamily: { type: 'string' },
+                              fontSize: { type: 'number' },
+                              fontWeight: { type: 'number', enum: [400, 500, 600, 700] },
+                              color: { type: 'string' },
+                              fill: { type: 'string' },
+                              shapeType: { type: 'string', enum: ['rect', 'rounded', 'pill', 'circle'] },
+                              borderRadius: { type: 'number' },
+                              label: { type: 'string' },
+                              src: { type: 'string' },
+                            },
+                            required: ['kind', 'x', 'y', 'width', 'height'],
+                          },
+                        },
+                      },
+                      required: ['id', 'name', 'description', 'backgroundColor', 'surface', 'elements'],
+                    },
+                  },
+                },
+                required: ['variants'],
+              },
+            },
+          });
+
+          const sanitizedVariants: DeckMagicDesignVariant[] = (parsed.variants || [])
+            .slice(0, 3)
+            .filter((v) => Array.isArray(v.elements) && v.elements.length > 0)
+            .map((v, idx) => ({
+              id: String(v.id || `ai_variant_${idx + 1}`).slice(0, 64),
+              name: String(v.name || `Variant ${idx + 1}`).slice(0, 80),
+              description: String(v.description || 'AI art-directed layout').slice(0, 200),
+              backgroundColor:
+                typeof v.backgroundColor === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(v.backgroundColor)
+                  ? v.backgroundColor
+                  : '#ffffff',
+              surface: v.surface === 'ink' || v.surface === 'cream' ? v.surface : 'paper',
+              elements: (v.elements || []).slice(0, 24).map((el, elIdx) => ({
+                id: nextDeckElId(el.kind || 'text'),
+                kind: el.kind === 'shape' || el.kind === 'image' || el.kind === 'link' ? el.kind : 'text',
+                x: Math.max(0, Math.min(DECK_CANVAS_WIDTH - 40, Number(el.x) || 72)),
+                y: Math.max(0, Math.min(DECK_CANVAS_HEIGHT - 24, Number(el.y) || 72)),
+                width: Math.max(24, Math.min(DECK_CANVAS_WIDTH, Number(el.width) || 320)),
+                height: Math.max(16, Math.min(DECK_CANVAS_HEIGHT, Number(el.height) || 80)),
+                zIndex: Number.isFinite(Number(el.zIndex)) ? Number(el.zIndex) : elIdx + 1,
+                rotation: 0,
+                opacity: 100,
+                ...(el.text !== undefined ? { text: String(el.text) } : {}),
+                ...(el.role ? { role: el.role } : {}),
+                ...(el.fontFamily ? { fontFamily: String(el.fontFamily) } : {}),
+                ...(el.fontSize ? { fontSize: Math.max(10, Math.min(160, Number(el.fontSize))) } : {}),
+                ...(el.fontWeight ? { fontWeight: el.fontWeight } : {}),
+                ...(el.color ? { color: String(el.color) } : {}),
+                ...(el.fill ? { fill: String(el.fill) } : {}),
+                ...(el.shapeType ? { shapeType: el.shapeType } : {}),
+                ...(el.borderRadius !== undefined ? { borderRadius: Number(el.borderRadius) || 0 } : {}),
+                ...(el.label ? { label: String(el.label) } : {}),
+                ...(el.src ? { src: String(el.src) } : {}),
+              })) as DeckCanvasElement[],
+            }));
+
+          if (sanitizedVariants.length > 0) {
+            res.json({
+              ok: true,
+              source: 'ai',
+              model,
+              fallbackUsed,
+              result: { variants: sanitizedVariants },
+            });
+            return;
+          }
+        } catch {
+          // Fall back cleanly to deterministic Magic Design variants
+        }
+      }
+
+      res.json({
+        ok: true,
+        source: 'local-deterministic',
+        model: 'local-deterministic',
+        fallbackUsed: true,
+        result: { variants: generateLocalMagicDesignVariants(slide, deckTheme, brandKit) },
+      });
+      return;
+    }
+
+    if (action === 'deck-magic-switch') {
+      const target =
+        req.body?.target === 'summary-doc' ||
+        req.body?.target === 'reel-9x16' ||
+        req.body?.target === 'translate'
+          ? req.body.target
+          : null;
+      if (!target) {
+        res.status(400).json({
+          ok: false,
+          error: 'target must be "summary-doc", "reel-9x16", or "translate".',
+        });
+        return;
+      }
+      const language =
+        typeof req.body?.language === 'string' ? req.body.language.trim().slice(0, 40) : 'Spanish';
+      const deckTitle =
+        typeof req.body?.deckTitle === 'string' ? req.body.deckTitle.trim().slice(0, 160) : 'Calque Deck';
+      const slides = Array.isArray(req.body?.slides) ? (req.body.slides as DeckSlide[]).slice(0, 60) : [];
+      const baseDeck = createDefaultDeckState('blank');
+      const pseudoDeck: DeckState = {
+        ...baseDeck,
+        slides,
+        reviewRoom: { ...baseDeck.reviewRoom, title: deckTitle },
+      };
+
+      if (aiAuth.ok && slides.length > 0) {
+        try {
+          if (target === 'summary-doc') {
+            const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson<{
+              summaryMarkdown?: string;
+            }>(req, aiAuth, {
+              complexity: 'standard',
+              timeoutMs: 10000,
+              system_instruction:
+                'You are an Executive Chief of Staff converting a presentation deck into a crisp, structured Markdown executive brief.',
+              input: `Deck Title: ${deckTitle}\nSlides:\n${JSON.stringify(
+                slides.map((s) => ({
+                  title: s.title,
+                  kicker: s.kicker,
+                  subtitle: s.subtitle,
+                  bullets: s.bullets,
+                  metrics: s.metrics,
+                  speakerNotes: s.speakerNotes,
+                  texts: (s.elements || []).filter((e) => e.kind === 'text').map((e) => e.text),
+                }))
+              ).slice(0, 9000)}`,
+              response_format: {
+                type: 'text',
+                mime_type: 'application/json',
+                schema: {
+                  type: 'object',
+                  properties: {
+                    summaryMarkdown: { type: 'string' },
+                  },
+                  required: ['summaryMarkdown'],
+                },
+              },
+            });
+            if (typeof parsed.summaryMarkdown === 'string' && parsed.summaryMarkdown.trim()) {
+              res.json({
+                ok: true,
+                source: 'ai',
+                model,
+                fallbackUsed,
+                result: { summaryMarkdown: parsed.summaryMarkdown },
+              });
+              return;
+            }
+          } else if (target === 'translate') {
+            const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson<{
+              updates?: Array<{
+                id: string;
+                kicker?: string;
+                title?: string;
+                subtitle?: string;
+                bullets?: string[];
+                elementTexts?: Array<{ id: string; text: string }>;
+              }>;
+            }>(req, aiAuth, {
+              complexity: 'standard',
+              timeoutMs: 10000,
+              system_instruction: `Translate all presentation copy accurately into natural business ${language}. Preserve exact slide IDs and element IDs.`,
+              input: JSON.stringify(
+                slides.map((s) => ({
+                  id: s.id,
+                  kicker: s.kicker,
+                  title: s.title,
+                  subtitle: s.subtitle,
+                  bullets: s.bullets,
+                  elementTexts: (s.elements || [])
+                    .filter((e) => e.kind === 'text' && e.text)
+                    .map((e) => ({ id: e.id, text: e.text })),
+                }))
+              ).slice(0, 9000),
+              response_format: {
+                type: 'text',
+                mime_type: 'application/json',
+                schema: {
+                  type: 'object',
+                  properties: {
+                    updates: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        properties: {
+                          id: { type: 'string' },
+                          kicker: { type: 'string' },
+                          title: { type: 'string' },
+                          subtitle: { type: 'string' },
+                          bullets: { type: 'array', items: { type: 'string' } },
+                          elementTexts: {
+                            type: 'array',
+                            items: {
+                              type: 'object',
+                              properties: {
+                                id: { type: 'string' },
+                                text: { type: 'string' },
+                              },
+                              required: ['id', 'text'],
+                            },
+                          },
+                        },
+                        required: ['id'],
+                      },
+                    },
+                  },
+                  required: ['updates'],
+                },
+              },
+            });
+
+            if (Array.isArray(parsed.updates) && parsed.updates.length > 0) {
+              const updateMap = new Map(parsed.updates.map((u) => [u.id, u]));
+              const translatedSlides = slides.map((s) => {
+                const u = updateMap.get(s.id);
+                if (!u) return s;
+                const elTextMap = new Map((u.elementTexts || []).map((et) => [et.id, et.text]));
+                return {
+                  ...s,
+                  kicker: u.kicker ?? s.kicker,
+                  title: u.title ?? s.title,
+                  subtitle: u.subtitle ?? s.subtitle,
+                  bullets: Array.isArray(u.bullets) ? u.bullets : s.bullets,
+                  elements: s.elements?.map((el) =>
+                    el.kind === 'text' && elTextMap.has(el.id)
+                      ? { ...el, text: elTextMap.get(el.id), richSpans: undefined }
+                      : el
+                  ),
+                };
+              });
+              res.json({
+                ok: true,
+                source: 'ai',
+                model,
+                fallbackUsed,
+                result: { slides: translatedSlides },
+              });
+              return;
+            }
+          }
+        } catch {
+          // Fall back cleanly to deterministic Magic Switch
+        }
+      }
+
+      res.json({
+        ok: true,
+        source: 'local-deterministic',
+        model: 'local-deterministic',
+        fallbackUsed: true,
+        result: localMagicSwitch(target, pseudoDeck, { language }),
+      });
+      return;
+    }
+
+    if (action === 'deck-inline-rewrite') {
+      const mode =
+        req.body?.mode === 'shorten' ||
+        req.body?.mode === 'expand' ||
+        req.body?.mode === 'grammar' ||
+        req.body?.mode === 'tone'
+          ? req.body.mode
+          : 'rewrite';
+      const tone = typeof req.body?.tone === 'string' ? req.body.tone.trim().slice(0, 60) : undefined;
+      const text = typeof req.body?.text === 'string' ? req.body.text.slice(0, 4000) : '';
+      if (!text.trim()) {
+        res.status(400).json({ ok: false, error: 'Text is required for inline rewrite.' });
+        return;
+      }
+
+      if (aiAuth.ok) {
+        try {
+          const directive =
+            mode === 'shorten'
+              ? 'Make the text significantly more concise while keeping the core meaning.'
+              : mode === 'expand'
+              ? 'Expand the text slightly with one clear, persuasive supporting clause.'
+              : mode === 'grammar'
+              ? 'Fix grammar, spelling, and punctuation without changing the author voice.'
+              : mode === 'tone'
+              ? `Rewrite the text in a crisp ${tone || 'executive'} tone.`
+              : 'Polish the text for clarity, punchiness, and slide legibility.';
+          const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson<{
+            text?: string;
+          }>(req, aiAuth, {
+            complexity: 'simple',
+            timeoutMs: 8000,
+            system_instruction:
+              'You are a concise presentation copywriter. Return only the rewritten text in JSON { text }.',
+            input: `${directive}\n\nOriginal text:\n${text}`,
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: {
+                type: 'object',
+                properties: {
+                  text: { type: 'string' },
+                },
+                required: ['text'],
+              },
+            },
+          });
+          if (typeof parsed.text === 'string' && parsed.text.trim()) {
+            res.json({
+              ok: true,
+              source: 'ai',
+              model,
+              fallbackUsed,
+              result: { text: parsed.text.trim() },
+            });
+            return;
+          }
+        } catch {
+          // Fall back cleanly to deterministic inline rewrite
+        }
+      }
+
+      res.json({
+        ok: true,
+        source: 'local-deterministic',
+        model: 'local-deterministic',
+        fallbackUsed: true,
+        result: { text: localInlineRewrite(mode, text, tone) },
+      });
+      return;
+    }
+
+    if (action === 'deck-design-critic') {
+      const slide = req.body?.slide as DeckSlide | undefined;
+      if (!slide || typeof slide !== 'object') {
+        res.status(400).json({ ok: false, error: 'A slide payload is required for Design Critic.' });
+        return;
+      }
+      const canvasWidth = Number.isFinite(Number(req.body?.canvasWidth))
+        ? Math.max(200, Number(req.body.canvasWidth))
+        : DECK_CANVAS_WIDTH;
+      const canvasHeight = Number.isFinite(Number(req.body?.canvasHeight))
+        ? Math.max(200, Number(req.body.canvasHeight))
+        : DECK_CANVAS_HEIGHT;
+
+      const deterministicAudit = auditAndFixSlideDesign(slide, canvasWidth, canvasHeight);
+
+      if (aiAuth.ok && (slide.elements || []).length > 0) {
+        try {
+          const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson<{
+            notes?: Array<{ elementId?: string; message: string; severity?: 'warning' | 'error' }>;
+          }>(req, aiAuth, {
+            complexity: 'simple',
+            timeoutMs: 8000,
+            system_instruction:
+              'You are a Presentation Design Critic reviewing slide layout hierarchy, density, and visual balance. Return up to 3 concise, actionable critique notes if any exist.',
+            input: `Canvas: ${canvasWidth}x${canvasHeight}\nExisting geometric/contrast fixes already applied: ${deterministicAudit.issues.length}\nElements:\n${JSON.stringify(
+              (slide.elements || []).slice(0, 20).map((e) => ({
+                id: e.id,
+                kind: e.kind,
+                x: e.x,
+                y: e.y,
+                width: e.width,
+                height: e.height,
+                fontSize: e.fontSize,
+                text: e.text?.slice(0, 120),
+              }))
+            )}`,
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: {
+                type: 'object',
+                properties: {
+                  notes: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        elementId: { type: 'string' },
+                        message: { type: 'string' },
+                        severity: { type: 'string', enum: ['warning', 'error'] },
+                      },
+                      required: ['message'],
+                    },
+                  },
+                },
+                required: ['notes'],
+              },
+            },
+          });
+
+          const extraIssues: DeckDesignCriticIssue[] = (parsed.notes || [])
+            .slice(0, 3)
+            .filter((n) => typeof n.message === 'string' && n.message.trim())
+            .map((n, idx) => ({
+              id: `ai_critic_${idx}_${Date.now().toString(36)}`,
+              elementId: n.elementId,
+              kind: 'cramped-margin',
+              severity: n.severity === 'error' ? 'error' : 'warning',
+              message: n.message.trim().slice(0, 220),
+              autoFixed: false,
+            }));
+
+          res.json({
+            ok: true,
+            source: 'ai',
+            model,
+            fallbackUsed,
+            result: {
+              issues: [...deterministicAudit.issues, ...extraIssues],
+              fixedElements: deterministicAudit.fixedElements,
+            },
+          });
+          return;
+        } catch {
+          // Fall back cleanly to deterministic audit
+        }
+      }
+
+      res.json({
+        ok: true,
+        source: 'local-deterministic',
+        model: 'local-deterministic',
+        fallbackUsed: true,
+        result: deterministicAudit,
+      });
+      return;
+    }
+
+    if (!aiAuth.ok) {
+      res.status(aiAuth.status).json({
+        ok: false,
+        error: aiAuth.error,
+      });
+      return;
+    }
 
     if (action === 'plan-coplanner') {
       if (!prompt) {

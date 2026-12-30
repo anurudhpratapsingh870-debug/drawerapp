@@ -1599,6 +1599,11 @@ var ServerYjsRoomStore = class {
     if (!rec) return "";
     return encodeStateVectorBase64(rec.doc);
   }
+  hasRoomData(roomId) {
+    const rec = this.rooms.get(roomId);
+    if (!rec) return false;
+    return Y2.encodeStateAsUpdate(rec.doc).byteLength > 2;
+  }
   async flushAllRooms() {
     const ids = /* @__PURE__ */ new Set();
     for (const [id, rec] of this.rooms.entries()) {
@@ -1633,8 +1638,11 @@ var ALLOWED_BLOB_MIMES = /* @__PURE__ */ new Set([
   "audio/ogg",
   "audio/mp4",
   "audio/mpeg",
+  "audio/wav",
+  "audio/aac",
   "video/webm",
-  "video/mp4"
+  "video/mp4",
+  "video/ogg"
 ]);
 var MAX_BLOB_BYTES = 10 * 1024 * 1024;
 function isSafeBlobId(blobId) {
@@ -1653,7 +1661,7 @@ var ServerBlobStore = class {
   async putBlob(input) {
     const cleanMime = input.mimeType.split(";")[0].trim().toLowerCase();
     if (!ALLOWED_BLOB_MIMES.has(cleanMime)) {
-      throw new Error(`Unsupported asset MIME type "${cleanMime}". Allowed: PNG, JPEG, WebP, GIF, SVG, PDF.`);
+      throw new Error(`Unsupported asset MIME type "${cleanMime}". Allowed: PNG, JPEG, WebP, GIF, SVG, PDF, audio/*, video/*.`);
     }
     if (!input.bytes || input.bytes.byteLength === 0) {
       throw new Error("Empty asset payload.");
@@ -2311,6 +2319,2556 @@ Return strictly valid JSON only.`,
   }
 }
 
+// src/utils/deckCanvas.ts
+var swallowtailImg = "/deck-media/swallowtail.webp";
+var poppyImg = "/deck-media/poppy.webp";
+var petalImg = "/deck-media/petal.webp";
+var DECK_CANVAS_WIDTH = 1280;
+var DECK_CANVAS_HEIGHT = 720;
+var DECK_FORMAT_PRESETS = [
+  { id: "presentation-16x9", label: "Presentation (16:9)", shortLabel: "16:9 Deck", category: "presentation", width: 1280, height: 720, ratioLabel: "16:9" },
+  { id: "poster-a3", label: "Exhibition Poster (A3)", shortLabel: "A3 Poster", category: "print", width: 1080, height: 1528, ratioLabel: "1:1.41" },
+  { id: "flyer-portrait", label: "Flyer (Portrait)", shortLabel: "Flyer", category: "print", width: 1080, height: 1400, ratioLabel: "3:4" },
+  { id: "instagram-post", label: "Instagram Post (1:1)", shortLabel: "Square 1:1", category: "social", width: 1080, height: 1080, ratioLabel: "1:1" },
+  { id: "carousel-4x5", label: "Carousel Post (4:5)", shortLabel: "Carousel 4:5", category: "social", width: 1080, height: 1350, ratioLabel: "4:5" },
+  { id: "story-reel", label: "Story / Reel (9:16)", shortLabel: "Reel 9:16", category: "video", width: 1080, height: 1920, ratioLabel: "9:16" },
+  { id: "social-banner", label: "Social Header Banner", shortLabel: "Banner", category: "social", width: 1500, height: 500, ratioLabel: "3:1" },
+  { id: "youtube-thumb", label: "YouTube Thumbnail", shortLabel: "YT Thumb", category: "video", width: 1280, height: 720, ratioLabel: "16:9" }
+];
+var DECK_THEME_PRESETS = [
+  { id: "obsidian", name: "Graphite", swatch: "#1c1d21", background: "#ffffff", ink: "#181a1f", muted: "#5d6370", accent: "#181a1f", secondary: "#eceef2", surface: "#f6f7f9", headingFont: "DM Sans", bodyFont: "DM Sans" },
+  { id: "vermilion", name: "Vermilion", swatch: "#ea5216", background: "#faf6f0", ink: "#1e1917", muted: "#6c5a52", accent: "#ea5216", secondary: "#fce4d9", surface: "#fffdfb", headingFont: "Instrument Serif", bodyFont: "DM Sans" },
+  { id: "blush", name: "Rosewater", swatch: "#f5a59e", background: "#fdf2f2", ink: "#24191c", muted: "#6f595e", accent: "#c94a4a", secondary: "#f9dad9", surface: "#ffffff", headingFont: "Instrument Serif", bodyFont: "DM Sans" },
+  { id: "marigold", name: "Marigold", swatch: "#f6ce56", background: "#fff8db", ink: "#201c13", muted: "#685e46", accent: "#b87700", secondary: "#fdeeb2", surface: "#fffdf4", headingFont: "Instrument Serif", bodyFont: "DM Sans" },
+  { id: "mist", name: "Periwinkle", swatch: "#e1e7fb", background: "#eef2fc", ink: "#181e30", muted: "#525b78", accent: "#3b4be0", secondary: "#dbe3f9", surface: "#ffffff", headingFont: "Instrument Serif", bodyFont: "DM Sans" },
+  { id: "butter", name: "Butter Cream", swatch: "#fff0bc", background: "#fff0bc", ink: "#181a1f", muted: "#5e5640", accent: "#181a1f", secondary: "#f5e19d", surface: "#fff9e0", headingFont: "Instrument Serif", bodyFont: "DM Sans" }
+];
+function nextDeckElId(prefix = "del") {
+  return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+}
+function getSlideBgColor(slide) {
+  if (slide.backgroundColor && slide.backgroundColor.trim()) return slide.backgroundColor;
+  if (slide.surface === "ink") return "#181a1f";
+  if (slide.surface === "cream") return "#faf7ef";
+  return "#ffffff";
+}
+function createDeckCanvasElement(kind, overrides = {}) {
+  const id = overrides.id || nextDeckElId(kind);
+  const baseZ = overrides.zIndex ?? 10;
+  switch (kind) {
+    case "text":
+      return {
+        id,
+        kind: "text",
+        x: 96,
+        y: 240,
+        width: 520,
+        height: 100,
+        rotation: 0,
+        opacity: 100,
+        zIndex: baseZ,
+        text: "Type something\u2026",
+        role: "heading",
+        fontFamily: "DM Sans",
+        fontSize: 44,
+        fontWeight: 600,
+        italic: false,
+        underline: false,
+        color: "#181a1f",
+        align: "left",
+        lineHeight: 1.15,
+        letterSpacing: -0.02,
+        ...overrides
+      };
+    case "shape":
+      return {
+        id,
+        kind: "shape",
+        x: 420,
+        y: 220,
+        width: 240,
+        height: 150,
+        rotation: 0,
+        opacity: 100,
+        zIndex: baseZ,
+        shapeType: "rounded",
+        fill: "#e8ecfb",
+        stroke: "#3b4be0",
+        strokeWidth: 0,
+        strokeDash: "solid",
+        borderRadius: 16,
+        shadow: false,
+        label: "",
+        color: "#181a1f",
+        fontSize: 20,
+        fontFamily: "DM Sans",
+        ...overrides
+      };
+    case "image":
+      return {
+        id,
+        kind: "image",
+        x: 660,
+        y: 120,
+        width: 460,
+        height: 460,
+        rotation: 0,
+        opacity: 100,
+        zIndex: baseZ,
+        src: swallowtailImg,
+        alt: "Slide visual",
+        objectFit: "contain",
+        borderRadius: 12,
+        ...overrides
+      };
+    case "video":
+      return {
+        id,
+        kind: "video",
+        name: "Video clip",
+        x: 260,
+        y: 160,
+        width: 640,
+        height: 360,
+        rotation: 0,
+        opacity: 100,
+        zIndex: baseZ,
+        src: "",
+        alt: "Embedded video clip",
+        borderRadius: 12,
+        videoLoop: true,
+        videoMuted: true,
+        videoAutoplay: false,
+        videoVolume: 80,
+        ...overrides
+      };
+    case "qr":
+      return {
+        id,
+        kind: "qr",
+        name: "QR Code",
+        x: 940,
+        y: 460,
+        width: 170,
+        height: 170,
+        rotation: 0,
+        opacity: 100,
+        zIndex: baseZ,
+        qrValue: "https://calque.app",
+        fill: "#ffffff",
+        color: "#181a1f",
+        borderRadius: 12,
+        ...overrides
+      };
+    case "icon":
+      return {
+        id,
+        kind: "icon",
+        name: overrides.iconName || "Sparkles",
+        iconName: overrides.iconName || "Sparkles",
+        x: 560,
+        y: 280,
+        width: 104,
+        height: 104,
+        rotation: 0,
+        opacity: 100,
+        zIndex: baseZ,
+        color: "#181a1f",
+        strokeWidth: 1.75,
+        fill: "transparent",
+        borderRadius: 16,
+        ...overrides
+      };
+    case "chart":
+      return {
+        id,
+        kind: "chart",
+        x: 100,
+        y: 180,
+        width: 680,
+        height: 360,
+        rotation: 0,
+        opacity: 100,
+        zIndex: baseZ,
+        fill: "#ffffff",
+        stroke: "#e4e5e8",
+        strokeWidth: 1,
+        borderRadius: 14,
+        chartData: {
+          chartType: "bar",
+          unit: "",
+          seriesNames: ["Target", "Actual"],
+          rows: [
+            { label: "Q1", values: [42, 48] },
+            { label: "Q2", values: [58, 66] },
+            { label: "Q3", values: [70, 84] },
+            { label: "Q4", values: [86, 94] }
+          ]
+        },
+        ...overrides
+      };
+    case "table":
+      return {
+        id,
+        kind: "table",
+        x: 100,
+        y: 200,
+        width: 720,
+        height: 260,
+        rotation: 0,
+        opacity: 100,
+        zIndex: baseZ,
+        fill: "#ffffff",
+        stroke: "#e2e4e8",
+        strokeWidth: 1,
+        borderRadius: 10,
+        color: "#181a1f",
+        fontFamily: "DM Sans",
+        fontSize: 16,
+        tableData: {
+          headers: ["Milestone", "Owner", "Status"],
+          rows: [
+            ["Design review", "Design", "Done"],
+            ["Motion export", "Product", "In progress"],
+            ["Launch preview", "Team", "Next"]
+          ]
+        },
+        ...overrides
+      };
+    case "link":
+      return {
+        id,
+        kind: "link",
+        x: 100,
+        y: 520,
+        width: 248,
+        height: 52,
+        rotation: 0,
+        opacity: 100,
+        zIndex: baseZ,
+        text: "Open linked resource \u2192",
+        fill: "#181a1f",
+        color: "#ffffff",
+        borderRadius: 999,
+        fontFamily: "DM Sans",
+        fontSize: 17,
+        fontWeight: 500,
+        link: { type: "url", target: "https://calque.app", openInNewTab: true },
+        ...overrides
+      };
+    case "portal":
+      return {
+        id,
+        kind: "portal",
+        x: 120,
+        y: 160,
+        width: 1040,
+        height: 440,
+        rotation: 0,
+        opacity: 100,
+        zIndex: baseZ,
+        fill: "#ffffff",
+        stroke: "#e2e4e8",
+        strokeWidth: 1,
+        borderRadius: 16,
+        portalSceneId: overrides.portalSceneId || "",
+        ...overrides
+      };
+  }
+}
+function convertSlideToFreeCanvas(slide, headingFont = "DM Sans") {
+  if (slide.elements && slide.elements.length > 0) return slide;
+  const isDark = slide.surface === "ink";
+  const ink = isDark ? "#f5f6f8" : "#181a1f";
+  const muted = isDark ? "#b4bac6" : "#565d6a";
+  const accent = isDark ? "#ffffff" : "#181a1f";
+  const cardFill = isDark ? "#23262e" : "#f4f5f7";
+  const elements = [];
+  let z = 1;
+  if (slide.kicker) {
+    elements.push(createDeckCanvasElement("text", { x: 84, y: 60, width: 640, height: 34, zIndex: z++, text: slide.kicker, role: "kicker", fontFamily: "DM Sans", fontSize: 16, fontWeight: 600, color: muted, letterSpacing: 0.08 }));
+  }
+  if (slide.layout === "title") {
+    elements.push(createDeckCanvasElement("text", { x: 84, y: 185, width: slide.mediaUrl ? 620 : 1080, height: 220, zIndex: z++, text: slide.title || "Untitled presentation", role: "display", fontFamily: headingFont, fontSize: 96, fontWeight: 400, italic: headingFont === "Instrument Serif", color: ink, lineHeight: 0.98 }));
+    if (slide.subtitle) elements.push(createDeckCanvasElement("text", { x: 84, y: 500, width: 720, height: 76, zIndex: z++, text: slide.subtitle, role: "body", fontFamily: "DM Sans", fontSize: 26, fontWeight: 400, color: muted, lineHeight: 1.35 }));
+    if (slide.mediaUrl) elements.push(createDeckCanvasElement("image", { x: 730, y: 110, width: 470, height: 500, zIndex: z++, src: slide.mediaUrl, alt: slide.title, objectFit: "contain", borderRadius: 16 }));
+  } else {
+    elements.push(createDeckCanvasElement("text", { x: 84, y: 110, width: 1080, height: 96, zIndex: z++, text: slide.title || "Slide title", role: "heading", fontFamily: headingFont, fontSize: 54, fontWeight: headingFont === "Instrument Serif" ? 400 : 600, color: ink, lineHeight: 1.08 }));
+    if (slide.subtitle) elements.push(createDeckCanvasElement("text", { x: 84, y: 212, width: 920, height: 58, zIndex: z++, text: slide.subtitle, role: "body", fontFamily: "DM Sans", fontSize: 22, fontWeight: 400, color: muted, lineHeight: 1.4 }));
+    if (slide.layout === "metrics" && slide.metrics.length > 0) {
+      const cols = Math.min(3, slide.metrics.length);
+      const gap = 28;
+      const cardW = Math.floor((1112 - gap * (cols - 1)) / cols);
+      slide.metrics.slice(0, 3).forEach((m, i) => {
+        const cx = 84 + i * (cardW + gap);
+        elements.push(
+          createDeckCanvasElement("shape", { x: cx, y: 310, width: cardW, height: 220, zIndex: z++, shapeType: "rounded", fill: cardFill, borderRadius: 18, strokeWidth: 0 }),
+          createDeckCanvasElement("text", { x: cx + 28, y: 342, width: cardW - 56, height: 32, zIndex: z++, text: m.label, role: "caption", fontSize: 17, fontWeight: 500, color: muted }),
+          createDeckCanvasElement("text", { x: cx + 28, y: 386, width: cardW - 56, height: 74, zIndex: z++, text: m.value, role: "display", fontFamily: headingFont, fontSize: 60, fontWeight: 600, color: accent }),
+          createDeckCanvasElement("text", { x: cx + 28, y: 472, width: cardW - 56, height: 30, zIndex: z++, text: m.delta, role: "caption", fontSize: 16, fontWeight: 500, color: "#15803d" })
+        );
+      });
+    } else if (slide.chartData) {
+      elements.push(createDeckCanvasElement("chart", { x: 84, y: 290, width: 1112, height: 340, zIndex: z++, chartData: structuredClone(slide.chartData), fill: isDark ? "#1e2128" : "#ffffff" }));
+    } else if (slide.tableData) {
+      elements.push(createDeckCanvasElement("table", { x: 84, y: 290, width: 1112, height: 300, zIndex: z++, tableData: structuredClone(slide.tableData), color: ink, fill: isDark ? "#1e2128" : "#ffffff" }));
+    } else if (slide.bullets.length > 0) {
+      elements.push(createDeckCanvasElement("text", { x: 84, y: 296, width: slide.mediaUrl ? 620 : 1040, height: 320, zIndex: z++, text: slide.bullets.map((b) => `\u2022  ${b}`).join("\n\n"), role: "body", fontFamily: "DM Sans", fontSize: 24, fontWeight: 400, color: ink, lineHeight: 1.45 }));
+    }
+    if (slide.mediaUrl) elements.push(createDeckCanvasElement("image", { x: 740, y: 240, width: 456, height: 390, zIndex: z++, src: slide.mediaUrl, alt: slide.title, objectFit: "contain", borderRadius: 16 }));
+  }
+  return { ...slide, backgroundColor: getSlideBgColor(slide), elements };
+}
+function makeEditorialHeader(brandLabel, section, num, color) {
+  return [
+    createDeckCanvasElement("text", { x: 76, y: 52, width: 220, height: 34, zIndex: 2, text: brandLabel, role: "kicker", fontFamily: "DM Sans", fontSize: 19, fontWeight: 600, color }),
+    createDeckCanvasElement("text", { x: 740, y: 54, width: 464, height: 34, zIndex: 2, text: `${section}  /  ${num}`, role: "caption", fontFamily: "DM Sans", fontSize: 17, fontWeight: 400, color, align: "right" })
+  ];
+}
+function createEditorialShowcaseDeckState() {
+  const slides = [
+    {
+      id: "ed_1",
+      layout: "title",
+      surface: "cream",
+      backgroundColor: "#FFF0BC",
+      transition: "fade",
+      transitionDurationSec: 0.4,
+      transitionEase: "out",
+      sceneDurationSec: 5,
+      status: "approved",
+      owner: "Studio",
+      kicker: "Flora",
+      title: "Form in motion.",
+      subtitle: "An exhibition of shape, color and movement",
+      bullets: [],
+      metrics: [],
+      mediaUrl: swallowtailImg,
+      speakerNotes: "Open with the swallowtail study. Invite the audience to notice the symmetry and warm color accent along each wing edge.",
+      stepBuildEnabled: false,
+      elements: [
+        ...makeEditorialHeader("Flora", "Botanical studies", "01", "#181a1f"),
+        createDeckCanvasElement("text", { x: 74, y: 180, width: 620, height: 330, zIndex: 5, text: "Form in\nmotion.", role: "display", fontFamily: "Instrument Serif", fontSize: 162, fontWeight: 400, italic: true, color: "#181a1f", lineHeight: 0.94, letterSpacing: -0.02, animation: { enter: "rise", emphasis: "none", exit: "fade", order: 1, durationMs: 600, delayMs: 0, startSec: 0, endSec: 5 } }),
+        createDeckCanvasElement("text", { x: 78, y: 604, width: 600, height: 42, zIndex: 5, text: "An exhibition of shape, color and movement", role: "body", fontFamily: "DM Sans", fontSize: 23, fontWeight: 400, color: "#2b2a25", animation: { enter: "fade", emphasis: "none", exit: "fade", order: 2, durationMs: 500, delayMs: 0, startSec: 0.25, endSec: 5 } }),
+        createDeckCanvasElement("image", { x: 615, y: 120, width: 590, height: 530, zIndex: 4, src: swallowtailImg, alt: "Tiger swallowtail botanical study", objectFit: "contain", borderRadius: 0, animation: { enter: "blur-in", emphasis: "ken-burns", exit: "fade", order: 3, durationMs: 750, delayMs: 0, startSec: 0.15, endSec: 5 } })
+      ]
+    },
+    {
+      id: "ed_2",
+      layout: "split",
+      surface: "cream",
+      backgroundColor: "#FAF7F0",
+      transition: "fade",
+      transitionDurationSec: 0.4,
+      transitionEase: "out",
+      sceneDurationSec: 5,
+      status: "approved",
+      owner: "Studio",
+      kicker: "Flora",
+      title: "Living color.",
+      subtitle: "Backlit petals reveal layered crimson and amber pigment structures.",
+      bullets: [],
+      metrics: [],
+      mediaUrl: poppyImg,
+      speakerNotes: "Highlight how translucent scarlet petals change warmth from morning gallery light to evening spotlights.",
+      stepBuildEnabled: false,
+      elements: [
+        ...makeEditorialHeader("Flora", "Pigment studies", "02", "#261d1a"),
+        createDeckCanvasElement("text", { x: 74, y: 175, width: 520, height: 280, zIndex: 5, text: "Living\ncolor.", role: "display", fontFamily: "Instrument Serif", fontSize: 148, fontWeight: 400, italic: true, color: "#1f1816", lineHeight: 0.94 }),
+        createDeckCanvasElement("text", { x: 78, y: 510, width: 470, height: 110, zIndex: 5, text: "Paper-thin poppy petals act like natural stained glass, shifting between vermilion and warm saffron under gallery daylight.", role: "body", fontFamily: "DM Sans", fontSize: 22, fontWeight: 400, color: "#4c3f3a", lineHeight: 1.42 }),
+        createDeckCanvasElement("image", { x: 590, y: 100, width: 620, height: 550, zIndex: 4, src: poppyImg, alt: "Oriental poppy flower study", objectFit: "contain", borderRadius: 12 })
+      ]
+    },
+    {
+      id: "ed_3",
+      layout: "split",
+      surface: "paper",
+      backgroundColor: "#FDF1EE",
+      transition: "slide",
+      transitionDurationSec: 0.45,
+      transitionEase: "out",
+      sceneDurationSec: 4.5,
+      status: "review",
+      owner: "Studio",
+      kicker: "Flora",
+      title: "Soft structures.",
+      subtitle: "Delicate curvature balances strength and air flow.",
+      bullets: [],
+      metrics: [],
+      mediaUrl: petalImg,
+      speakerNotes: "Use this pause slide to transition from color theory into tactile material composition.",
+      stepBuildEnabled: false,
+      elements: [
+        ...makeEditorialHeader("Flora", "Surface geometry", "03", "#2e1d1a"),
+        createDeckCanvasElement("text", { x: 74, y: 185, width: 540, height: 260, zIndex: 5, text: "Soft\nstructures.", role: "display", fontFamily: "Instrument Serif", fontSize: 136, fontWeight: 400, italic: true, color: "#241816", lineHeight: 0.96 }),
+        createDeckCanvasElement("text", { x: 78, y: 518, width: 470, height: 96, zIndex: 5, text: "A single petal spans over forty times its thickness without rigid framing\u2014guided only by micro-ribs along its edge.", role: "body", fontFamily: "DM Sans", fontSize: 22, fontWeight: 400, color: "#59423e", lineHeight: 1.42 }),
+        createDeckCanvasElement("image", { x: 610, y: 145, width: 590, height: 470, zIndex: 4, src: petalImg, alt: "Crimson petal surface study", objectFit: "contain", borderRadius: 16 })
+      ]
+    },
+    {
+      id: "ed_4",
+      layout: "metrics",
+      surface: "paper",
+      backgroundColor: "#F2F5EE",
+      transition: "fade",
+      transitionDurationSec: 0.4,
+      transitionEase: "out",
+      sceneDurationSec: 5,
+      status: "approved",
+      owner: "Curatorial",
+      kicker: "Flora",
+      title: "A closer look.",
+      subtitle: "Archive scale prepared for the spring exhibition",
+      bullets: [],
+      metrics: [],
+      speakerNotes: "Walk briefly through the collection numbers before switching to attendance forecast.",
+      stepBuildEnabled: false,
+      elements: [
+        ...makeEditorialHeader("Flora", "Archive index", "04", "#1d241b"),
+        createDeckCanvasElement("text", { x: 76, y: 148, width: 760, height: 120, zIndex: 5, text: "A closer look.", role: "display", fontFamily: "Instrument Serif", fontSize: 112, fontWeight: 400, italic: true, color: "#1a2018", lineHeight: 1 }),
+        ...[
+          { x: 76, label: "Pressed specimens", val: "1,240", note: "Cataloged high-res plates", bg: "#e3ebd9" },
+          { x: 462, label: "Field recordings", val: "64", note: "Ambient habitat audio clips", bg: "#e8e4f3" },
+          { x: 848, label: "Gallery rooms", val: "05", note: "Daylight-tuned spaces", bg: "#f9e6d6" }
+        ].flatMap((c, i) => [
+          createDeckCanvasElement("shape", { x: c.x, y: 340, width: 356, height: 256, zIndex: 3 + i, shapeType: "rounded", fill: c.bg, borderRadius: 20, strokeWidth: 0 }),
+          createDeckCanvasElement("text", { x: c.x + 32, y: 382, width: 292, height: 34, zIndex: 10 + i, text: c.label, role: "caption", fontFamily: "DM Sans", fontSize: 18, fontWeight: 500, color: "#3b4036" }),
+          createDeckCanvasElement("text", { x: c.x + 32, y: 428, width: 292, height: 92, zIndex: 10 + i, text: c.val, role: "display", fontFamily: "Instrument Serif", fontSize: 82, fontWeight: 400, color: "#181a1f" }),
+          createDeckCanvasElement("text", { x: c.x + 32, y: 530, width: 292, height: 32, zIndex: 10 + i, text: c.note, role: "caption", fontFamily: "DM Sans", fontSize: 16, fontWeight: 400, color: "#53594d" })
+        ])
+      ]
+    },
+    {
+      id: "ed_5",
+      layout: "chart",
+      surface: "paper",
+      backgroundColor: "#EEF2FC",
+      transition: "push",
+      transitionDurationSec: 0.45,
+      transitionEase: "out",
+      sceneDurationSec: 5,
+      status: "draft",
+      owner: "Operations",
+      kicker: "Flora",
+      title: "Visitor flow.",
+      subtitle: "Projected weekly attendance across opening month",
+      bullets: [],
+      metrics: [],
+      speakerNotes: "Click the chart directly to edit data rows or switch to Line/Donut.",
+      stepBuildEnabled: false,
+      elements: [
+        ...makeEditorialHeader("Flora", "Opening schedule", "05", "#1b2136"),
+        createDeckCanvasElement("text", { x: 76, y: 122, width: 640, height: 110, zIndex: 5, text: "Visitor flow.", role: "display", fontFamily: "Instrument Serif", fontSize: 98, fontWeight: 400, italic: true, color: "#181e30", lineHeight: 1 }),
+        createDeckCanvasElement("chart", { x: 76, y: 266, width: 1128, height: 360, zIndex: 4, fill: "#ffffff", stroke: "#dce2f2", strokeWidth: 1, borderRadius: 18, chartData: { chartType: "bar", unit: "visitors", seriesNames: ["Daytime", "Evening"], rows: [{ label: "Week 1", values: [1420, 680] }, { label: "Week 2", values: [1680, 740] }, { label: "Week 3", values: [1950, 920] }, { label: "Week 4", values: [2240, 1180] }] } })
+      ]
+    },
+    {
+      id: "ed_6",
+      layout: "closing",
+      surface: "paper",
+      backgroundColor: "#FAF4FF",
+      transition: "fade",
+      transitionDurationSec: 0.4,
+      transitionEase: "out",
+      sceneDurationSec: 5,
+      status: "approved",
+      owner: "Studio",
+      kicker: "Flora",
+      title: "Field notes.",
+      subtitle: "Press preview opens Thursday at 6:00 PM",
+      bullets: [],
+      metrics: [],
+      mediaUrl: poppyImg,
+      speakerNotes: "Close with Q&A and invite guests to explore the digital field guide.",
+      stepBuildEnabled: false,
+      elements: [
+        ...makeEditorialHeader("Flora", "Closing note", "06", "#261a33"),
+        createDeckCanvasElement("text", { x: 74, y: 185, width: 560, height: 280, zIndex: 5, text: "Field\nnotes.", role: "display", fontFamily: "Instrument Serif", fontSize: 152, fontWeight: 400, italic: true, color: "#1e1528", lineHeight: 0.94 }),
+        createDeckCanvasElement("text", { x: 78, y: 495, width: 470, height: 72, zIndex: 5, text: "Press preview opens Thursday at 6:00 PM in the North Conservatory.", role: "body", fontFamily: "DM Sans", fontSize: 22, fontWeight: 400, color: "#4d3e5e", lineHeight: 1.4 }),
+        createDeckCanvasElement("link", { x: 78, y: 586, width: 256, height: 54, zIndex: 6, text: "Back to cover \u2192", fill: "#181a1f", color: "#ffffff", borderRadius: 999, fontSize: 18, fontWeight: 500, link: { type: "slide", target: "1", label: "Back to cover" } }),
+        createDeckCanvasElement("image", { x: 615, y: 118, width: 590, height: 520, zIndex: 4, src: poppyImg, alt: "Closing botanical study", objectFit: "contain", borderRadius: 12 })
+      ]
+    }
+  ];
+  return {
+    version: 2,
+    mode: "edit",
+    viewFormat: "slides",
+    formatId: "presentation-16x9",
+    canvasWidth: 1280,
+    canvasHeight: 720,
+    brandKit: { locked: false, footerText: "Flora \xB7 Opening night", logoLabel: "Flora", accentColor: "#181a1f", headingFont: "editorial" },
+    reviewRoom: { roomId: "flora_opening_night", title: "Flora \u2014 Opening night", subtitle: "An exhibition of shape, color and movement", ctaLabel: "Confirm RSVP", linkedBoardIds: [] },
+    slides,
+    walkthroughChapters: [],
+    aspectRatio: "16:9"
+  };
+}
+function createPosterShowcaseDeckState() {
+  return {
+    version: 2,
+    mode: "edit",
+    viewFormat: "slides",
+    formatId: "poster-a3",
+    canvasWidth: 1080,
+    canvasHeight: 1528,
+    brandKit: { locked: false, footerText: "Exhibition Poster", logoLabel: "Flora", accentColor: "#181a1f", headingFont: "editorial" },
+    reviewRoom: { roomId: `poster_${Date.now().toString(36)}`, title: "Exhibition Poster", subtitle: "Print-ready A3 poster", ctaLabel: "RSVP", linkedBoardIds: [] },
+    slides: [{
+      id: nextDeckElId("sl"),
+      layout: "title",
+      surface: "cream",
+      backgroundColor: "#FAF5E8",
+      transition: "fade",
+      sceneDurationSec: 5,
+      status: "approved",
+      owner: "Studio",
+      kicker: "SPRING 2027",
+      title: "Flora Exhibition",
+      subtitle: "Botanical studies in light and movement",
+      bullets: [],
+      metrics: [],
+      speakerNotes: "Export as 2x PNG or PDF for print.",
+      stepBuildEnabled: false,
+      elements: [
+        createDeckCanvasElement("text", { x: 84, y: 82, width: 500, height: 38, zIndex: 2, text: "NORTH CONSERVATORY  \xB7  MAY 14\u2013AUG 30", role: "kicker", fontFamily: "DM Sans", fontSize: 20, fontWeight: 600, color: "#5c5243", letterSpacing: 0.08 }),
+        createDeckCanvasElement("text", { x: 80, y: 150, width: 920, height: 360, zIndex: 5, text: "Wild\nColor.", role: "display", fontFamily: "Instrument Serif", fontSize: 224, fontWeight: 400, italic: true, color: "#1d1915", lineHeight: 0.88 }),
+        createDeckCanvasElement("image", { x: 160, y: 510, width: 760, height: 720, zIndex: 4, src: poppyImg, alt: "Poppy poster centerpiece", objectFit: "contain", maskShape: "arch" }),
+        createDeckCanvasElement("text", { x: 84, y: 1270, width: 640, height: 110, zIndex: 5, text: "Opening night preview\nThursday at 6:00 PM \xB7 Free entry", role: "body", fontFamily: "DM Sans", fontSize: 32, fontWeight: 500, color: "#2b251f", lineHeight: 1.32 }),
+        createDeckCanvasElement("qr", { x: 816, y: 1244, width: 180, height: 180, zIndex: 6, qrValue: "https://calque.app/deck", fill: "#ffffff", color: "#1d1915", borderRadius: 16 })
+      ]
+    }],
+    walkthroughChapters: [],
+    aspectRatio: "16:9"
+  };
+}
+function createSocialSquareDeckState() {
+  return {
+    version: 2,
+    mode: "edit",
+    viewFormat: "slides",
+    formatId: "instagram-post",
+    canvasWidth: 1080,
+    canvasHeight: 1080,
+    brandKit: { locked: false, footerText: "Social Post", logoLabel: "CALQUE", accentColor: "#3b4be0", headingFont: "editorial" },
+    reviewRoom: { roomId: `social_${Date.now().toString(36)}`, title: "Instagram Post", subtitle: "1:1 launch graphic", ctaLabel: "View post", linkedBoardIds: [] },
+    slides: [{
+      id: nextDeckElId("sl"),
+      layout: "title",
+      surface: "cream",
+      backgroundColor: "#FFF0BC",
+      transition: "fade",
+      sceneDurationSec: 4,
+      status: "approved",
+      owner: "Studio",
+      kicker: "LAUNCH",
+      title: "Form in motion.",
+      subtitle: "Now open through August",
+      bullets: [],
+      metrics: [],
+      speakerNotes: "Square 1080x1080 export ready for Instagram & LinkedIn.",
+      stepBuildEnabled: false,
+      elements: [
+        createDeckCanvasElement("shape", { x: 76, y: 76, width: 220, height: 52, zIndex: 3, shapeType: "pill", fill: "#181a1f", label: "NOW OPEN", color: "#ffffff", fontSize: 20, borderRadius: 999 }),
+        createDeckCanvasElement("text", { x: 76, y: 170, width: 640, height: 290, zIndex: 5, text: "Form in\nmotion.", role: "display", fontFamily: "Instrument Serif", fontSize: 156, fontWeight: 400, italic: true, color: "#181a1f", lineHeight: 0.92 }),
+        createDeckCanvasElement("image", { x: 430, y: 310, width: 610, height: 610, zIndex: 4, src: swallowtailImg, alt: "Swallowtail social graphic", objectFit: "contain" }),
+        createDeckCanvasElement("text", { x: 76, y: 928, width: 640, height: 56, zIndex: 5, text: "May 14 \u2013 Aug 30  \xB7  North Conservatory", role: "body", fontFamily: "DM Sans", fontSize: 28, fontWeight: 500, color: "#3b372c" })
+      ]
+    }],
+    walkthroughChapters: [],
+    aspectRatio: "16:9"
+  };
+}
+function createReelMotionDeckState() {
+  return {
+    version: 2,
+    mode: "edit",
+    viewFormat: "slides",
+    formatId: "story-reel",
+    canvasWidth: 1080,
+    canvasHeight: 1920,
+    brandKit: { locked: false, footerText: "Animated Reel", logoLabel: "Flora", accentColor: "#ea5216", headingFont: "editorial" },
+    reviewRoom: { roomId: `reel_${Date.now().toString(36)}`, title: "Animated Reel", subtitle: "9:16 vertical motion video", ctaLabel: "Watch", linkedBoardIds: [] },
+    slides: [
+      {
+        id: nextDeckElId("sl"),
+        layout: "title",
+        surface: "cream",
+        backgroundColor: "#FFF0BC",
+        transition: "fade",
+        transitionDurationSec: 0.4,
+        transitionEase: "out",
+        sceneDurationSec: 4,
+        status: "approved",
+        owner: "Studio",
+        kicker: "REEL 01",
+        title: "Form in motion.",
+        subtitle: "Opening Friday",
+        bullets: [],
+        metrics: [],
+        speakerNotes: "Press Play in Timeline or export .webm video!",
+        stepBuildEnabled: false,
+        elements: [
+          createDeckCanvasElement("text", { x: 96, y: 200, width: 888, height: 42, zIndex: 2, text: "BOTANICAL ARCHIVE  \xB7  01", role: "kicker", fontFamily: "DM Sans", fontSize: 26, fontWeight: 600, color: "#5e5640", align: "center", animation: { enter: "fade", emphasis: "none", exit: "fade", order: 1, durationMs: 450, delayMs: 0, startSec: 0, endSec: 4 } }),
+          createDeckCanvasElement("text", { x: 80, y: 290, width: 920, height: 340, zIndex: 5, text: "Form in\nmotion.", role: "display", fontFamily: "Instrument Serif", fontSize: 184, fontWeight: 400, italic: true, color: "#181a1f", align: "center", lineHeight: 0.9, animation: { enter: "rise", emphasis: "none", exit: "sink", order: 2, durationMs: 650, delayMs: 0, startSec: 0.15, endSec: 4 } }),
+          createDeckCanvasElement("image", { x: 90, y: 690, width: 900, height: 820, zIndex: 4, src: swallowtailImg, alt: "Swallowtail hero", objectFit: "contain", animation: { enter: "blur-in", emphasis: "ken-burns", exit: "fade", order: 3, durationMs: 800, delayMs: 0, startSec: 0.2, endSec: 4 } }),
+          createDeckCanvasElement("shape", { x: 240, y: 1580, width: 600, height: 108, zIndex: 6, shapeType: "pill", fill: "#181a1f", label: "Opening Friday \u2192", color: "#ffffff", fontSize: 38, borderRadius: 999, animation: { enter: "pop", emphasis: "pulse", exit: "fade", order: 4, durationMs: 550, delayMs: 0, startSec: 0.65, endSec: 4 } })
+        ]
+      },
+      {
+        id: nextDeckElId("sl"),
+        layout: "split",
+        surface: "cream",
+        backgroundColor: "#FDF1EE",
+        transition: "slide",
+        transitionDurationSec: 0.4,
+        transitionEase: "out",
+        sceneDurationSec: 4,
+        status: "approved",
+        owner: "Studio",
+        kicker: "REEL 02",
+        title: "Living color.",
+        subtitle: "North Conservatory",
+        bullets: [],
+        metrics: [],
+        speakerNotes: "Scene 2 of animated vertical promo.",
+        stepBuildEnabled: false,
+        elements: [
+          createDeckCanvasElement("text", { x: 80, y: 260, width: 920, height: 340, zIndex: 5, text: "Living\ncolor.", role: "display", fontFamily: "Instrument Serif", fontSize: 196, fontWeight: 400, italic: true, color: "#241816", align: "center", lineHeight: 0.9, animation: { enter: "rise", emphasis: "none", exit: "fade", order: 1, durationMs: 600, delayMs: 0, startSec: 0.1, endSec: 4 } }),
+          createDeckCanvasElement("image", { x: 110, y: 680, width: 860, height: 860, zIndex: 4, src: poppyImg, alt: "Oriental poppy", objectFit: "contain", maskShape: "circle", animation: { enter: "pop", emphasis: "float", exit: "scale-out", order: 2, durationMs: 700, delayMs: 0, startSec: 0.25, endSec: 4 } }),
+          createDeckCanvasElement("text", { x: 120, y: 1620, width: 840, height: 64, zIndex: 5, text: "Reserve free entry \xB7 calque.app", role: "body", fontFamily: "DM Sans", fontSize: 34, fontWeight: 500, color: "#59423e", align: "center", animation: { enter: "fade", emphasis: "none", exit: "fade", order: 3, durationMs: 500, delayMs: 0, startSec: 0.7, endSec: 4 } })
+        ]
+      }
+    ],
+    walkthroughChapters: [],
+    aspectRatio: "16:9"
+  };
+}
+function createBlankDeckState(title = "Untitled deck", formatId = "presentation-16x9") {
+  const preset = DECK_FORMAT_PRESETS.find((f) => f.id === formatId) || DECK_FORMAT_PRESETS[0];
+  const w = preset.width;
+  const h = preset.height;
+  return {
+    version: 2,
+    mode: "edit",
+    viewFormat: "slides",
+    formatId: preset.id,
+    canvasWidth: w,
+    canvasHeight: h,
+    brandKit: { locked: false, footerText: title, logoLabel: "CALQUE", accentColor: "#181a1f", headingFont: "geometric" },
+    reviewRoom: { roomId: `deck_${Date.now().toString(36)}`, title, subtitle: "Presentation deck", ctaLabel: "Share feedback", linkedBoardIds: [] },
+    slides: [{
+      id: nextDeckElId("sl"),
+      layout: "title",
+      surface: "paper",
+      backgroundColor: "#ffffff",
+      transition: "fade",
+      transitionDurationSec: 0.35,
+      transitionEase: "out",
+      sceneDurationSec: 5,
+      status: "draft",
+      owner: "You",
+      kicker: "",
+      title,
+      subtitle: "Double-click any element to edit",
+      bullets: [],
+      metrics: [],
+      speakerNotes: "",
+      stepBuildEnabled: false,
+      elements: [
+        createDeckCanvasElement("text", { x: Math.round(w * 0.08), y: Math.round(h * 0.3), width: Math.round(w * 0.84), height: Math.round(h * 0.2), zIndex: 2, text: title, role: "display", fontFamily: "Instrument Serif", fontSize: Math.round(Math.min(w, h) * 0.14), fontWeight: 400, color: "#181a1f", align: "center", lineHeight: 1 }),
+        createDeckCanvasElement("text", { x: Math.round(w * 0.16), y: Math.round(h * 0.54), width: Math.round(w * 0.68), height: 64, zIndex: 3, text: "Click to edit text, or use the toolbar for shapes, images, QR codes, charts, and video motion.", role: "body", fontFamily: "DM Sans", fontSize: Math.max(18, Math.round(Math.min(w, h) * 0.03)), fontWeight: 400, color: "#5d6370", align: "center" })
+      ]
+    }],
+    walkthroughChapters: [],
+    aspectRatio: "16:9"
+  };
+}
+
+// src/utils/deckPptx.ts
+import { XMLParser } from "fast-xml-parser";
+import { strFromU8 } from "fflate";
+var parser = new XMLParser({
+  preserveOrder: true,
+  ignoreAttributes: false,
+  attributeNamePrefix: "",
+  parseTagValue: false,
+  trimValues: false
+});
+
+// src/utils/deckPptxExport.ts
+import { strToU8 } from "fflate";
+
+// src/utils/deckEngine.ts
+import { strFromU8 as strFromU82, strToU8 as strToU82, unzipSync, zipSync } from "fflate";
+
+// src/utils/connectorRouting.ts
+function segmentIntersectsRect(a, b, r) {
+  const minX = Math.min(a.x, b.x);
+  const maxX = Math.max(a.x, b.x);
+  const minY = Math.min(a.y, b.y);
+  const maxY = Math.max(a.y, b.y);
+  if (maxX < r.minX || minX > r.maxX || maxY < r.minY || minY > r.maxY) {
+    return false;
+  }
+  if (Math.abs(a.x - b.x) < 0.5) {
+    return a.x > r.minX && a.x < r.maxX && maxY > r.minY && minY < r.maxY;
+  }
+  if (Math.abs(a.y - b.y) < 0.5) {
+    return a.y > r.minY && a.y < r.maxY && maxX > r.minX && minX < r.maxX;
+  }
+  return true;
+}
+function polylineIntersectsAny(pts, rects) {
+  for (let i = 0; i < pts.length - 1; i++) {
+    for (const r of rects) {
+      if (segmentIntersectsRect(pts[i], pts[i + 1], r)) return true;
+    }
+  }
+  return false;
+}
+function polylineLength(pts) {
+  let len = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    len += Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
+  }
+  return len;
+}
+function simplifyOrthogonalPoints(pts) {
+  const out = [];
+  for (const p of pts) {
+    const prev = out[out.length - 1];
+    if (prev && Math.hypot(p.x - prev.x, p.y - prev.y) < 1) continue;
+    if (out.length >= 2) {
+      const a = out[out.length - 2];
+      const b = out[out.length - 1];
+      const sameX = Math.abs(a.x - b.x) < 1 && Math.abs(b.x - p.x) < 1;
+      const sameY = Math.abs(a.y - b.y) < 1 && Math.abs(b.y - p.y) < 1;
+      if (sameX || sameY) {
+        out[out.length - 1] = p;
+        continue;
+      }
+    }
+    out.push(p);
+  }
+  return out;
+}
+function stubPointForPort(pt, port, stub = 20) {
+  if (port === "right") return { x: pt.x + stub, y: pt.y };
+  if (port === "left") return { x: pt.x - stub, y: pt.y };
+  if (port === "top") return { x: pt.x, y: pt.y - stub };
+  if (port === "bottom") return { x: pt.x, y: pt.y + stub };
+  return pt;
+}
+function computeOrthogonalRouteWithClearance(start, end, options) {
+  const margin = options?.margin ?? 18;
+  const stub = Math.max(16, margin + 2);
+  const sPort = options?.startPort;
+  const ePort = options?.endPort;
+  const laneOffset = options?.laneOffset ?? 0;
+  if (options?.manualControl) {
+    const isVert = Math.abs(start.y - end.y) > Math.abs(start.x - end.x);
+    if (isVert) {
+      const elbowY = options.manualControl.y + laneOffset;
+      return simplifyOrthogonalPoints([
+        start,
+        { x: start.x, y: elbowY },
+        { x: end.x, y: elbowY },
+        end
+      ]);
+    } else {
+      const elbowX = options.manualControl.x + laneOffset;
+      return simplifyOrthogonalPoints([
+        start,
+        { x: elbowX, y: start.y },
+        { x: elbowX, y: end.y },
+        end
+      ]);
+    }
+  }
+  const obstacleRects = [];
+  const endpointRects = [];
+  if (options?.obstacles && options.obstacles.length > 0) {
+    for (const obs of options.obstacles) {
+      if (obs.isDeleted || obs.type === "arrow" || obs.type === "line" || obs.type === "freedraw" || obs.type === "frame" || obs.type === "text" || obs.shapeVariant === "vpc-boundary" || obs.shapeVariant === "swimlane" || obs.shapeVariant === "matrix-2x2" || obs.shapeVariant === "legend-card") {
+        continue;
+      }
+      const b = getNormalizedBounds(obs);
+      const isEndpoint = obs.id === options.startElementId || obs.id === options.endElementId;
+      const pad = isEndpoint ? 2 : margin;
+      const rect = {
+        id: obs.id,
+        minX: b.minX - pad,
+        minY: b.minY - pad,
+        maxX: b.maxX + pad,
+        maxY: b.maxY + pad
+      };
+      if (isEndpoint) {
+        endpointRects.push(rect);
+      } else {
+        obstacleRects.push(rect);
+      }
+    }
+  }
+  const isFacingHoriz = sPort === "right" && ePort === "left" && end.x >= start.x + 2 && Math.abs(start.y - end.y) <= 4 || sPort === "left" && ePort === "right" && start.x >= end.x + 2 && Math.abs(start.y - end.y) <= 4;
+  const isFacingVert = sPort === "bottom" && ePort === "top" && end.y >= start.y + 2 && Math.abs(start.x - end.x) <= 4 || sPort === "top" && ePort === "bottom" && start.y >= end.y + 2 && Math.abs(start.x - end.x) <= 4;
+  if ((isFacingHoriz || isFacingVert) && laneOffset === 0) {
+    const directLine = [start, end];
+    if (!polylineIntersectsAny(directLine, obstacleRects)) {
+      return directLine;
+    }
+  }
+  const isStartVert = sPort === "top" || sPort === "bottom";
+  const isEndVert = ePort === "top" || ePort === "bottom";
+  let effectiveStub = stub;
+  if (!isStartVert && !isEndVert) {
+    const horizGap = Math.abs(end.x - start.x);
+    if (sPort === "right" && ePort === "left" && end.x > start.x || sPort === "left" && ePort === "right" && start.x > end.x) {
+      effectiveStub = Math.max(4, Math.min(stub, horizGap / 2 - 2));
+    }
+  } else if (isStartVert && isEndVert) {
+    const vertGap = Math.abs(end.y - start.y);
+    if (sPort === "bottom" && ePort === "top" && end.y > start.y || sPort === "top" && ePort === "bottom" && start.y > end.y) {
+      effectiveStub = Math.max(4, Math.min(stub, vertGap / 2 - 2));
+    }
+  }
+  const allCollisionRects = [...obstacleRects, ...endpointRects];
+  const sExit = stubPointForPort(start, sPort, effectiveStub);
+  const eEntry = stubPointForPort(end, ePort, effectiveStub);
+  const midX = (sExit.x + eEntry.x) / 2 + (isStartVert ? laneOffset : 0);
+  const midY = (sExit.y + eEntry.y) / 2 + (!isStartVert ? laneOffset : 0);
+  const candidates = [];
+  if (isStartVert && isEndVert) {
+    candidates.push([start, sExit, { x: sExit.x, y: midY }, { x: eEntry.x, y: midY }, eEntry, end]);
+    candidates.push([start, sExit, { x: midX, y: sExit.y }, { x: midX, y: eEntry.y }, eEntry, end]);
+  } else if (isStartVert && !isEndVert) {
+    candidates.push([start, sExit, { x: sExit.x, y: eEntry.y }, eEntry, end]);
+    candidates.push([start, sExit, { x: eEntry.x, y: sExit.y }, eEntry, end]);
+  } else if (!isStartVert && isEndVert) {
+    candidates.push([start, sExit, { x: eEntry.x, y: sExit.y }, eEntry, end]);
+    candidates.push([start, sExit, { x: sExit.x, y: eEntry.y }, eEntry, end]);
+  } else {
+    candidates.push([start, sExit, { x: midX, y: sExit.y }, { x: midX, y: eEntry.y }, eEntry, end]);
+    candidates.push([start, sExit, { x: sExit.x, y: midY }, { x: eEntry.x, y: midY }, eEntry, end]);
+  }
+  const blocking = allCollisionRects.filter((r) => {
+    const segMinX = Math.min(sExit.x, eEntry.x) - margin;
+    const segMaxX = Math.max(sExit.x, eEntry.x) + margin;
+    const segMinY = Math.min(sExit.y, eEntry.y) - margin;
+    const segMaxY = Math.max(sExit.y, eEntry.y) + margin;
+    return !(r.maxX < segMinX || r.minX > segMaxX || r.maxY < segMinY || r.minY > segMaxY);
+  });
+  if (blocking.length > 0) {
+    const topCorridor = Math.min(...blocking.map((r) => r.minY)) - margin + laneOffset;
+    const bottomCorridor = Math.max(...blocking.map((r) => r.maxY)) + margin + laneOffset;
+    const leftCorridor = Math.min(...blocking.map((r) => r.minX)) - margin + laneOffset;
+    const rightCorridor = Math.max(...blocking.map((r) => r.maxX)) + margin + laneOffset;
+    candidates.push([start, sExit, { x: sExit.x, y: topCorridor }, { x: eEntry.x, y: topCorridor }, eEntry, end]);
+    candidates.push([start, sExit, { x: sExit.x, y: bottomCorridor }, { x: eEntry.x, y: bottomCorridor }, eEntry, end]);
+    candidates.push([start, sExit, { x: leftCorridor, y: sExit.y }, { x: leftCorridor, y: eEntry.y }, eEntry, end]);
+    candidates.push([start, sExit, { x: rightCorridor, y: sExit.y }, { x: rightCorridor, y: eEntry.y }, eEntry, end]);
+  }
+  const simplifiedCandidates = candidates.map((c) => simplifyOrthogonalPoints(c));
+  const interiorOnly = (pts) => {
+    if (pts.length > 2) return pts.slice(1, -1);
+    if (pts.length === 2) {
+      const dx = pts[1].x - pts[0].x;
+      const dy = pts[1].y - pts[0].y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= 10) return [];
+      const inset = Math.min(6, dist * 0.2);
+      const ux = dx / dist;
+      const uy = dy / dist;
+      return [
+        { x: pts[0].x + ux * inset, y: pts[0].y + uy * inset },
+        { x: pts[1].x - ux * inset, y: pts[1].y - uy * inset }
+      ];
+    }
+    return pts;
+  };
+  let bestClean = null;
+  let bestCleanLen = Infinity;
+  for (const cand of simplifiedCandidates) {
+    const hitsObstacle = polylineIntersectsAny(cand, obstacleRects);
+    const hitsEndpoint = polylineIntersectsAny(interiorOnly(cand), endpointRects);
+    if (!hitsObstacle && !hitsEndpoint) {
+      const len = polylineLength(cand);
+      if (len < bestCleanLen) {
+        bestCleanLen = len;
+        bestClean = cand;
+      }
+    }
+  }
+  if (bestClean) return bestClean;
+  let bestFallback = simplifiedCandidates[0];
+  let bestFallbackLen = Infinity;
+  for (const cand of simplifiedCandidates) {
+    if (!polylineIntersectsAny(cand, obstacleRects)) {
+      const len = polylineLength(cand);
+      if (len < bestFallbackLen) {
+        bestFallbackLen = len;
+        bestFallback = cand;
+      }
+    }
+  }
+  return bestFallback;
+}
+function computeConnectorGeometry(el, obstacles, laneOffset = 0) {
+  const baseX = typeof el.x === "number" && Number.isFinite(el.x) ? el.x : 0;
+  const baseY = typeof el.y === "number" && Number.isFinite(el.y) ? el.y : 0;
+  const baseW = typeof el.width === "number" && Number.isFinite(el.width) ? el.width : 0;
+  const baseH = typeof el.height === "number" && Number.isFinite(el.height) ? el.height : 0;
+  const pts = el.points && el.points.length >= 2 ? el.points.map((pt) => ({
+    x: typeof pt?.x === "number" && Number.isFinite(pt.x) ? pt.x : 0,
+    y: typeof pt?.y === "number" && Number.isFinite(pt.y) ? pt.y : 0
+  })) : [
+    { x: 0, y: 0 },
+    { x: baseW, y: baseH }
+  ];
+  const start = { x: baseX + pts[0].x, y: baseY + pts[0].y };
+  const end = { x: baseX + pts[pts.length - 1].x, y: baseY + pts[pts.length - 1].y };
+  let control;
+  if (el.controlPoint && typeof el.controlPoint.x === "number" && Number.isFinite(el.controlPoint.x) && typeof el.controlPoint.y === "number" && Number.isFinite(el.controlPoint.y)) {
+    control = { x: baseX + el.controlPoint.x, y: baseY + el.controlPoint.y };
+  } else if (el.arrowRouting === "curved") {
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    const offset = Math.min(72, Math.max(20, dist * 0.22)) + laneOffset;
+    control = {
+      x: (start.x + end.x) / 2 - dy / dist * offset,
+      y: (start.y + end.y) / 2 + dx / dist * offset
+    };
+  } else {
+    control = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 + laneOffset };
+  }
+  const elbowPoints = computeOrthogonalRouteWithClearance(start, end, {
+    startPort: el.startBinding?.port,
+    endPort: el.endBinding?.port,
+    manualControl: el.controlPoint ? control : null,
+    startElementId: el.startBinding?.elementId,
+    endElementId: el.endBinding?.elementId,
+    obstacles,
+    laneOffset
+  });
+  let elbowMid = { x: control.x, y: (start.y + end.y) / 2 };
+  if (elbowPoints.length >= 2) {
+    const totalLen = polylineLength(elbowPoints);
+    let half = totalLen / 2;
+    for (let i = 0; i < elbowPoints.length - 1; i++) {
+      const segLen = Math.hypot(
+        elbowPoints[i + 1].x - elbowPoints[i].x,
+        elbowPoints[i + 1].y - elbowPoints[i].y
+      );
+      if (half <= segLen || i === elbowPoints.length - 2) {
+        const ratio = segLen > 0 ? half / segLen : 0;
+        elbowMid = {
+          x: elbowPoints[i].x + (elbowPoints[i + 1].x - elbowPoints[i].x) * ratio,
+          y: elbowPoints[i].y + (elbowPoints[i + 1].y - elbowPoints[i].y) * ratio
+        };
+        break;
+      }
+      half -= segLen;
+    }
+  }
+  const midOnCurve = el.arrowRouting === "curved" ? {
+    x: 0.25 * start.x + 0.5 * control.x + 0.25 * end.x,
+    y: 0.25 * start.y + 0.5 * control.y + 0.25 * end.y
+  } : el.arrowRouting === "elbow" ? elbowMid : { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
+  let pathString = "";
+  if (el.arrowRouting === "curved") {
+    pathString = `M ${start.x} ${start.y} Q ${control.x} ${control.y} ${end.x} ${end.y}`;
+  } else if (el.arrowRouting === "elbow") {
+    pathString = elbowPoints.length >= 2 ? `M ${elbowPoints.map((p) => `${p.x} ${p.y}`).join(" L ")}` : `M ${start.x} ${start.y} L ${end.x} ${end.y}`;
+  } else {
+    pathString = `M ${start.x} ${start.y} L ${end.x} ${end.y}`;
+  }
+  return {
+    start,
+    end,
+    control,
+    midOnCurve,
+    elbowPoints,
+    elbowMid,
+    pathString
+  };
+}
+function computeParallelLaneOffset(arrow, allElements) {
+  const startId = arrow.startBinding?.elementId;
+  const endId = arrow.endBinding?.elementId;
+  if (!startId || !endId || startId === endId) return 0;
+  const keyA = `${startId}->${endId}`;
+  const keyB = `${endId}->${startId}`;
+  const related = allElements.filter(
+    (el) => !el.isDeleted && (el.type === "arrow" || el.type === "line") && (el.startBinding?.elementId === startId && el.endBinding?.elementId === endId || el.startBinding?.elementId === endId && el.endBinding?.elementId === startId)
+  );
+  if (related.length <= 1) return 0;
+  const index = related.findIndex((el) => el.id === arrow.id);
+  if (index === -1) return 0;
+  const step = 16;
+  const half = (related.length - 1) / 2;
+  return (index - half) * step;
+}
+
+// src/utils/excalidrawGeometry.ts
+function computeErdTableMetrics(height, bodyRowCount) {
+  const headerH = height >= 90 ? 38 : Math.max(28, height * 0.34);
+  const rowH = bodyRowCount > 0 ? (height - headerH) / bodyRowCount : height - headerH;
+  return { headerH, rowH };
+}
+function getErdTableRowCenterY(el, columnName) {
+  const rows = el.tableData?.rows;
+  if (!rows || rows.length <= 1 || !columnName) return null;
+  const bodyRows = rows.slice(1);
+  const targetLower = columnName.trim().toLowerCase();
+  const colIdx = bodyRows.findIndex((r) => (r[0] || "").trim().toLowerCase() === targetLower);
+  if (colIdx < 0) return null;
+  const { headerH, rowH } = computeErdTableMetrics(el.height, bodyRows.length);
+  return el.y + headerH + colIdx * rowH + rowH / 2;
+}
+function getShapeAnchorPoint(shape, targetPoint, gap = 6) {
+  const b = getNormalizedBounds(shape);
+  const dx = targetPoint.x - b.centerX;
+  const dy = targetPoint.y - b.centerY;
+  if (dx === 0 && dy === 0) {
+    return { x: b.maxX + gap, y: b.centerY };
+  }
+  const hw = b.width / 2 + gap;
+  const hh = b.height / 2 + gap;
+  if (shape.type === "ellipse") {
+    const angle = Math.atan2(dy, dx);
+    return {
+      x: b.centerX + hw * Math.cos(angle),
+      y: b.centerY + hh * Math.sin(angle)
+    };
+  }
+  const scaleX = Math.abs(dx) > 1e-3 ? hw / Math.abs(dx) : Infinity;
+  const scaleY = Math.abs(dy) > 1e-3 ? hh / Math.abs(dy) : Infinity;
+  const scale = Math.min(scaleX, scaleY);
+  return {
+    x: b.centerX + dx * scale,
+    y: b.centerY + dy * scale
+  };
+}
+function resolveBoundAnchorPoint(shape, fallbackTargetPoint, binding, oppositeShape) {
+  const gap = binding?.gap ?? 6;
+  const colY = binding?.columnName && (shape.shapeVariant === "erd-table" || shape.type === "table") ? getErdTableRowCenterY(shape, binding.columnName) : null;
+  if (colY !== null) {
+    const b = getNormalizedBounds(shape);
+    if (oppositeShape) {
+      const ob = getNormalizedBounds(oppositeShape);
+      if (ob.centerX >= b.centerX) {
+        return { x: b.maxX + gap, y: Math.round(colY) };
+      }
+      return { x: b.minX - gap, y: Math.round(colY) };
+    }
+    if (binding?.port === "left") return { x: b.minX - gap, y: Math.round(colY) };
+    if (binding?.port === "right") return { x: b.maxX + gap, y: Math.round(colY) };
+    return fallbackTargetPoint.x >= b.centerX ? { x: b.maxX + gap, y: Math.round(colY) } : { x: b.minX - gap, y: Math.round(colY) };
+  }
+  if (binding?.port && binding.port !== "center") {
+    const b = getNormalizedBounds(shape);
+    switch (binding.port) {
+      case "top":
+        return { x: b.centerX, y: b.minY - gap };
+      case "right":
+        return { x: b.maxX + gap, y: b.centerY };
+      case "bottom":
+        return { x: b.centerX, y: b.maxY + gap };
+      case "left":
+        return { x: b.minX - gap, y: b.centerY };
+    }
+  }
+  return getShapeAnchorPoint(shape, fallbackTargetPoint, gap);
+}
+function recomputeBoundArrows(elements, changedIds, options) {
+  const byId = new Map(elements.map((el) => [el.id, el]));
+  const obstacles = options?.obstacles ?? elements;
+  return elements.map((el) => {
+    if (el.isDeleted || el.type !== "arrow" && el.type !== "line") return el;
+    const startBoundId = el.startBinding?.elementId;
+    const endBoundId = el.endBinding?.elementId;
+    if ((!startBoundId || !changedIds.has(startBoundId)) && (!endBoundId || !changedIds.has(endBoundId))) {
+      return el;
+    }
+    const pts = el.points && el.points.length >= 2 ? el.points : [{ x: 0, y: 0 }, { x: el.width, y: el.height }];
+    const oldStart = { x: el.x + pts[0].x, y: el.y + pts[0].y };
+    const oldEnd = { x: el.x + pts[pts.length - 1].x, y: el.y + pts[pts.length - 1].y };
+    let startPt = { ...oldStart };
+    let endPt = { ...oldEnd };
+    const startTarget = startBoundId ? byId.get(startBoundId) : void 0;
+    const endTarget = endBoundId ? byId.get(endBoundId) : void 0;
+    const endCenter = endTarget ? { x: getNormalizedBounds(endTarget).centerX, y: getNormalizedBounds(endTarget).centerY } : endPt;
+    const startCenter = startTarget ? { x: getNormalizedBounds(startTarget).centerX, y: getNormalizedBounds(startTarget).centerY } : startPt;
+    let nextStartBinding = el.startBinding;
+    let nextEndBinding = el.endBinding;
+    if (startTarget && !startTarget.isDeleted) {
+      startPt = resolveBoundAnchorPoint(startTarget, endCenter, el.startBinding, endTarget);
+      if (el.startBinding?.columnName && endTarget) {
+        const nextPort = getNormalizedBounds(endTarget).centerX >= getNormalizedBounds(startTarget).centerX ? "right" : "left";
+        nextStartBinding = { ...el.startBinding, port: nextPort };
+      }
+    }
+    if (endTarget && !endTarget.isDeleted) {
+      endPt = resolveBoundAnchorPoint(endTarget, startCenter, el.endBinding, startTarget);
+      if (el.endBinding?.columnName && startTarget) {
+        const nextPort = getNormalizedBounds(startTarget).centerX >= getNormalizedBounds(endTarget).centerX ? "right" : "left";
+        nextEndBinding = { ...el.endBinding, port: nextPort };
+      }
+    }
+    const dStartX = startPt.x - oldStart.x;
+    const dStartY = startPt.y - oldStart.y;
+    const dEndX = endPt.x - oldEnd.x;
+    const dEndY = endPt.y - oldEnd.y;
+    const laneOffset = computeParallelLaneOffset(el, elements);
+    let nextPoints;
+    let nextControlPoint = el.controlPoint;
+    if (el.arrowRouting === "elbow") {
+      const tempArrow = {
+        ...el,
+        x: startPt.x,
+        y: startPt.y,
+        width: endPt.x - startPt.x,
+        height: endPt.y - startPt.y,
+        points: [{ x: 0, y: 0 }, { x: endPt.x - startPt.x, y: endPt.y - startPt.y }]
+      };
+      const geom = computeConnectorGeometry(tempArrow, obstacles, laneOffset);
+      nextPoints = geom.elbowPoints.map((p) => ({
+        x: p.x - startPt.x,
+        y: p.y - startPt.y
+      }));
+    } else if (pts.length <= 2) {
+      nextPoints = [
+        { x: 0, y: 0 },
+        { x: endPt.x - startPt.x, y: endPt.y - startPt.y }
+      ];
+      if (el.arrowRouting === "curved" && !el.controlPoint) {
+        const tempArrow = {
+          ...el,
+          x: startPt.x,
+          y: startPt.y,
+          width: endPt.x - startPt.x,
+          height: endPt.y - startPt.y,
+          points: nextPoints
+        };
+        const geom = computeConnectorGeometry(tempArrow, obstacles, laneOffset);
+        nextControlPoint = {
+          x: geom.control.x - startPt.x,
+          y: geom.control.y - startPt.y
+        };
+      }
+    } else {
+      nextPoints = pts.map((p, idx) => {
+        if (idx === 0) return { x: 0, y: 0 };
+        if (idx === pts.length - 1) return { x: endPt.x - startPt.x, y: endPt.y - startPt.y };
+        const t = idx / (pts.length - 1);
+        const wx = el.x + p.x + dStartX * (1 - t) + dEndX * t;
+        const wy = el.y + p.y + dStartY * (1 - t) + dEndY * t;
+        return { x: wx - startPt.x, y: wy - startPt.y };
+      });
+    }
+    if (el.controlPoint) {
+      const midDeltaX = (dStartX + dEndX) / 2;
+      const midDeltaY = (dStartY + dEndY) / 2;
+      const oldControlWorldX = el.x + el.controlPoint.x;
+      const oldControlWorldY = el.y + el.controlPoint.y;
+      nextControlPoint = {
+        x: oldControlWorldX + midDeltaX - startPt.x,
+        y: oldControlWorldY + midDeltaY - startPt.y
+      };
+    }
+    return {
+      ...el,
+      x: startPt.x,
+      y: startPt.y,
+      width: endPt.x - startPt.x,
+      height: endPt.y - startPt.y,
+      points: nextPoints,
+      controlPoint: nextControlPoint,
+      startBinding: nextStartBinding,
+      endBinding: nextEndBinding,
+      version: el.version + 1
+    };
+  });
+}
+
+// src/utils/canvasProEngine.ts
+var CURATED_COLOR_GROUPS = [
+  {
+    id: "architect",
+    label: "Architectural",
+    strokes: ["#14171a", "#495057", "#254edb", "#168052", "#c97a16", "#d13b3b"],
+    fills: ["transparent", "#ffffff", "#dbe7ff", "#d7f4e6", "#fef1d6", "#fde2e2"]
+  },
+  {
+    id: "editorial",
+    label: "Editorial",
+    strokes: ["#312e81", "#6d28d9", "#be185d", "#0f766e", "#9a3412", "#3f6212"],
+    fills: ["#e0e7ff", "#ede9fe", "#fce7f3", "#ccfbf1", "#ffedd5", "#ecfccb"]
+  },
+  {
+    id: "vivid",
+    label: "Vivid Accent",
+    strokes: ["#0284c7", "#2563eb", "#9333ea", "#e11d48", "#ea580c", "#059669"],
+    fills: ["#bae6fd", "#bfdbfe", "#e9d5ff", "#fecdd3", "#fed7aa", "#a7f3d0"]
+  },
+  {
+    id: "earth",
+    label: "Warm Earth",
+    strokes: ["#292524", "#57534e", "#78350f", "#065f46", "#1e3a8a", "#881337"],
+    fills: ["#f5f5f4", "#e7e5e4", "#fef3c7", "#d1fae5", "#dbeafe", "#ffe4e6"]
+  }
+];
+var PRO_STROKE_PALETTE = CURATED_COLOR_GROUPS.flatMap((g) => g.strokes);
+var PRO_FILL_PALETTE = CURATED_COLOR_GROUPS.flatMap((g) => g.fills);
+
+// src/utils/excalidrawEngine.ts
+function hashStringSeed(id) {
+  let hash = 2166136261;
+  for (let i = 0; i < id.length; i++) {
+    hash ^= id.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return Math.abs(hash % 2147483647) || 1;
+}
+function createExcalidrawElement(partial) {
+  const id = partial.id || `el_${Math.random().toString(36).slice(2, 10)}`;
+  return {
+    ...partial,
+    id,
+    type: partial.type,
+    x: partial.x,
+    y: partial.y,
+    width: partial.width ?? (partial.type === "sticky" ? 180 : partial.type === "frame" ? 520 : 160),
+    height: partial.height ?? (partial.type === "sticky" ? 160 : partial.type === "frame" ? 340 : 84),
+    angle: partial.angle ?? 0,
+    strokeColor: partial.strokeColor ?? "#1e1e1e",
+    backgroundColor: partial.backgroundColor ?? (partial.type === "sticky" ? "#fff3bf" : partial.type === "frame" ? "transparent" : "#e5dbff"),
+    fillStyle: partial.fillStyle ?? (partial.type === "sticky" ? "solid" : "hachure"),
+    strokeWidth: partial.strokeWidth ?? 2,
+    strokeStyle: partial.strokeStyle ?? "solid",
+    roughness: partial.roughness ?? 1,
+    bowing: partial.bowing ?? 1,
+    opacity: partial.opacity ?? 100,
+    fillOpacity: partial.fillOpacity,
+    borderRadius: partial.borderRadius,
+    roundness: partial.roundness ?? true,
+    seed: partial.seed ?? hashStringSeed(id),
+    version: partial.version ?? 1,
+    isDeleted: partial.isDeleted ?? false,
+    text: partial.text ?? "",
+    subtitle: partial.subtitle,
+    iconKey: partial.iconKey,
+    fontSize: partial.fontSize ?? (partial.type === "text" ? 20 : 15),
+    fontFamily: partial.fontFamily ?? 2,
+    fontWeight: partial.fontWeight,
+    fontStyle: partial.fontStyle,
+    textAlign: partial.textAlign ?? "center",
+    verticalAlign: partial.verticalAlign,
+    textColor: partial.textColor,
+    points: partial.points,
+    pointPressures: partial.pointPressures,
+    isHighlighter: partial.isHighlighter,
+    shapeVariant: partial.shapeVariant,
+    controlPoint: partial.controlPoint ?? null,
+    labelPosition: partial.labelPosition,
+    animatedFlow: partial.animatedFlow,
+    gradientEndColor: partial.gradientEndColor,
+    gradientAngle: partial.gradientAngle,
+    shadow: partial.shadow,
+    tableData: partial.tableData,
+    imageMask: partial.imageMask,
+    imageCrop: partial.imageCrop,
+    speakerNotes: partial.speakerNotes,
+    mindmapParentId: partial.mindmapParentId,
+    startBinding: partial.startBinding ?? null,
+    endBinding: partial.endBinding ?? null,
+    startArrowhead: partial.startArrowhead ?? null,
+    endArrowhead: partial.endArrowhead ?? (partial.type === "arrow" ? "arrow" : null),
+    arrowRouting: partial.arrowRouting ?? "straight",
+    groupIds: partial.groupIds,
+    locked: partial.locked ?? false,
+    name: partial.name,
+    frameName: partial.frameName,
+    slideOrder: partial.slideOrder,
+    imageDataUrl: partial.imageDataUrl,
+    votes: partial.votes,
+    voteDots: partial.voteDots,
+    reactions: partial.reactions,
+    authorName: partial.authorName,
+    ownerName: partial.ownerName,
+    stageEmotion: partial.stageEmotion,
+    stageTouchpoint: partial.stageTouchpoint,
+    stagePainPoint: partial.stagePainPoint,
+    priority: partial.priority,
+    checklistItems: partial.checklistItems,
+    calloutNumber: partial.calloutNumber,
+    leaderOffset: partial.leaderOffset,
+    description: partial.description,
+    roleLayer: partial.roleLayer,
+    docsUrl: partial.docsUrl,
+    healthStatus: partial.healthStatus,
+    swimlanes: partial.swimlanes,
+    attachedToId: partial.attachedToId,
+    attachOffset: partial.attachOffset,
+    slaMetric: partial.slaMetric,
+    tags: partial.tags,
+    adrIds: partial.adrIds,
+    linkTarget: partial.linkTarget
+  };
+}
+function getNormalizedBounds(el) {
+  const x = typeof el.x === "number" && Number.isFinite(el.x) ? el.x : 0;
+  const y = typeof el.y === "number" && Number.isFinite(el.y) ? el.y : 0;
+  const rawW = typeof el.width === "number" && Number.isFinite(el.width) ? el.width : 0;
+  const rawH = typeof el.height === "number" && Number.isFinite(el.height) ? el.height : 0;
+  const minX = rawW < 0 ? x + rawW : x;
+  const minY = rawH < 0 ? y + rawH : y;
+  const width = Math.abs(rawW);
+  const height = Math.abs(rawH);
+  return {
+    minX,
+    minY,
+    maxX: minX + width,
+    maxY: minY + height,
+    width,
+    height,
+    centerX: minX + width / 2,
+    centerY: minY + height / 2
+  };
+}
+
+// src/utils/subAppEngine.ts
+var SUB_APP_ORDER = [
+  "sketch",
+  "workshop",
+  "architect",
+  "plan",
+  "frame",
+  "flow",
+  "atlas",
+  "deck"
+];
+var ALL_VALID_SUB_APPS = new Set(SUB_APP_ORDER);
+
+// src/utils/deckEngine.ts
+var DEFAULT_BRAND_KIT = {
+  locked: false,
+  footerText: "Calque Deck \xB7 Live Workspace Presentation",
+  logoLabel: "CALQUE",
+  accentColor: "#000000",
+  headingFont: "geometric"
+};
+function createDefaultDeckState(templateId) {
+  if (templateId === "editorial-showcase") {
+    return createEditorialShowcaseDeckState();
+  }
+  if (templateId === "blank") {
+    return createBlankDeckState();
+  }
+  if (templateId === "poster-exhibition") {
+    return createPosterShowcaseDeckState();
+  }
+  if (templateId === "social-square") {
+    return createSocialSquareDeckState();
+  }
+  if (templateId === "reel-motion") {
+    return createReelMotionDeckState();
+  }
+  const defaultBrandKit = { ...DEFAULT_BRAND_KIT };
+  const defaultRoom = {
+    roomId: "room_q3_exec_review",
+    title: "Q3 Architecture & Product Review Room",
+    subtitle: "Interactive executive deck + live linked workspace boards",
+    ctaLabel: "Open Calque Workspace",
+    linkedBoardIds: [],
+    disableDownloads: false
+  };
+  if (templateId === "growth-metrics-charts") {
+    const slides2 = [
+      {
+        id: "ds_c1",
+        layout: "title",
+        surface: "paper",
+        transition: "fade",
+        status: "approved",
+        owner: "Maya Lin",
+        sectionTitle: "Opening",
+        kicker: "Q3 Revenue & Product Analytics",
+        title: "Net Dollar Retention & Activation Funnel Report",
+        subtitle: "Live telemetry charts compiled straight from workspace revenue and onboarding tables.",
+        bullets: ["124% Net Retention", "$4.8M ARR Pipeline", "4.1\xD7 Trial Conversion"],
+        metrics: [],
+        speakerNotes: "Open with the topline NDR trend before drilling into channel conversion.",
+        stepBuildEnabled: false
+      },
+      {
+        id: "ds_c2",
+        layout: "chart",
+        surface: "cream",
+        transition: "slide",
+        status: "approved",
+        owner: "Devon Patel",
+        sectionTitle: "Performance",
+        kicker: "01 \xB7 Quarterly ARR Trend",
+        title: "Enterprise ARR Expanded +38% Over 4 Quarters",
+        subtitle: "Edit rows inline or paste CSV to update every bar and KPI.",
+        bullets: [],
+        metrics: [],
+        chartData: {
+          chartType: "bar",
+          unit: "$K",
+          seriesNames: ["Self-Serve", "Enterprise"],
+          rows: [
+            { label: "Q4", values: [420, 680] },
+            { label: "Q1", values: [510, 840] },
+            { label: "Q2", values: [630, 1090] },
+            { label: "Q3", values: [740, 1380] }
+          ]
+        },
+        speakerNotes: "Enterprise ACV crossed $1.38M in Q3 driven by SSO + Governance seats.",
+        stepBuildEnabled: false
+      },
+      {
+        id: "ds_c3",
+        layout: "chart",
+        surface: "paper",
+        transition: "slide",
+        status: "review",
+        owner: "Elena Rostova",
+        kicker: "02 \xB7 Activation Funnel",
+        title: "Workspace Onboarding Funnel Health",
+        subtitle: "Conversion from landing sign-up to shared multi-user board.",
+        bullets: [],
+        metrics: [],
+        chartData: {
+          chartType: "funnel",
+          unit: "Teams",
+          seriesNames: ["Active Teams"],
+          rows: [
+            { label: "Signups", values: [4800] },
+            { label: "First Board", values: [3120] },
+            { label: "Invited Team", values: [1640] },
+            { label: "Paid Workspace", values: [690] }
+          ]
+        },
+        speakerNotes: "Notice the sharp drop between First Board and Invited Team\u2014our Q4 priority.",
+        stepBuildEnabled: false
+      },
+      {
+        id: "ds_c4",
+        layout: "code-quote",
+        surface: "cream",
+        transition: "fade",
+        status: "approved",
+        owner: "Maya Lin",
+        kicker: "03 \xB7 Customer Signal",
+        title: "Why Regulated Teams Consolidate Into Calque",
+        subtitle: "Direct executive interview quote from Series-C Fintech CTO.",
+        bullets: [],
+        metrics: [],
+        quoteCallout: {
+          quote: "Replacing five disconnected diagramming, roadmap, and slide tools cut our quarterly architecture review prep from two days to 45 minutes.",
+          author: "Rachel Vance \xB7 CTO, Meridian Clearing"
+        },
+        speakerNotes: "Anchor the quantitative funnel with direct buyer proof.",
+        stepBuildEnabled: false
+      },
+      {
+        id: "ds_c5",
+        layout: "closing",
+        surface: "ink",
+        transition: "fade",
+        status: "draft",
+        owner: "Maya Lin",
+        kicker: "04 \xB7 Q4 Focus",
+        title: "Target: Double Team Invite Rate by December",
+        subtitle: "Syncing pricing experiments directly in Calque Plan.",
+        bullets: [
+          "Ship 1-click Slack/Teams Review Room link sharing",
+          "Launch self-serve SOC 2 & Governance trial pack",
+          "Track weekly funnel velocity in live board"
+        ],
+        metrics: [],
+        speakerNotes: "Close with explicit owner check-in.",
+        stepBuildEnabled: true
+      }
+    ];
+    return {
+      version: 1,
+      mode: "edit",
+      viewFormat: "slides",
+      brandKit: defaultBrandKit,
+      reviewRoom: { ...defaultRoom, title: "Growth & Revenue Data Room" },
+      slides: slides2,
+      walkthroughChapters: [],
+      aspectRatio: "16:9"
+    };
+  }
+  if (templateId === "live-all-hands") {
+    const slides2 = [
+      {
+        id: "ds_ah1",
+        layout: "title",
+        surface: "paper",
+        transition: "fade",
+        status: "approved",
+        owner: "Samir Rao",
+        kicker: "Monthly Company All-Hands \xB7 Live Session",
+        title: "Shipping Together: Q4 Pulse & Live Q&A",
+        subtitle: "Scan the QR code in Presenter View to vote, submit words, and upvote Q&A live.",
+        bullets: ["Live Word Cloud", "Team Confidence Rating", "Upvoted Q&A"],
+        metrics: [],
+        speakerNotes: "Give everyone 30 seconds to scan the QR code before advancing.",
+        stepBuildEnabled: false
+      },
+      {
+        id: "ds_ah2",
+        layout: "word-cloud",
+        surface: "cream",
+        transition: "scale",
+        status: "approved",
+        owner: "Samir Rao",
+        kicker: "01 \xB7 Live Word Cloud",
+        title: "In one or two words, what shipped best this sprint?",
+        subtitle: "Audience submissions scale dynamically by frequency in real time.",
+        bullets: [],
+        metrics: [],
+        wordCloudPrompt: "Submit 1\u20132 words describing our biggest sprint win",
+        wordCloudEntries: [
+          { word: "Zero-Downtime Deploy", count: 9 },
+          { word: "Fishbone Atlas", count: 7 },
+          { word: "Faster Reviews", count: 6 },
+          { word: "Mobile UX", count: 5 },
+          { word: "WCAG Contrast", count: 4 },
+          { word: "Customer Trust", count: 4 },
+          { word: "Telemetry", count: 3 }
+        ],
+        speakerNotes: "Call out the top cluster themes and thank engineering leads.",
+        stepBuildEnabled: false
+      },
+      {
+        id: "ds_ah3",
+        layout: "comparison",
+        surface: "paper",
+        transition: "slide",
+        status: "approved",
+        owner: "Maya Lin",
+        kicker: "02 \xB7 Confidence Pulse & Quiz",
+        title: "Q4 Launch Readiness Pulse (1\u20135 Rating Scale)",
+        subtitle: "Use your phone or click below to score launch readiness.",
+        bullets: [],
+        metrics: [],
+        leftColumnTitle: "Green Lights",
+        leftColumnBullets: ["Core reliability SLOs at 99.96%", "Enterprise SSO pilot signed off"],
+        rightColumnTitle: "Watch Items",
+        rightColumnBullets: ["Mobile performance profiling", "Docs localization batch"],
+        poll: {
+          enabled: true,
+          kind: "rating",
+          question: "How confident are you in hitting our Q4 launch target (1 = Low, 5 = High)?",
+          options: [
+            { id: "r1", label: "1 \xB7 Blocked", votes: 1 },
+            { id: "r2", label: "2 \xB7 Concerned", votes: 2 },
+            { id: "r3", label: "3 \xB7 Cautious", votes: 5 },
+            { id: "r4", label: "4 \xB7 Confident", votes: 14 },
+            { id: "r5", label: "5 \xB7 Ready", votes: 8 }
+          ],
+          ratingScores: [1, 2, 5, 14, 8]
+        },
+        speakerNotes: "Discuss any concerns raised by scores 1\u20133 openly.",
+        stepBuildEnabled: false
+      },
+      {
+        id: "ds_ah4",
+        layout: "metrics",
+        surface: "cream",
+        transition: "fade",
+        status: "review",
+        owner: "Kira Sato",
+        kicker: "03 \xB7 Engineering Health",
+        title: "Core Velocity & Reliability Snapshot",
+        subtitle: "Real delivery metrics across all 8 product pillars.",
+        bullets: ["P0 triage SLA held under 3.5h average"],
+        metrics: [
+          { id: "ah_m1", label: "Release Cadence", value: "18 / wk", delta: "+4 vs last mo" },
+          { id: "ah_m2", label: "Uptime SLA", value: "99.96%", delta: "Zero SEV-1" },
+          { id: "ah_m3", label: "NPS Pulse", value: "64", delta: "+9 pts QoQ" }
+        ],
+        speakerNotes: "Keep metrics slide crisp.",
+        stepBuildEnabled: true
+      },
+      {
+        id: "ds_ah5",
+        layout: "closing",
+        surface: "ink",
+        transition: "fade",
+        status: "approved",
+        owner: "Samir Rao",
+        kicker: "04 \xB7 Live Q&A Stage",
+        title: "Open Floor Q&A",
+        subtitle: "Upvote questions in the Live Audience tab to bring them to the top.",
+        bullets: [
+          "Ask anonymously or with your name",
+          "Presenter pins active question directly on stage"
+        ],
+        metrics: [],
+        speakerNotes: "Open the Q&A drawer in Presenter View.",
+        stepBuildEnabled: false
+      }
+    ];
+    return {
+      version: 1,
+      mode: "edit",
+      viewFormat: "slides",
+      brandKit: defaultBrandKit,
+      reviewRoom: { ...defaultRoom, title: "All-Hands Live Pulse & Q&A Room" },
+      slides: slides2,
+      walkthroughChapters: [],
+      aspectRatio: "16:9"
+    };
+  }
+  const slides = [
+    {
+      id: "ds_1",
+      layout: "title",
+      surface: "paper",
+      transition: "fade",
+      status: "approved",
+      owner: "Maya Lin",
+      sectionTitle: "Executive Context",
+      kicker: "Calque Suite \xB7 Q3 Executive Review",
+      title: "From Strategy to Shipped Architecture in One Workspace",
+      subtitle: "Live roadmaps, validated workflows, and interactive prototypes\u2014presented directly from source boards with zero stale screenshots.",
+      bullets: ["8 connected visual studios", "Local-first + cloud synced", "Live interactive portals"],
+      metrics: [],
+      speakerNotes: "Welcome everyone. Instead of static slide screenshots that go stale by Monday, every diagram and roadmap in this deck is a live Calque portal.",
+      stepBuildEnabled: false
+    },
+    {
+      id: "ds_2",
+      layout: "metrics",
+      surface: "cream",
+      transition: "slide",
+      status: "approved",
+      owner: "Devon Patel",
+      sectionTitle: "Impact",
+      kicker: "01 \xB7 Delivery Velocity",
+      title: "Unified Suite Impact Across Engineering & Product",
+      subtitle: "Measured across 14 product teams over the past 90 days.",
+      bullets: [
+        "Design-to-engineering handoff review cycles dropped by 42%.",
+        "Process linting eliminated broken approval handoffs prior to rollout."
+      ],
+      metrics: [
+        { id: "dm_1", label: "Cycle Time Reduction", value: "\u221242%", delta: "Trace \u2192 Frame \u2192 Plan" },
+        { id: "dm_2", label: "Active Weekly Portals", value: "1,280", delta: "+34% QoQ" },
+        { id: "dm_3", label: "SOP Audit Compliance", value: "99.4%", delta: "Zero dead-end flows" }
+      ],
+      speakerNotes: "Highlight the 42% cycle-time reduction first, then walk through how teams link Trace wireframes directly into Plan milestones.",
+      stepBuildEnabled: true
+    },
+    {
+      id: "ds_3",
+      layout: "portal",
+      surface: "paper",
+      transition: "scale",
+      status: "review",
+      owner: "Elena Rostova",
+      sectionTitle: "Live Systems",
+      kicker: "02 \xB7 Live Calque Portal",
+      title: "Live Board Walkthrough \u2014 Always Up To Date",
+      subtitle: "Embedded directly from your workspace. Updates made in the source studio reflect here automatically.",
+      bullets: ["Click any linked board to inspect live state", "Zoom portal cleanly during executive Q&A"],
+      metrics: [],
+      portal: {
+        sceneId: "",
+        caption: "Live workspace portal \u2014 select any Trace, Plan, Frame, Flow, Schema, or Atlas board",
+        zoomPct: 100
+      },
+      speakerNotes: "Pause here to walk through the embedded board live. If leadership asks a detail question, jump straight into the live studio with one click.",
+      stepBuildEnabled: false
+    },
+    {
+      id: "ds_4",
+      layout: "comparison",
+      surface: "paper",
+      transition: "slide",
+      status: "review",
+      owner: "Maya Lin",
+      sectionTitle: "Alignment Vote",
+      kicker: "03 \xB7 Strategic Trade-Offs",
+      title: "Q3 Investment Focus: Self-Serve Growth vs. Enterprise Vault",
+      subtitle: "Vote directly on this slide during the leadership review.",
+      bullets: [],
+      metrics: [],
+      leftColumnTitle: "Option A \xB7 Self-Serve Growth",
+      leftColumnBullets: [
+        "Fastest activation lift (< 90s time to first shared board)",
+        "24h frictionless guest voting & workshop links",
+        "Weighted Atlas fit: 4.75 / 5.0"
+      ],
+      rightColumnTitle: "Option B \xB7 Enterprise Trust Vault",
+      rightColumnBullets: [
+        "Unlocks $100k+ regulated annual contracts",
+        "SAML SSO, SCIM provisioning & BYOK AI governance",
+        "Immutable workspace audit trail"
+      ],
+      poll: {
+        enabled: true,
+        kind: "multiple",
+        question: "Which Q3 track should receive the first dedicated squad?",
+        options: [
+          { id: "po_1", label: "Self-Serve Team Onboarding", votes: 6 },
+          { id: "po_2", label: "Enterprise Trust Vault (SSO + BYOK)", votes: 4 },
+          { id: "po_3", label: "Split 50/50 Across Both Tracks", votes: 2 }
+        ]
+      },
+      speakerNotes: "Use the live embedded poll to capture executive alignment in real time before locking Q3 sprint allocations in Calque Plan.",
+      stepBuildEnabled: true
+    },
+    {
+      id: "ds_5",
+      layout: "closing",
+      surface: "ink",
+      transition: "fade",
+      status: "draft",
+      owner: "Maya Lin",
+      sectionTitle: "Decisions",
+      kicker: "04 \xB7 Decisions & Next Steps",
+      title: "Ready to Lock Q3 Commitments",
+      subtitle: "Approved initiatives sync directly into Calque Plan and Flow SOPs this afternoon.",
+      bullets: [
+        "Finalize Q3 squad capacity in Calque Plan by Friday 4 PM",
+        "Publish updated Customer Onboarding SOP from Calque Flow",
+        "Share interactive Deck walkthrough link with all department leads"
+      ],
+      metrics: [],
+      speakerNotes: "Wrap up by confirming owners for each action item and sharing the standalone HTML/PDF export with stakeholders.",
+      stepBuildEnabled: true
+    }
+  ];
+  if (templateId === "deck-design-critique") {
+    slides[0].title = "Product Design Critique & Prototype Walkthrough";
+    slides[0].kicker = "Calque Frame \xD7 Deck \xB7 Live Critique";
+  }
+  return {
+    version: 1,
+    mode: "edit",
+    viewFormat: "slides",
+    brandKit: defaultBrandKit,
+    reviewRoom: defaultRoom,
+    slides,
+    walkthroughChapters: [
+      {
+        id: "wc_1",
+        slideId: "ds_1",
+        slideTitle: slides[0].title,
+        timestampSec: 0,
+        note: "Opening context and why live portals replace stale screenshots."
+      },
+      {
+        id: "wc_2",
+        slideId: "ds_2",
+        slideTitle: slides[1].title,
+        timestampSec: 35,
+        note: "90-day velocity metrics across product and engineering squads."
+      }
+    ],
+    aspectRatio: "16:9"
+  };
+}
+
+// src/utils/deckAiDesign.ts
+function extractSlideContent(slide) {
+  const hydrated = slide.elements?.length ? slide : convertSlideToFreeCanvas(slide);
+  const els = (hydrated.elements || []).filter((e) => !e.hidden);
+  const textEls = els.filter((e) => e.kind === "text" && (e.text || "").trim()).sort((a, b) => (b.fontSize || 20) - (a.fontSize || 20) || a.y - b.y);
+  const kickerEl = textEls.find((e) => e.role === "kicker") || null;
+  const headingEl = textEls.find((e) => e.role === "display" || e.role === "heading") || textEls.find((e) => e.id !== kickerEl?.id) || null;
+  const bodyEls = textEls.filter((e) => e.id !== kickerEl?.id && e.id !== headingEl?.id);
+  const kicker = (kickerEl?.text || slide.kicker || "HIGHLIGHT").trim();
+  const title = (headingEl?.text || slide.title || "Strategic Overview").trim();
+  const subtitle = (bodyEls[0]?.text || slide.subtitle || (slide.bullets?.length ? slide.bullets[0] : "Key insights, metrics, and clear next actions.")).trim();
+  const extraPoints = [];
+  for (const b of bodyEls.slice(1)) {
+    if (b.text?.trim()) extraPoints.push(b.text.trim());
+  }
+  for (const b of slide.bullets || []) {
+    if (b.trim() && !extraPoints.includes(b.trim()) && b.trim() !== subtitle) {
+      extraPoints.push(b.trim());
+    }
+  }
+  for (const m of slide.metrics || []) {
+    extraPoints.push(`${m.label}: ${m.value} (${m.delta})`);
+  }
+  if (extraPoints.length === 0) {
+    extraPoints.push(
+      "Focused execution across core priorities",
+      "Measurable outcome tracking every milestone",
+      "Aligned ownership and launch timeline"
+    );
+  }
+  const visualEl = els.find((e) => e.kind === "image" || e.kind === "chart" || e.kind === "table" || e.kind === "video") || null;
+  const linkEl = els.find((e) => e.kind === "link") || null;
+  return { kicker, title, subtitle, extraPoints, visualEl, linkEl, rawElements: els };
+}
+function resolveBrandAccent(deckTheme, brandKit) {
+  const preset = DECK_THEME_PRESETS.find((t) => t.id === deckTheme || t.name === deckTheme);
+  const accent = brandKit?.accentColor && /^#[0-9a-fA-F]{6}$/.test(brandKit.accentColor) ? brandKit.accentColor : preset?.accent || "#3b4be0";
+  const headingFont = brandKit?.headingFont === "editorial" ? "Instrument Serif" : brandKit?.headingFont === "mono" ? "JetBrains Mono" : preset?.headingFont || "DM Sans";
+  const bodyFont = preset?.bodyFont || "DM Sans";
+  return { accent, headingFont, bodyFont };
+}
+function generateLocalMagicDesignVariants(slide, deckTheme, brandKit) {
+  const content = extractSlideContent(slide);
+  const { accent, headingFont, bodyFont } = resolveBrandAccent(deckTheme, brandKit);
+  const W = DECK_CANVAS_WIDTH;
+  const H = DECK_CANVAS_HEIGHT;
+  const cloneVisual = (x, y, w, h, z) => {
+    if (content.visualEl) {
+      return {
+        ...structuredClone(content.visualEl),
+        id: nextDeckElId(content.visualEl.kind),
+        x,
+        y,
+        width: w,
+        height: h,
+        zIndex: z
+      };
+    }
+    if (slide.mediaUrl) {
+      return createDeckCanvasElement("image", {
+        x,
+        y,
+        width: w,
+        height: h,
+        zIndex: z,
+        src: slide.mediaUrl,
+        alt: content.title,
+        objectFit: "cover",
+        borderRadius: 18
+      });
+    }
+    return createDeckCanvasElement("shape", {
+      x,
+      y,
+      width: w,
+      height: h,
+      zIndex: z,
+      shapeType: "rounded",
+      fill: "#eaeef8",
+      borderRadius: 20,
+      label: content.extraPoints[0]?.slice(0, 40) || "Visual Focus",
+      color: "#181a1f",
+      fontSize: 22
+    });
+  };
+  const editorialElements = [
+    createDeckCanvasElement("shape", {
+      x: 72,
+      y: 72,
+      width: 48,
+      height: 6,
+      zIndex: 2,
+      shapeType: "pill",
+      fill: accent,
+      borderRadius: 999
+    }),
+    createDeckCanvasElement("text", {
+      x: 72,
+      y: 94,
+      width: 520,
+      height: 32,
+      zIndex: 3,
+      text: content.kicker.toUpperCase(),
+      role: "kicker",
+      fontFamily: bodyFont,
+      fontSize: 15,
+      fontWeight: 600,
+      color: "#5d6370",
+      letterSpacing: 0.08
+    }),
+    createDeckCanvasElement("text", {
+      x: 72,
+      y: 148,
+      width: 540,
+      height: 220,
+      zIndex: 4,
+      text: content.title,
+      role: "display",
+      fontFamily: "Instrument Serif",
+      fontSize: content.title.length > 48 ? 64 : 84,
+      fontWeight: 400,
+      italic: true,
+      color: "#181a1f",
+      lineHeight: 1
+    }),
+    createDeckCanvasElement("text", {
+      x: 72,
+      y: 396,
+      width: 520,
+      height: 180,
+      zIndex: 5,
+      text: content.subtitle,
+      role: "body",
+      fontFamily: bodyFont,
+      fontSize: 22,
+      fontWeight: 400,
+      color: "#3f4450",
+      lineHeight: 1.45
+    }),
+    createDeckCanvasElement("shape", {
+      x: 650,
+      y: 64,
+      width: 558,
+      height: 592,
+      zIndex: 1,
+      shapeType: "rounded",
+      fill: "#f1ebe0",
+      borderRadius: 24,
+      strokeWidth: 0
+    }),
+    cloneVisual(682, 96, 494, 528, 6)
+  ];
+  const darkAccent = accent === "#000000" || accent === "#181a1f" ? "#6366f1" : accent;
+  const darkElements = [
+    createDeckCanvasElement("shape", {
+      x: 68,
+      y: 68,
+      width: 190,
+      height: 36,
+      zIndex: 2,
+      shapeType: "pill",
+      fill: darkAccent,
+      label: content.kicker.slice(0, 24),
+      color: "#ffffff",
+      fontSize: 13,
+      borderRadius: 999
+    }),
+    createDeckCanvasElement("text", {
+      x: 68,
+      y: 134,
+      width: 680,
+      height: 170,
+      zIndex: 4,
+      text: content.title,
+      role: "display",
+      fontFamily: headingFont,
+      fontSize: content.title.length > 52 ? 52 : 68,
+      fontWeight: 600,
+      color: "#f8fafc",
+      lineHeight: 1.06
+    }),
+    createDeckCanvasElement("text", {
+      x: 68,
+      y: 326,
+      width: 620,
+      height: 120,
+      zIndex: 5,
+      text: content.subtitle,
+      role: "body",
+      fontFamily: bodyFont,
+      fontSize: 21,
+      fontWeight: 400,
+      color: "#cbd5e1",
+      lineHeight: 1.45
+    }),
+    createDeckCanvasElement("shape", {
+      x: 68,
+      y: 486,
+      width: 620,
+      height: 156,
+      zIndex: 3,
+      shapeType: "rounded",
+      fill: "#1e222d",
+      stroke: "#303647",
+      strokeWidth: 1,
+      borderRadius: 16
+    }),
+    createDeckCanvasElement("text", {
+      x: 92,
+      y: 508,
+      width: 572,
+      height: 112,
+      zIndex: 6,
+      text: content.extraPoints.slice(0, 3).map((p) => `\u2022  ${p}`).join("\n"),
+      role: "body",
+      fontFamily: bodyFont,
+      fontSize: 18,
+      fontWeight: 400,
+      color: "#e2e8f0",
+      lineHeight: 1.5
+    }),
+    cloneVisual(732, 92, 476, 548, 4)
+  ];
+  const cardItems = slide.metrics?.length ? slide.metrics.slice(0, 3).map((m) => ({
+    eyebrow: m.label,
+    headline: m.value,
+    note: m.delta
+  })) : content.extraPoints.slice(0, 3).map((pt, idx) => ({
+    eyebrow: `KEY POINT 0${idx + 1}`,
+    headline: pt.length > 32 ? `${pt.slice(0, 29)}\u2026` : pt,
+    note: idx === 0 ? content.kicker : "Aligned initiative"
+  }));
+  while (cardItems.length < 3) {
+    const idx = cardItems.length;
+    cardItems.push({
+      eyebrow: `PILLAR 0${idx + 1}`,
+      headline: idx === 0 ? content.title.slice(0, 26) : "Execution Track",
+      note: "Verified milestone"
+    });
+  }
+  const cardGap = 24;
+  const cardW = Math.floor((W - 144 - cardGap * 2) / 3);
+  const cardColors = ["#ffffff", "#ffffff", "#ffffff"];
+  const metricGridElements = [
+    createDeckCanvasElement("text", {
+      x: 72,
+      y: 56,
+      width: 520,
+      height: 30,
+      zIndex: 2,
+      text: content.kicker,
+      role: "kicker",
+      fontFamily: bodyFont,
+      fontSize: 15,
+      fontWeight: 600,
+      color: accent,
+      letterSpacing: 0.08
+    }),
+    createDeckCanvasElement("text", {
+      x: 72,
+      y: 96,
+      width: W - 144,
+      height: 92,
+      zIndex: 3,
+      text: content.title,
+      role: "heading",
+      fontFamily: headingFont,
+      fontSize: content.title.length > 56 ? 44 : 56,
+      fontWeight: 600,
+      color: "#181a1f",
+      lineHeight: 1.08
+    }),
+    createDeckCanvasElement("text", {
+      x: 72,
+      y: 196,
+      width: W - 144,
+      height: 54,
+      zIndex: 4,
+      text: content.subtitle,
+      role: "body",
+      fontFamily: bodyFont,
+      fontSize: 20,
+      fontWeight: 400,
+      color: "#525866",
+      lineHeight: 1.4
+    }),
+    ...cardItems.flatMap((card, i) => {
+      const cx = 72 + i * (cardW + cardGap);
+      const cy = 286;
+      const ch = H - cy - 72;
+      return [
+        createDeckCanvasElement("shape", {
+          x: cx,
+          y: cy,
+          width: cardW,
+          height: ch,
+          zIndex: 2 + i,
+          shapeType: "rounded",
+          fill: cardColors[i % cardColors.length],
+          stroke: "#dce1ea",
+          strokeWidth: 1,
+          borderRadius: 18,
+          shadow: true
+        }),
+        createDeckCanvasElement("text", {
+          x: cx + 28,
+          y: cy + 32,
+          width: cardW - 56,
+          height: 30,
+          zIndex: 10 + i,
+          text: card.eyebrow,
+          role: "kicker",
+          fontFamily: bodyFont,
+          fontSize: 13,
+          fontWeight: 600,
+          color: accent
+        }),
+        createDeckCanvasElement("text", {
+          x: cx + 28,
+          y: cy + 78,
+          width: cardW - 56,
+          height: 140,
+          zIndex: 11 + i,
+          text: card.headline,
+          role: "heading",
+          fontFamily: headingFont,
+          fontSize: card.headline.length > 16 ? 28 : 44,
+          fontWeight: 600,
+          color: "#181a1f",
+          lineHeight: 1.15
+        }),
+        createDeckCanvasElement("text", {
+          x: cx + 28,
+          y: cy + ch - 62,
+          width: cardW - 56,
+          height: 34,
+          zIndex: 12 + i,
+          text: card.note,
+          role: "caption",
+          fontFamily: bodyFont,
+          fontSize: 15,
+          fontWeight: 500,
+          color: "#5d6370"
+        })
+      ];
+    })
+  ];
+  return [
+    {
+      id: "variant_editorial_split",
+      name: "Editorial Split",
+      description: "Warm asymmetric two-column layout pairing serif headline with framed visual",
+      backgroundColor: "#FAF6EE",
+      surface: "cream",
+      elements: editorialElements
+    },
+    {
+      id: "variant_dark_spotlight",
+      name: "Dark Spotlight",
+      description: "High-contrast ink backdrop with pill kicker, key points card, and hero stage",
+      backgroundColor: "#14161C",
+      surface: "ink",
+      elements: darkElements
+    },
+    {
+      id: "variant_metric_grid",
+      name: "Metric Grid Cards",
+      description: "Clean executive top banner over three structured, balanced summary cards",
+      backgroundColor: "#F4F6FA",
+      surface: "paper",
+      elements: metricGridElements
+    }
+  ];
+}
+var PHRASE_TRANSLATIONS = {
+  es: {
+    overview: "Resumen",
+    summary: "Resumen ejecutivo",
+    roadmap: "Hoja de ruta",
+    launch: "Lanzamiento",
+    metrics: "M\xE9tricas",
+    "next steps": "Pr\xF3ximos pasos",
+    "thank you": "Gracias",
+    "q&a": "Preguntas y respuestas",
+    timeline: "Cronograma",
+    highlights: "Aspectos destacados"
+  },
+  fr: {
+    overview: "Aper\xE7u",
+    summary: "Synth\xE8se",
+    roadmap: "Feuille de route",
+    launch: "Lancement",
+    metrics: "Indicateurs",
+    "next steps": "Prochaines \xE9tapes",
+    "thank you": "Merci",
+    "q&a": "Questions et r\xE9ponses",
+    timeline: "Calendrier",
+    highlights: "Points cl\xE9s"
+  },
+  de: {
+    overview: "\xDCberblick",
+    summary: "Zusammenfassung",
+    roadmap: "Roadmap",
+    launch: "Markteinf\xFChrung",
+    metrics: "Kennzahlen",
+    "next steps": "N\xE4chste Schritte",
+    "thank you": "Vielen Dank",
+    "q&a": "Fragen & Antworten",
+    timeline: "Zeitplan",
+    highlights: "Wichtigste Punkte"
+  },
+  pt: {
+    overview: "Vis\xE3o geral",
+    summary: "Resumo",
+    roadmap: "Roteiro",
+    launch: "Lan\xE7amento",
+    metrics: "M\xE9tricas",
+    "next steps": "Pr\xF3ximos passos",
+    "thank you": "Obrigado",
+    "q&a": "Perguntas e respostas",
+    timeline: "Cronograma",
+    highlights: "Destaques"
+  },
+  ja: {
+    overview: "\u6982\u8981",
+    summary: "\u30B5\u30DE\u30EA\u30FC",
+    roadmap: "\u30ED\u30FC\u30C9\u30DE\u30C3\u30D7",
+    launch: "\u30ED\u30FC\u30F3\u30C1",
+    metrics: "\u6307\u6A19",
+    "next steps": "\u6B21\u306E\u30B9\u30C6\u30C3\u30D7",
+    "thank you": "\u3042\u308A\u304C\u3068\u3046\u3054\u3056\u3044\u307E\u3057\u305F",
+    "q&a": "\u8CEA\u7591\u5FDC\u7B54",
+    timeline: "\u30BF\u30A4\u30E0\u30E9\u30A4\u30F3",
+    highlights: "\u30CF\u30A4\u30E9\u30A4\u30C8"
+  }
+};
+function translateDeterministicText(text, lang) {
+  const trimmed = text.trim();
+  if (!trimmed) return text;
+  const code = lang.trim().toLowerCase().slice(0, 2);
+  const dict = PHRASE_TRANSLATIONS[code];
+  if (dict) {
+    let out = trimmed;
+    for (const [en, tr] of Object.entries(dict)) {
+      const re = new RegExp(`\\b${en.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "gi");
+      out = out.replace(re, tr);
+    }
+    if (out !== trimmed) return out;
+  }
+  const label = lang.trim() ? lang.trim().toUpperCase() : "TRANSLATED";
+  return `[${label}] ${trimmed}`;
+}
+function localMagicSwitch(target, deck, opts) {
+  const visibleSlides = (deck.slides || []).filter((s) => !s.hidden);
+  if (target === "summary-doc") {
+    const title = deck.reviewRoom?.title || deck.brandKit?.footerText || "Deck Summary";
+    const lines = [`# ${title}`, ""];
+    visibleSlides.forEach((slide, idx) => {
+      const content = extractSlideContent(slide);
+      lines.push(`## ${idx + 1}. ${content.title}`);
+      if (content.kicker) {
+        lines.push(`*${content.kicker}*`);
+      }
+      if (content.subtitle) {
+        lines.push("", content.subtitle);
+      }
+      if (content.extraPoints.length > 0 && slide.bullets?.length) {
+        lines.push("");
+        for (const pt of slide.bullets) {
+          lines.push(`- ${pt}`);
+        }
+      }
+      if (slide.metrics?.length) {
+        lines.push("");
+        for (const m of slide.metrics) {
+          lines.push(`- **${m.label}**: ${m.value} (${m.delta})`);
+        }
+      }
+      if (slide.speakerNotes?.trim()) {
+        lines.push("", `> **Speaker Notes:** ${slide.speakerNotes.trim()}`);
+      }
+      lines.push("");
+    });
+    return { summaryMarkdown: lines.join("\n").trim() };
+  }
+  if (target === "reel-9x16") {
+    const reelW = 1080;
+    const reelH = 1920;
+    const slides2 = visibleSlides.map((rawSlide, slideIdx) => {
+      const content = extractSlideContent(rawSlide);
+      const isInk = rawSlide.surface === "ink";
+      const bg = getSlideBgColor(rawSlide);
+      const ink = isInk ? "#f8fafc" : "#181a1f";
+      const muted = isInk ? "#cbd5e1" : "#525866";
+      const dur = 4;
+      const els = [
+        createDeckCanvasElement("text", {
+          x: 84,
+          y: 160,
+          width: reelW - 168,
+          height: 40,
+          zIndex: 2,
+          text: (content.kicker || `SCENE 0${slideIdx + 1}`).toUpperCase(),
+          role: "kicker",
+          fontFamily: "DM Sans",
+          fontSize: 22,
+          fontWeight: 600,
+          color: muted,
+          align: "center",
+          animation: { enter: "fade", emphasis: "none", exit: "fade", order: 1, durationMs: 420, delayMs: 0, startSec: 0, endSec: dur }
+        }),
+        createDeckCanvasElement("text", {
+          x: 80,
+          y: 232,
+          width: reelW - 160,
+          height: 300,
+          zIndex: 4,
+          text: content.title,
+          role: "display",
+          fontFamily: "Instrument Serif",
+          fontSize: content.title.length > 40 ? 96 : 128,
+          fontWeight: 400,
+          italic: true,
+          color: ink,
+          align: "center",
+          lineHeight: 0.96,
+          animation: { enter: "rise", emphasis: "none", exit: "sink", order: 2, durationMs: 560, delayMs: 0, startSec: 0.15, endSec: dur }
+        })
+      ];
+      if (content.visualEl) {
+        els.push({
+          ...structuredClone(content.visualEl),
+          id: nextDeckElId(content.visualEl.kind),
+          x: 110,
+          y: 590,
+          width: reelW - 220,
+          height: 760,
+          zIndex: 3,
+          animation: { enter: "pop", emphasis: "ken-burns", exit: "fade", order: 3, durationMs: 650, delayMs: 0, startSec: 0.25, endSec: dur }
+        });
+      } else {
+        els.push(
+          createDeckCanvasElement("shape", {
+            x: 100,
+            y: 620,
+            width: reelW - 200,
+            height: 620,
+            zIndex: 3,
+            shapeType: "rounded",
+            fill: isInk ? "#1f2330" : "#f1f4fb",
+            borderRadius: 28,
+            label: content.extraPoints.slice(0, 2).join(" \xB7 "),
+            color: ink,
+            fontSize: 32,
+            animation: { enter: "pop", emphasis: "float", exit: "fade", order: 3, durationMs: 600, delayMs: 0, startSec: 0.25, endSec: dur }
+          })
+        );
+      }
+      els.push(
+        createDeckCanvasElement("text", {
+          x: 96,
+          y: 1440,
+          width: reelW - 192,
+          height: 220,
+          zIndex: 5,
+          text: content.subtitle,
+          role: "body",
+          fontFamily: "DM Sans",
+          fontSize: 34,
+          fontWeight: 500,
+          color: muted,
+          align: "center",
+          lineHeight: 1.38,
+          animation: { enter: "fade", emphasis: "none", exit: "fade", order: 4, durationMs: 500, delayMs: 0, startSec: 0.45, endSec: dur }
+        })
+      );
+      return {
+        ...structuredClone(rawSlide),
+        id: nextDeckElId("sl"),
+        backgroundColor: bg,
+        transition: "slide",
+        sceneDurationSec: dur,
+        elements: els
+      };
+    });
+    return { slides: slides2 };
+  }
+  const lang = opts?.language || "es";
+  const slides = (deck.slides || []).map((slide) => ({
+    ...structuredClone(slide),
+    kicker: slide.kicker ? translateDeterministicText(slide.kicker, lang) : slide.kicker,
+    title: slide.title ? translateDeterministicText(slide.title, lang) : slide.title,
+    subtitle: slide.subtitle ? translateDeterministicText(slide.subtitle, lang) : slide.subtitle,
+    bullets: (slide.bullets || []).map((b) => translateDeterministicText(b, lang)),
+    elements: slide.elements?.map(
+      (el) => el.kind === "text" && el.text ? {
+        ...el,
+        text: translateDeterministicText(el.text, lang),
+        richSpans: void 0
+      } : el
+    )
+  }));
+  return { slides };
+}
+function localInlineRewrite(mode, text, tone) {
+  const cleaned = (text || "").replace(/\s+/g, " ").trim();
+  if (!cleaned) return "";
+  if (mode === "grammar") {
+    let out = cleaned.replace(/\bteh\b/gi, "the").replace(/\brecieve\b/gi, "receive").replace(/\bseperate\b/gi, "separate").replace(/\boccured\b/gi, "occurred").replace(/\bi\b/g, "I").replace(/\s+([,.;!?])/g, "$1");
+    out = out.charAt(0).toUpperCase() + out.slice(1);
+    if (!/[.!?…]$/.test(out) && out.split(" ").length >= 4) {
+      out += ".";
+    }
+    return out;
+  }
+  if (mode === "shorten") {
+    const stripped = cleaned.replace(/\b(in order to|basically|actually|very|really|currently|we are able to|that is)\b/gi, "").replace(/\s+/g, " ").trim();
+    const firstSentence = stripped.split(/(?<=[.!?])\s+/)[0] || stripped;
+    const words = firstSentence.split(" ");
+    if (words.length > 10) {
+      return `${words.slice(0, 9).join(" ").replace(/[,:;]$/, "")}.`;
+    }
+    return firstSentence;
+  }
+  if (mode === "expand") {
+    const base = cleaned.replace(/[.!?]+$/, "");
+    return `${base} \u2014 driving measurable clarity, faster team alignment, and predictable delivery across every milestone.`;
+  }
+  if (mode === "tone") {
+    const t = (tone || "executive").toLowerCase();
+    const base = cleaned.replace(/[.!?]+$/, "");
+    if (t.includes("casual") || t.includes("friendly")) {
+      return `Here\u2019s the gist: ${base.charAt(0).toLowerCase() + base.slice(1)}!`;
+    }
+    if (t.includes("bold") || t.includes("persuasive")) {
+      return `Make the shift now: ${base}.`;
+    }
+    if (t.includes("technical")) {
+      return `Architecture impact: ${base} with deterministic validation.`;
+    }
+    return `Strategic takeaway: ${base}.`;
+  }
+  const polished = cleaned.replace(/\bvery good\b/gi, "high-impact").replace(/\ba lot of\b/gi, "significant").replace(/\bthings\b/gi, "initiatives");
+  return polished.charAt(0).toUpperCase() + polished.slice(1);
+}
+function parseHexRgb(hex) {
+  if (typeof hex !== "string") return null;
+  const trimmed = hex.trim();
+  const m3 = /^#([0-9a-fA-F]{3})$/.exec(trimmed);
+  if (m3) {
+    const h = m3[1];
+    return [parseInt(h[0] + h[0], 16), parseInt(h[1] + h[1], 16), parseInt(h[2] + h[2], 16)];
+  }
+  const m6 = /^#([0-9a-fA-F]{6})$/.exec(trimmed);
+  if (m6) {
+    const h = m6[1];
+    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+  }
+  return null;
+}
+function relativeLuminance([r, g, b]) {
+  const toLin = (c) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * toLin(r) + 0.7152 * toLin(g) + 0.0722 * toLin(b);
+}
+function contrastRatio(hexA, hexB) {
+  const rgbA = parseHexRgb(hexA);
+  const rgbB = parseHexRgb(hexB);
+  if (!rgbA || !rgbB) return null;
+  const l1 = relativeLuminance(rgbA);
+  const l2 = relativeLuminance(rgbB);
+  const bright = Math.max(l1, l2);
+  const dark = Math.min(l1, l2);
+  return (bright + 0.05) / (dark + 0.05);
+}
+function overlapArea(a, b) {
+  const xOverlap = Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x));
+  const yOverlap = Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
+  return xOverlap * yOverlap;
+}
+function auditAndFixSlideDesign(slide, canvasWidth = DECK_CANVAS_WIDTH, canvasHeight = DECK_CANVAS_HEIGHT) {
+  const elements = (slide.elements || []).map((el) => structuredClone(el));
+  const issues = [];
+  const slideBg = getSlideBgColor(slide);
+  const safeMargin = 24;
+  for (const el of elements) {
+    if (el.hidden || el.locked || el.positionLocked) continue;
+    const isFullBleedBackdrop = el.kind === "shape" && el.width >= canvasWidth * 0.9 && el.height >= canvasHeight * 0.9;
+    if (isFullBleedBackdrop) continue;
+    const outLeft = el.x < 0;
+    const outTop = el.y < 0;
+    const outRight = el.x + el.width > canvasWidth;
+    const outBottom = el.y + el.height > canvasHeight;
+    const cramped = !outLeft && !outTop && !outRight && !outBottom && (el.x < 16 || el.y < 16 || el.x + el.width > canvasWidth - 16 || el.y + el.height > canvasHeight - 16);
+    if (outLeft || outTop || outRight || outBottom) {
+      issues.push({
+        id: `offcanvas_${el.id}`,
+        elementId: el.id,
+        kind: "off-canvas",
+        severity: "error",
+        message: `Element "${el.text?.slice(0, 24) || el.name || el.kind}" extends outside the ${canvasWidth}\xD7${canvasHeight} canvas.`,
+        autoFixed: true
+      });
+      el.width = Math.min(el.width, Math.max(40, canvasWidth - safeMargin * 2));
+      el.height = Math.min(el.height, Math.max(24, canvasHeight - safeMargin * 2));
+      el.x = Math.max(safeMargin, Math.min(canvasWidth - el.width - safeMargin, el.x));
+      el.y = Math.max(safeMargin, Math.min(canvasHeight - el.height - safeMargin, el.y));
+    } else if (cramped) {
+      issues.push({
+        id: `margin_${el.id}`,
+        elementId: el.id,
+        kind: "cramped-margin",
+        severity: "warning",
+        message: `Element "${el.text?.slice(0, 24) || el.name || el.kind}" sits closer than 16px to the slide edge.`,
+        autoFixed: true
+      });
+      el.width = Math.min(el.width, Math.max(40, canvasWidth - safeMargin * 2));
+      el.height = Math.min(el.height, Math.max(24, canvasHeight - safeMargin * 2));
+      el.x = Math.max(safeMargin, Math.min(canvasWidth - el.width - safeMargin, el.x));
+      el.y = Math.max(safeMargin, Math.min(canvasHeight - el.height - safeMargin, el.y));
+    }
+  }
+  for (const el of elements) {
+    if (el.hidden) continue;
+    if (el.kind !== "text" && el.kind !== "link" && !(el.kind === "shape" && el.label)) continue;
+    let effectiveBg = slideBg;
+    if ((el.kind === "link" || el.kind === "shape") && parseHexRgb(el.fill)) {
+      effectiveBg = el.fill;
+    } else if (parseHexRgb(el.bgFill)) {
+      effectiveBg = el.bgFill;
+    } else {
+      const backdrop = [...elements].filter(
+        (other) => other.id !== el.id && !other.hidden && other.kind === "shape" && (other.zIndex ?? 0) <= (el.zIndex ?? 0) && parseHexRgb(other.fill) && overlapArea(el, other) >= el.width * el.height * 0.6
+      ).sort((a, b) => (b.zIndex ?? 0) - (a.zIndex ?? 0))[0];
+      if (backdrop?.fill) effectiveBg = backdrop.fill;
+    }
+    const fg = el.color || "#181a1f";
+    const ratio = contrastRatio(fg, effectiveBg);
+    if (ratio !== null && ratio < 4.5) {
+      const darkRatio = contrastRatio("#181a1f", effectiveBg) ?? 0;
+      const lightRatio = contrastRatio("#ffffff", effectiveBg) ?? 0;
+      const fixedColor = darkRatio >= lightRatio ? "#181a1f" : "#ffffff";
+      issues.push({
+        id: `contrast_${el.id}`,
+        elementId: el.id,
+        kind: "contrast",
+        severity: "error",
+        message: `Low contrast (${ratio.toFixed(2)}:1 < 4.5:1) between ${fg} and ${effectiveBg}.`,
+        autoFixed: true
+      });
+      el.color = fixedColor;
+    }
+  }
+  const contentEls = elements.filter((el) => !el.hidden && el.kind !== "shape").sort((a, b) => a.y - b.y || a.x - b.x);
+  for (let i = 0; i < contentEls.length; i++) {
+    for (let j = i + 1; j < contentEls.length; j++) {
+      const a = contentEls[i];
+      const b = contentEls[j];
+      const area = overlapArea(a, b);
+      if (area <= 0) continue;
+      const minArea = Math.min(a.width * a.height, b.width * b.height);
+      if (minArea <= 0 || area / minArea < 0.12) continue;
+      issues.push({
+        id: `overlap_${a.id}_${b.id}`,
+        elementId: b.id,
+        kind: "overlap",
+        severity: "warning",
+        message: `Elements "${a.text?.slice(0, 18) || a.kind}" and "${b.text?.slice(0, 18) || b.kind}" overlap by ${Math.round(area / minArea * 100)}%.`,
+        autoFixed: !b.locked && !b.positionLocked
+      });
+      if (!b.locked && !b.positionLocked) {
+        const belowY = a.y + a.height + 16;
+        if (belowY + b.height <= canvasHeight - safeMargin) {
+          b.y = Math.round(belowY);
+        } else {
+          const rightX = a.x + a.width + 16;
+          if (rightX + b.width <= canvasWidth - safeMargin) {
+            b.x = Math.round(rightX);
+          } else {
+            b.y = Math.max(safeMargin, Math.round(canvasHeight - b.height - safeMargin));
+          }
+        }
+      }
+    }
+  }
+  return { issues, fixedElements: elements };
+}
+
 // server/routes/studioAiRoutes.ts
 function registerStudioAiRoutes(app, deps) {
   const {
@@ -2351,15 +4909,6 @@ function registerStudioAiRoutes(app, deps) {
     });
   });
   app.post("/api/ai/studio-assist", requireAuth("read-write"), aiAssistLimiter, async (req, res) => {
-    const aiAuth = await resolveAuthorizedAiClient();
-    if (!aiAuth.ok) {
-      res.status(aiAuth.status).json({
-        ok: false,
-        error: aiAuth.error
-      });
-      return;
-    }
-    const ai = aiAuth.ai;
     const action = typeof req.body?.action === "string" ? req.body.action.trim() : "";
     const rawPrompt = typeof req.body?.prompt === "string" ? req.body.prompt.trim() : "";
     if (rawPrompt.length > 16e3) {
@@ -2370,6 +4919,443 @@ function registerStudioAiRoutes(app, deps) {
       return;
     }
     const prompt = rawPrompt;
+    const aiAuth = await resolveAuthorizedAiClient();
+    const isDeckDesignAction = action === "deck-magic-design" || action === "deck-magic-switch" || action === "deck-inline-rewrite" || action === "deck-design-critic";
+    if (!aiAuth.ok && isDeckDesignAction && aiAuth.reason === "disabled") {
+      res.status(aiAuth.status).json({
+        ok: false,
+        error: aiAuth.error
+      });
+      return;
+    }
+    if (action === "deck-magic-design") {
+      const slide = req.body?.slide;
+      if (!slide || typeof slide !== "object") {
+        res.status(400).json({ ok: false, error: "A slide payload is required for Magic Design." });
+        return;
+      }
+      const deckTheme = typeof req.body?.deckTheme === "string" ? req.body.deckTheme : void 0;
+      const brandKit = req.body?.brandKit && typeof req.body.brandKit === "object" ? req.body.brandKit : void 0;
+      if (aiAuth.ok) {
+        try {
+          const slideDigest = {
+            title: slide.title,
+            kicker: slide.kicker,
+            subtitle: slide.subtitle,
+            bullets: slide.bullets,
+            metrics: slide.metrics,
+            elements: (slide.elements || []).slice(0, 20).map((e) => ({
+              id: e.id,
+              kind: e.kind,
+              role: e.role,
+              text: e.text?.slice(0, 220),
+              src: e.src
+            }))
+          };
+          const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+            complexity: "standard",
+            timeoutMs: 1e4,
+            system_instruction: 'You are a Principal Presentation Art Director designing 3 genuinely distinct 1280x720 slide layout variants ("Editorial Split", "Dark Spotlight", "Metric Grid Cards"). Preserve all factual text and metrics. Keep every element strictly inside x:[48..1232], y:[48..672] with WCAG AA contrast.',
+            input: `Theme: ${deckTheme || "default"}
+BrandKit: ${JSON.stringify(brandKit || {})}
+Slide:
+${JSON.stringify(slideDigest)}`,
+            response_format: {
+              type: "text",
+              mime_type: "application/json",
+              schema: {
+                type: "object",
+                properties: {
+                  variants: {
+                    type: "array",
+                    items: {
+                      type: "object",
+                      properties: {
+                        id: { type: "string" },
+                        name: { type: "string" },
+                        description: { type: "string" },
+                        backgroundColor: { type: "string" },
+                        surface: { type: "string", enum: ["paper", "cream", "ink"] },
+                        elements: {
+                          type: "array",
+                          items: {
+                            type: "object",
+                            properties: {
+                              kind: { type: "string", enum: ["text", "shape", "image", "link"] },
+                              x: { type: "number" },
+                              y: { type: "number" },
+                              width: { type: "number" },
+                              height: { type: "number" },
+                              zIndex: { type: "number" },
+                              text: { type: "string" },
+                              role: { type: "string", enum: ["display", "heading", "body", "caption", "kicker"] },
+                              fontFamily: { type: "string" },
+                              fontSize: { type: "number" },
+                              fontWeight: { type: "number", enum: [400, 500, 600, 700] },
+                              color: { type: "string" },
+                              fill: { type: "string" },
+                              shapeType: { type: "string", enum: ["rect", "rounded", "pill", "circle"] },
+                              borderRadius: { type: "number" },
+                              label: { type: "string" },
+                              src: { type: "string" }
+                            },
+                            required: ["kind", "x", "y", "width", "height"]
+                          }
+                        }
+                      },
+                      required: ["id", "name", "description", "backgroundColor", "surface", "elements"]
+                    }
+                  }
+                },
+                required: ["variants"]
+              }
+            }
+          });
+          const sanitizedVariants = (parsed.variants || []).slice(0, 3).filter((v) => Array.isArray(v.elements) && v.elements.length > 0).map((v, idx) => ({
+            id: String(v.id || `ai_variant_${idx + 1}`).slice(0, 64),
+            name: String(v.name || `Variant ${idx + 1}`).slice(0, 80),
+            description: String(v.description || "AI art-directed layout").slice(0, 200),
+            backgroundColor: typeof v.backgroundColor === "string" && /^#[0-9a-fA-F]{3,8}$/.test(v.backgroundColor) ? v.backgroundColor : "#ffffff",
+            surface: v.surface === "ink" || v.surface === "cream" ? v.surface : "paper",
+            elements: (v.elements || []).slice(0, 24).map((el, elIdx) => ({
+              id: nextDeckElId(el.kind || "text"),
+              kind: el.kind === "shape" || el.kind === "image" || el.kind === "link" ? el.kind : "text",
+              x: Math.max(0, Math.min(DECK_CANVAS_WIDTH - 40, Number(el.x) || 72)),
+              y: Math.max(0, Math.min(DECK_CANVAS_HEIGHT - 24, Number(el.y) || 72)),
+              width: Math.max(24, Math.min(DECK_CANVAS_WIDTH, Number(el.width) || 320)),
+              height: Math.max(16, Math.min(DECK_CANVAS_HEIGHT, Number(el.height) || 80)),
+              zIndex: Number.isFinite(Number(el.zIndex)) ? Number(el.zIndex) : elIdx + 1,
+              rotation: 0,
+              opacity: 100,
+              ...el.text !== void 0 ? { text: String(el.text) } : {},
+              ...el.role ? { role: el.role } : {},
+              ...el.fontFamily ? { fontFamily: String(el.fontFamily) } : {},
+              ...el.fontSize ? { fontSize: Math.max(10, Math.min(160, Number(el.fontSize))) } : {},
+              ...el.fontWeight ? { fontWeight: el.fontWeight } : {},
+              ...el.color ? { color: String(el.color) } : {},
+              ...el.fill ? { fill: String(el.fill) } : {},
+              ...el.shapeType ? { shapeType: el.shapeType } : {},
+              ...el.borderRadius !== void 0 ? { borderRadius: Number(el.borderRadius) || 0 } : {},
+              ...el.label ? { label: String(el.label) } : {},
+              ...el.src ? { src: String(el.src) } : {}
+            }))
+          }));
+          if (sanitizedVariants.length > 0) {
+            res.json({
+              ok: true,
+              source: "ai",
+              model,
+              fallbackUsed,
+              result: { variants: sanitizedVariants }
+            });
+            return;
+          }
+        } catch {
+        }
+      }
+      res.json({
+        ok: true,
+        source: "local-deterministic",
+        model: "local-deterministic",
+        fallbackUsed: true,
+        result: { variants: generateLocalMagicDesignVariants(slide, deckTheme, brandKit) }
+      });
+      return;
+    }
+    if (action === "deck-magic-switch") {
+      const target = req.body?.target === "summary-doc" || req.body?.target === "reel-9x16" || req.body?.target === "translate" ? req.body.target : null;
+      if (!target) {
+        res.status(400).json({
+          ok: false,
+          error: 'target must be "summary-doc", "reel-9x16", or "translate".'
+        });
+        return;
+      }
+      const language = typeof req.body?.language === "string" ? req.body.language.trim().slice(0, 40) : "Spanish";
+      const deckTitle = typeof req.body?.deckTitle === "string" ? req.body.deckTitle.trim().slice(0, 160) : "Calque Deck";
+      const slides = Array.isArray(req.body?.slides) ? req.body.slides.slice(0, 60) : [];
+      const baseDeck = createDefaultDeckState("blank");
+      const pseudoDeck = {
+        ...baseDeck,
+        slides,
+        reviewRoom: { ...baseDeck.reviewRoom, title: deckTitle }
+      };
+      if (aiAuth.ok && slides.length > 0) {
+        try {
+          if (target === "summary-doc") {
+            const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+              complexity: "standard",
+              timeoutMs: 1e4,
+              system_instruction: "You are an Executive Chief of Staff converting a presentation deck into a crisp, structured Markdown executive brief.",
+              input: `Deck Title: ${deckTitle}
+Slides:
+${JSON.stringify(
+                slides.map((s) => ({
+                  title: s.title,
+                  kicker: s.kicker,
+                  subtitle: s.subtitle,
+                  bullets: s.bullets,
+                  metrics: s.metrics,
+                  speakerNotes: s.speakerNotes,
+                  texts: (s.elements || []).filter((e) => e.kind === "text").map((e) => e.text)
+                }))
+              ).slice(0, 9e3)}`,
+              response_format: {
+                type: "text",
+                mime_type: "application/json",
+                schema: {
+                  type: "object",
+                  properties: {
+                    summaryMarkdown: { type: "string" }
+                  },
+                  required: ["summaryMarkdown"]
+                }
+              }
+            });
+            if (typeof parsed.summaryMarkdown === "string" && parsed.summaryMarkdown.trim()) {
+              res.json({
+                ok: true,
+                source: "ai",
+                model,
+                fallbackUsed,
+                result: { summaryMarkdown: parsed.summaryMarkdown }
+              });
+              return;
+            }
+          } else if (target === "translate") {
+            const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+              complexity: "standard",
+              timeoutMs: 1e4,
+              system_instruction: `Translate all presentation copy accurately into natural business ${language}. Preserve exact slide IDs and element IDs.`,
+              input: JSON.stringify(
+                slides.map((s) => ({
+                  id: s.id,
+                  kicker: s.kicker,
+                  title: s.title,
+                  subtitle: s.subtitle,
+                  bullets: s.bullets,
+                  elementTexts: (s.elements || []).filter((e) => e.kind === "text" && e.text).map((e) => ({ id: e.id, text: e.text }))
+                }))
+              ).slice(0, 9e3),
+              response_format: {
+                type: "text",
+                mime_type: "application/json",
+                schema: {
+                  type: "object",
+                  properties: {
+                    updates: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          id: { type: "string" },
+                          kicker: { type: "string" },
+                          title: { type: "string" },
+                          subtitle: { type: "string" },
+                          bullets: { type: "array", items: { type: "string" } },
+                          elementTexts: {
+                            type: "array",
+                            items: {
+                              type: "object",
+                              properties: {
+                                id: { type: "string" },
+                                text: { type: "string" }
+                              },
+                              required: ["id", "text"]
+                            }
+                          }
+                        },
+                        required: ["id"]
+                      }
+                    }
+                  },
+                  required: ["updates"]
+                }
+              }
+            });
+            if (Array.isArray(parsed.updates) && parsed.updates.length > 0) {
+              const updateMap = new Map(parsed.updates.map((u) => [u.id, u]));
+              const translatedSlides = slides.map((s) => {
+                const u = updateMap.get(s.id);
+                if (!u) return s;
+                const elTextMap = new Map((u.elementTexts || []).map((et) => [et.id, et.text]));
+                return {
+                  ...s,
+                  kicker: u.kicker ?? s.kicker,
+                  title: u.title ?? s.title,
+                  subtitle: u.subtitle ?? s.subtitle,
+                  bullets: Array.isArray(u.bullets) ? u.bullets : s.bullets,
+                  elements: s.elements?.map(
+                    (el) => el.kind === "text" && elTextMap.has(el.id) ? { ...el, text: elTextMap.get(el.id), richSpans: void 0 } : el
+                  )
+                };
+              });
+              res.json({
+                ok: true,
+                source: "ai",
+                model,
+                fallbackUsed,
+                result: { slides: translatedSlides }
+              });
+              return;
+            }
+          }
+        } catch {
+        }
+      }
+      res.json({
+        ok: true,
+        source: "local-deterministic",
+        model: "local-deterministic",
+        fallbackUsed: true,
+        result: localMagicSwitch(target, pseudoDeck, { language })
+      });
+      return;
+    }
+    if (action === "deck-inline-rewrite") {
+      const mode = req.body?.mode === "shorten" || req.body?.mode === "expand" || req.body?.mode === "grammar" || req.body?.mode === "tone" ? req.body.mode : "rewrite";
+      const tone = typeof req.body?.tone === "string" ? req.body.tone.trim().slice(0, 60) : void 0;
+      const text = typeof req.body?.text === "string" ? req.body.text.slice(0, 4e3) : "";
+      if (!text.trim()) {
+        res.status(400).json({ ok: false, error: "Text is required for inline rewrite." });
+        return;
+      }
+      if (aiAuth.ok) {
+        try {
+          const directive = mode === "shorten" ? "Make the text significantly more concise while keeping the core meaning." : mode === "expand" ? "Expand the text slightly with one clear, persuasive supporting clause." : mode === "grammar" ? "Fix grammar, spelling, and punctuation without changing the author voice." : mode === "tone" ? `Rewrite the text in a crisp ${tone || "executive"} tone.` : "Polish the text for clarity, punchiness, and slide legibility.";
+          const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+            complexity: "simple",
+            timeoutMs: 8e3,
+            system_instruction: "You are a concise presentation copywriter. Return only the rewritten text in JSON { text }.",
+            input: `${directive}
+
+Original text:
+${text}`,
+            response_format: {
+              type: "text",
+              mime_type: "application/json",
+              schema: {
+                type: "object",
+                properties: {
+                  text: { type: "string" }
+                },
+                required: ["text"]
+              }
+            }
+          });
+          if (typeof parsed.text === "string" && parsed.text.trim()) {
+            res.json({
+              ok: true,
+              source: "ai",
+              model,
+              fallbackUsed,
+              result: { text: parsed.text.trim() }
+            });
+            return;
+          }
+        } catch {
+        }
+      }
+      res.json({
+        ok: true,
+        source: "local-deterministic",
+        model: "local-deterministic",
+        fallbackUsed: true,
+        result: { text: localInlineRewrite(mode, text, tone) }
+      });
+      return;
+    }
+    if (action === "deck-design-critic") {
+      const slide = req.body?.slide;
+      if (!slide || typeof slide !== "object") {
+        res.status(400).json({ ok: false, error: "A slide payload is required for Design Critic." });
+        return;
+      }
+      const canvasWidth = Number.isFinite(Number(req.body?.canvasWidth)) ? Math.max(200, Number(req.body.canvasWidth)) : DECK_CANVAS_WIDTH;
+      const canvasHeight = Number.isFinite(Number(req.body?.canvasHeight)) ? Math.max(200, Number(req.body.canvasHeight)) : DECK_CANVAS_HEIGHT;
+      const deterministicAudit = auditAndFixSlideDesign(slide, canvasWidth, canvasHeight);
+      if (aiAuth.ok && (slide.elements || []).length > 0) {
+        try {
+          const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+            complexity: "simple",
+            timeoutMs: 8e3,
+            system_instruction: "You are a Presentation Design Critic reviewing slide layout hierarchy, density, and visual balance. Return up to 3 concise, actionable critique notes if any exist.",
+            input: `Canvas: ${canvasWidth}x${canvasHeight}
+Existing geometric/contrast fixes already applied: ${deterministicAudit.issues.length}
+Elements:
+${JSON.stringify(
+              (slide.elements || []).slice(0, 20).map((e) => ({
+                id: e.id,
+                kind: e.kind,
+                x: e.x,
+                y: e.y,
+                width: e.width,
+                height: e.height,
+                fontSize: e.fontSize,
+                text: e.text?.slice(0, 120)
+              }))
+            )}`,
+            response_format: {
+              type: "text",
+              mime_type: "application/json",
+              schema: {
+                type: "object",
+                properties: {
+                  notes: {
+                    type: "array",
+                    items: {
+                      type: "object",
+                      properties: {
+                        elementId: { type: "string" },
+                        message: { type: "string" },
+                        severity: { type: "string", enum: ["warning", "error"] }
+                      },
+                      required: ["message"]
+                    }
+                  }
+                },
+                required: ["notes"]
+              }
+            }
+          });
+          const extraIssues = (parsed.notes || []).slice(0, 3).filter((n) => typeof n.message === "string" && n.message.trim()).map((n, idx) => ({
+            id: `ai_critic_${idx}_${Date.now().toString(36)}`,
+            elementId: n.elementId,
+            kind: "cramped-margin",
+            severity: n.severity === "error" ? "error" : "warning",
+            message: n.message.trim().slice(0, 220),
+            autoFixed: false
+          }));
+          res.json({
+            ok: true,
+            source: "ai",
+            model,
+            fallbackUsed,
+            result: {
+              issues: [...deterministicAudit.issues, ...extraIssues],
+              fixedElements: deterministicAudit.fixedElements
+            }
+          });
+          return;
+        } catch {
+        }
+      }
+      res.json({
+        ok: true,
+        source: "local-deterministic",
+        model: "local-deterministic",
+        fallbackUsed: true,
+        result: deterministicAudit
+      });
+      return;
+    }
+    if (!aiAuth.ok) {
+      res.status(aiAuth.status).json({
+        ok: false,
+        error: aiAuth.error
+      });
+      return;
+    }
     if (action === "plan-coplanner") {
       if (!prompt) {
         res.status(400).json({ ok: false, error: "An initiative goal prompt is required." });
@@ -5407,6 +8393,28 @@ function registerDeckLiveRoutes(app, deps) {
   const deckLiveFile = path6.join(dataDir, "deck-live-rooms.json");
   const deckAnalyticsFile = path6.join(dataDir, "deck-analytics.json");
   const deckRoomsFile = path6.join(dataDir, "deck-rooms.json");
+  const roomSecretFile = path6.join(dataDir, "deck-room-secret.key");
+  let cachedRoomSecret = null;
+  async function getRoomSigningSecret() {
+    if (cachedRoomSecret) return cachedRoomSecret;
+    const envSecret = (process.env.CALQUE_ROOM_SECRET || "").trim();
+    if (envSecret.length >= 32) {
+      cachedRoomSecret = envSecret;
+      return envSecret;
+    }
+    try {
+      const existing = (await fs6.readFile(roomSecretFile, "utf-8")).trim();
+      if (existing.length >= 32) {
+        cachedRoomSecret = existing;
+        return existing;
+      }
+    } catch {
+    }
+    const generated = crypto4.randomBytes(32).toString("hex");
+    await safeAtomicWriteFile(roomSecretFile, generated, 384);
+    cachedRoomSecret = generated;
+    return generated;
+  }
   async function readJsonMap(filePath) {
     try {
       const raw = await fs6.readFile(filePath, "utf-8");
@@ -5821,27 +8829,343 @@ function registerDeckLiveRoutes(app, deps) {
     await writeJsonMap(deckAnalyticsFile, all);
     res.json({ ok: true });
   });
+  function normalizePermissionTier(raw, fallback = "edit") {
+    if (raw === "view" || raw === "comment" || raw === "edit") return raw;
+    return fallback;
+  }
+  function hashRoomPassword(password) {
+    const salt = crypto4.randomBytes(16).toString("hex");
+    const hash = crypto4.scryptSync(password, salt, 64).toString("hex");
+    return { salt, hash };
+  }
+  function verifyRoomPassword(password, saltHex, hashHex) {
+    if (!password || !saltHex || !hashHex) return false;
+    try {
+      const derived = crypto4.scryptSync(password, saltHex, 64);
+      const expected = Buffer.from(hashHex, "hex");
+      if (derived.length !== expected.length) return false;
+      return crypto4.timingSafeEqual(derived, expected);
+    } catch {
+      return false;
+    }
+  }
+  function timingSafeEqualStr(a, b) {
+    if (!a || !b) return false;
+    const bufA = Buffer.from(a, "utf8");
+    const bufB = Buffer.from(b, "utf8");
+    if (bufA.length !== bufB.length) return false;
+    return crypto4.timingSafeEqual(bufA, bufB);
+  }
+  function getRoomPasswordVersion(perms) {
+    if (!perms?.passwordHash) return "none";
+    return crypto4.createHash("sha256").update(perms.passwordHash).digest("hex").slice(0, 12);
+  }
+  async function createRoomUnlockToken(room, ttlMs = 24 * 60 * 60 * 1e3) {
+    const secret = await getRoomSigningSecret();
+    const payload = Buffer.from(
+      JSON.stringify({
+        roomId: room.roomId,
+        pv: getRoomPasswordVersion(room.permissions),
+        exp: Date.now() + ttlMs
+      })
+    ).toString("base64url");
+    const sig = crypto4.createHmac("sha256", secret).update(payload).digest("base64url");
+    return `${payload}.${sig}`;
+  }
+  async function verifyRoomUnlockToken(room, token) {
+    if (!token || typeof token !== "string") return false;
+    const parts = token.trim().split(".");
+    if (parts.length !== 2) return false;
+    const [payload, sig] = parts;
+    if (!payload || !sig) return false;
+    const secret = await getRoomSigningSecret();
+    const expectedSig = crypto4.createHmac("sha256", secret).update(payload).digest("base64url");
+    if (!timingSafeEqualStr(sig, expectedSig)) return false;
+    try {
+      const decoded = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+      if (decoded.roomId !== room.roomId) return false;
+      if (!decoded.exp || decoded.exp <= Date.now()) return false;
+      if (decoded.pv !== getRoomPasswordVersion(room.permissions)) return false;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  function readRoomCookie(req, cookieName) {
+    const parsedCookies = req.cookies;
+    if (parsedCookies && typeof parsedCookies[cookieName] === "string") {
+      return parsedCookies[cookieName];
+    }
+    const header = req.headers.cookie;
+    if (!header || typeof header !== "string") return void 0;
+    for (const part of header.split(";")) {
+      const eqIdx = part.indexOf("=");
+      if (eqIdx <= 0) continue;
+      const k = part.slice(0, eqIdx).trim();
+      if (k === cookieName) {
+        try {
+          return decodeURIComponent(part.slice(eqIdx + 1).trim());
+        } catch {
+          return part.slice(eqIdx + 1).trim();
+        }
+      }
+    }
+    return void 0;
+  }
+  function extractProvidedOwnerToken(req) {
+    return String(
+      req.header("x-deck-owner-token") || (req.body && typeof req.body === "object" ? req.body.ownerToken : "") || (typeof req.query?.ownerToken === "string" ? req.query.ownerToken : "") || ""
+    ).trim();
+  }
+  function extractProvidedRoomToken(req, roomId) {
+    const cookieVal = readRoomCookie(req, `calque_room_${roomId}`);
+    if (cookieVal) return cookieVal;
+    const headerVal = req.header("x-deck-room-token");
+    if (headerVal) return headerVal.trim();
+    const bodyVal = req.body && typeof req.body === "object" ? req.body.roomToken : void 0;
+    if (typeof bodyVal === "string" && bodyVal.trim()) return bodyVal.trim();
+    if (typeof req.query?.roomToken === "string" && req.query.roomToken.trim()) {
+      return req.query.roomToken.trim();
+    }
+    return "";
+  }
+  function isRoomExpired(room) {
+    const exp = room.permissions?.expiresAt;
+    if (!exp) return false;
+    const ts = Date.parse(exp);
+    return Number.isFinite(ts) && ts <= Date.now();
+  }
+  async function hasValidRoomAccess(req, room) {
+    const providedOwner = extractProvidedOwnerToken(req);
+    const isOwner = Boolean(room.ownerToken && providedOwner && timingSafeEqualStr(providedOwner, room.ownerToken));
+    if (isOwner) return { authorized: true, isOwner: true };
+    if (!room.permissions?.passwordHash) return { authorized: true, isOwner: false };
+    const token = extractProvidedRoomToken(req, room.roomId);
+    const unlocked = await verifyRoomUnlockToken(room, token);
+    return { authorized: unlocked, isOwner: false };
+  }
+  function sanitizePublicRoom(room) {
+    const { ownerToken: _omitOwner, permissions, ...rest } = room;
+    void _omitOwner;
+    const tier = permissions?.tier || "edit";
+    const disableDownloads = Boolean(permissions?.disableDownloads ?? room.config?.disableDownloads);
+    const expiresAt = permissions?.expiresAt ?? null;
+    const hasPassword = Boolean(permissions?.passwordHash);
+    const log = room.approvalLog || room.approval?.log || [];
+    const approval = room.approval ? { ...room.approval, log: room.approval.log || log } : { status: "pending", updatedAt: room.updatedAt, log };
+    return {
+      ...rest,
+      permissionTier: tier,
+      disableDownloads,
+      expiresAt,
+      hasPassword,
+      permissions: {
+        tier,
+        hasPassword,
+        expiresAt,
+        disableDownloads
+      },
+      comments: room.comments || [],
+      approval,
+      approvalLog: log
+    };
+  }
+  function mapApprovalStatus(raw) {
+    switch (raw) {
+      case "draft":
+        return { status: "draft", canonicalStatus: "draft" };
+      case "in_review":
+        return { status: "in_review", canonicalStatus: "in_review" };
+      case "pending":
+        return { status: "pending", canonicalStatus: "in_review" };
+      case "approved":
+        return { status: "approved", canonicalStatus: "approved" };
+      case "needs_changes":
+        return { status: "needs_changes", canonicalStatus: "needs_changes" };
+      case "changes_requested":
+        return { status: "changes_requested", canonicalStatus: "needs_changes" };
+      default:
+        return null;
+    }
+  }
+  function normalizeMentions(rawMentions, fallbackText) {
+    if (Array.isArray(rawMentions)) {
+      const cleaned = Array.from(
+        new Set(
+          rawMentions.map((m2) => String(m2 || "").trim().replace(/^@/, "").slice(0, 60)).filter(Boolean)
+        )
+      ).slice(0, 20);
+      return cleaned.length > 0 ? cleaned : void 0;
+    }
+    const extracted = /* @__PURE__ */ new Set();
+    const re = /@([a-zA-Z0-9._-]{1,40})/g;
+    let m;
+    while ((m = re.exec(fallbackText)) !== null) {
+      extracted.add(m[1]);
+      if (extracted.size >= 20) break;
+    }
+    return extracted.size > 0 ? Array.from(extracted) : void 0;
+  }
   app.post("/api/deck-rooms", async (req, res) => {
     try {
-      const rooms = await readJsonMap(deckRoomsFile);
       const roomId = String(req.body?.roomId || `room_${Date.now().toString(36)}`).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
-      const existing = rooms[roomId];
-      const record = {
-        roomId,
-        deckSceneId: String(req.body?.deckSceneId || "").slice(0, 100),
-        deckTitle: String(req.body?.deckTitle || "Executive Review Room").slice(0, 160),
-        config: req.body?.config && typeof req.body.config === "object" ? req.body.config : {},
-        deckState: req.body?.deckState && typeof req.body.deckState === "object" ? req.body.deckState : {},
-        linkedBoards: Array.isArray(req.body?.linkedBoards) ? req.body.linkedBoards.slice(0, 12) : [],
-        comments: existing?.comments || [],
-        approval: existing?.approval || { status: "pending", updatedAt: (/* @__PURE__ */ new Date()).toISOString() },
-        updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-      };
-      rooms[roomId] = record;
-      await writeJsonMap(deckRoomsFile, rooms);
-      res.status(201).json({ ok: true, room: record });
+      if (!roomId) {
+        res.status(400).json({ ok: false, error: "Invalid roomId." });
+        return;
+      }
+      const rawPerms = req.body?.permissions && typeof req.body.permissions === "object" ? req.body.permissions : void 0;
+      if (rawPerms && rawPerms.expiresAt !== void 0 && rawPerms.expiresAt !== null) {
+        const expStr = String(rawPerms.expiresAt).trim();
+        if (expStr && !Number.isFinite(Date.parse(expStr))) {
+          res.status(400).json({ ok: false, error: "Invalid permissions.expiresAt timestamp." });
+          return;
+        }
+      }
+      const outcome = await withFileLock(deckRoomsFile, async () => {
+        const rooms = await readJsonMap(deckRoomsFile);
+        const existing = rooms[roomId];
+        if (existing) {
+          const providedOwner = extractProvidedOwnerToken(req);
+          if (providedOwner && existing.ownerToken && !timingSafeEqualStr(providedOwner, existing.ownerToken)) {
+            return { status: 403, error: "Invalid ownerToken for existing review room." };
+          }
+          if (existing.permissions?.passwordHash) {
+            const access = await hasValidRoomAccess(req, existing);
+            if (!access.authorized) {
+              return {
+                status: 401,
+                locked: true,
+                error: "Valid unlock token or ownerToken required before overwriting password-protected room."
+              };
+            }
+          }
+        }
+        const ownerToken = existing?.ownerToken || crypto4.randomBytes(18).toString("hex");
+        const nextTier = normalizePermissionTier(
+          rawPerms?.tier ?? req.body?.permissionTier,
+          existing?.permissions?.tier || "edit"
+        );
+        let passwordSalt = existing?.permissions?.passwordSalt;
+        let passwordHash = existing?.permissions?.passwordHash;
+        if (rawPerms) {
+          if (rawPerms.clearPassword === true || rawPerms.password === null || rawPerms.password === "") {
+            passwordSalt = void 0;
+            passwordHash = void 0;
+          } else if (typeof rawPerms.password === "string" && rawPerms.password.length > 0) {
+            const hashed = hashRoomPassword(rawPerms.password.slice(0, 256));
+            passwordSalt = hashed.salt;
+            passwordHash = hashed.hash;
+          }
+        }
+        const nextExpiresAt = rawPerms && "expiresAt" in rawPerms ? rawPerms.expiresAt === null || rawPerms.expiresAt === "" ? null : new Date(Date.parse(String(rawPerms.expiresAt))).toISOString() : existing?.permissions?.expiresAt ?? null;
+        const incomingConfig = req.body?.config && typeof req.body.config === "object" ? req.body.config : existing?.config || {};
+        const disableDownloads = Boolean(
+          rawPerms && "disableDownloads" in rawPerms ? rawPerms.disableDownloads : incomingConfig.disableDownloads ?? existing?.permissions?.disableDownloads
+        );
+        const nextPermissions = {
+          tier: nextTier,
+          ...passwordSalt && passwordHash ? { passwordSalt, passwordHash } : {},
+          expiresAt: nextExpiresAt,
+          disableDownloads
+        };
+        const nowIso2 = (/* @__PURE__ */ new Date()).toISOString();
+        const existingLog = existing?.approvalLog || existing?.approval?.log || [];
+        const record = {
+          roomId,
+          ownerToken,
+          deckSceneId: String(req.body?.deckSceneId || existing?.deckSceneId || "").slice(0, 100),
+          deckTitle: String(req.body?.deckTitle || existing?.deckTitle || "Executive Review Room").slice(0, 160),
+          config: { ...incomingConfig, disableDownloads },
+          deckState: req.body?.deckState && typeof req.body.deckState === "object" ? req.body.deckState : existing?.deckState || {},
+          linkedBoards: Array.isArray(req.body?.linkedBoards) ? req.body.linkedBoards.slice(0, 12) : existing?.linkedBoards || [],
+          permissions: nextPermissions,
+          comments: existing?.comments || [],
+          approval: existing?.approval || {
+            status: "pending",
+            canonicalStatus: "in_review",
+            updatedAt: nowIso2,
+            log: existingLog
+          },
+          approvalLog: existingLog,
+          updatedAt: nowIso2
+        };
+        rooms[roomId] = record;
+        await writeJsonMap(deckRoomsFile, rooms);
+        return { status: 201, record, ownerToken };
+      });
+      if (outcome.status !== 201) {
+        res.status(outcome.status).json({
+          ok: false,
+          ...outcome.locked ? { locked: true } : {},
+          error: outcome.error
+        });
+        return;
+      }
+      const publicRoom = sanitizePublicRoom(outcome.record);
+      res.status(201).json({
+        ok: true,
+        ownerToken: outcome.ownerToken,
+        permissionTier: publicRoom.permissionTier,
+        disableDownloads: publicRoom.disableDownloads,
+        room: publicRoom
+      });
     } catch (err) {
       res.status(500).json({ ok: false, error: err instanceof Error ? err.message : "Failed to publish review room." });
+    }
+  });
+  app.post("/api/deck-rooms/:roomId/unlock", async (req, res) => {
+    try {
+      const roomId = String(req.params.roomId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
+      const password = typeof req.body?.password === "string" ? req.body.password : "";
+      const outcome = await withFileLock(deckRoomsFile, async () => {
+        const rooms = await readJsonMap(deckRoomsFile);
+        const room = rooms[roomId];
+        if (!room) {
+          return { status: 404, error: "Review Room not found." };
+        }
+        if (isRoomExpired(room)) {
+          return { status: 410, expired: true, error: "Review Room link has expired." };
+        }
+        if (room.permissions?.passwordHash) {
+          const valid = verifyRoomPassword(
+            password,
+            room.permissions.passwordSalt,
+            room.permissions.passwordHash
+          );
+          if (!valid) {
+            return { status: 401, locked: true, error: "Incorrect room password." };
+          }
+        }
+        const roomToken = await createRoomUnlockToken(room);
+        return { status: 200, room, roomToken };
+      });
+      if (outcome.status !== 200) {
+        res.status(outcome.status).json({
+          ok: false,
+          ...outcome.locked ? { locked: true } : {},
+          ...outcome.expired ? { expired: true } : {},
+          error: outcome.error
+        });
+        return;
+      }
+      const isSecure = req.secure || req.protocol === "https";
+      res.cookie(`calque_room_${roomId}`, outcome.roomToken, {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: isSecure,
+        path: "/",
+        maxAge: 24 * 60 * 60 * 1e3
+      });
+      const publicRoom = sanitizePublicRoom(outcome.room);
+      res.json({
+        ok: true,
+        roomToken: outcome.roomToken,
+        permissionTier: publicRoom.permissionTier,
+        disableDownloads: publicRoom.disableDownloads,
+        room: publicRoom
+      });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : "Failed to unlock review room." });
     }
   });
   app.get("/api/deck-rooms/:roomId", async (req, res) => {
@@ -5852,72 +9176,245 @@ function registerDeckLiveRoutes(app, deps) {
       res.status(404).json({ ok: false, error: "Review Room not found." });
       return;
     }
+    if (isRoomExpired(found)) {
+      res.status(410).json({ ok: false, expired: true, error: "Review Room link has expired." });
+      return;
+    }
+    const access = await hasValidRoomAccess(req, found);
+    if (!access.authorized) {
+      res.status(401).json({
+        ok: false,
+        locked: true,
+        roomId: found.roomId,
+        deckTitle: found.deckTitle,
+        permissionTier: found.permissions?.tier || "view",
+        expiresAt: found.permissions?.expiresAt ?? null,
+        error: "Password required to access this Review Room."
+      });
+      return;
+    }
+    const publicRoom = sanitizePublicRoom(found);
     res.json({
       ok: true,
-      room: {
-        ...found,
-        comments: found.comments || [],
-        approval: found.approval || { status: "pending", updatedAt: found.updatedAt }
-      }
+      permissionTier: publicRoom.permissionTier,
+      disableDownloads: publicRoom.disableDownloads,
+      comments: publicRoom.comments,
+      approval: publicRoom.approval,
+      approvalLog: publicRoom.approvalLog,
+      room: publicRoom
     });
   });
   app.post("/api/deck-rooms/:roomId/comment", async (req, res) => {
     const roomId = String(req.params.roomId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
-    const rooms = await readJsonMap(deckRoomsFile);
-    const room = rooms[roomId];
-    if (!room) {
-      res.status(404).json({ ok: false, error: "Review Room not found." });
+    const outcome = await withFileLock(deckRoomsFile, async () => {
+      const rooms = await readJsonMap(deckRoomsFile);
+      const room = rooms[roomId];
+      if (!room) {
+        return { status: 404, error: "Review Room not found." };
+      }
+      if (isRoomExpired(room)) {
+        return { status: 410, expired: true, error: "Review Room link has expired." };
+      }
+      const access = await hasValidRoomAccess(req, room);
+      if (!access.authorized) {
+        return { status: 401, locked: true, error: "Password required to access this Review Room." };
+      }
+      const tier = room.permissions?.tier || "edit";
+      if (!access.isOwner && tier === "view") {
+        return { status: 403, error: "Comments are not permitted on a view-only Review Room." };
+      }
+      room.comments = room.comments || [];
+      const action = req.body?.action === "toggle-resolve" || req.body?.action === "reply" ? req.body.action : "add";
+      if (action === "toggle-resolve") {
+        if (typeof req.body?.commentId !== "string" || !req.body.commentId.trim()) {
+          return { status: 400, error: "commentId is required to toggle resolve." };
+        }
+        room.comments = room.comments.map(
+          (c) => c.id === req.body.commentId ? { ...c, resolved: !c.resolved } : c
+        );
+      } else if (action === "reply") {
+        const commentId = typeof req.body?.commentId === "string" ? req.body.commentId.trim() : "";
+        const text = String(req.body?.text || "").trim().slice(0, 1e3);
+        if (!commentId || !text) {
+          return { status: 400, error: "commentId and reply text are required." };
+        }
+        const idx = room.comments.findIndex((c) => c.id === commentId);
+        if (idx === -1) {
+          return { status: 404, error: "Target comment not found." };
+        }
+        const replyAuthor = String(req.body?.author || "Stakeholder").trim().slice(0, 60) || "Stakeholder";
+        const reply = {
+          id: `rmr_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+          author: replyAuthor,
+          text,
+          createdAt: (/* @__PURE__ */ new Date()).toISOString()
+        };
+        const target = room.comments[idx];
+        const replyMentions = normalizeMentions(req.body?.mentions, text);
+        const mergedMentions = replyMentions ? Array.from(/* @__PURE__ */ new Set([...target.mentions || [], ...replyMentions])).slice(0, 20) : target.mentions;
+        room.comments[idx] = {
+          ...target,
+          ...mergedMentions ? { mentions: mergedMentions } : {},
+          ...typeof req.body?.assignee === "string" && req.body.assignee.trim() ? { assignee: req.body.assignee.trim().slice(0, 60) } : {},
+          replies: [...target.replies || [], reply].slice(-50)
+        };
+      } else {
+        const text = String(req.body?.text || "").trim().slice(0, 1e3);
+        if (!text) {
+          return { status: 400, error: "Comment text is required." };
+        }
+        const mentions = normalizeMentions(req.body?.mentions, text);
+        const assignee = typeof req.body?.assignee === "string" && req.body.assignee.trim() ? req.body.assignee.trim().slice(0, 60) : void 0;
+        const nextComment = {
+          id: `rmc_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+          slideId: String(req.body?.slideId || "slide_1").slice(0, 64),
+          slideIdx: Number.isFinite(Number(req.body?.slideIdx)) ? Number(req.body.slideIdx) : void 0,
+          author: String(req.body?.author || "Stakeholder").trim().slice(0, 60) || "Stakeholder",
+          text,
+          xPct: Number.isFinite(Number(req.body?.xPct)) ? Math.max(4, Math.min(96, Number(req.body.xPct))) : void 0,
+          yPct: Number.isFinite(Number(req.body?.yPct)) ? Math.max(6, Math.min(94, Number(req.body.yPct))) : void 0,
+          ...mentions ? { mentions } : {},
+          ...assignee ? { assignee } : {},
+          resolved: false,
+          createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+          replies: []
+        };
+        room.comments = [...room.comments, nextComment].slice(-120);
+      }
+      room.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+      rooms[roomId] = room;
+      await writeJsonMap(deckRoomsFile, rooms);
+      return { status: 200, room };
+    });
+    if (outcome.status !== 200) {
+      res.status(outcome.status).json({
+        ok: false,
+        ...outcome.locked ? { locked: true } : {},
+        ...outcome.expired ? { expired: true } : {},
+        error: outcome.error
+      });
       return;
     }
-    room.comments = room.comments || [];
-    if (req.body?.action === "toggle-resolve" && typeof req.body?.commentId === "string") {
-      room.comments = room.comments.map(
-        (c) => c.id === req.body.commentId ? { ...c, resolved: !c.resolved } : c
-      );
-    } else {
-      const text = String(req.body?.text || "").trim().slice(0, 400);
-      if (!text) {
-        res.status(400).json({ ok: false, error: "Comment text is required." });
-        return;
-      }
-      const nextComment = {
-        id: `rmc_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
-        slideId: String(req.body?.slideId || "slide_1").slice(0, 64),
-        slideIdx: Number.isFinite(Number(req.body?.slideIdx)) ? Number(req.body.slideIdx) : void 0,
-        author: String(req.body?.author || "Stakeholder").trim().slice(0, 60) || "Stakeholder",
-        text,
-        xPct: Number.isFinite(Number(req.body?.xPct)) ? Math.max(4, Math.min(96, Number(req.body.xPct))) : void 0,
-        yPct: Number.isFinite(Number(req.body?.yPct)) ? Math.max(6, Math.min(94, Number(req.body.yPct))) : void 0,
-        resolved: false,
-        createdAt: (/* @__PURE__ */ new Date()).toISOString()
-      };
-      room.comments = [...room.comments, nextComment].slice(-120);
-    }
-    room.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
-    rooms[roomId] = room;
-    await writeJsonMap(deckRoomsFile, rooms);
-    res.json({ ok: true, room });
+    res.json({ ok: true, room: sanitizePublicRoom(outcome.room) });
   });
   app.post("/api/deck-rooms/:roomId/approval", async (req, res) => {
     const roomId = String(req.params.roomId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
-    const rooms = await readJsonMap(deckRoomsFile);
-    const room = rooms[roomId];
-    if (!room) {
-      res.status(404).json({ ok: false, error: "Review Room not found." });
+    const outcome = await withFileLock(deckRoomsFile, async () => {
+      const rooms = await readJsonMap(deckRoomsFile);
+      const room = rooms[roomId];
+      if (!room) {
+        return { status: 404, error: "Review Room not found." };
+      }
+      if (isRoomExpired(room)) {
+        return { status: 410, expired: true, error: "Review Room link has expired." };
+      }
+      const access = await hasValidRoomAccess(req, room);
+      if (!access.authorized) {
+        return { status: 401, locked: true, error: "Password required to access this Review Room." };
+      }
+      const tier = room.permissions?.tier || "edit";
+      if (!access.isOwner && tier === "view") {
+        return { status: 403, error: "Approvals are not permitted on a view-only Review Room." };
+      }
+      const mapped = req.body?.status === void 0 ? { status: "pending", canonicalStatus: "in_review" } : mapApprovalStatus(req.body.status);
+      if (!mapped) {
+        return {
+          status: 400,
+          error: "Invalid approval status. Expected draft, in_review, approved, or needs_changes."
+        };
+      }
+      const actor = String(req.body?.reviewer || req.body?.actor || "Executive Reviewer").trim().slice(0, 60) || "Executive Reviewer";
+      const note = typeof req.body?.note === "string" ? req.body.note.trim().slice(0, 240) : "";
+      const ts = (/* @__PURE__ */ new Date()).toISOString();
+      const prevLog = room.approvalLog || room.approval?.log || [];
+      const nextLog = [
+        ...prevLog,
+        {
+          status: mapped.status,
+          canonicalStatus: mapped.canonicalStatus,
+          actor,
+          ...note ? { note } : {},
+          ts
+        }
+      ].slice(-100);
+      room.approvalLog = nextLog;
+      room.approval = {
+        status: mapped.status,
+        canonicalStatus: mapped.canonicalStatus,
+        reviewer: actor,
+        note,
+        updatedAt: ts,
+        log: nextLog
+      };
+      room.updatedAt = ts;
+      rooms[roomId] = room;
+      await writeJsonMap(deckRoomsFile, rooms);
+      return { status: 200, room };
+    });
+    if (outcome.status !== 200) {
+      res.status(outcome.status).json({
+        ok: false,
+        ...outcome.locked ? { locked: true } : {},
+        ...outcome.expired ? { expired: true } : {},
+        error: outcome.error
+      });
       return;
     }
-    const status = req.body?.status === "approved" || req.body?.status === "changes_requested" ? req.body.status : "pending";
-    room.approval = {
-      status,
-      reviewer: String(req.body?.reviewer || "Executive Reviewer").trim().slice(0, 60) || "Executive Reviewer",
-      note: typeof req.body?.note === "string" ? req.body.note.trim().slice(0, 240) : "",
-      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-    };
-    room.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
-    rooms[roomId] = room;
-    await writeJsonMap(deckRoomsFile, rooms);
-    res.json({ ok: true, room });
+    const publicRoom = sanitizePublicRoom(outcome.room);
+    res.json({ ok: true, approval: publicRoom.approval, approvalLog: publicRoom.approvalLog, room: publicRoom });
   });
+  const handleRoomDeckEdit = async (req, res) => {
+    const roomId = String(req.params.roomId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
+    const outcome = await withFileLock(deckRoomsFile, async () => {
+      const rooms = await readJsonMap(deckRoomsFile);
+      const room = rooms[roomId];
+      if (!room) {
+        return { status: 404, error: "Review Room not found." };
+      }
+      if (isRoomExpired(room)) {
+        return { status: 410, expired: true, error: "Review Room link has expired." };
+      }
+      const access = await hasValidRoomAccess(req, room);
+      if (!access.authorized) {
+        return { status: 401, locked: true, error: "Password required to access this Review Room." };
+      }
+      const tier = room.permissions?.tier || "edit";
+      if (!access.isOwner && tier !== "edit") {
+        return {
+          status: 403,
+          error: `Edit permission required to modify deck content (room tier is "${tier}").`
+        };
+      }
+      if (typeof req.body?.deckTitle === "string" && req.body.deckTitle.trim()) {
+        room.deckTitle = req.body.deckTitle.trim().slice(0, 160);
+      }
+      if (req.body?.deckState && typeof req.body.deckState === "object") {
+        room.deckState = req.body.deckState;
+      }
+      if (req.body?.config && typeof req.body.config === "object") {
+        room.config = { ...room.config, ...req.body.config };
+      }
+      if (Array.isArray(req.body?.linkedBoards)) {
+        room.linkedBoards = req.body.linkedBoards.slice(0, 12);
+      }
+      room.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+      rooms[roomId] = room;
+      await writeJsonMap(deckRoomsFile, rooms);
+      return { status: 200, room };
+    });
+    if (outcome.status !== 200) {
+      res.status(outcome.status).json({
+        ok: false,
+        ...outcome.locked ? { locked: true } : {},
+        ...outcome.expired ? { expired: true } : {},
+        error: outcome.error
+      });
+      return;
+    }
+    res.json({ ok: true, room: sanitizePublicRoom(outcome.room) });
+  };
+  app.post("/api/deck-rooms/:roomId/edit", handleRoomDeckEdit);
+  app.patch("/api/deck-rooms/:roomId", handleRoomDeckEdit);
   const deckRevisionsFile = path6.join(dataDir, "deck-revisions.json");
   app.get("/api/deck-revisions/:deckId", async (req, res) => {
     const deckId = String(req.params.deckId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 80);
@@ -5969,6 +9466,1244 @@ function registerDeckLiveRoutes(app, deps) {
       return sessions2[sessionId];
     }
   };
+}
+
+// server/security/ssrfGuard.ts
+import dns from "node:dns/promises";
+import net from "node:net";
+var BLOCKED_HOSTNAMES = /* @__PURE__ */ new Set([
+  "localhost",
+  "localhost.localdomain",
+  "metadata.google.internal",
+  "metadata.goog",
+  "0.0.0.0"
+]);
+function isPrivateOrReservedIp(ip) {
+  const clean = ip.trim().toLowerCase().replace(/^\[|\]$/g, "");
+  if (clean.startsWith("::ffff:")) {
+    const mapped = clean.slice("::ffff:".length);
+    if (net.isIPv4(mapped)) return isPrivateOrReservedIp(mapped);
+  }
+  const version = net.isIP(clean);
+  if (version === 4) {
+    const octets = clean.split(".").map((p) => Number(p));
+    if (octets.length !== 4 || octets.some((n) => Number.isNaN(n) || n < 0 || n > 255)) {
+      return true;
+    }
+    const [a, b] = octets;
+    if (a === 0) return true;
+    if (a === 10) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    if (a === 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a >= 224) return true;
+    return false;
+  }
+  if (version === 6) {
+    if (clean === "::" || clean === "::1") return true;
+    if (clean.startsWith("fc") || clean.startsWith("fd")) return true;
+    if (clean.startsWith("fe8") || clean.startsWith("fe9") || clean.startsWith("fea") || clean.startsWith("feb")) {
+      return true;
+    }
+    if (clean.startsWith("ff")) return true;
+    return false;
+  }
+  return true;
+}
+function validateOutboundUrlSyntax(rawUrl) {
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return { safe: false, reason: "Invalid URL syntax." };
+  }
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    return { safe: false, reason: `Blocked URL protocol '${parsed.protocol}'. Only http/https are allowed.` };
+  }
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (!host || BLOCKED_HOSTNAMES.has(host) || host.endsWith(".local") || host.endsWith(".internal")) {
+    return { safe: false, reason: `Blocked internal hostname '${host}'.` };
+  }
+  if (net.isIP(host) && isPrivateOrReservedIp(host)) {
+    return { safe: false, reason: `Blocked private/reserved IP '${host}'.` };
+  }
+  if (parsed.username || parsed.password) {
+    return { safe: false, reason: "Embedded URL credentials are not permitted." };
+  }
+  return { safe: true, normalizedUrl: parsed.toString() };
+}
+async function assertSafeOutboundUrl(rawUrl) {
+  const syntax = validateOutboundUrlSyntax(rawUrl);
+  if (!syntax.safe || !syntax.normalizedUrl) {
+    throw new Error(syntax.reason || "Unsafe outbound URL.");
+  }
+  const parsed = new URL(syntax.normalizedUrl);
+  const host = parsed.hostname.replace(/^\[|\]$/g, "");
+  if (!net.isIP(host)) {
+    const records = await dns.lookup(host, { all: true, verbatim: true });
+    if (!records.length) {
+      throw new Error(`Unable to resolve hostname '${host}'.`);
+    }
+    for (const rec of records) {
+      if (isPrivateOrReservedIp(rec.address)) {
+        throw new Error(`Blocked DNS resolution to private/reserved IP '${rec.address}'.`);
+      }
+    }
+  }
+  return parsed;
+}
+
+// src/utils/deckMediaCatalog.ts
+function svgToDataUrl(svg) {
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.trim())}`;
+}
+function makeEditorialSvg(opts) {
+  const { id, bg1, bg2, accent1, accent2, ink, variant } = opts;
+  const gradId = `g_${id}`;
+  const grad2Id = `g2_${id}`;
+  let shapes = "";
+  switch (variant) {
+    case "bauhaus":
+      shapes = `
+        <rect x="60" y="60" width="320" height="320" rx="160" fill="${accent1}" opacity="0.92"/>
+        <path d="M420 60 H740 V380 H420 Z" fill="${ink}" opacity="0.88"/>
+        <circle cx="580" cy="220" r="96" fill="${bg1}"/>
+        <path d="M60 410 H520 A130 130 0 0 1 650 540 V540 H60 Z" fill="${accent2}" opacity="0.9"/>
+        <rect x="580" y="400" width="160" height="140" rx="22" fill="${accent1}" opacity="0.72"/>
+      `;
+      break;
+    case "contours":
+      shapes = `
+        <path d="M-40 420 C140 280, 310 470, 500 320 C660 190, 740 260, 840 160 L840 600 L-40 600 Z" fill="${accent1}" opacity="0.34"/>
+        <path d="M-40 470 C180 330, 340 500, 520 370 C680 250, 750 320, 840 240" fill="none" stroke="${accent1}" stroke-width="4" opacity="0.85"/>
+        <path d="M-40 515 C200 385, 360 535, 540 415 C700 305, 760 375, 840 310" fill="none" stroke="${accent2}" stroke-width="3" opacity="0.7"/>
+        <circle cx="610" cy="145" r="78" fill="${accent2}" opacity="0.88"/>
+        <circle cx="610" cy="145" r="118" fill="none" stroke="${ink}" stroke-width="1.5" stroke-dasharray="6 8" opacity="0.4"/>
+      `;
+      break;
+    case "orbs":
+      shapes = `
+        <defs>
+          <radialGradient id="${grad2Id}" cx="35%" cy="35%" r="65%">
+            <stop offset="0%" stop-color="#ffffff" stop-opacity="0.85"/>
+            <stop offset="45%" stop-color="${accent1}" stop-opacity="0.95"/>
+            <stop offset="100%" stop-color="${accent2}" stop-opacity="0.95"/>
+          </radialGradient>
+        </defs>
+        <circle cx="290" cy="270" r="190" fill="url(#${grad2Id})"/>
+        <circle cx="515" cy="340" r="135" fill="${accent2}" opacity="0.65"/>
+        <rect x="110" y="100" width="580" height="400" rx="28" fill="none" stroke="${ink}" stroke-opacity="0.16" stroke-width="2"/>
+        <circle cx="585" cy="155" r="34" fill="${accent1}" opacity="0.9"/>
+      `;
+      break;
+    case "isometric":
+      shapes = `
+        <g transform="translate(400 300)">
+          <polygon points="0,-190 190,-95 0,0 -190,-95" fill="${accent1}" opacity="0.92"/>
+          <polygon points="-190,-95 0,0 0,190 -190,95" fill="${ink}" opacity="0.84"/>
+          <polygon points="190,-95 190,95 0,190 0,0" fill="${accent2}" opacity="0.88"/>
+          <polygon points="0,-130 120,-70 0,-10 -120,-70" fill="${bg1}" opacity="0.85"/>
+        </g>
+        <circle cx="130" cy="120" r="10" fill="${accent1}"/>
+        <circle cx="670" cy="480" r="14" fill="${accent2}"/>
+      `;
+      break;
+    case "architecture":
+      shapes = `
+        <rect x="85" y="120" width="210" height="420" rx="105" fill="${accent1}" opacity="0.88"/>
+        <rect x="315" y="75" width="210" height="465" rx="18" fill="${ink}" opacity="0.9"/>
+        <rect x="545" y="190" width="170" height="350" rx="85" fill="${accent2}" opacity="0.82"/>
+        <line x1="60" y1="540" x2="740" y2="540" stroke="${ink}" stroke-width="3" opacity="0.35"/>
+        <circle cx="420" cy="180" r="56" fill="${bg1}" opacity="0.92"/>
+      `;
+      break;
+    case "growth":
+      shapes = `
+        <line x1="90" y1="480" x2="710" y2="480" stroke="${ink}" stroke-opacity="0.22" stroke-width="2"/>
+        <rect x="120" y="340" width="90" height="140" rx="14" fill="${accent2}" opacity="0.5"/>
+        <rect x="245" y="280" width="90" height="200" rx="14" fill="${accent2}" opacity="0.72"/>
+        <rect x="370" y="205" width="90" height="275" rx="14" fill="${accent1}" opacity="0.86"/>
+        <rect x="495" y="120" width="90" height="360" rx="14" fill="${accent1}"/>
+        <path d="M165 320 L290 250 L415 175 L645 92" fill="none" stroke="${ink}" stroke-width="5" stroke-linecap="round"/>
+        <circle cx="645" cy="92" r="14" fill="${accent2}"/>
+      `;
+      break;
+    case "waveform":
+      shapes = `
+        <rect x="90" y="235" width="28" height="130" rx="14" fill="${accent1}"/>
+        <rect x="148" y="165" width="28" height="270" rx="14" fill="${accent2}"/>
+        <rect x="206" y="110" width="28" height="380" rx="14" fill="${accent1}"/>
+        <rect x="264" y="195" width="28" height="210" rx="14" fill="${ink}" opacity="0.78"/>
+        <rect x="322" y="130" width="28" height="340" rx="14" fill="${accent2}"/>
+        <rect x="380" y="80" width="28" height="440" rx="14" fill="${accent1}"/>
+        <rect x="438" y="155" width="28" height="290" rx="14" fill="${accent2}"/>
+        <rect x="496" y="200" width="28" height="200" rx="14" fill="${ink}" opacity="0.72"/>
+        <rect x="554" y="140" width="28" height="320" rx="14" fill="${accent1}"/>
+        <rect x="612" y="215" width="28" height="170" rx="14" fill="${accent2}"/>
+        <rect x="670" y="255" width="28" height="90" rx="14" fill="${accent1}"/>
+      `;
+      break;
+    case "botanical":
+      shapes = `
+        <path d="M400 520 C400 320, 400 180, 400 90" stroke="${ink}" stroke-width="4" stroke-linecap="round"/>
+        <path d="M400 410 C270 390, 210 310, 230 220 C310 230, 385 300, 400 410 Z" fill="${accent1}" opacity="0.9"/>
+        <path d="M400 340 C530 320, 595 245, 575 155 C490 165, 415 235, 400 340 Z" fill="${accent2}" opacity="0.9"/>
+        <path d="M400 240 C305 220, 260 150, 285 85 C355 98, 395 155, 400 240 Z" fill="${accent2}" opacity="0.7"/>
+        <circle cx="400" cy="86" r="24" fill="${accent1}"/>
+      `;
+      break;
+    case "editorial-portrait":
+      shapes = `
+        <rect x="170" y="75" width="460" height="475" rx="230" fill="${accent2}" opacity="0.35"/>
+        <circle cx="400" cy="235" r="88" fill="${ink}" opacity="0.88"/>
+        <path d="M230 535 C235 405, 310 345, 400 345 C490 345, 565 405, 570 535 Z" fill="${accent1}" opacity="0.94"/>
+        <circle cx="575" cy="140" r="46" fill="${accent1}" opacity="0.82"/>
+      `;
+      break;
+    case "horizon":
+      shapes = `
+        <circle cx="400" cy="310" r="165" fill="${accent1}"/>
+        <rect x="0" y="340" width="800" height="260" fill="${accent2}" opacity="0.75"/>
+        <line x1="60" y1="365" x2="740" y2="365" stroke="${bg1}" stroke-width="5" opacity="0.8"/>
+        <line x1="120" y1="415" x2="680" y2="415" stroke="${bg1}" stroke-width="4" opacity="0.6"/>
+        <line x1="190" y1="465" x2="610" y2="465" stroke="${bg1}" stroke-width="3" opacity="0.45"/>
+      `;
+      break;
+    case "device-stack":
+      shapes = `
+        <rect x="100" y="95" width="520" height="350" rx="22" fill="${ink}" opacity="0.92"/>
+        <rect x="122" y="132" width="476" height="288" rx="12" fill="${bg1}"/>
+        <rect x="148" y="160" width="210" height="120" rx="12" fill="${accent1}" opacity="0.88"/>
+        <rect x="378" y="160" width="194" height="54" rx="10" fill="${accent2}" opacity="0.78"/>
+        <rect x="378" y="226" width="194" height="54" rx="10" fill="${ink}" opacity="0.14"/>
+        <rect x="520" y="220" width="185" height="300" rx="26" fill="${accent2}" stroke="${bg1}" stroke-width="8"/>
+        <rect x="546" y="258" width="133" height="110" rx="12" fill="${bg1}" opacity="0.92"/>
+      `;
+      break;
+    case "prism":
+      shapes = `
+        <polygon points="400,70 670,480 130,480" fill="${accent1}" opacity="0.82"/>
+        <polygon points="400,70 670,480 400,480" fill="${accent2}" opacity="0.86"/>
+        <polygon points="400,190 545,445 255,445" fill="${bg1}" opacity="0.28"/>
+        <line x1="60" y1="295" x2="310" y2="235" stroke="${ink}" stroke-width="5" opacity="0.65"/>
+        <line x1="485" y1="255" x2="750" y2="185" stroke="${accent1}" stroke-width="6"/>
+        <line x1="505" y1="280" x2="750" y2="270" stroke="${accent2}" stroke-width="6"/>
+      `;
+      break;
+  }
+  return svgToDataUrl(`
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <defs>
+    <linearGradient id="${gradId}" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="${bg1}"/>
+      <stop offset="100%" stop-color="${bg2}"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#${gradId})"/>
+  ${shapes}
+</svg>
+  `);
+}
+var DECK_EDITORIAL_ARTWORKS = {
+  cobaltBauhaus: makeEditorialSvg({ id: "cb", bg1: "#eef2ff", bg2: "#dbe4ff", accent1: "#3b4be0", accent2: "#f59e0b", ink: "#141824", variant: "bauhaus" }),
+  emeraldContours: makeEditorialSvg({ id: "ec", bg1: "#ecfdf5", bg2: "#d1fae5", accent1: "#15803d", accent2: "#0ea5e9", ink: "#0f291e", variant: "contours" }),
+  vermilionOrbs: makeEditorialSvg({ id: "vo", bg1: "#fff7ed", bg2: "#ffedd5", accent1: "#ea5216", accent2: "#fbbf24", ink: "#1f1612", variant: "orbs" }),
+  slateIsometric: makeEditorialSvg({ id: "si", bg1: "#f1f5f9", bg2: "#e2e8f0", accent1: "#4338ca", accent2: "#0284c7", ink: "#0f172a", variant: "isometric" }),
+  midnightAurora: makeEditorialSvg({ id: "ma", bg1: "#0b0e17", bg2: "#161b2c", accent1: "#6366f1", accent2: "#22d3ee", ink: "#f8fafc", variant: "orbs" }),
+  obsidianPrism: makeEditorialSvg({ id: "op", bg1: "#090b10", bg2: "#151926", accent1: "#f43f5e", accent2: "#818cf8", ink: "#f8fafc", variant: "prism" }),
+  nordicArchitecture: makeEditorialSvg({ id: "na", bg1: "#f8fafc", bg2: "#eef2f6", accent1: "#0284c7", accent2: "#0f766e", ink: "#0f172a", variant: "architecture" }),
+  fintechGrowth: makeEditorialSvg({ id: "fg", bg1: "#eff6ff", bg2: "#dbeafe", accent1: "#1d4ed8", accent2: "#10b981", ink: "#0f172a", variant: "growth" }),
+  keynoteHorizon: makeEditorialSvg({ id: "kh", bg1: "#14111d", bg2: "#271934", accent1: "#f43f5e", accent2: "#f59e0b", ink: "#f8fafc", variant: "horizon" }),
+  botanicalSage: makeEditorialSvg({ id: "bs", bg1: "#fdfbf7", bg2: "#f3efe3", accent1: "#15803d", accent2: "#d97706", ink: "#1c1917", variant: "botanical" }),
+  studioPortrait: makeEditorialSvg({ id: "sp", bg1: "#fdf2f8", bg2: "#fce7f3", accent1: "#be185d", accent2: "#f59e0b", ink: "#1f1620", variant: "editorial-portrait" }),
+  productDevices: makeEditorialSvg({ id: "pd", bg1: "#f5f7ff", bg2: "#e8edff", accent1: "#2563eb", accent2: "#7c3aed", ink: "#111827", variant: "device-stack" }),
+  audioWaveform: makeEditorialSvg({ id: "aw", bg1: "#0f172a", bg2: "#1e1b4b", accent1: "#38bdf8", accent2: "#a855f7", ink: "#f8fafc", variant: "waveform" }),
+  terracottaArch: makeEditorialSvg({ id: "ta", bg1: "#faf3eb", bg2: "#f2e4d5", accent1: "#c2410c", accent2: "#d97706", ink: "#261812", variant: "architecture" })
+};
+var DECK_PHOTO_FRAME_PRESETS = [
+  {
+    id: "frame_circle",
+    label: "Circle Portrait",
+    frameShape: "circle",
+    maskShape: "circle",
+    width: 340,
+    height: 340,
+    defaultSrc: DECK_EDITORIAL_ARTWORKS.studioPortrait,
+    description: "Circular drop zone for speaker avatars and hero cutouts.",
+    createElements: (x = 470, y = 190, src = DECK_EDITORIAL_ARTWORKS.studioPortrait) => [
+      createDeckCanvasElement("image", {
+        name: "Circle Photo Frame",
+        x,
+        y,
+        width: 340,
+        height: 340,
+        src,
+        alt: "Drop image into circle frame",
+        objectFit: "cover",
+        maskShape: "circle",
+        isPhotoFrame: true,
+        frameShape: "circle"
+      })
+    ]
+  },
+  {
+    id: "frame_arch",
+    label: "Editorial Arch",
+    frameShape: "arch",
+    maskShape: "arch",
+    width: 340,
+    height: 440,
+    defaultSrc: DECK_EDITORIAL_ARTWORKS.terracottaArch,
+    description: "Architectural arch frame ideal for posters and lookbooks.",
+    createElements: (x = 470, y = 140, src = DECK_EDITORIAL_ARTWORKS.terracottaArch) => [
+      createDeckCanvasElement("image", {
+        name: "Arch Photo Frame",
+        x,
+        y,
+        width: 340,
+        height: 440,
+        src,
+        alt: "Drop image into arch frame",
+        objectFit: "cover",
+        maskShape: "arch",
+        isPhotoFrame: true,
+        frameShape: "arch"
+      })
+    ]
+  },
+  {
+    id: "frame_diamond",
+    label: "Diamond Badge",
+    frameShape: "diamond",
+    maskShape: "diamond",
+    width: 340,
+    height: 340,
+    defaultSrc: DECK_EDITORIAL_ARTWORKS.obsidianPrism,
+    description: "Crisp rotated diamond cutout for feature callouts.",
+    createElements: (x = 470, y = 190, src = DECK_EDITORIAL_ARTWORKS.obsidianPrism) => [
+      createDeckCanvasElement("image", {
+        name: "Diamond Photo Frame",
+        x,
+        y,
+        width: 340,
+        height: 340,
+        src,
+        alt: "Drop image into diamond frame",
+        objectFit: "cover",
+        maskShape: "diamond",
+        isPhotoFrame: true,
+        frameShape: "diamond"
+      })
+    ]
+  },
+  {
+    id: "frame_pill",
+    label: "Capsule Pill",
+    frameShape: "pill",
+    maskShape: "pill",
+    width: 480,
+    height: 240,
+    defaultSrc: DECK_EDITORIAL_ARTWORKS.keynoteHorizon,
+    description: "Horizontal capsule drop zone for banners and split cards.",
+    createElements: (x = 400, y = 240, src = DECK_EDITORIAL_ARTWORKS.keynoteHorizon) => [
+      createDeckCanvasElement("image", {
+        name: "Pill Photo Frame",
+        x,
+        y,
+        width: 480,
+        height: 240,
+        src,
+        alt: "Drop image into pill frame",
+        objectFit: "cover",
+        maskShape: "pill",
+        isPhotoFrame: true,
+        frameShape: "pill"
+      })
+    ]
+  },
+  {
+    id: "frame_rounded",
+    label: "Soft Card Frame",
+    frameShape: "rounded",
+    maskShape: "rounded",
+    width: 440,
+    height: 320,
+    defaultSrc: DECK_EDITORIAL_ARTWORKS.cobaltBauhaus,
+    description: "Clean 28px rounded frame for product shots and mockups.",
+    createElements: (x = 420, y = 200, src = DECK_EDITORIAL_ARTWORKS.cobaltBauhaus) => [
+      createDeckCanvasElement("image", {
+        name: "Rounded Photo Frame",
+        x,
+        y,
+        width: 440,
+        height: 320,
+        src,
+        alt: "Drop image into rounded frame",
+        objectFit: "cover",
+        maskShape: "rounded",
+        isPhotoFrame: true,
+        frameShape: "rounded"
+      })
+    ]
+  },
+  {
+    id: "frame_collage_2x2",
+    label: "2\xD72 Collage Grid",
+    frameShape: "collage-2x2",
+    maskShape: "rounded",
+    width: 480,
+    height: 480,
+    defaultSrc: DECK_EDITORIAL_ARTWORKS.vermilionOrbs,
+    description: "Four linked drop-zone cells arranged in a crisp 2\xD72 grid.",
+    createElements: (x = 400, y = 120) => {
+      const gid = nextDeckElId("collage");
+      const cellW = 232;
+      const cellH = 232;
+      const gap = 16;
+      const sources = [
+        DECK_EDITORIAL_ARTWORKS.cobaltBauhaus,
+        DECK_EDITORIAL_ARTWORKS.vermilionOrbs,
+        DECK_EDITORIAL_ARTWORKS.emeraldContours,
+        DECK_EDITORIAL_ARTWORKS.botanicalSage
+      ];
+      return sources.map((src, idx) => {
+        const col = idx % 2;
+        const row = Math.floor(idx / 2);
+        return createDeckCanvasElement("image", {
+          name: `Collage Cell ${idx + 1}`,
+          groupId: gid,
+          x: x + col * (cellW + gap),
+          y: y + row * (cellH + gap),
+          width: cellW,
+          height: cellH,
+          src,
+          alt: `Collage photo ${idx + 1}`,
+          objectFit: "cover",
+          maskShape: "rounded",
+          borderRadius: 16,
+          isPhotoFrame: true,
+          frameShape: "collage-2x2"
+        });
+      });
+    }
+  }
+];
+var DECK_LOCAL_PHOTOS = [
+  {
+    id: "local_photo_swallowtail",
+    kind: "photo",
+    title: "Tiger Swallowtail Botanical Study",
+    category: "Editorial",
+    tags: ["butterfly", "nature", "botanical", "yellow", "editorial"],
+    src: "/deck-media/swallowtail.webp",
+    thumbUrl: "/deck-media/swallowtail.webp",
+    width: 1024,
+    height: 1024,
+    author: "Calque Curatorial",
+    license: "Bundled Studio Asset"
+  },
+  {
+    id: "local_photo_poppy",
+    kind: "photo",
+    title: "Oriental Poppy Crimson Light",
+    category: "Editorial",
+    tags: ["flower", "poppy", "crimson", "botanical", "light"],
+    src: "/deck-media/poppy.webp",
+    thumbUrl: "/deck-media/poppy.webp",
+    width: 1024,
+    height: 1024,
+    author: "Calque Curatorial",
+    license: "Bundled Studio Asset"
+  },
+  {
+    id: "local_photo_petal",
+    kind: "photo",
+    title: "Scarlet Petal Macro Texture",
+    category: "Editorial",
+    tags: ["petal", "macro", "red", "minimal", "texture"],
+    src: "/deck-media/petal.webp",
+    thumbUrl: "/deck-media/petal.webp",
+    width: 1024,
+    height: 1024,
+    author: "Calque Curatorial",
+    license: "Bundled Studio Asset"
+  },
+  {
+    id: "local_svg_bauhaus",
+    kind: "photo",
+    title: "Cobalt Bauhaus Composition",
+    category: "Abstract",
+    tags: ["bauhaus", "geometry", "cobalt", "startup", "modern"],
+    src: DECK_EDITORIAL_ARTWORKS.cobaltBauhaus,
+    thumbUrl: DECK_EDITORIAL_ARTWORKS.cobaltBauhaus,
+    width: 800,
+    height: 600,
+    author: "Calque Art Direction",
+    license: "Bundled Vector Artwork"
+  },
+  {
+    id: "local_svg_contours",
+    kind: "photo",
+    title: "Emerald Topography Contours",
+    category: "Abstract",
+    tags: ["topography", "contours", "strategy", "emerald", "consulting"],
+    src: DECK_EDITORIAL_ARTWORKS.emeraldContours,
+    thumbUrl: DECK_EDITORIAL_ARTWORKS.emeraldContours,
+    width: 800,
+    height: 600,
+    author: "Calque Art Direction",
+    license: "Bundled Vector Artwork"
+  },
+  {
+    id: "local_svg_orbs",
+    kind: "photo",
+    title: "Vermilion Glass Orbs",
+    category: "Gradient",
+    tags: ["orbs", "gradient", "warm", "marketing", "launch"],
+    src: DECK_EDITORIAL_ARTWORKS.vermilionOrbs,
+    thumbUrl: DECK_EDITORIAL_ARTWORKS.vermilionOrbs,
+    width: 800,
+    height: 600,
+    author: "Calque Art Direction",
+    license: "Bundled Vector Artwork"
+  },
+  {
+    id: "local_svg_isometric",
+    kind: "photo",
+    title: "Isometric Architecture Cube",
+    category: "Technology",
+    tags: ["isometric", "cube", "architecture", "systems", "product"],
+    src: DECK_EDITORIAL_ARTWORKS.slateIsometric,
+    thumbUrl: DECK_EDITORIAL_ARTWORKS.slateIsometric,
+    width: 800,
+    height: 600,
+    author: "Calque Art Direction",
+    license: "Bundled Vector Artwork"
+  },
+  {
+    id: "local_svg_aurora",
+    kind: "photo",
+    title: "Midnight Aurora Sphere",
+    category: "Stage",
+    tags: ["dark", "aurora", "keynote", "stage", "ai"],
+    src: DECK_EDITORIAL_ARTWORKS.midnightAurora,
+    thumbUrl: DECK_EDITORIAL_ARTWORKS.midnightAurora,
+    width: 800,
+    height: 600,
+    author: "Calque Art Direction",
+    license: "Bundled Vector Artwork"
+  },
+  {
+    id: "local_svg_prism",
+    kind: "photo",
+    title: "Obsidian Light Prism",
+    category: "Stage",
+    tags: ["prism", "keynote", "dark", "spectrum", "creative"],
+    src: DECK_EDITORIAL_ARTWORKS.obsidianPrism,
+    thumbUrl: DECK_EDITORIAL_ARTWORKS.obsidianPrism,
+    width: 800,
+    height: 600,
+    author: "Calque Art Direction",
+    license: "Bundled Vector Artwork"
+  },
+  {
+    id: "local_svg_nordic",
+    kind: "photo",
+    title: "Nordic Colonnade Geometry",
+    category: "Architecture",
+    tags: ["architecture", "nordic", "minimal", "board", "finance"],
+    src: DECK_EDITORIAL_ARTWORKS.nordicArchitecture,
+    thumbUrl: DECK_EDITORIAL_ARTWORKS.nordicArchitecture,
+    width: 800,
+    height: 600,
+    author: "Calque Art Direction",
+    license: "Bundled Vector Artwork"
+  },
+  {
+    id: "local_svg_growth",
+    kind: "photo",
+    title: "Ascending Revenue Pillars",
+    category: "Business",
+    tags: ["finance", "growth", "bars", "revenue", "sales"],
+    src: DECK_EDITORIAL_ARTWORKS.fintechGrowth,
+    thumbUrl: DECK_EDITORIAL_ARTWORKS.fintechGrowth,
+    width: 800,
+    height: 600,
+    author: "Calque Art Direction",
+    license: "Bundled Vector Artwork"
+  },
+  {
+    id: "local_svg_horizon",
+    kind: "photo",
+    title: "Keynote Solar Horizon",
+    category: "Stage",
+    tags: ["sunset", "horizon", "keynote", "poster", "event"],
+    src: DECK_EDITORIAL_ARTWORKS.keynoteHorizon,
+    thumbUrl: DECK_EDITORIAL_ARTWORKS.keynoteHorizon,
+    width: 800,
+    height: 600,
+    author: "Calque Art Direction",
+    license: "Bundled Vector Artwork"
+  },
+  {
+    id: "local_svg_devices",
+    kind: "photo",
+    title: "Workspace Device Stack",
+    category: "Product",
+    tags: ["device", "ui", "laptop", "mobile", "product"],
+    src: DECK_EDITORIAL_ARTWORKS.productDevices,
+    thumbUrl: DECK_EDITORIAL_ARTWORKS.productDevices,
+    width: 800,
+    height: 600,
+    author: "Calque Art Direction",
+    license: "Bundled Vector Artwork"
+  },
+  {
+    id: "local_svg_portrait",
+    kind: "photo",
+    title: "Editorial Silhouette Frame",
+    category: "Portfolio",
+    tags: ["portrait", "portfolio", "brand", "creative", "editorial"],
+    src: DECK_EDITORIAL_ARTWORKS.studioPortrait,
+    thumbUrl: DECK_EDITORIAL_ARTWORKS.studioPortrait,
+    width: 800,
+    height: 600,
+    author: "Calque Art Direction",
+    license: "Bundled Vector Artwork"
+  }
+];
+var DECK_LOCAL_VIDEOS = [
+  {
+    id: "local_vid_aurora_loop",
+    kind: "video",
+    title: "Aurora Ambient Stage Loop",
+    category: "Stage Backdrop",
+    tags: ["aurora", "loop", "dark", "keynote", "ambient"],
+    src: DECK_EDITORIAL_ARTWORKS.midnightAurora,
+    thumbUrl: DECK_EDITORIAL_ARTWORKS.midnightAurora,
+    previewUrl: DECK_EDITORIAL_ARTWORKS.midnightAurora,
+    width: 1280,
+    height: 720,
+    durationSec: 8,
+    author: "Calque Motion Studio",
+    license: "Bundled Motion Preset"
+  },
+  {
+    id: "local_vid_horizon_pulse",
+    kind: "video",
+    title: "Solar Horizon Opener",
+    category: "Title Intro",
+    tags: ["horizon", "sunset", "intro", "reel", "video"],
+    src: DECK_EDITORIAL_ARTWORKS.keynoteHorizon,
+    thumbUrl: DECK_EDITORIAL_ARTWORKS.keynoteHorizon,
+    previewUrl: DECK_EDITORIAL_ARTWORKS.keynoteHorizon,
+    width: 1280,
+    height: 720,
+    durationSec: 6,
+    author: "Calque Motion Studio",
+    license: "Bundled Motion Preset"
+  },
+  {
+    id: "local_vid_prism_refract",
+    kind: "video",
+    title: "Prism Spectrum B-Roll",
+    category: "Product",
+    tags: ["prism", "light", "launch", "tech", "loop"],
+    src: DECK_EDITORIAL_ARTWORKS.obsidianPrism,
+    thumbUrl: DECK_EDITORIAL_ARTWORKS.obsidianPrism,
+    previewUrl: DECK_EDITORIAL_ARTWORKS.obsidianPrism,
+    width: 1280,
+    height: 720,
+    durationSec: 10,
+    author: "Calque Motion Studio",
+    license: "Bundled Motion Preset"
+  },
+  {
+    id: "local_vid_waveform_groove",
+    kind: "video",
+    title: "Audio Spectrum Visualizer",
+    category: "Social",
+    tags: ["waveform", "audio", "reel", "podcast", "music"],
+    src: DECK_EDITORIAL_ARTWORKS.audioWaveform,
+    thumbUrl: DECK_EDITORIAL_ARTWORKS.audioWaveform,
+    previewUrl: DECK_EDITORIAL_ARTWORKS.audioWaveform,
+    width: 1280,
+    height: 720,
+    durationSec: 12,
+    author: "Calque Motion Studio",
+    license: "Bundled Motion Preset"
+  }
+];
+var CURATED_ICON_SPECS = [
+  { id: "ic_sparkles", title: "Sparkles", iconName: "Sparkles", category: "AI & Creative", tags: ["ai", "magic", "star"], path: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/>' },
+  { id: "ic_rocket", title: "Rocket Launch", iconName: "Rocket", category: "Startup", tags: ["launch", "gtm", "growth"], path: '<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/>' },
+  { id: "ic_chart", title: "Bar Chart", iconName: "BarChart3", category: "Data", tags: ["analytics", "kpi", "metrics"], path: '<path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>' },
+  { id: "ic_trending", title: "Trending Up", iconName: "TrendingUp", category: "Finance", tags: ["growth", "revenue", "up"], path: '<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>' },
+  { id: "ic_target", title: "Target Goal", iconName: "Target", category: "Strategy", tags: ["goal", "okr", "focus"], path: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>' },
+  { id: "ic_shield", title: "Security Shield", iconName: "ShieldCheck", category: "Enterprise", tags: ["security", "trust", "compliance"], path: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>' },
+  { id: "ic_layers", title: "Layers Stack", iconName: "Layers", category: "Architecture", tags: ["stack", "system", "ui"], path: '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>' },
+  { id: "ic_globe", title: "Global Reach", iconName: "Globe", category: "Business", tags: ["world", "scale", "global"], path: '<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>' },
+  { id: "ic_users", title: "Team Users", iconName: "Users", category: "People", tags: ["team", "hr", "customers"], path: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>' },
+  { id: "ic_zap", title: "Lightning Speed", iconName: "Zap", category: "Performance", tags: ["fast", "energy", "speed"], path: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>' },
+  { id: "ic_compass", title: "Compass Strategy", iconName: "Compass", category: "Consulting", tags: ["direction", "roadmap", "plan"], path: '<circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>' },
+  { id: "ic_award", title: "Award Badge", iconName: "Award", category: "Achievements", tags: ["prize", "quality", "top"], path: '<circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/>' },
+  { id: "ic_clock", title: "Timeline Clock", iconName: "Clock", category: "Operations", tags: ["time", "schedule", "sla"], path: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>' },
+  { id: "ic_cpu", title: "Compute Core", iconName: "Cpu", category: "Technology", tags: ["ai", "chip", "infra"], path: '<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3"/><path d="M15 1v3"/><path d="M9 20v3"/><path d="M15 20v3"/><path d="M20 9h3"/><path d="M20 14h3"/><path d="M1 9h3"/><path d="M1 14h3"/>' },
+  { id: "ic_book", title: "Research Book", iconName: "BookOpen", category: "Education", tags: ["study", "learn", "guide"], path: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>' },
+  { id: "ic_palette", title: "Design Palette", iconName: "Palette", category: "Creative", tags: ["brand", "color", "studio"], path: '<circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>' }
+];
+var DECK_LOCAL_ICONS = CURATED_ICON_SPECS.map((spec) => {
+  const svgMarkup = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="64" height="64" fill="none" stroke="#181a1f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${spec.path}</svg>`;
+  const dataUrl = svgToDataUrl(svgMarkup);
+  return {
+    id: spec.id,
+    kind: "icon",
+    title: spec.title,
+    category: spec.category,
+    tags: spec.tags,
+    src: dataUrl,
+    thumbUrl: dataUrl,
+    width: 64,
+    height: 64,
+    iconName: spec.iconName,
+    svgMarkup,
+    author: "Calque Icon Set",
+    license: "MIT"
+  };
+});
+function buildBeatTimes(bpm, durationSec) {
+  const step = 60 / Math.max(40, bpm);
+  const out = [];
+  for (let t = 0; t < durationSec - 0.05; t += step) {
+    out.push(Number(t.toFixed(3)));
+  }
+  return out;
+}
+var DECK_LOCAL_AUDIO = [
+  {
+    id: "local_audio_clarity",
+    kind: "audio",
+    title: "Editorial Pulse (110 BPM)",
+    category: "Corporate & Clean",
+    tags: ["ambient", "clean", "product", "startup", "beat"],
+    src: "calque-synth://local_audio_clarity",
+    thumbUrl: DECK_EDITORIAL_ARTWORKS.audioWaveform,
+    durationSec: 24,
+    author: "Calque Sound Lab",
+    license: "Procedural Web Audio Loop",
+    audioPreset: {
+      bpm: 110,
+      key: "C maj",
+      mood: "Focused & Optimistic",
+      waveform: [0.35, 0.72, 0.54, 0.88, 0.42, 0.76, 0.62, 0.91, 0.48, 0.69, 0.83, 0.44, 0.74, 0.58, 0.86, 0.39],
+      notesHz: [261.63, 329.63, 392, 523.25],
+      beatTimesSec: buildBeatTimes(110, 24)
+    }
+  },
+  {
+    id: "local_audio_keynote",
+    kind: "audio",
+    title: "Mainstage Horizon (120 BPM)",
+    category: "Keynote & Launch",
+    tags: ["keynote", "cinematic", "launch", "energetic", "beat"],
+    src: "calque-synth://local_audio_keynote",
+    thumbUrl: DECK_EDITORIAL_ARTWORKS.audioWaveform,
+    durationSec: 24,
+    author: "Calque Sound Lab",
+    license: "Procedural Web Audio Loop",
+    audioPreset: {
+      bpm: 120,
+      key: "A min",
+      mood: "Bold & Driving",
+      waveform: [0.45, 0.92, 0.6, 0.95, 0.52, 0.86, 0.64, 0.94, 0.48, 0.89, 0.68, 0.92, 0.51, 0.84, 0.62, 0.9],
+      notesHz: [220, 261.63, 329.63, 440],
+      beatTimesSec: buildBeatTimes(120, 24)
+    }
+  },
+  {
+    id: "local_audio_warm_lofi",
+    kind: "audio",
+    title: "Warm Studio Rhodes (88 BPM)",
+    category: "Editorial & Calm",
+    tags: ["lofi", "calm", "portfolio", "study", "soft"],
+    src: "calque-synth://local_audio_warm_lofi",
+    thumbUrl: DECK_EDITORIAL_ARTWORKS.audioWaveform,
+    durationSec: 24,
+    author: "Calque Sound Lab",
+    license: "Procedural Web Audio Loop",
+    audioPreset: {
+      bpm: 88,
+      key: "F maj7",
+      mood: "Warm & Reflective",
+      waveform: [0.28, 0.46, 0.38, 0.54, 0.32, 0.48, 0.41, 0.56, 0.3, 0.44, 0.36, 0.52, 0.34, 0.47, 0.39, 0.5],
+      notesHz: [174.61, 220, 261.63, 329.63],
+      beatTimesSec: buildBeatTimes(88, 24)
+    }
+  },
+  {
+    id: "local_audio_reel_pop",
+    kind: "audio",
+    title: "Social Reel Snap (128 BPM)",
+    category: "Social & Reel",
+    tags: ["reel", "fast", "social", "upbeat", "promo"],
+    src: "calque-synth://local_audio_reel_pop",
+    thumbUrl: DECK_EDITORIAL_ARTWORKS.audioWaveform,
+    durationSec: 20,
+    author: "Calque Sound Lab",
+    license: "Procedural Web Audio Loop",
+    audioPreset: {
+      bpm: 128,
+      key: "D min",
+      mood: "Punchy & Modern",
+      waveform: [0.5, 0.96, 0.42, 0.9, 0.56, 0.98, 0.44, 0.92, 0.52, 0.95, 0.46, 0.88, 0.58, 0.97, 0.45, 0.91],
+      notesHz: [293.66, 349.23, 440, 587.33],
+      beatTimesSec: buildBeatTimes(128, 20)
+    }
+  },
+  {
+    id: "local_audio_boardroom",
+    kind: "audio",
+    title: "Executive Minimalist (96 BPM)",
+    category: "Executive",
+    tags: ["board", "finance", "consulting", "minimal", "subtle"],
+    src: "calque-synth://local_audio_boardroom",
+    thumbUrl: DECK_EDITORIAL_ARTWORKS.audioWaveform,
+    durationSec: 24,
+    author: "Calque Sound Lab",
+    license: "Procedural Web Audio Loop",
+    audioPreset: {
+      bpm: 96,
+      key: "G maj",
+      mood: "Composed & Confident",
+      waveform: [0.24, 0.52, 0.36, 0.58, 0.28, 0.5, 0.38, 0.6, 0.26, 0.49, 0.34, 0.55, 0.28, 0.51, 0.35, 0.54],
+      notesHz: [196, 246.94, 293.66, 392],
+      beatTimesSec: buildBeatTimes(96, 24)
+    }
+  },
+  {
+    id: "local_audio_kinetic",
+    kind: "audio",
+    title: "Kinetic Sprint (134 BPM)",
+    category: "Product Demo",
+    tags: ["demo", "tech", "kinetic", "fast", "beat"],
+    src: "calque-synth://local_audio_kinetic",
+    thumbUrl: DECK_EDITORIAL_ARTWORKS.audioWaveform,
+    durationSec: 20,
+    author: "Calque Sound Lab",
+    license: "Procedural Web Audio Loop",
+    audioPreset: {
+      bpm: 134,
+      key: "E min",
+      mood: "Crisp & Kinetic",
+      waveform: [0.6, 0.94, 0.48, 0.92, 0.62, 0.96, 0.5, 0.9, 0.64, 0.95, 0.52, 0.91, 0.59, 0.94, 0.49, 0.89],
+      notesHz: [164.81, 246.94, 329.63, 493.88],
+      beatTimesSec: buildBeatTimes(134, 20)
+    }
+  }
+];
+function searchLocalDeckMedia(type, query = "", page = 1, perPage = 18) {
+  const pool = type === "video" ? DECK_LOCAL_VIDEOS : type === "icon" ? DECK_LOCAL_ICONS : type === "audio" ? DECK_LOCAL_AUDIO : DECK_LOCAL_PHOTOS;
+  const q = query.trim().toLowerCase();
+  const filtered = q ? pool.filter(
+    (item) => item.title.toLowerCase().includes(q) || item.category.toLowerCase().includes(q) || item.tags.some((t) => t.toLowerCase().includes(q))
+  ) : pool;
+  const source = filtered.length > 0 ? filtered : pool;
+  const safePage = Math.max(1, Math.floor(page));
+  const safePerPage = Math.max(1, Math.min(40, Math.floor(perPage)));
+  const start = (safePage - 1) * safePerPage % source.length;
+  const sliced = source.slice(start, start + safePerPage);
+  return sliced.length > 0 ? sliced : source.slice(0, safePerPage);
+}
+
+// server/routes/deckMediaRoutes.ts
+var MAX_PROXY_BYTES = 10 * 1024 * 1024;
+var ALLOWED_IMAGE_MIME_TYPES = /* @__PURE__ */ new Set([
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/gif",
+  "image/svg+xml"
+]);
+function normalizeMediaKind(raw) {
+  const val = String(raw || "photo").trim().toLowerCase();
+  if (val === "video" || val === "icon" || val === "audio") return val;
+  return "photo";
+}
+function sanitizeProxiedSvg(raw) {
+  let out = raw.trim();
+  if (!out) return "";
+  out = out.replace(/^<\?xml[^>]*\?>\s*/i, "");
+  out = out.replace(/<!DOCTYPE[^>]*>\s*/i, "");
+  out = out.replace(/<(script|foreignObject|iframe|object|embed|link|meta|style)[\s\S]*?<\/\1>/gi, "");
+  out = out.replace(/<(script|foreignObject|iframe|object|embed|link|meta|base)[^>]*\/?>/gi, "");
+  out = out.replace(/\s+on[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "");
+  out = out.replace(
+    /(href|xlink:href|src)\s*=\s*("|')\s*(javascript:|vbscript:|data:\s*text\/html)[\s\S]*?\2/gi,
+    '$1=""'
+  );
+  if (!/^<svg[\s>]/i.test(out)) return "";
+  return out;
+}
+async function fetchJsonWithTimeout(url, init, timeoutMs = 4e3) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const resp = await fetch(url, { ...init, signal: controller.signal });
+    if (!resp.ok) return null;
+    return await resp.json();
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+async function searchUnsplashPhotos(key, q, page) {
+  const endpoint = q ? `https://api.unsplash.com/search/photos?query=${encodeURIComponent(q)}&page=${page}&per_page=18` : `https://api.unsplash.com/photos?page=${page}&per_page=18&order_by=popular`;
+  const data = await fetchJsonWithTimeout(endpoint, {
+    headers: {
+      Authorization: `Client-ID ${key}`,
+      Accept: "application/json"
+    }
+  });
+  const list = Array.isArray(data) ? data : Array.isArray(data?.results) ? data.results : [];
+  return list.map((row) => {
+    const urls = row.urls && typeof row.urls === "object" ? row.urls : {};
+    const user = row.user && typeof row.user === "object" ? row.user : {};
+    const links = user.links && typeof user.links === "object" ? user.links : {};
+    const src = String(urls.regular || urls.full || urls.small || "");
+    const thumbUrl = String(urls.small || urls.thumb || src);
+    if (!src) return null;
+    return {
+      id: `unsplash_${String(row.id || Math.random().toString(36).slice(2, 8))}`,
+      kind: "photo",
+      title: String(row.alt_description || row.description || "Unsplash photo").slice(0, 100),
+      category: q || "Editorial",
+      tags: q ? [q] : ["unsplash", "photo"],
+      src,
+      thumbUrl,
+      width: Number(row.width) || 1200,
+      height: Number(row.height) || 800,
+      author: String(user.name || "Unsplash Photographer"),
+      attribution: typeof links.html === "string" ? links.html : void 0,
+      license: "Unsplash License"
+    };
+  }).filter((item) => Boolean(item));
+}
+async function searchPexelsPhotos(key, q, page) {
+  const endpoint = q ? `https://api.pexels.com/v1/search?query=${encodeURIComponent(q)}&page=${page}&per_page=18` : `https://api.pexels.com/v1/curated?page=${page}&per_page=18`;
+  const data = await fetchJsonWithTimeout(endpoint, {
+    headers: {
+      Authorization: key,
+      Accept: "application/json"
+    }
+  });
+  const list = Array.isArray(data?.photos) ? data.photos : [];
+  return list.map((row) => {
+    const srcObj = row.src && typeof row.src === "object" ? row.src : {};
+    const src = String(srcObj.large2x || srcObj.large || srcObj.original || "");
+    const thumbUrl = String(srcObj.medium || srcObj.small || src);
+    if (!src) return null;
+    return {
+      id: `pexels_photo_${String(row.id || Math.random().toString(36).slice(2, 8))}`,
+      kind: "photo",
+      title: String(row.alt || "Pexels stock photo").slice(0, 100),
+      category: q || "Stock Photo",
+      tags: q ? [q] : ["pexels", "photo"],
+      src,
+      thumbUrl,
+      width: Number(row.width) || 1200,
+      height: Number(row.height) || 800,
+      author: String(row.photographer || "Pexels Contributor"),
+      attribution: typeof row.url === "string" ? row.url : void 0,
+      license: "Pexels License"
+    };
+  }).filter((item) => Boolean(item));
+}
+async function searchPexelsVideos(key, q, page) {
+  const endpoint = q ? `https://api.pexels.com/videos/search?query=${encodeURIComponent(q)}&page=${page}&per_page=12` : `https://api.pexels.com/videos/popular?page=${page}&per_page=12`;
+  const data = await fetchJsonWithTimeout(endpoint, {
+    headers: {
+      Authorization: key,
+      Accept: "application/json"
+    }
+  });
+  const list = Array.isArray(data?.videos) ? data.videos : [];
+  return list.map((row) => {
+    const files = Array.isArray(row.video_files) ? row.video_files : [];
+    const mp4 = files.find((f) => f.file_type === "video/mp4" && f.quality === "hd") || files.find((f) => f.file_type === "video/mp4") || files[0];
+    const src = typeof mp4?.link === "string" ? mp4.link : "";
+    const thumbUrl = typeof row.image === "string" ? row.image : "";
+    if (!src || !thumbUrl) return null;
+    const user = row.user && typeof row.user === "object" ? row.user : {};
+    return {
+      id: `pexels_vid_${String(row.id || Math.random().toString(36).slice(2, 8))}`,
+      kind: "video",
+      title: String(q ? `${q} clip` : "Pexels stock video").slice(0, 100),
+      category: q || "Stock Video",
+      tags: q ? [q] : ["pexels", "video"],
+      src,
+      thumbUrl,
+      previewUrl: src,
+      width: Number(row.width) || 1280,
+      height: Number(row.height) || 720,
+      durationSec: Number(row.duration) || 10,
+      author: String(user.name || "Pexels Creator"),
+      attribution: typeof row.url === "string" ? row.url : void 0,
+      license: "Pexels License"
+    };
+  }).filter((item) => Boolean(item));
+}
+async function searchIconifyIcons(q) {
+  const queryText = q || "sparkles";
+  const endpoint = `https://api.iconify.design/search?query=${encodeURIComponent(queryText)}&limit=24`;
+  const data = await fetchJsonWithTimeout(
+    endpoint,
+    { headers: { Accept: "application/json" } },
+    2500
+  );
+  const icons = Array.isArray(data?.icons) ? data.icons : [];
+  return icons.map((entry) => {
+    const [prefix, name] = String(entry).split(":");
+    if (!prefix || !name) return null;
+    const safePrefix = encodeURIComponent(prefix);
+    const safeName = encodeURIComponent(name);
+    const svgUrl = `https://api.iconify.design/${safePrefix}/${safeName}.svg?color=%23181a1f`;
+    return {
+      id: `iconify_${prefix}_${name}`,
+      kind: "icon",
+      title: name.replace(/[-_]+/g, " "),
+      category: prefix.toUpperCase(),
+      tags: [prefix, name, queryText],
+      src: svgUrl,
+      thumbUrl: svgUrl,
+      width: 64,
+      height: 64,
+      iconName: name,
+      author: prefix,
+      license: "Iconify Open Source"
+    };
+  }).filter((item) => Boolean(item));
+}
+async function searchFreesoundAudio(key, q, page) {
+  const queryText = q || "ambient loop";
+  const endpoint = `https://freesound.org/apiv2/search/text/?query=${encodeURIComponent(
+    queryText
+  )}&fields=id,name,duration,username,license,previews,tags&page=${page}&page_size=15&token=${encodeURIComponent(key)}`;
+  const data = await fetchJsonWithTimeout(endpoint, {
+    headers: { Accept: "application/json" }
+  });
+  const list = Array.isArray(data?.results) ? data.results : [];
+  return list.map((row) => {
+    const previews = row.previews && typeof row.previews === "object" ? row.previews : {};
+    const src = String(previews["preview-hq-mp3"] || previews["preview-lq-mp3"] || "");
+    if (!src) return null;
+    return {
+      id: `freesound_${String(row.id || Math.random().toString(36).slice(2, 8))}`,
+      kind: "audio",
+      title: String(row.name || "Freesound audio").slice(0, 100),
+      category: q || "Stock Audio",
+      tags: Array.isArray(row.tags) ? row.tags.slice(0, 6).map(String) : ["audio"],
+      src,
+      thumbUrl: DECK_EDITORIAL_ARTWORKS.audioWaveform,
+      durationSec: Math.round(Number(row.duration) || 15),
+      author: String(row.username || "Freesound Artist"),
+      license: String(row.license || "Creative Commons")
+    };
+  }).filter((item) => Boolean(item));
+}
+async function fetchProxyResponseWithRedirectGuard(initialUrl, timeoutMs = 1e4) {
+  let currentUrl = initialUrl;
+  for (let hop = 0; hop < 4; hop++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    let resp;
+    try {
+      resp = await fetch(currentUrl.toString(), {
+        method: "GET",
+        redirect: "manual",
+        signal: controller.signal,
+        headers: {
+          Accept: "image/png,image/jpeg,image/webp,image/gif,image/svg+xml;q=0.9,*/*;q=0.1",
+          "User-Agent": "CalqueDeckMediaProxy/1.0"
+        }
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+    if (resp.status >= 300 && resp.status < 400) {
+      const loc = resp.headers.get("location");
+      if (!loc) {
+        throw new Error("Redirect response missing Location header.");
+      }
+      const nextAbsolute = new URL(loc, currentUrl).toString();
+      currentUrl = await assertSafeOutboundUrl(nextAbsolute);
+      continue;
+    }
+    return resp;
+  }
+  throw new Error("Too many redirects while fetching proxied image.");
+}
+async function readResponseWithLimit(resp, maxBytes) {
+  const declaredLen = Number(resp.headers.get("content-length"));
+  if (Number.isFinite(declaredLen) && declaredLen > maxBytes) {
+    throw new Error(`PAY_LIMIT:Image exceeds ${Math.round(maxBytes / (1024 * 1024))} MiB limit.`);
+  }
+  if (!resp.body) {
+    const ab = await resp.arrayBuffer();
+    if (ab.byteLength > maxBytes) {
+      throw new Error(`PAY_LIMIT:Image exceeds ${Math.round(maxBytes / (1024 * 1024))} MiB limit.`);
+    }
+    return Buffer.from(ab);
+  }
+  const reader = resp.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) {
+        total += value.byteLength;
+        if (total > maxBytes) {
+          void reader.cancel();
+          throw new Error(`PAY_LIMIT:Image exceeds ${Math.round(maxBytes / (1024 * 1024))} MiB limit.`);
+        }
+        chunks.push(value);
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return Buffer.concat(chunks.map((c) => Buffer.from(c)));
+}
+function registerDeckMediaRoutes(app, deps) {
+  const { requireAuth } = deps;
+  app.get("/api/deck-media/search", requireAuth("read"), async (req, res) => {
+    const kind = normalizeMediaKind(req.query.type);
+    const q = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 120) : "";
+    const rawPage = Number(req.query.page);
+    const page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.min(50, Math.floor(rawPage)) : 1;
+    const unsplashKey = (process.env.UNSPLASH_ACCESS_KEY || "").trim();
+    const pexelsKey = (process.env.PEXELS_API_KEY || "").trim();
+    const freesoundKey = (process.env.FREESOUND_API_KEY || "").trim();
+    let items = [];
+    let source = "local-fallback";
+    let providerConfigured = false;
+    try {
+      if (kind === "photo") {
+        if (unsplashKey) {
+          providerConfigured = true;
+          items = await searchUnsplashPhotos(unsplashKey, q, page);
+          if (items.length > 0) source = "unsplash";
+        }
+        if (items.length === 0 && pexelsKey) {
+          providerConfigured = true;
+          items = await searchPexelsPhotos(pexelsKey, q, page);
+          if (items.length > 0) source = "pexels";
+        }
+      } else if (kind === "video") {
+        if (pexelsKey) {
+          providerConfigured = true;
+          items = await searchPexelsVideos(pexelsKey, q, page);
+          if (items.length > 0) source = "pexels";
+        }
+      } else if (kind === "icon") {
+        providerConfigured = true;
+        items = await searchIconifyIcons(q);
+        if (items.length > 0) source = "iconify";
+      } else if (kind === "audio") {
+        if (freesoundKey) {
+          providerConfigured = true;
+          items = await searchFreesoundAudio(freesoundKey, q, page);
+          if (items.length > 0) source = "freesound";
+        }
+      }
+    } catch {
+      items = [];
+    }
+    if (items.length === 0) {
+      items = searchLocalDeckMedia(kind, q, page, 18);
+      source = "local-fallback";
+      if (kind === "icon" && source === "local-fallback") {
+        providerConfigured = false;
+      }
+    }
+    res.status(200).json({
+      ok: true,
+      source,
+      providerConfigured,
+      type: kind,
+      query: q,
+      page,
+      items
+    });
+  });
+  app.get("/api/deck-media/proxy", requireAuth("read"), async (req, res) => {
+    const rawUrl = typeof req.query.url === "string" ? req.query.url.trim() : "";
+    if (!rawUrl || rawUrl.length > 2048) {
+      res.status(400).json({ ok: false, error: "A valid target image url query parameter is required." });
+      return;
+    }
+    let safeUrl;
+    try {
+      safeUrl = await assertSafeOutboundUrl(rawUrl);
+    } catch (err) {
+      res.status(400).json({
+        ok: false,
+        error: err instanceof Error ? err.message : "Blocked unsafe outbound image URL."
+      });
+      return;
+    }
+    try {
+      const upstream = await fetchProxyResponseWithRedirectGuard(safeUrl);
+      if (!upstream.ok) {
+        res.status(502).json({
+          ok: false,
+          error: `Upstream image server returned HTTP ${upstream.status}.`
+        });
+        return;
+      }
+      const rawType = (upstream.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+      if (!ALLOWED_IMAGE_MIME_TYPES.has(rawType)) {
+        res.status(415).json({
+          ok: false,
+          error: `Unsupported proxied image MIME type "${rawType || "unknown"}".`
+        });
+        return;
+      }
+      const buf = await readResponseWithLimit(upstream, MAX_PROXY_BYTES);
+      res.setHeader("Access-Control-Allow-Origin", "*");
+      res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("Cache-Control", "public, max-age=3600");
+      if (rawType === "image/svg+xml") {
+        const sanitized = sanitizeProxiedSvg(buf.toString("utf8"));
+        if (!sanitized) {
+          res.status(415).json({ ok: false, error: "Invalid or unsafe SVG payload." });
+          return;
+        }
+        res.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'none'; script-src 'none'");
+        res.setHeader("Content-Type", "image/svg+xml; charset=utf-8");
+        res.status(200).send(sanitized);
+        return;
+      }
+      res.setHeader("Content-Type", rawType);
+      res.status(200).send(buf);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to proxy image.";
+      if (msg.startsWith("PAY_LIMIT:")) {
+        res.status(413).json({ ok: false, error: msg.slice("PAY_LIMIT:".length) });
+        return;
+      }
+      if (err instanceof Error && err.name === "AbortError") {
+        res.status(504).json({ ok: false, error: "Upstream image request timed out." });
+        return;
+      }
+      res.status(502).json({ ok: false, error: msg });
+    }
+  });
 }
 
 // server/routes/phase1ApiRoutes.ts
@@ -10319,7 +15054,7 @@ function extractDocumentRefs(markdown) {
 }
 
 // src/utils/eraserConvertersEngine.ts
-import { strToU8, zipSync } from "fflate";
+import { strToU8 as strToU83, zipSync as zipSync2 } from "fflate";
 var PAID_EXPORT_FORMATS = /* @__PURE__ */ new Set(["pdf", "drawio", "visio", "powerpoint"]);
 function checkExportPlanGate(plan, format, diagramType, imageQuality = 1) {
   const limits = PLAN_LIMITS[plan] || PLAN_LIMITS.free;
@@ -10398,25 +15133,25 @@ function exportFreeformToVsdxZip(diagram) {
     ].join("\n");
   }).join("\n");
   const files = {
-    "[Content_Types].xml": strToU8(
+    "[Content_Types].xml": strToU83(
       `<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/visio/document.xml" ContentType="application/vnd.ms-visio.drawing.main+xml"/><Override PartName="/visio/pages/page1.xml" ContentType="application/vnd.ms-visio.page+xml"/></Types>`
     ),
-    "_rels/.rels": strToU8(
+    "_rels/.rels": strToU83(
       `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.microsoft.com/visio/2010/relationships/document" Target="visio/document.xml"/></Relationships>`
     ),
-    "visio/document.xml": strToU8(
+    "visio/document.xml": strToU83(
       `<?xml version="1.0" encoding="UTF-8"?><VisioDocument xmlns="http://schemas.microsoft.com/office/visio/2012/main"><DocumentSettings/></VisioDocument>`
     ),
-    "visio/pages/pages.xml": strToU8(
+    "visio/pages/pages.xml": strToU83(
       `<?xml version="1.0" encoding="UTF-8"?><Pages xmlns="http://schemas.microsoft.com/office/visio/2012/main"><Page ID="0" Name="${esc(diagram.title || "Page-1")}"/></Pages>`
     ),
-    "visio/pages/page1.xml": strToU8(
+    "visio/pages/page1.xml": strToU83(
       `<?xml version="1.0" encoding="UTF-8"?><PageContents xmlns="http://schemas.microsoft.com/office/visio/2012/main"><Shapes>
 ${shapesXml}
 </Shapes></PageContents>`
     )
   };
-  return zipSync(files, { level: 6 });
+  return zipSync2(files, { level: 6 });
 }
 function exportFreeformToPptxZip(diagram) {
   const spItems = diagram.elements.filter((el) => el.tag === "Shape" || el.tag === "Group").map((el, idx) => {
@@ -10434,25 +15169,25 @@ function exportFreeformToPptxZip(diagram) {
     ].join("\n");
   }).join("\n");
   const files = {
-    "[Content_Types].xml": strToU8(
+    "[Content_Types].xml": strToU83(
       `<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/slides/slide1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/></Types>`
     ),
-    "_rels/.rels": strToU8(
+    "_rels/.rels": strToU83(
       `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/></Relationships>`
     ),
-    "ppt/presentation.xml": strToU8(
+    "ppt/presentation.xml": strToU83(
       `<?xml version="1.0" encoding="UTF-8"?><p:presentation xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst><p:sldSz cx="12192000" cy="6858000" type="screen16x9"/></p:presentation>`
     ),
-    "ppt/_rels/presentation.xml.rels": strToU8(
+    "ppt/_rels/presentation.xml.rels": strToU83(
       `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/></Relationships>`
     ),
-    "ppt/slides/slide1.xml": strToU8(
+    "ppt/slides/slide1.xml": strToU83(
       `<?xml version="1.0" encoding="UTF-8"?><p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld name="${esc(diagram.title || "Slide 1")}"><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>
 ${spItems}
 </p:spTree></p:cSld></p:sld>`
     )
   };
-  return zipSync(files, { level: 6 });
+  return zipSync2(files, { level: 6 });
 }
 function exportMapToInteractiveHtml(input) {
   const safeTitle = esc(input.title || "Interactive Architecture Map");
@@ -17671,642 +22406,6 @@ async function authenticateBearerCredential(rawCredential, deps) {
   return { ok: false, error: "Unrecognized credential format." };
 }
 
-// src/utils/connectorRouting.ts
-function segmentIntersectsRect(a, b, r) {
-  const minX = Math.min(a.x, b.x);
-  const maxX = Math.max(a.x, b.x);
-  const minY = Math.min(a.y, b.y);
-  const maxY = Math.max(a.y, b.y);
-  if (maxX < r.minX || minX > r.maxX || maxY < r.minY || minY > r.maxY) {
-    return false;
-  }
-  if (Math.abs(a.x - b.x) < 0.5) {
-    return a.x > r.minX && a.x < r.maxX && maxY > r.minY && minY < r.maxY;
-  }
-  if (Math.abs(a.y - b.y) < 0.5) {
-    return a.y > r.minY && a.y < r.maxY && maxX > r.minX && minX < r.maxX;
-  }
-  return true;
-}
-function polylineIntersectsAny(pts, rects) {
-  for (let i = 0; i < pts.length - 1; i++) {
-    for (const r of rects) {
-      if (segmentIntersectsRect(pts[i], pts[i + 1], r)) return true;
-    }
-  }
-  return false;
-}
-function polylineLength(pts) {
-  let len = 0;
-  for (let i = 0; i < pts.length - 1; i++) {
-    len += Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
-  }
-  return len;
-}
-function simplifyOrthogonalPoints(pts) {
-  const out = [];
-  for (const p of pts) {
-    const prev = out[out.length - 1];
-    if (prev && Math.hypot(p.x - prev.x, p.y - prev.y) < 1) continue;
-    if (out.length >= 2) {
-      const a = out[out.length - 2];
-      const b = out[out.length - 1];
-      const sameX = Math.abs(a.x - b.x) < 1 && Math.abs(b.x - p.x) < 1;
-      const sameY = Math.abs(a.y - b.y) < 1 && Math.abs(b.y - p.y) < 1;
-      if (sameX || sameY) {
-        out[out.length - 1] = p;
-        continue;
-      }
-    }
-    out.push(p);
-  }
-  return out;
-}
-function stubPointForPort(pt, port, stub = 20) {
-  if (port === "right") return { x: pt.x + stub, y: pt.y };
-  if (port === "left") return { x: pt.x - stub, y: pt.y };
-  if (port === "top") return { x: pt.x, y: pt.y - stub };
-  if (port === "bottom") return { x: pt.x, y: pt.y + stub };
-  return pt;
-}
-function computeOrthogonalRouteWithClearance(start, end, options) {
-  const margin = options?.margin ?? 18;
-  const stub = Math.max(16, margin + 2);
-  const sPort = options?.startPort;
-  const ePort = options?.endPort;
-  const laneOffset = options?.laneOffset ?? 0;
-  if (options?.manualControl) {
-    const isVert = Math.abs(start.y - end.y) > Math.abs(start.x - end.x);
-    if (isVert) {
-      const elbowY = options.manualControl.y + laneOffset;
-      return simplifyOrthogonalPoints([
-        start,
-        { x: start.x, y: elbowY },
-        { x: end.x, y: elbowY },
-        end
-      ]);
-    } else {
-      const elbowX = options.manualControl.x + laneOffset;
-      return simplifyOrthogonalPoints([
-        start,
-        { x: elbowX, y: start.y },
-        { x: elbowX, y: end.y },
-        end
-      ]);
-    }
-  }
-  const obstacleRects = [];
-  const endpointRects = [];
-  if (options?.obstacles && options.obstacles.length > 0) {
-    for (const obs of options.obstacles) {
-      if (obs.isDeleted || obs.type === "arrow" || obs.type === "line" || obs.type === "freedraw" || obs.type === "frame" || obs.type === "text" || obs.shapeVariant === "vpc-boundary" || obs.shapeVariant === "swimlane" || obs.shapeVariant === "matrix-2x2" || obs.shapeVariant === "legend-card") {
-        continue;
-      }
-      const b = getNormalizedBounds(obs);
-      const isEndpoint = obs.id === options.startElementId || obs.id === options.endElementId;
-      const pad = isEndpoint ? 2 : margin;
-      const rect = {
-        id: obs.id,
-        minX: b.minX - pad,
-        minY: b.minY - pad,
-        maxX: b.maxX + pad,
-        maxY: b.maxY + pad
-      };
-      if (isEndpoint) {
-        endpointRects.push(rect);
-      } else {
-        obstacleRects.push(rect);
-      }
-    }
-  }
-  const isFacingHoriz = sPort === "right" && ePort === "left" && end.x >= start.x + 2 && Math.abs(start.y - end.y) <= 4 || sPort === "left" && ePort === "right" && start.x >= end.x + 2 && Math.abs(start.y - end.y) <= 4;
-  const isFacingVert = sPort === "bottom" && ePort === "top" && end.y >= start.y + 2 && Math.abs(start.x - end.x) <= 4 || sPort === "top" && ePort === "bottom" && start.y >= end.y + 2 && Math.abs(start.x - end.x) <= 4;
-  if ((isFacingHoriz || isFacingVert) && laneOffset === 0) {
-    const directLine = [start, end];
-    if (!polylineIntersectsAny(directLine, obstacleRects)) {
-      return directLine;
-    }
-  }
-  const isStartVert = sPort === "top" || sPort === "bottom";
-  const isEndVert = ePort === "top" || ePort === "bottom";
-  let effectiveStub = stub;
-  if (!isStartVert && !isEndVert) {
-    const horizGap = Math.abs(end.x - start.x);
-    if (sPort === "right" && ePort === "left" && end.x > start.x || sPort === "left" && ePort === "right" && start.x > end.x) {
-      effectiveStub = Math.max(4, Math.min(stub, horizGap / 2 - 2));
-    }
-  } else if (isStartVert && isEndVert) {
-    const vertGap = Math.abs(end.y - start.y);
-    if (sPort === "bottom" && ePort === "top" && end.y > start.y || sPort === "top" && ePort === "bottom" && start.y > end.y) {
-      effectiveStub = Math.max(4, Math.min(stub, vertGap / 2 - 2));
-    }
-  }
-  const allCollisionRects = [...obstacleRects, ...endpointRects];
-  const sExit = stubPointForPort(start, sPort, effectiveStub);
-  const eEntry = stubPointForPort(end, ePort, effectiveStub);
-  const midX = (sExit.x + eEntry.x) / 2 + (isStartVert ? laneOffset : 0);
-  const midY = (sExit.y + eEntry.y) / 2 + (!isStartVert ? laneOffset : 0);
-  const candidates = [];
-  if (isStartVert && isEndVert) {
-    candidates.push([start, sExit, { x: sExit.x, y: midY }, { x: eEntry.x, y: midY }, eEntry, end]);
-    candidates.push([start, sExit, { x: midX, y: sExit.y }, { x: midX, y: eEntry.y }, eEntry, end]);
-  } else if (isStartVert && !isEndVert) {
-    candidates.push([start, sExit, { x: sExit.x, y: eEntry.y }, eEntry, end]);
-    candidates.push([start, sExit, { x: eEntry.x, y: sExit.y }, eEntry, end]);
-  } else if (!isStartVert && isEndVert) {
-    candidates.push([start, sExit, { x: eEntry.x, y: sExit.y }, eEntry, end]);
-    candidates.push([start, sExit, { x: sExit.x, y: eEntry.y }, eEntry, end]);
-  } else {
-    candidates.push([start, sExit, { x: midX, y: sExit.y }, { x: midX, y: eEntry.y }, eEntry, end]);
-    candidates.push([start, sExit, { x: sExit.x, y: midY }, { x: eEntry.x, y: midY }, eEntry, end]);
-  }
-  const blocking = allCollisionRects.filter((r) => {
-    const segMinX = Math.min(sExit.x, eEntry.x) - margin;
-    const segMaxX = Math.max(sExit.x, eEntry.x) + margin;
-    const segMinY = Math.min(sExit.y, eEntry.y) - margin;
-    const segMaxY = Math.max(sExit.y, eEntry.y) + margin;
-    return !(r.maxX < segMinX || r.minX > segMaxX || r.maxY < segMinY || r.minY > segMaxY);
-  });
-  if (blocking.length > 0) {
-    const topCorridor = Math.min(...blocking.map((r) => r.minY)) - margin + laneOffset;
-    const bottomCorridor = Math.max(...blocking.map((r) => r.maxY)) + margin + laneOffset;
-    const leftCorridor = Math.min(...blocking.map((r) => r.minX)) - margin + laneOffset;
-    const rightCorridor = Math.max(...blocking.map((r) => r.maxX)) + margin + laneOffset;
-    candidates.push([start, sExit, { x: sExit.x, y: topCorridor }, { x: eEntry.x, y: topCorridor }, eEntry, end]);
-    candidates.push([start, sExit, { x: sExit.x, y: bottomCorridor }, { x: eEntry.x, y: bottomCorridor }, eEntry, end]);
-    candidates.push([start, sExit, { x: leftCorridor, y: sExit.y }, { x: leftCorridor, y: eEntry.y }, eEntry, end]);
-    candidates.push([start, sExit, { x: rightCorridor, y: sExit.y }, { x: rightCorridor, y: eEntry.y }, eEntry, end]);
-  }
-  const simplifiedCandidates = candidates.map((c) => simplifyOrthogonalPoints(c));
-  const interiorOnly = (pts) => {
-    if (pts.length > 2) return pts.slice(1, -1);
-    if (pts.length === 2) {
-      const dx = pts[1].x - pts[0].x;
-      const dy = pts[1].y - pts[0].y;
-      const dist = Math.hypot(dx, dy);
-      if (dist <= 10) return [];
-      const inset = Math.min(6, dist * 0.2);
-      const ux = dx / dist;
-      const uy = dy / dist;
-      return [
-        { x: pts[0].x + ux * inset, y: pts[0].y + uy * inset },
-        { x: pts[1].x - ux * inset, y: pts[1].y - uy * inset }
-      ];
-    }
-    return pts;
-  };
-  let bestClean = null;
-  let bestCleanLen = Infinity;
-  for (const cand of simplifiedCandidates) {
-    const hitsObstacle = polylineIntersectsAny(cand, obstacleRects);
-    const hitsEndpoint = polylineIntersectsAny(interiorOnly(cand), endpointRects);
-    if (!hitsObstacle && !hitsEndpoint) {
-      const len = polylineLength(cand);
-      if (len < bestCleanLen) {
-        bestCleanLen = len;
-        bestClean = cand;
-      }
-    }
-  }
-  if (bestClean) return bestClean;
-  let bestFallback = simplifiedCandidates[0];
-  let bestFallbackLen = Infinity;
-  for (const cand of simplifiedCandidates) {
-    if (!polylineIntersectsAny(cand, obstacleRects)) {
-      const len = polylineLength(cand);
-      if (len < bestFallbackLen) {
-        bestFallbackLen = len;
-        bestFallback = cand;
-      }
-    }
-  }
-  return bestFallback;
-}
-function computeConnectorGeometry(el, obstacles, laneOffset = 0) {
-  const baseX = typeof el.x === "number" && Number.isFinite(el.x) ? el.x : 0;
-  const baseY = typeof el.y === "number" && Number.isFinite(el.y) ? el.y : 0;
-  const baseW = typeof el.width === "number" && Number.isFinite(el.width) ? el.width : 0;
-  const baseH = typeof el.height === "number" && Number.isFinite(el.height) ? el.height : 0;
-  const pts = el.points && el.points.length >= 2 ? el.points.map((pt) => ({
-    x: typeof pt?.x === "number" && Number.isFinite(pt.x) ? pt.x : 0,
-    y: typeof pt?.y === "number" && Number.isFinite(pt.y) ? pt.y : 0
-  })) : [
-    { x: 0, y: 0 },
-    { x: baseW, y: baseH }
-  ];
-  const start = { x: baseX + pts[0].x, y: baseY + pts[0].y };
-  const end = { x: baseX + pts[pts.length - 1].x, y: baseY + pts[pts.length - 1].y };
-  let control;
-  if (el.controlPoint && typeof el.controlPoint.x === "number" && Number.isFinite(el.controlPoint.x) && typeof el.controlPoint.y === "number" && Number.isFinite(el.controlPoint.y)) {
-    control = { x: baseX + el.controlPoint.x, y: baseY + el.controlPoint.y };
-  } else if (el.arrowRouting === "curved") {
-    const dx = end.x - start.x;
-    const dy = end.y - start.y;
-    const dist = Math.hypot(dx, dy) || 1;
-    const offset = Math.min(72, Math.max(20, dist * 0.22)) + laneOffset;
-    control = {
-      x: (start.x + end.x) / 2 - dy / dist * offset,
-      y: (start.y + end.y) / 2 + dx / dist * offset
-    };
-  } else {
-    control = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 + laneOffset };
-  }
-  const elbowPoints = computeOrthogonalRouteWithClearance(start, end, {
-    startPort: el.startBinding?.port,
-    endPort: el.endBinding?.port,
-    manualControl: el.controlPoint ? control : null,
-    startElementId: el.startBinding?.elementId,
-    endElementId: el.endBinding?.elementId,
-    obstacles,
-    laneOffset
-  });
-  let elbowMid = { x: control.x, y: (start.y + end.y) / 2 };
-  if (elbowPoints.length >= 2) {
-    const totalLen = polylineLength(elbowPoints);
-    let half = totalLen / 2;
-    for (let i = 0; i < elbowPoints.length - 1; i++) {
-      const segLen = Math.hypot(
-        elbowPoints[i + 1].x - elbowPoints[i].x,
-        elbowPoints[i + 1].y - elbowPoints[i].y
-      );
-      if (half <= segLen || i === elbowPoints.length - 2) {
-        const ratio = segLen > 0 ? half / segLen : 0;
-        elbowMid = {
-          x: elbowPoints[i].x + (elbowPoints[i + 1].x - elbowPoints[i].x) * ratio,
-          y: elbowPoints[i].y + (elbowPoints[i + 1].y - elbowPoints[i].y) * ratio
-        };
-        break;
-      }
-      half -= segLen;
-    }
-  }
-  const midOnCurve = el.arrowRouting === "curved" ? {
-    x: 0.25 * start.x + 0.5 * control.x + 0.25 * end.x,
-    y: 0.25 * start.y + 0.5 * control.y + 0.25 * end.y
-  } : el.arrowRouting === "elbow" ? elbowMid : { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
-  let pathString = "";
-  if (el.arrowRouting === "curved") {
-    pathString = `M ${start.x} ${start.y} Q ${control.x} ${control.y} ${end.x} ${end.y}`;
-  } else if (el.arrowRouting === "elbow") {
-    pathString = elbowPoints.length >= 2 ? `M ${elbowPoints.map((p) => `${p.x} ${p.y}`).join(" L ")}` : `M ${start.x} ${start.y} L ${end.x} ${end.y}`;
-  } else {
-    pathString = `M ${start.x} ${start.y} L ${end.x} ${end.y}`;
-  }
-  return {
-    start,
-    end,
-    control,
-    midOnCurve,
-    elbowPoints,
-    elbowMid,
-    pathString
-  };
-}
-function computeParallelLaneOffset(arrow, allElements) {
-  const startId = arrow.startBinding?.elementId;
-  const endId = arrow.endBinding?.elementId;
-  if (!startId || !endId || startId === endId) return 0;
-  const keyA = `${startId}->${endId}`;
-  const keyB = `${endId}->${startId}`;
-  const related = allElements.filter(
-    (el) => !el.isDeleted && (el.type === "arrow" || el.type === "line") && (el.startBinding?.elementId === startId && el.endBinding?.elementId === endId || el.startBinding?.elementId === endId && el.endBinding?.elementId === startId)
-  );
-  if (related.length <= 1) return 0;
-  const index = related.findIndex((el) => el.id === arrow.id);
-  if (index === -1) return 0;
-  const step = 16;
-  const half = (related.length - 1) / 2;
-  return (index - half) * step;
-}
-
-// src/utils/excalidrawGeometry.ts
-function computeErdTableMetrics(height, bodyRowCount) {
-  const headerH = height >= 90 ? 38 : Math.max(28, height * 0.34);
-  const rowH = bodyRowCount > 0 ? (height - headerH) / bodyRowCount : height - headerH;
-  return { headerH, rowH };
-}
-function getErdTableRowCenterY(el, columnName) {
-  const rows = el.tableData?.rows;
-  if (!rows || rows.length <= 1 || !columnName) return null;
-  const bodyRows = rows.slice(1);
-  const targetLower = columnName.trim().toLowerCase();
-  const colIdx = bodyRows.findIndex((r) => (r[0] || "").trim().toLowerCase() === targetLower);
-  if (colIdx < 0) return null;
-  const { headerH, rowH } = computeErdTableMetrics(el.height, bodyRows.length);
-  return el.y + headerH + colIdx * rowH + rowH / 2;
-}
-function getShapeAnchorPoint(shape, targetPoint, gap = 6) {
-  const b = getNormalizedBounds(shape);
-  const dx = targetPoint.x - b.centerX;
-  const dy = targetPoint.y - b.centerY;
-  if (dx === 0 && dy === 0) {
-    return { x: b.maxX + gap, y: b.centerY };
-  }
-  const hw = b.width / 2 + gap;
-  const hh = b.height / 2 + gap;
-  if (shape.type === "ellipse") {
-    const angle = Math.atan2(dy, dx);
-    return {
-      x: b.centerX + hw * Math.cos(angle),
-      y: b.centerY + hh * Math.sin(angle)
-    };
-  }
-  const scaleX = Math.abs(dx) > 1e-3 ? hw / Math.abs(dx) : Infinity;
-  const scaleY = Math.abs(dy) > 1e-3 ? hh / Math.abs(dy) : Infinity;
-  const scale = Math.min(scaleX, scaleY);
-  return {
-    x: b.centerX + dx * scale,
-    y: b.centerY + dy * scale
-  };
-}
-function resolveBoundAnchorPoint(shape, fallbackTargetPoint, binding, oppositeShape) {
-  const gap = binding?.gap ?? 6;
-  const colY = binding?.columnName && (shape.shapeVariant === "erd-table" || shape.type === "table") ? getErdTableRowCenterY(shape, binding.columnName) : null;
-  if (colY !== null) {
-    const b = getNormalizedBounds(shape);
-    if (oppositeShape) {
-      const ob = getNormalizedBounds(oppositeShape);
-      if (ob.centerX >= b.centerX) {
-        return { x: b.maxX + gap, y: Math.round(colY) };
-      }
-      return { x: b.minX - gap, y: Math.round(colY) };
-    }
-    if (binding?.port === "left") return { x: b.minX - gap, y: Math.round(colY) };
-    if (binding?.port === "right") return { x: b.maxX + gap, y: Math.round(colY) };
-    return fallbackTargetPoint.x >= b.centerX ? { x: b.maxX + gap, y: Math.round(colY) } : { x: b.minX - gap, y: Math.round(colY) };
-  }
-  if (binding?.port && binding.port !== "center") {
-    const b = getNormalizedBounds(shape);
-    switch (binding.port) {
-      case "top":
-        return { x: b.centerX, y: b.minY - gap };
-      case "right":
-        return { x: b.maxX + gap, y: b.centerY };
-      case "bottom":
-        return { x: b.centerX, y: b.maxY + gap };
-      case "left":
-        return { x: b.minX - gap, y: b.centerY };
-    }
-  }
-  return getShapeAnchorPoint(shape, fallbackTargetPoint, gap);
-}
-function recomputeBoundArrows(elements, changedIds, options) {
-  const byId = new Map(elements.map((el) => [el.id, el]));
-  const obstacles = options?.obstacles ?? elements;
-  return elements.map((el) => {
-    if (el.isDeleted || el.type !== "arrow" && el.type !== "line") return el;
-    const startBoundId = el.startBinding?.elementId;
-    const endBoundId = el.endBinding?.elementId;
-    if ((!startBoundId || !changedIds.has(startBoundId)) && (!endBoundId || !changedIds.has(endBoundId))) {
-      return el;
-    }
-    const pts = el.points && el.points.length >= 2 ? el.points : [{ x: 0, y: 0 }, { x: el.width, y: el.height }];
-    const oldStart = { x: el.x + pts[0].x, y: el.y + pts[0].y };
-    const oldEnd = { x: el.x + pts[pts.length - 1].x, y: el.y + pts[pts.length - 1].y };
-    let startPt = { ...oldStart };
-    let endPt = { ...oldEnd };
-    const startTarget = startBoundId ? byId.get(startBoundId) : void 0;
-    const endTarget = endBoundId ? byId.get(endBoundId) : void 0;
-    const endCenter = endTarget ? { x: getNormalizedBounds(endTarget).centerX, y: getNormalizedBounds(endTarget).centerY } : endPt;
-    const startCenter = startTarget ? { x: getNormalizedBounds(startTarget).centerX, y: getNormalizedBounds(startTarget).centerY } : startPt;
-    let nextStartBinding = el.startBinding;
-    let nextEndBinding = el.endBinding;
-    if (startTarget && !startTarget.isDeleted) {
-      startPt = resolveBoundAnchorPoint(startTarget, endCenter, el.startBinding, endTarget);
-      if (el.startBinding?.columnName && endTarget) {
-        const nextPort = getNormalizedBounds(endTarget).centerX >= getNormalizedBounds(startTarget).centerX ? "right" : "left";
-        nextStartBinding = { ...el.startBinding, port: nextPort };
-      }
-    }
-    if (endTarget && !endTarget.isDeleted) {
-      endPt = resolveBoundAnchorPoint(endTarget, startCenter, el.endBinding, startTarget);
-      if (el.endBinding?.columnName && startTarget) {
-        const nextPort = getNormalizedBounds(startTarget).centerX >= getNormalizedBounds(endTarget).centerX ? "right" : "left";
-        nextEndBinding = { ...el.endBinding, port: nextPort };
-      }
-    }
-    const dStartX = startPt.x - oldStart.x;
-    const dStartY = startPt.y - oldStart.y;
-    const dEndX = endPt.x - oldEnd.x;
-    const dEndY = endPt.y - oldEnd.y;
-    const laneOffset = computeParallelLaneOffset(el, elements);
-    let nextPoints;
-    let nextControlPoint = el.controlPoint;
-    if (el.arrowRouting === "elbow") {
-      const tempArrow = {
-        ...el,
-        x: startPt.x,
-        y: startPt.y,
-        width: endPt.x - startPt.x,
-        height: endPt.y - startPt.y,
-        points: [{ x: 0, y: 0 }, { x: endPt.x - startPt.x, y: endPt.y - startPt.y }]
-      };
-      const geom = computeConnectorGeometry(tempArrow, obstacles, laneOffset);
-      nextPoints = geom.elbowPoints.map((p) => ({
-        x: p.x - startPt.x,
-        y: p.y - startPt.y
-      }));
-    } else if (pts.length <= 2) {
-      nextPoints = [
-        { x: 0, y: 0 },
-        { x: endPt.x - startPt.x, y: endPt.y - startPt.y }
-      ];
-      if (el.arrowRouting === "curved" && !el.controlPoint) {
-        const tempArrow = {
-          ...el,
-          x: startPt.x,
-          y: startPt.y,
-          width: endPt.x - startPt.x,
-          height: endPt.y - startPt.y,
-          points: nextPoints
-        };
-        const geom = computeConnectorGeometry(tempArrow, obstacles, laneOffset);
-        nextControlPoint = {
-          x: geom.control.x - startPt.x,
-          y: geom.control.y - startPt.y
-        };
-      }
-    } else {
-      nextPoints = pts.map((p, idx) => {
-        if (idx === 0) return { x: 0, y: 0 };
-        if (idx === pts.length - 1) return { x: endPt.x - startPt.x, y: endPt.y - startPt.y };
-        const t = idx / (pts.length - 1);
-        const wx = el.x + p.x + dStartX * (1 - t) + dEndX * t;
-        const wy = el.y + p.y + dStartY * (1 - t) + dEndY * t;
-        return { x: wx - startPt.x, y: wy - startPt.y };
-      });
-    }
-    if (el.controlPoint) {
-      const midDeltaX = (dStartX + dEndX) / 2;
-      const midDeltaY = (dStartY + dEndY) / 2;
-      const oldControlWorldX = el.x + el.controlPoint.x;
-      const oldControlWorldY = el.y + el.controlPoint.y;
-      nextControlPoint = {
-        x: oldControlWorldX + midDeltaX - startPt.x,
-        y: oldControlWorldY + midDeltaY - startPt.y
-      };
-    }
-    return {
-      ...el,
-      x: startPt.x,
-      y: startPt.y,
-      width: endPt.x - startPt.x,
-      height: endPt.y - startPt.y,
-      points: nextPoints,
-      controlPoint: nextControlPoint,
-      startBinding: nextStartBinding,
-      endBinding: nextEndBinding,
-      version: el.version + 1
-    };
-  });
-}
-
-// src/utils/canvasProEngine.ts
-var CURATED_COLOR_GROUPS = [
-  {
-    id: "architect",
-    label: "Architectural",
-    strokes: ["#14171a", "#495057", "#254edb", "#168052", "#c97a16", "#d13b3b"],
-    fills: ["transparent", "#ffffff", "#dbe7ff", "#d7f4e6", "#fef1d6", "#fde2e2"]
-  },
-  {
-    id: "editorial",
-    label: "Editorial",
-    strokes: ["#312e81", "#6d28d9", "#be185d", "#0f766e", "#9a3412", "#3f6212"],
-    fills: ["#e0e7ff", "#ede9fe", "#fce7f3", "#ccfbf1", "#ffedd5", "#ecfccb"]
-  },
-  {
-    id: "vivid",
-    label: "Vivid Accent",
-    strokes: ["#0284c7", "#2563eb", "#9333ea", "#e11d48", "#ea580c", "#059669"],
-    fills: ["#bae6fd", "#bfdbfe", "#e9d5ff", "#fecdd3", "#fed7aa", "#a7f3d0"]
-  },
-  {
-    id: "earth",
-    label: "Warm Earth",
-    strokes: ["#292524", "#57534e", "#78350f", "#065f46", "#1e3a8a", "#881337"],
-    fills: ["#f5f5f4", "#e7e5e4", "#fef3c7", "#d1fae5", "#dbeafe", "#ffe4e6"]
-  }
-];
-var PRO_STROKE_PALETTE = CURATED_COLOR_GROUPS.flatMap((g) => g.strokes);
-var PRO_FILL_PALETTE = CURATED_COLOR_GROUPS.flatMap((g) => g.fills);
-
-// src/utils/excalidrawEngine.ts
-function hashStringSeed(id) {
-  let hash = 2166136261;
-  for (let i = 0; i < id.length; i++) {
-    hash ^= id.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  return Math.abs(hash % 2147483647) || 1;
-}
-function createExcalidrawElement(partial) {
-  const id = partial.id || `el_${Math.random().toString(36).slice(2, 10)}`;
-  return {
-    ...partial,
-    id,
-    type: partial.type,
-    x: partial.x,
-    y: partial.y,
-    width: partial.width ?? (partial.type === "sticky" ? 180 : partial.type === "frame" ? 520 : 160),
-    height: partial.height ?? (partial.type === "sticky" ? 160 : partial.type === "frame" ? 340 : 84),
-    angle: partial.angle ?? 0,
-    strokeColor: partial.strokeColor ?? "#1e1e1e",
-    backgroundColor: partial.backgroundColor ?? (partial.type === "sticky" ? "#fff3bf" : partial.type === "frame" ? "transparent" : "#e5dbff"),
-    fillStyle: partial.fillStyle ?? (partial.type === "sticky" ? "solid" : "hachure"),
-    strokeWidth: partial.strokeWidth ?? 2,
-    strokeStyle: partial.strokeStyle ?? "solid",
-    roughness: partial.roughness ?? 1,
-    bowing: partial.bowing ?? 1,
-    opacity: partial.opacity ?? 100,
-    fillOpacity: partial.fillOpacity,
-    borderRadius: partial.borderRadius,
-    roundness: partial.roundness ?? true,
-    seed: partial.seed ?? hashStringSeed(id),
-    version: partial.version ?? 1,
-    isDeleted: partial.isDeleted ?? false,
-    text: partial.text ?? "",
-    subtitle: partial.subtitle,
-    iconKey: partial.iconKey,
-    fontSize: partial.fontSize ?? (partial.type === "text" ? 20 : 15),
-    fontFamily: partial.fontFamily ?? 2,
-    fontWeight: partial.fontWeight,
-    fontStyle: partial.fontStyle,
-    textAlign: partial.textAlign ?? "center",
-    verticalAlign: partial.verticalAlign,
-    textColor: partial.textColor,
-    points: partial.points,
-    pointPressures: partial.pointPressures,
-    isHighlighter: partial.isHighlighter,
-    shapeVariant: partial.shapeVariant,
-    controlPoint: partial.controlPoint ?? null,
-    labelPosition: partial.labelPosition,
-    animatedFlow: partial.animatedFlow,
-    gradientEndColor: partial.gradientEndColor,
-    gradientAngle: partial.gradientAngle,
-    shadow: partial.shadow,
-    tableData: partial.tableData,
-    imageMask: partial.imageMask,
-    imageCrop: partial.imageCrop,
-    speakerNotes: partial.speakerNotes,
-    mindmapParentId: partial.mindmapParentId,
-    startBinding: partial.startBinding ?? null,
-    endBinding: partial.endBinding ?? null,
-    startArrowhead: partial.startArrowhead ?? null,
-    endArrowhead: partial.endArrowhead ?? (partial.type === "arrow" ? "arrow" : null),
-    arrowRouting: partial.arrowRouting ?? "straight",
-    groupIds: partial.groupIds,
-    locked: partial.locked ?? false,
-    name: partial.name,
-    frameName: partial.frameName,
-    slideOrder: partial.slideOrder,
-    imageDataUrl: partial.imageDataUrl,
-    votes: partial.votes,
-    voteDots: partial.voteDots,
-    reactions: partial.reactions,
-    authorName: partial.authorName,
-    ownerName: partial.ownerName,
-    stageEmotion: partial.stageEmotion,
-    stageTouchpoint: partial.stageTouchpoint,
-    stagePainPoint: partial.stagePainPoint,
-    priority: partial.priority,
-    checklistItems: partial.checklistItems,
-    calloutNumber: partial.calloutNumber,
-    leaderOffset: partial.leaderOffset,
-    description: partial.description,
-    roleLayer: partial.roleLayer,
-    docsUrl: partial.docsUrl,
-    healthStatus: partial.healthStatus,
-    swimlanes: partial.swimlanes,
-    attachedToId: partial.attachedToId,
-    attachOffset: partial.attachOffset,
-    slaMetric: partial.slaMetric,
-    tags: partial.tags,
-    adrIds: partial.adrIds,
-    linkTarget: partial.linkTarget
-  };
-}
-function getNormalizedBounds(el) {
-  const x = typeof el.x === "number" && Number.isFinite(el.x) ? el.x : 0;
-  const y = typeof el.y === "number" && Number.isFinite(el.y) ? el.y : 0;
-  const rawW = typeof el.width === "number" && Number.isFinite(el.width) ? el.width : 0;
-  const rawH = typeof el.height === "number" && Number.isFinite(el.height) ? el.height : 0;
-  const minX = rawW < 0 ? x + rawW : x;
-  const minY = rawH < 0 ? y + rawH : y;
-  const width = Math.abs(rawW);
-  const height = Math.abs(rawH);
-  return {
-    minX,
-    minY,
-    maxX: minX + width,
-    maxY: minY + height,
-    width,
-    height,
-    centerX: minX + width / 2,
-    centerY: minY + height / 2
-  };
-}
-
 // src/utils/workshopProEngine.ts
 var MINDMAP_BRANCH_PALETTES_LIGHT = [
   { stroke: "#4F46E5", fill: "#EEF2FF" },
@@ -20936,7 +25035,7 @@ function hexToRgb2(hex) {
   }
   return null;
 }
-function relativeLuminance(hex) {
+function relativeLuminance2(hex) {
   const rgb = hexToRgb2(hex);
   if (!rgb) return 0;
   const toLinear = (c) => {
@@ -20946,8 +25045,8 @@ function relativeLuminance(hex) {
   return 0.2126 * toLinear(rgb.r) + 0.7152 * toLinear(rgb.g) + 0.0722 * toLinear(rgb.b);
 }
 function computeContrastRatio(fgHex, bgHex) {
-  const l1 = relativeLuminance(fgHex);
-  const l2 = relativeLuminance(bgHex);
+  const l1 = relativeLuminance2(fgHex);
+  const l2 = relativeLuminance2(bgHex);
   const lighter = Math.max(l1, l2);
   const darker = Math.min(l1, l2);
   const ratio = Math.round((lighter + 0.05) / (darker + 0.05) * 100) / 100;
@@ -21639,7 +25738,8 @@ function getRoomRoster(room) {
     name: p.name,
     color: p.color,
     x: p.x,
-    y: p.y
+    y: p.y,
+    ...p.slideId !== void 0 ? { slideId: p.slideId } : {}
   }));
 }
 async function startServer() {
@@ -25244,6 +29344,9 @@ Drafted via MCP agent.`).slice(0, 2e4),
       res.status(500).json({ ok: false, error: err instanceof Error ? err.message : "Connector dispatch failed." });
     }
   });
+  registerDeckMediaRoutes(app, {
+    requireAuth
+  });
   const { getLiveSession: getDeckLiveSession } = registerDeckLiveRoutes(app, {
     dataDir,
     analyticsResetLimiter,
@@ -25479,7 +29582,7 @@ Drafted via MCP agent.`).slice(0, 2e4),
               elements: yjsElements.length > 0 ? yjsElements : room2.latestElements || null,
               comments: yjsComments.length > 0 ? yjsComments : room2.comments || null,
               chatMessages: room2.chatMessages,
-              yjsUpdate: yjsElements.length > 0 || yjsComments.length > 0 ? yjsRoomStore.encodeSyncStep2(roomId) : void 0,
+              yjsUpdate: yjsRoomStore.hasRoomData(roomId) ? yjsRoomStore.encodeSyncStep2(roomId) : void 0,
               yjsStateVector: yjsRoomStore.encodeStateVector(roomId),
               breakoutState: room2.breakoutState || null,
               breakoutPages: room2.breakoutPages || null,
@@ -25564,6 +29667,7 @@ Drafted via MCP agent.`).slice(0, 2e4),
         } else if (msg.type === "cursor:moved") {
           activePeer.x = Number(msg.x) || 0;
           activePeer.y = Number(msg.y) || 0;
+          activePeer.slideId = typeof msg.slideId === "string" ? msg.slideId.slice(0, 64) : void 0;
           broadcastToRoom(
             activePeer.roomId,
             {
@@ -25574,6 +29678,7 @@ Drafted via MCP agent.`).slice(0, 2e4),
               color: activePeer.color,
               x: activePeer.x,
               y: activePeer.y,
+              ...activePeer.slideId !== void 0 ? { slideId: activePeer.slideId } : {},
               laserPoint: msg.laserPoint || null,
               selectedIds: Array.isArray(msg.selectedIds) ? msg.selectedIds.slice(0, 50) : []
             },
