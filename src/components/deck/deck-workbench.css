@@ -904,6 +904,7 @@
   white-space: nowrap;
 }
 .deck-workbench .deck-bottom-bar::-webkit-scrollbar { display: none; }
+@media (min-width: 640px) { .deck-workbench .deck-bottom-bar { overflow: visible; } }
 .deck-workbench .deck-bottom-bar-group { flex: none; white-space: nowrap; }
 @media (max-width: 639px) {
   .deck-workbench .deck-bottom-bar { justify-content: flex-start; gap: 10px; padding-inline: 10px; }

@@ -9,6 +9,7 @@ import {
   type DeckCommandResult,
   executeDeckCommand,
 } from './deckCommandBus';
+import { getReadableElementName, getVisibleElementBounds } from './deckFormat';
 import type { DeckCanvasElement, DeckSlide, DeckState } from './deckEngine';
 
 export interface DeckMcpToolSchema {
@@ -456,6 +457,7 @@ export interface SlideCriticIssue {
   code: 'low-contrast' | 'overlap' | 'out-of-bounds' | 'dense-text' | 'missing-alt';
   severity: 'error' | 'warning';
   elementId?: string;
+  elementIds?: string[];
   message: string;
 }
 
@@ -483,7 +485,8 @@ export function runDeterministicSlideCritic(
         code: 'out-of-bounds',
         severity: 'warning',
         elementId: el.id,
-        message: `"${el.name || el.kind}" extends outside slide bounds.`,
+        elementIds: [el.id],
+        message: `"${getReadableElementName(el)}" extends outside slide bounds.`,
       });
       const clampedX = Math.max(16, Math.min(canvasW - el.width - 16, el.x));
       const clampedY = Math.max(16, Math.min(canvasH - el.height - 16, el.y));
@@ -530,23 +533,36 @@ export function runDeterministicSlideCritic(
     }
   }
 
-  // Pairwise non-grouped content overlap check (skip decorative backdrop shapes)
+  // Pairwise non-grouped content overlap check (skip decorative backdrop shapes).
+  // Uses visible glyph/content bounds and deduplicates unordered pairs.
   const contentEls = els.filter((e) => e.kind === 'text' || e.kind === 'chart' || e.kind === 'table' || e.kind === 'image');
-  const overlaps = (a: DeckCanvasElement, b: DeckCanvasElement) =>
-    !(a.groupId && a.groupId === b.groupId) &&
-    a.x < b.x + b.width - 14 &&
-    a.x + a.width > b.x + 14 &&
-    a.y < b.y + b.height - 14 &&
-    a.y + a.height > b.y + 14;
+  const seenPairs = new Set<string>();
+  const overlapsVisible = (a: DeckCanvasElement, b: DeckCanvasElement) => {
+    if (a.groupId && a.groupId === b.groupId) return false;
+    const ba = getVisibleElementBounds(a);
+    const bb = getVisibleElementBounds(b);
+    return (
+      ba.x < bb.x + bb.w - 14 &&
+      ba.x + ba.w > bb.x + 14 &&
+      ba.y < bb.y + bb.h - 14 &&
+      ba.y + ba.h > bb.y + 14
+    );
+  };
 
   for (let i = 0; i < contentEls.length; i++) {
     for (let j = i + 1; j < contentEls.length; j++) {
-      if (overlaps(contentEls[i], contentEls[j])) {
+      const a = contentEls[i];
+      const b = contentEls[j];
+      const pairKey = a.id < b.id ? `${a.id}::${b.id}` : `${b.id}::${a.id}`;
+      if (seenPairs.has(pairKey)) continue;
+      if (overlapsVisible(a, b)) {
+        seenPairs.add(pairKey);
         issues.push({
           code: 'overlap',
           severity: 'warning',
-          elementId: contentEls[j].id,
-          message: `"${contentEls[j].name || contentEls[j].kind}" overlaps "${contentEls[i].name || contentEls[i].kind}".`,
+          elementId: b.id,
+          elementIds: [a.id, b.id],
+          message: `"${getReadableElementName(b)}" overlaps "${getReadableElementName(a)}".`,
         });
       }
     }

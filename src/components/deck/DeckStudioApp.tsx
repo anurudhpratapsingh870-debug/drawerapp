@@ -426,6 +426,19 @@ export function DeckStudioApp({
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [focusEditing, setFocusEditing] = useState(false);
   const [pagesStripOpen, setPagesStripOpen] = useState(true);
+  const bottomBarRef = useRef<HTMLDivElement | null>(null);
+  const [bottomBarWidth, setBottomBarWidth] = useState(1200);
+  useEffect(() => {
+    const el = bottomBarRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver((entries) => {
+      const w = entries[0]?.contentRect?.width;
+      if (typeof w === 'number' && w > 0) setBottomBarWidth(w);
+    });
+    ro.observe(el);
+    setBottomBarWidth(el.getBoundingClientRect().width || 1200);
+    return () => ro.disconnect();
+  }, [deckState.mode, focusEditing]);
   const [compactSlides,setCompactSlides] = useState(false);
   const [showAssistant, setShowAssistant] = useState(false);
   const [tabsState, setTabsState] = useState<DeckTabsStorage>(() =>
@@ -2108,7 +2121,7 @@ export function DeckStudioApp({
         }
         right={
           <>
-            <div className="hidden lg:inline-flex items-center gap-0.5">
+            <div className="inline-flex items-center gap-0.5 shrink-0">
               <button
                 type="button"
                 data-testid="deck-undo-btn"
@@ -2116,7 +2129,7 @@ export function DeckStudioApp({
                 disabled={undoStack.length === 0}
                 title="Undo (⌘Z)"
                 aria-label="Undo"
-                className="calque-icon-btn disabled:opacity-35"
+                className="calque-icon-btn !w-7 !h-7 sm:!w-8 sm:!h-8 disabled:opacity-35"
               >
                 <IconUndo size={13} />
               </button>
@@ -2127,7 +2140,7 @@ export function DeckStudioApp({
                 disabled={redoStack.length === 0}
                 title="Redo (⌘⇧Z)"
                 aria-label="Redo"
-                className="calque-icon-btn disabled:opacity-35"
+                className="calque-icon-btn !w-7 !h-7 sm:!w-8 sm:!h-8 disabled:opacity-35"
               >
                 <IconRedo size={13} />
               </button>
@@ -2166,6 +2179,18 @@ export function DeckStudioApp({
                 aria-label="Deck Tools"
                 className="w-52 p-1.5 text-[12px] space-y-0.5"
               >
+                <DropdownMenuItem
+                  data-testid="deck-more-present-btn"
+                  onSelect={() => {
+                    setMoreMenuOpen(false);
+                    setPresenterOpen(true);
+                  }}
+                  className="lg:hidden px-2.5 py-2 text-[12px] font-medium"
+                >
+                  <IconPlay size={14} />
+                  <span>Present</span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator className="lg:hidden" />
                 <DropdownMenuItem onSelect={() => { setMoreMenuOpen(false); commitDeckState({ ...deckState, mode: deckState.mode === 'grid' ? 'edit' : 'grid' }); }} className="px-2.5 py-2 text-[12px]">
                   {deckState.mode === 'grid' ? 'Back to Slide Editor' : 'Slide Sorter Grid (G)'}
                 </DropdownMenuItem>
@@ -3487,7 +3512,7 @@ export function DeckStudioApp({
                   )}
 
                   {/* Unified Canva-grade Bottom Command Bar */}
-                  <div className="deck-bottom-bar" role="toolbar" aria-label="Canvas footer controls">
+                  <div ref={bottomBarRef} className="deck-bottom-bar" role="toolbar" aria-label="Canvas footer controls">
                     {/* Left: Pages toggle, Notes, Guides, Timeline */}
                     <div className="deck-bottom-bar-group min-w-0">
                       <button
@@ -3531,7 +3556,7 @@ export function DeckStudioApp({
                         title="Toggle rulers & composition guides (⇧R)"
                         aria-label="Toggle guides"
                         onClick={() => setShowGuides((v) => !v)}
-                        className={`h-7 px-2 rounded-[6px] inline-flex items-center gap-1.5 text-[12px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                        className={`${bottomBarWidth < 680 ? 'hidden' : 'inline-flex'} h-7 px-2 rounded-[6px] items-center gap-1.5 text-[12px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
                           showGuides
                             ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)]'
                             : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
@@ -3663,42 +3688,92 @@ export function DeckStudioApp({
                         <Plus size={13} strokeWidth={1.75} />
                       </Button>
                       <span className="hidden sm:inline-block w-px h-4 bg-[var(--velum-border)] mx-0.5" aria-hidden="true" />
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        data-testid="deck-grid-view-btn"
-                        className="!w-7 !h-7"
-                        aria-label="Grid view"
-                        title="Grid view (all pages)"
-                        onClick={() => setGridOverviewOpen(true)}
-                      >
-                        <LayoutGrid size={13.5} strokeWidth={1.75} />
-                      </Button>
-                      <Button
-                        ref={focusTriggerRef}
-                        variant="ghost"
-                        size="icon"
-                        className="!w-7 !h-7"
-                        aria-label={focusEditing ? 'Exit expand view' : 'Expand slide'}
-                        title={focusEditing ? 'Exit expand view' : 'Expand slide'}
-                        aria-pressed={focusEditing}
-                        onClick={() => {
-                          if (!focusEditing) setInspectorOpen(false);
-                          setFocusEditing(!focusEditing);
-                        }}
-                      >
-                        <Maximize2 size={13} strokeWidth={1.75} />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="hidden sm:inline-flex !w-7 !h-7"
-                        aria-label="Keyboard shortcuts"
-                        title="Keyboard shortcuts (?)"
-                        onClick={() => setShortcutsModalOpen(true)}
-                      >
-                        <Keyboard size={13.5} strokeWidth={1.75} />
-                      </Button>
+                      {bottomBarWidth >= 600 && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          data-testid="deck-grid-view-btn"
+                          className="!w-7 !h-7"
+                          aria-label="Grid view"
+                          title="Grid view (all pages)"
+                          onClick={() => setGridOverviewOpen(true)}
+                        >
+                          <LayoutGrid size={13.5} strokeWidth={1.75} />
+                        </Button>
+                      )}
+                      {bottomBarWidth >= 640 && (
+                        <Button
+                          ref={focusTriggerRef}
+                          variant="ghost"
+                          size="icon"
+                          className="!w-7 !h-7"
+                          aria-label={focusEditing ? 'Exit expand view' : 'Expand slide'}
+                          title={focusEditing ? 'Exit expand view' : 'Expand slide'}
+                          aria-pressed={focusEditing}
+                          onClick={() => {
+                            if (!focusEditing) setInspectorOpen(false);
+                            setFocusEditing(!focusEditing);
+                          }}
+                        >
+                          <Maximize2 size={13} strokeWidth={1.75} />
+                        </Button>
+                      )}
+                      {bottomBarWidth >= 780 ? (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="hidden sm:inline-flex !w-7 !h-7"
+                          aria-label="Keyboard shortcuts"
+                          title="Keyboard shortcuts (?)"
+                          onClick={() => setShortcutsModalOpen(true)}
+                        >
+                          <Keyboard size={13.5} strokeWidth={1.75} />
+                        </Button>
+                      ) : (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              data-testid="deck-status-overflow-btn"
+                              className="!w-7 !h-7 shrink-0"
+                              aria-label="More view controls"
+                              title="More view controls"
+                            >
+                              <MoreHorizontal size={14} strokeWidth={1.75} />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" side="top" className="w-48">
+                            {bottomBarWidth < 680 && (
+                              <DropdownMenuItem onSelect={() => setShowGuides((v) => !v)}>
+                                <Grid size={13.5} />
+                                <span>{showGuides ? 'Hide guides' : 'Show guides'}</span>
+                              </DropdownMenuItem>
+                            )}
+                            {bottomBarWidth < 600 && (
+                              <DropdownMenuItem onSelect={() => setGridOverviewOpen(true)}>
+                                <LayoutGrid size={13.5} />
+                                <span>Grid view</span>
+                              </DropdownMenuItem>
+                            )}
+                            {bottomBarWidth < 640 && (
+                              <DropdownMenuItem
+                                onSelect={() => {
+                                  if (!focusEditing) setInspectorOpen(false);
+                                  setFocusEditing(!focusEditing);
+                                }}
+                              >
+                                <Maximize2 size={13} />
+                                <span>{focusEditing ? 'Exit expand view' : 'Expand slide'}</span>
+                              </DropdownMenuItem>
+                            )}
+                            <DropdownMenuItem onSelect={() => setShortcutsModalOpen(true)}>
+                              <Keyboard size={13.5} />
+                              <span>Keyboard shortcuts (?)</span>
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      )}
                     </div>
                   </div>
 
@@ -3975,6 +4050,10 @@ export function DeckStudioApp({
               canvasHeight={canvasH}
               onApplyState={(next) => {
                 commitDeckState(next);
+              }}
+              onSelectElementIds={(ids) => {
+                setSelectedElIds(ids);
+                if (ids.length > 0 && !inspectorOpen) setInspectorOpen(true);
               }}
               onNotify={showToast}
             />

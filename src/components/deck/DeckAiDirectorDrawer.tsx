@@ -23,6 +23,7 @@ export interface DeckAiDirectorDrawerProps {
   canvasWidth: number;
   canvasHeight: number;
   onApplyState: (next: DeckState, label: string) => void;
+  onSelectElementIds?: (ids: string[]) => void;
   onNotify: (msg: string) => void;
 }
 
@@ -48,6 +49,7 @@ export function DeckAiDirectorDrawer({
   canvasWidth,
   canvasHeight,
   onApplyState,
+  onSelectElementIds,
   onNotify,
 }: DeckAiDirectorDrawerProps) {
   const [tab, setTab] = useState<'director' | 'bulk'>('director');
@@ -293,14 +295,32 @@ export function DeckAiDirectorDrawer({
                 </p>
               ) : (
                 <div className="space-y-1.5">
-                  {liveCritic.issues.slice(0, 5).map((issue, idx) => (
-                    <div
-                      key={`${issue.code}-${issue.elementId || idx}`}
-                      className="text-[11.5px] px-2.5 py-1.5 rounded-[7px] bg-[var(--velum-surface-muted)]/75 text-[var(--velum-ink-secondary)]"
-                    >
-                      {issue.message}
-                    </div>
-                  ))}
+                  {liveCritic.issues.slice(0, 5).map((issue, idx) => {
+                    const targetIds = issue.elementIds?.length
+                      ? issue.elementIds
+                      : issue.elementId
+                        ? [issue.elementId]
+                        : [];
+                    return targetIds.length > 0 && onSelectElementIds ? (
+                      <button
+                        key={`${issue.code}-${targetIds.join('-')}-${idx}`}
+                        type="button"
+                        data-testid={`deck-critic-issue-${idx}`}
+                        onClick={() => onSelectElementIds(targetIds)}
+                        title="Click to select affected layers on canvas"
+                        className="w-full text-left text-[11.5px] px-2.5 py-1.5 rounded-[7px] bg-[var(--velum-surface-muted)]/75 hover:bg-[var(--velum-accent-brand-soft)] hover:text-[var(--velum-accent-brand)] text-[var(--velum-ink-secondary)] transition-colors cursor-pointer"
+                      >
+                        {issue.message}
+                      </button>
+                    ) : (
+                      <div
+                        key={`${issue.code}-${issue.elementId || idx}`}
+                        className="text-[11.5px] px-2.5 py-1.5 rounded-[7px] bg-[var(--velum-surface-muted)]/75 text-[var(--velum-ink-secondary)]"
+                      >
+                        {issue.message}
+                      </div>
+                    );
+                  })}
                   <Button
                     type="button"
                     variant="secondary"
