@@ -2287,10 +2287,11 @@ export function DeckAssetsDrawer({
                       return (
                         <div
                           key={kit.id}
-                          className={`rounded-[7px] py-3 px-2 space-y-2.5 transition-colors border-b border-[var(--velum-border)] ${
+                          data-testid={`deck-brand-kit-card-${kit.id}`}
+                          className={`rounded-[10px] p-3 space-y-2.5 transition-colors border ${
                             isActiveKit
-                              ? 'bg-[var(--velum-accent-brand-soft)]/45 px-2.5 border-b-transparent ring-1 ring-[var(--velum-accent-brand)]/35'
-                              : 'bg-transparent hover:bg-[var(--velum-surface-muted)]/55'
+                              ? 'bg-[var(--velum-accent-brand-soft)]/45 border-[var(--velum-accent-brand)]/45'
+                              : 'bg-transparent border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)]/55'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
