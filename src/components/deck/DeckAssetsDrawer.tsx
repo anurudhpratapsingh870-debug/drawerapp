@@ -1879,8 +1879,8 @@ export function DeckAssetsDrawer({
                           kind: 'element',
                           element: createDeckCanvasElement('text', {
                             text: 'Add a heading',
-                            width: 760,
-                            height: 108,
+                            width: 420,
+                            height: 76,
                             fontSize: 64,
                             fontWeight: 400,
                             fontFamily: 'Instrument Serif',
@@ -1890,8 +1890,8 @@ export function DeckAssetsDrawer({
                       onClick={() =>
                         onInsertTextPreset({
                           text: 'Add a heading',
-                          width: 760,
-                          height: 108,
+                          width: 420,
+                          height: 76,
                           fontSize: 64,
                           fontWeight: 400,
                           fontFamily: 'Instrument Serif',

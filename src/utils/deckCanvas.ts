@@ -1,4 +1,5 @@
 import type { DeckChartData, DeckSlide, DeckState, DeckSlideTransition } from './deckEngine';
+import { freeSpot } from './deckFormat';
 
 const swallowtailImg = '/deck-media/swallowtail.webp';
 const poppyImg = '/deck-media/poppy.webp';
@@ -682,46 +683,36 @@ export function findOpenCanvasPosition(
   canvasHeight: number,
   preferred?: { x?: number; y?: number }
 ): { x: number; y: number } {
+  const taken = existing
+    .filter((el) => !el.hidden)
+    .map((el) => ({ x: el.x, y: el.y, w: el.width, h: el.height }));
   const baseX = preferred?.x ?? Math.round(Math.max(40, (canvasWidth - width) / 2));
   const baseY = preferred?.y ?? Math.round(Math.max(40, (canvasHeight - height) / 2));
-  const overlaps = (cx: number, cy: number) =>
-    existing.some(
-      (el) =>
-        !el.hidden &&
-        cx < el.x + el.width - 12 &&
-        cx + width > el.x + 12 &&
-        cy < el.y + el.height - 12 &&
-        cy + height > el.y + 12
-    );
-  if (!overlaps(baseX, baseY)) return { x: baseX, y: baseY };
-  // Search a clean 3x3 grid of open zones before cascading diagonally over text
-  const rightX = Math.max(24, canvasWidth - width - 56);
-  const midX = Math.max(24, Math.round((canvasWidth - width) / 2));
-  const midY = Math.max(24, Math.round((canvasHeight - height) / 2));
-  const botY = Math.max(24, canvasHeight - height - 48);
-  const candidates: Array<{ x: number; y: number }> = [
-    { x: rightX, y: midY },
-    { x: rightX, y: 56 },
-    { x: rightX, y: botY },
-    { x: midX, y: botY },
-    { x: 56, y: midY },
-    { x: 56, y: botY },
-    { x: 56, y: 56 },
-    { x: midX, y: 56 },
-  ];
-  for (const c of candidates) {
-    if (!overlaps(c.x, c.y)) return c;
+  const overlapsPreferred = taken.some(
+    (t) =>
+      baseX < t.x + t.w + 12 &&
+      baseX + width + 12 > t.x &&
+      baseY < t.y + t.h + 12 &&
+      baseY + height + 12 > t.y
+  );
+  if (
+    preferred &&
+    !overlapsPreferred &&
+    baseX >= 0 &&
+    baseY >= 0 &&
+    baseX + width <= canvasWidth &&
+    baseY + height <= canvasHeight
+  ) {
+    return { x: baseX, y: baseY };
   }
-  for (let step = 1; step <= 8; step++) {
-    const cx = Math.min(Math.max(24, canvasWidth - width - 24), baseX + step * 36);
-    const cy = Math.min(Math.max(24, canvasHeight - height - 24), baseY + step * 36);
-    if (!overlaps(cx, cy)) return { x: cx, y: cy };
-  }
-  const offset = (existing.length % 6) * 28;
-  return {
-    x: Math.min(Math.max(24, canvasWidth - width - 24), baseX + offset),
-    y: Math.min(Math.max(24, canvasHeight - height - 24), baseY + offset),
-  };
+  const spot = freeSpot(
+    { w: width, h: height },
+    { x: 0, y: 0, w: canvasWidth, h: canvasHeight },
+    taken,
+    48,
+    12
+  );
+  return { x: Math.round(spot.x), y: Math.round(spot.y) };
 }
 
 export function tidyUpElementsOnSlide(

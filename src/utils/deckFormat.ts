@@ -95,7 +95,7 @@ export function getReadableElementName(el: {
   text?: string;
   alt?: string;
   shapeType?: string;
-  chartData?: { title?: string };
+  chartData?: { title?: string; chartType?: string } | object;
 }): string {
   const custom = el.name?.trim();
   if (custom) return custom;
@@ -109,7 +109,10 @@ export function getReadableElementName(el: {
     if (alt) return alt.length > 28 ? `${alt.slice(0, 27)}…` : alt;
     return 'Image';
   }
-  if (el.kind === 'chart') return el.chartData?.title?.trim() || 'Chart';
+  if (el.kind === 'chart') {
+    const cd = el.chartData as { title?: string } | undefined;
+    return cd?.title?.trim() || 'Chart';
+  }
   if (el.kind === 'table') return 'Table';
   if (el.kind === 'video') return 'Video';
   if (el.kind === 'audio') return 'Audio';
