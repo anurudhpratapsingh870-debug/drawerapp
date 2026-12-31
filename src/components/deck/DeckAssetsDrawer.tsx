@@ -871,12 +871,12 @@ export function DeckAssetsDrawer({
             data-testid="deck-assets-drawer"
             data-sheet-snap={mobileSheetSnap}
             aria-label={`${drawerHeading} panel`}
-            className={`fixed md:static inset-x-0 bottom-0 md:inset-auto ${
+            className={`fixed md:static inset-x-0 bottom-[58px] md:inset-auto ${
               mobileSheetSnap === 'compact'
-                ? 'h-[36vh]'
+                ? 'h-[30vh]'
                 : mobileSheetSnap === 'tall'
-                  ? 'h-[78vh]'
-                  : 'h-[54vh]'
+                  ? 'h-[68vh]'
+                  : 'h-[46vh]'
             } md:h-full w-full md:w-[304px] shrink-0 rounded-t-[16px] md:rounded-none border-t md:border-t-0 md:border-r border-[var(--velum-border)] bg-[var(--velum-surface)] flex flex-col overflow-hidden z-[80] md:z-20 shadow-[var(--shadow-l3)] md:shadow-none transition-[height] duration-[var(--t-med,180ms)] ease-[var(--ease-out,ease-out)]`}
           >
             {/* Mobile non-modal grab bar (cycles compact -> half -> tall) */}
