@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { formatNumber } from '../../../utils/deckFormat';
+import { evaluateMathExpression, formatNumber } from '../../../utils/deckFormat';
 
 export interface ScrubbableNumberFieldProps {
   label: React.ReactNode;
@@ -9,6 +9,7 @@ export interface ScrubbableNumberFieldProps {
   step?: number;
   unit?: string;
   precision?: number;
+  mixed?: boolean;
   ariaLabel: string;
   testId?: string;
   disabled?: boolean;
@@ -31,6 +32,7 @@ export function ScrubbableNumberField({
   step = 1,
   unit = '',
   precision,
+  mixed = false,
   ariaLabel,
   testId,
   disabled = false,
@@ -40,13 +42,13 @@ export function ScrubbableNumberField({
 }: ScrubbableNumberFieldProps) {
   const decimals = precision ?? (Number.isInteger(step) ? 0 : Math.min(2, String(step).split('.')[1]?.length || 1));
   const formatVal = (v: number) => formatNumber(v, decimals);
-  const [draft, setDraft] = useState(() => formatVal(value));
+  const [draft, setDraft] = useState(() => (mixed ? '' : formatVal(value)));
   const [focused, setFocused] = useState(false);
   const startRef = useRef<{ x: number; v: number } | null>(null);
 
   useEffect(() => {
-    if (!focused) setDraft(formatVal(value));
-  }, [value, focused, decimals]);
+    if (!focused) setDraft(mixed ? '' : formatVal(value));
+  }, [value, focused, decimals, mixed]);
 
   const clamp = (n: number) => {
     let out = n;
@@ -57,13 +59,17 @@ export function ScrubbableNumberField({
   };
 
   const commitText = (raw: string) => {
-    const parsed = Number(raw.replace(/[^0-9.\-]/g, ''));
-    if (Number.isFinite(parsed)) {
-      const next = clamp(parsed);
+    if (mixed && !raw.trim()) {
+      setDraft('');
+      return;
+    }
+    const evaluated = evaluateMathExpression(raw);
+    if (evaluated !== null && Number.isFinite(evaluated)) {
+      const next = clamp(evaluated);
       onChange(next);
       setDraft(formatVal(next));
     } else {
-      setDraft(formatVal(value));
+      setDraft(mixed ? '' : formatVal(value));
     }
   };
 
@@ -108,6 +114,7 @@ export function ScrubbableNumberField({
         data-testid={testId}
         aria-label={ariaLabel}
         value={draft}
+        placeholder={mixed ? 'Mixed' : undefined}
         disabled={disabled}
         onFocus={(e) => {
           setFocused(true);
@@ -124,7 +131,7 @@ export function ScrubbableNumberField({
             commitText(draft);
             e.currentTarget.blur();
           } else if (e.key === 'Escape') {
-            setDraft(formatVal(value));
+            setDraft(mixed ? '' : formatVal(value));
             e.currentTarget.blur();
           } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
             e.preventDefault();

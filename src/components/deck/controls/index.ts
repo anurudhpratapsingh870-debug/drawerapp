@@ -7,3 +7,5 @@ export { InspectorSection, type InspectorSectionProps } from './InspectorSection
 export { PillScrollStrip, type PillScrollStripProps } from './PillScrollStrip';
 export { KeycapTooltip, type KeycapTooltipProps } from './KeycapTooltip';
 export { MotionCurveEditor, MOTION_CURVE_PRESETS, type MotionCurveEditorProps, type MotionCurvePreset } from './MotionCurveEditor';
+export { SectionHeader, type SectionHeaderProps } from './SectionHeader';
+export { AssetCard, type AssetCardProps } from './AssetCard';

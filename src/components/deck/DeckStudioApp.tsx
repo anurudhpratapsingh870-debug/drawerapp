@@ -198,6 +198,7 @@ import { DeckExportModal } from './DeckExportModal';
 import { DeckSharePermissionsModal } from './DeckSharePermissionsModal';
 import { DeckCommentsDrawer } from './DeckCommentsDrawer';
 import { DeckAiDirectorDrawer } from './DeckAiDirectorDrawer';
+import { DeckPrimitivesGallery } from './DeckPrimitivesGallery';
 import { DeckMagicDesignModal, type DeckMagicTab } from './DeckMagicDesignModal';
 import { DeckQuickActionsPopover, type DeckQuickActionId } from './DeckQuickActionsPopover';
 import { DeckChartDataModal } from './DeckChartDataModal';
@@ -426,6 +427,9 @@ export function DeckStudioApp({
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [focusEditing, setFocusEditing] = useState(false);
   const [pagesStripOpen, setPagesStripOpen] = useState(true);
+  const [galleryOpen, setGalleryOpen] = useState(
+    () => typeof window !== 'undefined' && window.location.search.includes('deck-gallery=1')
+  );
   const bottomBarRef = useRef<HTMLDivElement | null>(null);
   const [bottomBarWidth, setBottomBarWidth] = useState(1200);
   useEffect(() => {
@@ -1967,6 +1971,21 @@ export function DeckStudioApp({
     },
     [commitDeckState, selectedSlideIds, showToast]
   );
+
+  if (galleryOpen) {
+    return (
+      <DeckPrimitivesGallery
+        onClose={() => {
+          setGalleryOpen(false);
+          if (typeof window !== 'undefined') {
+            const u = new URL(window.location.href);
+            u.searchParams.delete('deck-gallery');
+            window.history.replaceState({}, '', u.toString());
+          }
+        }}
+      />
+    );
+  }
 
   return (
     <div

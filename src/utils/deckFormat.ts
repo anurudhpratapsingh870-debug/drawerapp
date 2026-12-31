@@ -165,3 +165,65 @@ export function getVisibleElementBounds(el: {
         : el.x;
   return { x, y: el.y, w, h };
 }
+
+/**
+ * Safe recursive-descent arithmetic evaluator for numeric inspector inputs
+ * (supports +, -, *, /, parentheses — zero eval/Function).
+ * Example: "760/2" -> 380, "100+24*2" -> 148.
+ */
+export function evaluateMathExpression(raw: string): number | null {
+  const cleaned = raw.replace(/[%pxem°×,\s]+/gi, '');
+  if (!cleaned || /[^0-9.+\-*/()]/.test(cleaned)) return null;
+  let pos = 0;
+
+  const parseExpr = (): number => {
+    let val = parseTerm();
+    while (pos < cleaned.length && (cleaned[pos] === '+' || cleaned[pos] === '-')) {
+      const op = cleaned[pos++];
+      const rhs = parseTerm();
+      val = op === '+' ? val + rhs : val - rhs;
+    }
+    return val;
+  };
+
+  const parseTerm = (): number => {
+    let val = parseFactor();
+    while (pos < cleaned.length && (cleaned[pos] === '*' || cleaned[pos] === '/')) {
+      const op = cleaned[pos++];
+      const rhs = parseFactor();
+      if (op === '/' && rhs === 0) return NaN;
+      val = op === '*' ? val * rhs : val / rhs;
+    }
+    return val;
+  };
+
+  const parseFactor = (): number => {
+    if (cleaned[pos] === '+') {
+      pos++;
+      return parseFactor();
+    }
+    if (cleaned[pos] === '-') {
+      pos++;
+      return -parseFactor();
+    }
+    if (cleaned[pos] === '(') {
+      pos++;
+      const inner = parseExpr();
+      if (cleaned[pos] !== ')') return NaN;
+      pos++;
+      return inner;
+    }
+    const start = pos;
+    let dots = 0;
+    while (pos < cleaned.length && (/[0-9]/.test(cleaned[pos]) || cleaned[pos] === '.')) {
+      if (cleaned[pos] === '.') dots++;
+      pos++;
+    }
+    if (pos === start || dots > 1) return NaN;
+    return Number(cleaned.slice(start, pos));
+  };
+
+  const out = parseExpr();
+  if (pos !== cleaned.length || !Number.isFinite(out)) return null;
+  return out === 0 ? 0 : out;
+}
