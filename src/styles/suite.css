@@ -59,6 +59,7 @@
 .studio-topbar .suite-file input { min-width: 0; text-overflow: ellipsis; }
 .studio-topbar .suite-actions { min-width: max-content; }
 .studio-topbar:has(.suite-modes) { grid-template-columns: minmax(0,1fr) auto auto; }
+.deck-studio-precision .studio-topbar:has(.suite-modes) { grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); }
 :is(.suite-modes,.atlas-mobile-views,.flow-studio-precision) .oc-sliding-tabs {
   border: 0;
   border-radius: 0;
