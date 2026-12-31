@@ -2,7 +2,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   BarChart3,
   BookmarkPlus,
+  Check,
   CloudUpload,
+  Copy,
   Film,
   Frame,
   Image as ImageIcon,
@@ -11,8 +13,10 @@ import {
   Link2,
   ListTree,
   Mic,
+  MoreHorizontal,
   Music,
   Palette,
+  Pencil,
   Plus,
   QrCode,
   Search,
@@ -47,12 +51,16 @@ import {
 import { DeckDiagramThumbSvg } from './DeckDiagramThumbSvgs';
 import { PillScrollStrip } from './controls/PillScrollStrip';
 import { SectionHeader } from './controls/SectionHeader';
+import { AssetCard } from './controls/AssetCard';
+import { ColorSwatchChip } from './controls/ColorSwatchChip';
 import {
   BUILT_IN_DECK_COMPONENTS,
   type ReusableDeckComponent,
   deleteCustomDeckComponent,
+  duplicateCustomDeckComponent,
   instantiateDeckComponent,
   loadCustomDeckComponents,
+  renameCustomDeckComponent,
   saveSelectionAsComponent,
 } from '../../utils/deckComponents';
 import {
@@ -84,6 +92,11 @@ import { DeckScaledSlideThumb } from './DeckScaledSlideThumb';
 import {
   Badge,
   Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
   EmptyState,
   ErrorState,
   Input,
@@ -454,6 +467,7 @@ export function DeckAssetsDrawer({
   const [brandKits, setBrandKits] = useState<NamedDeckBrandKit[]>(() => loadNamedBrandKits());
   const [newKitName, setNewKitName] = useState('');
   const [newKitAccent, setNewKitAccent] = useState('#3b4be0');
+  const [mobileSheetSnap, setMobileSheetSnap] = useState<'compact' | 'half' | 'tall'>('half');
   const [expandedTplId, setExpandedTplId] = useState<string | null>(null);
   const [localFavorites, setLocalFavorites] = useState<string[]>(() => loadStoredStringList(FAVORITE_TEMPLATES_KEY));
   const [recentTemplateIds, setRecentTemplateIds] = useState<string[]>(() => loadStoredStringList(RECENT_TEMPLATES_KEY));
@@ -850,22 +864,37 @@ export function DeckAssetsDrawer({
         </div>
       </nav>
 
-      {/* Expandable Tool Drawer (304px desktop, slide-up bottom sheet mobile) */}
+      {/* Expandable Tool Drawer (304px desktop, non-modal 3-snap bottom sheet mobile) */}
       {activeTab && (
         <>
-          <div
-            className="md:hidden fixed inset-0 bg-black/35 z-[75]"
-            aria-hidden="true"
-            onClick={() => onSelectTab(null)}
-          />
           <aside
             data-testid="deck-assets-drawer"
+            data-sheet-snap={mobileSheetSnap}
             aria-label={`${drawerHeading} panel`}
-            className="fixed md:static inset-x-0 bottom-0 md:inset-auto h-[62vh] md:h-full w-full md:w-[304px] shrink-0 rounded-t-[16px] md:rounded-none border-t md:border-t-0 md:border-r border-[var(--velum-border)] bg-[var(--velum-surface)] flex flex-col overflow-hidden z-[80] md:z-20 shadow-[var(--shadow-l3)] md:shadow-none"
+            className={`fixed md:static inset-x-0 bottom-0 md:inset-auto ${
+              mobileSheetSnap === 'compact'
+                ? 'h-[36vh]'
+                : mobileSheetSnap === 'tall'
+                  ? 'h-[78vh]'
+                  : 'h-[54vh]'
+            } md:h-full w-full md:w-[304px] shrink-0 rounded-t-[16px] md:rounded-none border-t md:border-t-0 md:border-r border-[var(--velum-border)] bg-[var(--velum-surface)] flex flex-col overflow-hidden z-[80] md:z-20 shadow-[var(--shadow-l3)] md:shadow-none transition-[height] duration-[var(--t-med,180ms)] ease-[var(--ease-out,ease-out)]`}
           >
-            {/* Mobile grab bar */}
-            <div className="md:hidden pt-2 flex justify-center shrink-0">
-              <span className="w-9 h-1 rounded-full bg-[var(--velum-border-strong)]" aria-hidden="true" />
+            {/* Mobile non-modal grab bar (cycles compact -> half -> tall) */}
+            <div className="md:hidden pt-1.5 pb-0.5 flex justify-center shrink-0">
+              <button
+                type="button"
+                data-testid="deck-mobile-sheet-snap-btn"
+                aria-label={`Resize ${drawerHeading} sheet (${mobileSheetSnap})`}
+                title="Tap to cycle sheet height"
+                onClick={() =>
+                  setMobileSheetSnap((prev) =>
+                    prev === 'compact' ? 'half' : prev === 'half' ? 'tall' : 'compact'
+                  )
+                }
+                className="w-16 h-5 flex items-center justify-center rounded-full cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--accent-text)]"
+              >
+                <span className="w-9 h-1 rounded-full bg-[var(--velum-border-strong)]" aria-hidden="true" />
+              </button>
             </div>
 
             {/* Header */}
@@ -1751,49 +1780,108 @@ export function DeckAssetsDrawer({
                           </Button>
                         </div>
                       )}
-                      <div className="grid grid-cols-1 gap-1.5">
-                        {allBlocks.map((b) => (
-                          <div
-                            key={b.id}
-                            className="rounded-[9px] bg-[var(--velum-surface-muted)]/55 hover:bg-[var(--velum-surface-muted)] px-3 py-2 flex items-center justify-between gap-2 transition-colors"
-                          >
-                            <button
-                              type="button"
+                      <div className="grid grid-cols-2 gap-2">
+                        {allBlocks.map((b) => {
+                          const maxX = Math.max(120, ...b.elements.map((el) => el.x + el.width));
+                          const maxY = Math.max(80, ...b.elements.map((el) => el.y + el.height));
+                          return (
+                            <AssetCard
+                              key={b.id}
+                              testId={`deck-insert-block-${b.id}`}
                               draggable
+                              title={b.name}
+                              meta={`${b.category} · ${b.elements.length} layers`}
                               onDragStart={(e) =>
                                 setDragAssetPayload(e, {
                                   kind: 'elements',
                                   elements: instantiateDeckComponent(b, 0, 0, baseZ),
                                 })
                               }
-                              data-testid={`deck-insert-block-${b.id}`}
                               onClick={() =>
                                 onInsertElements(
                                   instantiateDeckComponent(b, 180, 140, baseZ),
                                   `Inserted ${b.name}`
                                 )
                               }
-                              className="min-w-0 flex-1 text-left cursor-pointer"
-                            >
-                              <div className="text-[12.5px] font-medium text-[var(--velum-ink)] truncate">
-                                {b.name}
-                              </div>
-                              <div className="text-[11px] text-[var(--velum-ink-muted)] tabular-nums">
-                                {b.category} · {b.elements.length} layers
-                              </div>
-                            </button>
-                            {!b.builtIn && (
-                              <button
-                                type="button"
-                                aria-label={`Delete block ${b.name}`}
-                                onClick={() => setCustomBlocks(deleteCustomDeckComponent(b.id))}
-                                className="h-6 w-6 rounded hover:bg-[var(--velum-danger)]/10 text-[var(--velum-danger)] flex items-center justify-center cursor-pointer"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            )}
-                          </div>
-                        ))}
+                              thumbnail={
+                                <svg
+                                  viewBox={`0 0 ${maxX} ${maxY}`}
+                                  className="w-full h-full"
+                                  preserveAspectRatio="xMidYMid meet"
+                                  aria-hidden="true"
+                                >
+                                  {b.elements.map((el, idx) => (
+                                    <rect
+                                      key={el.id || idx}
+                                      x={Math.max(0, el.x)}
+                                      y={Math.max(0, el.y)}
+                                      width={Math.max(6, el.width)}
+                                      height={Math.max(6, el.height)}
+                                      rx={Math.min(18, el.borderRadius || (el.kind === 'text' ? 6 : 10))}
+                                      fill={
+                                        el.kind === 'text'
+                                          ? el.color || '#475569'
+                                          : el.fill || '#dbeafe'
+                                      }
+                                      fillOpacity={el.kind === 'text' ? 0.55 : 0.9}
+                                      stroke={el.stroke || '#cbd5e1'}
+                                      strokeWidth={el.strokeWidth ? Math.max(2, el.strokeWidth) : 2}
+                                    />
+                                  ))}
+                                </svg>
+                              }
+                              menu={
+                                <DropdownMenu>
+                                  <DropdownMenuTrigger asChild>
+                                    <button
+                                      type="button"
+                                      aria-label={`Options for ${b.name}`}
+                                      onClick={(e) => e.stopPropagation()}
+                                      className="h-6 w-6 rounded-[5px] bg-[var(--bg-panel,var(--velum-surface))] border border-[var(--line,var(--velum-border))] shadow-xs flex items-center justify-center text-[var(--text-2,var(--velum-ink-secondary))] hover:text-[var(--text-1,var(--velum-ink))] cursor-pointer"
+                                    >
+                                      <MoreHorizontal className="w-3.5 h-3.5" />
+                                    </button>
+                                  </DropdownMenuTrigger>
+                                  <DropdownMenuContent align="end" className="w-40">
+                                    <DropdownMenuItem
+                                      onSelect={() => {
+                                        setCustomBlocks(duplicateCustomDeckComponent(b));
+                                        onNotify(`Duplicated "${b.name}"`);
+                                      }}
+                                    >
+                                      <Copy className="w-3.5 h-3.5" />
+                                      <span>Duplicate</span>
+                                    </DropdownMenuItem>
+                                    {!b.builtIn && (
+                                      <>
+                                        <DropdownMenuItem
+                                          onSelect={() => {
+                                            const nextName = window.prompt('Rename block', b.name);
+                                            if (nextName?.trim()) {
+                                              setCustomBlocks(renameCustomDeckComponent(b.id, nextName));
+                                              onNotify(`Renamed to "${nextName.trim()}"`);
+                                            }
+                                          }}
+                                        >
+                                          <Pencil className="w-3.5 h-3.5" />
+                                          <span>Rename</span>
+                                        </DropdownMenuItem>
+                                        <DropdownMenuSeparator />
+                                        <DropdownMenuItem
+                                          variant="destructive"
+                                          onSelect={() => setCustomBlocks(deleteCustomDeckComponent(b.id))}
+                                        >
+                                          <Trash2 className="w-3.5 h-3.5" />
+                                          <span>Delete</span>
+                                        </DropdownMenuItem>
+                                      </>
+                                    )}
+                                  </DropdownMenuContent>
+                                </DropdownMenu>
+                              }
+                            />
+                          );
+                        })}
                       </div>
                     </div>
                   )}
@@ -2253,22 +2341,36 @@ export function DeckAssetsDrawer({
                   <form onSubmit={handleCreateBrandKit} className="space-y-2 pb-3 border-b border-[var(--velum-border)]">
                     <span className="text-[12px] font-semibold text-[var(--velum-ink)]">Create brand kit</span>
                     <div className="flex items-center gap-1.5">
-                      <input
-                        type="color"
-                        aria-label="Brand kit accent color"
-                        value={newKitAccent}
-                        onChange={(e) => setNewKitAccent(e.target.value)}
-                        className="h-8 w-8 rounded-[7px] border border-[var(--velum-border)] cursor-pointer shrink-0 bg-transparent p-0"
-                      />
+                      <div className="w-8 shrink-0">
+                        <ColorSwatchChip
+                          color={newKitAccent}
+                          showHex={false}
+                          ariaLabel="Brand kit accent color"
+                          onChange={(hex) => { if (hex !== 'transparent') setNewKitAccent(hex); }}
+                        />
+                      </div>
                       <Input
                         value={newKitName}
                         placeholder="Client or company name"
                         onChange={(e) => setNewKitName(e.target.value)}
                         className="h-8 min-h-[32px] text-[12px] bg-[var(--velum-surface-muted)] border-transparent"
                       />
-                      <Button type="submit" variant="secondary" size="xs" className="h-8 px-2.5 shrink-0">
-                        <Plus className="w-3.5 h-3.5" />
-                      </Button>
+                      <span
+                        title={newKitName.trim() ? 'Create kit' : 'Enter a kit name first'}
+                        className="inline-flex shrink-0"
+                      >
+                        <Button
+                          type="submit"
+                          variant="secondary"
+                          size="xs"
+                          disabled={!newKitName.trim()}
+                          aria-label="Create kit"
+                          className="h-8 px-2.5 shrink-0"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span className="sr-only">Create kit</span>
+                        </Button>
+                      </span>
                     </div>
                   </form>
                   <div className="space-y-2.5">
@@ -2316,8 +2418,9 @@ export function DeckAssetsDrawer({
                               </div>
                             </div>
                             {isActiveKit && (
-                              <span className="px-2 py-0.5 rounded-full bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] text-[11px] font-semibold shrink-0">
-                                Active
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--accent-soft,var(--velum-accent-brand-soft))] text-[var(--accent-text,var(--velum-accent-brand))] text-[11px] font-semibold shrink-0">
+                                <Check className="w-3 h-3" strokeWidth={2.2} aria-hidden="true" />
+                                Applied
                               </span>
                             )}
                           </div>
@@ -2334,21 +2437,27 @@ export function DeckAssetsDrawer({
                                   onNotify(`Copied ${hex.toUpperCase()}`);
                                 }}
                                 className="flex-1 h-full hover:opacity-85 transition-opacity cursor-pointer"
-                                style={{ backgroundColor: hex }}
+                                style={{ backgroundColor: hex, boxShadow: 'inset 0 0 0 1px var(--swatch-ring, rgb(0 0 0 / 0.14))' }}
                               />
                             ))}
                           </div>
                           <div className="flex items-center gap-1.5">
-                            <Button
-                              variant="secondary"
-                              size="xs"
-                              className="deck-tactile-btn flex-1 justify-center bg-transparent hover:bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-none rounded-[6px]"
-                              onClick={() => onApplyDeckState(applyBrandKitToDeckState(deckState, kit), `Applied "${kit.name}" brand kit`)}
+                            <span
+                              className="flex-1 inline-flex"
+                              title={isActiveKit ? 'Already applied to this deck' : `Apply ${kit.name} to deck`}
                             >
-                              {isActiveKit ? 'Reapply kit' : 'Apply to deck'}
-                            </Button>
-                            <label className="deck-tactile-btn h-7 px-2.5 rounded-[6px] border border-[var(--velum-border)] bg-transparent hover:bg-[var(--velum-surface)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] inline-flex items-center cursor-pointer" title="Upload brand logo">
-                              Logo
+                              <Button
+                                variant="secondary"
+                                size="xs"
+                                disabled={isActiveKit}
+                                className="deck-tactile-btn w-full justify-center bg-transparent hover:bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-none rounded-[6px]"
+                                onClick={() => onApplyDeckState(applyBrandKitToDeckState(deckState, kit), `Applied "${kit.name}" brand kit`)}
+                              >
+                                {isActiveKit ? 'Applied' : 'Apply to deck'}
+                              </Button>
+                            </span>
+                            <label className="deck-tactile-btn h-7 px-2.5 rounded-[6px] border border-[var(--velum-border)] bg-transparent hover:bg-[var(--velum-surface)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] inline-flex items-center cursor-pointer whitespace-nowrap" title="Add brand logo">
+                              Add logo
                               <input
                                 type="file"
                                 accept="image/*"

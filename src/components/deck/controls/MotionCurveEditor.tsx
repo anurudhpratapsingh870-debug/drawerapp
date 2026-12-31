@@ -26,8 +26,8 @@ export function MotionCurveEditor({ value, onChange, onSelectPreset }: MotionCur
   const svgRef = useRef<SVGSVGElement>(null);
   const [x1, y1, x2, y2] = value;
 
-  const size = 92;
-  const pad = 14;
+  const size = 116;
+  const pad = 16;
   const span = size - pad * 2;
   const toSvg = (x: number, y: number) => ({
     sx: pad + x * span,
@@ -88,20 +88,20 @@ export function MotionCurveEditor({ value, onChange, onSelectPreset }: MotionCur
         <circle
           cx={p1.sx}
           cy={p1.sy}
-          r="5"
+          r="5.5"
           fill="#ffffff"
           stroke="var(--velum-accent-brand)"
-          strokeWidth="1.75"
+          strokeWidth="2"
           onPointerDown={startDrag(1)}
           className="cursor-grab active:cursor-grabbing"
         />
         <circle
           cx={p2.sx}
           cy={p2.sy}
-          r="5"
+          r="5.5"
           fill="#ffffff"
           stroke="var(--velum-accent-brand)"
-          strokeWidth="1.75"
+          strokeWidth="2"
           onPointerDown={startDrag(2)}
           className="cursor-grab active:cursor-grabbing"
         />
@@ -130,8 +130,36 @@ export function MotionCurveEditor({ value, onChange, onSelectPreset }: MotionCur
             );
           })}
         </div>
-        <div className="text-[10.5px] font-mono tabular-nums text-[var(--velum-ink-muted)] whitespace-nowrap">
-          {[x1, y1, x2, y2].map((n) => String(Number(n.toFixed(2)))).join(', ')}
+        <div className="grid grid-cols-4 gap-1" aria-label="Cubic bezier values">
+          {([
+            { label: 'x1', idx: 0 as const, min: 0, max: 1 },
+            { label: 'y1', idx: 1 as const, min: -0.4, max: 1.6 },
+            { label: 'x2', idx: 2 as const, min: 0, max: 1 },
+            { label: 'y2', idx: 3 as const, min: -0.4, max: 1.6 },
+          ]).map((field) => (
+            <label key={field.label} className="space-y-0.5 min-w-0">
+              <span className="block text-[10px] text-[var(--text-3,var(--velum-ink-muted))] text-center uppercase">
+                {field.label}
+              </span>
+              <input
+                type="number"
+                step={0.05}
+                min={field.min}
+                max={field.max}
+                aria-label={`Easing ${field.label}`}
+                value={Number(value[field.idx].toFixed(2))}
+                onChange={(e) => {
+                  const n = Number(e.target.value);
+                  if (!Number.isFinite(n)) return;
+                  const clamped = Math.max(field.min, Math.min(field.max, Math.round(n * 100) / 100));
+                  const next = [...value] as [number, number, number, number];
+                  next[field.idx] = clamped;
+                  onChange(next);
+                }}
+                className="w-full h-6 px-1 rounded-[5px] bg-[var(--bg-field,var(--velum-surface-muted))] text-[10.5px] font-mono tabular-nums text-center text-[var(--text-1,var(--velum-ink))] border border-transparent focus:border-[var(--accent-text,var(--velum-accent-brand))] focus:outline-none"
+              />
+            </label>
+          ))}
         </div>
       </div>
     </div>

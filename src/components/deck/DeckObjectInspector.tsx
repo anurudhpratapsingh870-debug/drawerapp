@@ -5,6 +5,7 @@ import {
   type BorderPresetId,
   ColorSwatchChip,
   CornerRadiusControl,
+  InspectorSection,
   MotionCurveEditor,
   ScrubbableNumberField,
 } from './controls';
@@ -1279,117 +1280,115 @@ export function DeckObjectInspector({
           </div>
         ) : tab === 'animate' ? (
           /* ================= ANIMATE TAB ================= */
-          <>
-            <div className={sectionCls}>
-              <div className="flex items-center justify-between gap-2">
-                <span className={labelCls}>Motion Studio</span>
-                <button
-                  type="button"
-                  onClick={onPreviewTransition}
-                  className="h-6 px-2 rounded-[5px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface-hover)] text-[11.5px] font-medium text-[var(--velum-ink)] inline-flex items-center gap-1 cursor-pointer"
-                >
-                  <Play className="w-2.5 h-2.5" />
-                  <span>Preview</span>
-                </button>
-              </div>
-              <div className="grid grid-cols-2 gap-1.5">
-                {onMagicAnimate && (
-                  <Button variant="secondary" size="xs" data-testid="deck-inspector-magic-animate" onClick={onMagicAnimate} className="w-full">
-                    <Sparkles className="w-3 h-3 text-[var(--velum-accent-brand)]" />
-                    <span>Magic</span>
-                  </Button>
-                )}
-                {onOpenTimeline && (
-                  <Button variant="secondary" size="xs" data-testid="deck-inspector-open-timeline" onClick={onOpenTimeline} className="w-full">
-                    <Film className="w-3 h-3" />
-                    <span>Timeline</span>
-                  </Button>
-                )}
-              </div>
-              <label className="block space-y-1">
-                <span className="text-[11.5px] text-[var(--velum-ink-muted)]">Scene duration (s)</span>
-                <input
-                  type="number"
-                  min={1}
-                  max={30}
-                  step={0.5}
-                  value={sceneDuration}
-                  onChange={(e) =>
-                    onUpdateSlide({
-                      sceneDurationSec: Math.max(1, Math.min(30, Number(e.target.value) || 5)),
-                    })
-                  }
-                  className={`${fieldInputCls} tabular-nums`}
-                />
-              </label>
-            </div>
-
-            <div className={sectionCls}>
-              <span className={labelCls}>Slide transition</span>
-              <VelumSelect
-                ariaLabel="Slide transition"
-                value={slide.transition || 'fade'}
-                options={TRANSITION_OPTIONS}
-                onChange={(v) => onUpdateSlide({ transition: v as DeckSlideTransition })}
-                compact
-                align="right"
-              />
-              <div className="grid grid-cols-2 gap-1.5">
-                <label className="space-y-1">
-                  <span className="text-[11.5px] text-[var(--velum-ink-muted)]">Time (s)</span>
+          <div className="divide-y divide-[var(--velum-border)]">
+            <InspectorSection title="This page" defaultOpen>
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-end">
+                  <button
+                    type="button"
+                    onClick={onPreviewTransition}
+                    className="h-6 px-2 rounded-[5px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface-hover)] text-[11.5px] font-medium text-[var(--velum-ink)] inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Play className="w-2.5 h-2.5" />
+                    <span>Preview</span>
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {onMagicAnimate && (
+                    <Button variant="secondary" size="xs" data-testid="deck-inspector-magic-animate" onClick={onMagicAnimate} className="w-full">
+                      <Sparkles className="w-3 h-3 text-[var(--velum-accent-brand)]" />
+                      <span>Magic</span>
+                    </Button>
+                  )}
+                  {onOpenTimeline && (
+                    <Button variant="secondary" size="xs" data-testid="deck-inspector-open-timeline" onClick={onOpenTimeline} className="w-full">
+                      <Film className="w-3 h-3" />
+                      <span>Timeline</span>
+                    </Button>
+                  )}
+                </div>
+                <label className="block space-y-1">
+                  <span className="text-[11.5px] text-[var(--velum-ink-muted)]">Scene duration (s)</span>
                   <input
                     type="number"
-                    min={0.1}
-                    max={2}
-                    step={0.1}
-                    value={slide.transitionDurationSec ?? 0.4}
+                    min={1}
+                    max={30}
+                    step={0.5}
+                    value={sceneDuration}
                     onChange={(e) =>
                       onUpdateSlide({
-                        transitionDurationSec: Math.max(0.1, Math.min(2, Number(e.target.value) || 0.4)),
+                        sceneDurationSec: Math.max(1, Math.min(30, Number(e.target.value) || 5)),
                       })
                     }
                     className={`${fieldInputCls} tabular-nums`}
                   />
                 </label>
-                <div className="space-y-1">
-                  <span className="block text-[11.5px] text-[var(--velum-ink-muted)]">Ease</span>
-                  <VelumSelect
-                    ariaLabel="Transition easing"
-                    value={slide.transitionEase || 'out'}
-                    options={EASE_OPTIONS}
-                    onChange={(v) => onUpdateSlide({ transitionEase: v as DeckTransitionEase })}
-                    compact
-                    align="right"
-                  />
+                <VelumSelect
+                  ariaLabel="Slide transition"
+                  value={slide.transition || 'fade'}
+                  options={TRANSITION_OPTIONS}
+                  onChange={(v) => onUpdateSlide({ transition: v as DeckSlideTransition })}
+                  compact
+                  align="right"
+                />
+                <div className="grid grid-cols-2 gap-1.5">
+                  <label className="space-y-1">
+                    <span className="text-[11.5px] text-[var(--velum-ink-muted)]">Time (s)</span>
+                    <input
+                      type="number"
+                      min={0.1}
+                      max={2}
+                      step={0.1}
+                      value={slide.transitionDurationSec ?? 0.4}
+                      onChange={(e) =>
+                        onUpdateSlide({
+                          transitionDurationSec: Math.max(0.1, Math.min(2, Number(e.target.value) || 0.4)),
+                        })
+                      }
+                      className={`${fieldInputCls} tabular-nums`}
+                    />
+                  </label>
+                  <div className="space-y-1">
+                    <span className="block text-[11.5px] text-[var(--velum-ink-muted)]">Ease</span>
+                    <VelumSelect
+                      ariaLabel="Transition easing"
+                      value={slide.transitionEase || 'out'}
+                      options={EASE_OPTIONS}
+                      onChange={(v) => onUpdateSlide({ transitionEase: v as DeckTransitionEase })}
+                      compact
+                      align="right"
+                    />
+                  </div>
                 </div>
+                <MotionCurveEditor
+                  value={customEaseCurve}
+                  onChange={setCustomEaseCurve}
+                  onSelectPreset={(presetId) => {
+                    const mapped: DeckTransitionEase =
+                      presetId === 'linear' ? 'linear' : presetId === 'spring' ? 'crisp' : presetId === 'ease-in-out' ? 'in-out' : 'out';
+                    onUpdateSlide({ transitionEase: mapped });
+                  }}
+                />
               </div>
-              <MotionCurveEditor
-                value={customEaseCurve}
-                onChange={setCustomEaseCurve}
-                onSelectPreset={(presetId) => {
-                  const mapped: DeckTransitionEase =
-                    presetId === 'linear' ? 'linear' : presetId === 'spring' ? 'crisp' : presetId === 'ease-in-out' ? 'in-out' : 'out';
-                  onUpdateSlide({ transitionEase: mapped });
-                }}
-              />
-            </div>
+            </InspectorSection>
 
             {selectedElement ? (
-              <div className={sectionCls}>
-                <div className="flex items-center justify-between gap-2">
-                  <span className={`${labelCls} truncate`}>
-                    Motion · {getElementDisplayName(selectedElement)}
-                  </span>
-                  {hoveredEnterPreset && hoveredEnterPreset !== 'none' && (
-                    <span className="text-[11px] font-medium text-[var(--velum-accent-brand)] shrink-0">
-                      Preview: {hoveredEnterPreset}
+              <InspectorSection title="Selected element" defaultOpen>
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)] truncate">
+                      {getElementDisplayName(selectedElement)}
                     </span>
-                  )}
-                </div>
-                <div className="space-y-1.5">
-                  <span className="block text-[11.5px] text-[var(--velum-ink-muted)]">
-                    Entrance (hover to preview)
-                  </span>
+                    {hoveredEnterPreset && hoveredEnterPreset !== 'none' && (
+                      <span className="text-[11px] font-medium text-[var(--velum-accent-brand)] shrink-0">
+                        Preview: {hoveredEnterPreset}
+                      </span>
+                    )}
+                  </div>
+                  <div className="space-y-1.5">
+                    <span className="block text-[11.5px] text-[var(--velum-ink-muted)]">
+                      Entrance
+                    </span>
                   <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Entrance animation presets">
                     {ENTER_OPTIONS.map((opt) => {
                       const active = (selectedElement.animation?.enter || 'none') === opt.value;
@@ -1463,7 +1462,11 @@ export function DeckObjectInspector({
                             setHoveredEnterPreset(null);
                             onPreviewAnimation?.('none');
                           }}
-                          onClick={() => patchAnim({ enter: opt.value as DeckEnterAnimation })}
+                          onClick={() => {
+                            setHoveredEnterPreset(opt.value);
+                            onPreviewAnimation?.(opt.value);
+                            patchAnim({ enter: opt.value as DeckEnterAnimation });
+                          }}
                           className={`deck-motion-tile deck-tactile-btn h-11 px-1.5 rounded-[8px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer ${
                             active
                               ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] ring-1 ring-[var(--velum-accent-brand)]'
@@ -1501,36 +1504,42 @@ export function DeckObjectInspector({
                     align="right"
                   />
                 </div>
-                <div className="space-y-1">
-                  <span className="block text-[11.5px] text-[var(--velum-ink-muted)]">Trigger</span>
-                  <VelumSelect
-                    testId="deck-anim-trigger-select"
-                    ariaLabel="Element animation trigger"
-                    value={selectedElement.animation?.trigger || 'on-click'}
-                    options={TRIGGER_OPTIONS}
-                    onChange={(v) => patchAnim({ trigger: v as 'on-click' | 'with-previous' | 'after-previous' })}
-                    compact
-                    align="right"
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-1.5">
-                  <label className="space-y-1">
-                    <span className="text-[11.5px] text-[var(--velum-ink-muted)]">Start (s)</span>
-                    <input type="number" min={0} max={sceneDuration} step={0.1} value={selectedElement.animation?.startSec ?? 0} onChange={(e) => patchAnim({ startSec: Math.max(0, Math.min(sceneDuration - 0.2, Number(e.target.value) || 0)) })} className={`${fieldInputCls} tabular-nums`} />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-[11.5px] text-[var(--velum-ink-muted)]">End (s)</span>
-                    <input type="number" min={0.3} max={sceneDuration} step={0.1} value={selectedElement.animation?.endSec ?? sceneDuration} onChange={(e) => patchAnim({ endSec: Math.max(0.3, Math.min(sceneDuration, Number(e.target.value) || sceneDuration)) })} className={`${fieldInputCls} tabular-nums`} />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-[11.5px] text-[var(--velum-ink-muted)]">Speed (ms)</span>
-                    <input type="number" min={150} max={3000} step={50} value={selectedElement.animation?.durationMs ?? 520} onChange={(e) => patchAnim({ durationMs: Math.max(150, Math.min(3000, Number(e.target.value) || 520)) })} className={`${fieldInputCls} tabular-nums`} />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-[11.5px] text-[var(--velum-ink-muted)]">Build #</span>
-                    <input type="number" min={0} max={20} value={selectedElement.animation?.order ?? 0} onChange={(e) => patchAnim({ order: Math.max(0, Number(e.target.value) || 0) })} className={`${fieldInputCls} tabular-nums`} />
-                  </label>
-                </div>
+                {(selectedElement.animation?.enter && selectedElement.animation.enter !== 'none') ||
+                (selectedElement.animation?.emphasis && selectedElement.animation.emphasis !== 'none') ||
+                (selectedElement.animation?.exit && selectedElement.animation.exit !== 'none') ? (
+                  <>
+                    <div className="space-y-1">
+                      <span className="block text-[11.5px] text-[var(--velum-ink-muted)]">Trigger</span>
+                      <VelumSelect
+                        testId="deck-anim-trigger-select"
+                        ariaLabel="Element animation trigger"
+                        value={selectedElement.animation?.trigger || 'on-click'}
+                        options={TRIGGER_OPTIONS}
+                        onChange={(v) => patchAnim({ trigger: v as 'on-click' | 'with-previous' | 'after-previous' })}
+                        compact
+                        align="right"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <label className="space-y-1">
+                        <span className="text-[11.5px] text-[var(--velum-ink-muted)]">Start (s)</span>
+                        <input type="number" min={0} max={sceneDuration} step={0.1} value={selectedElement.animation?.startSec ?? 0} onChange={(e) => patchAnim({ startSec: Math.max(0, Math.min(sceneDuration - 0.2, Number(e.target.value) || 0)) })} className={`${fieldInputCls} tabular-nums`} />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="text-[11.5px] text-[var(--velum-ink-muted)]">End (s)</span>
+                        <input type="number" min={0.3} max={sceneDuration} step={0.1} value={selectedElement.animation?.endSec ?? sceneDuration} onChange={(e) => patchAnim({ endSec: Math.max(0.3, Math.min(sceneDuration, Number(e.target.value) || sceneDuration)) })} className={`${fieldInputCls} tabular-nums`} />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="text-[11.5px] text-[var(--velum-ink-muted)]">Speed (ms)</span>
+                        <input type="number" min={150} max={3000} step={50} value={selectedElement.animation?.durationMs ?? 520} onChange={(e) => patchAnim({ durationMs: Math.max(150, Math.min(3000, Number(e.target.value) || 520)) })} className={`${fieldInputCls} tabular-nums`} />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="text-[11.5px] text-[var(--velum-ink-muted)]">Build #</span>
+                        <input type="number" min={0} max={20} value={selectedElement.animation?.order ?? 0} onChange={(e) => patchAnim({ order: Math.max(0, Number(e.target.value) || 0) })} className={`${fieldInputCls} tabular-nums`} />
+                      </label>
+                    </div>
+                  </>
+                ) : null}
 
                 {/* Freehand Motion Curve Controls */}
                 <div className="pt-2 border-t border-[var(--velum-border)] space-y-2">
@@ -1593,10 +1602,10 @@ export function DeckObjectInspector({
                     </div>
                   )}
                 </div>
-              </div>
+                </div>
+              </InspectorSection>
             ) : (
-              <div className={sectionCls}>
-                <span className={labelCls}>Scene choreography</span>
+              <InspectorSection title="Scene choreography" defaultOpen>
                 {layerItems.length === 0 ? (
                   <p className="text-[12px] text-[var(--velum-ink-muted)]">Select an element to tune enter, emphasis, and exit motion.</p>
                 ) : (
@@ -1611,9 +1620,9 @@ export function DeckObjectInspector({
                     ))}
                   </div>
                 )}
-              </div>
+              </InspectorSection>
             )}
-          </>
+          </div>
         ) : !selectedElement ? (
           /* ================= SLIDE / CANVAS INSPECTOR ================= */
           <>

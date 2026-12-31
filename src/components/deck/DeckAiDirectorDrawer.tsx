@@ -12,6 +12,7 @@ import { generateBulkSlidesFromTemplate, parseBulkCreateCsv } from '../../utils/
 import { type AiDirectorPlan, planAiDirectorTurn } from '../../utils/deckAiDirector';
 import { type DeckState } from '../../utils/deckEngine';
 import { runDeterministicSlideCritic } from '../../utils/deckMcpTools';
+import { shortcutLabel } from '../../utils/deckFormat';
 import { Button } from '../ui';
 import { StudioSegmentedControl } from '../ui/StudioSegmentedControl';
 
@@ -91,13 +92,9 @@ export function DeckAiDirectorDrawer({
   };
 
   const handleFixAllCritic = () => {
-    const plan = planAiDirectorTurn(deckState, activeSlide.id, 'tidy and fix contrast');
-    onApplyState(plan.previewState, plan.label);
-    onNotify(
-      plan.criticAfter.score > plan.criticBefore.score
-        ? `Critic score improved ${plan.criticBefore.score} → ${plan.criticAfter.score}`
-        : 'Checked contrast and tidied slide spacing'
-    );
+    setPrompt('tidy and fix contrast');
+    runPrompt('tidy and fix contrast');
+    onNotify('Previewing fixes — click Accept to apply as one undo step');
   };
 
   const handleGenerateBulk = () => {
@@ -125,7 +122,7 @@ export function DeckAiDirectorDrawer({
           <Sparkles size={15} className="text-[var(--velum-accent-brand)] shrink-0" />
           <h2 className="text-[13px] font-semibold truncate">AI Director</h2>
           <span className="text-[11px] font-mono tabular-nums px-1.5 py-0.5 rounded bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)] shrink-0">
-            ⌥J
+            {shortcutLabel({ alt: true, key: 'j' })}
           </span>
         </div>
         <button
@@ -202,11 +199,11 @@ export function DeckAiDirectorDrawer({
               data-testid="deck-ai-director-preview-btn"
               className="w-full"
             >
-              Preview Ghost Diff
+              Preview changes
             </Button>
           </form>
 
-          {/* Ghost Diff preview */}
+          {/* Change preview */}
           {pendingPlan && (
             <section
               data-testid="deck-ai-ghost-diff"
