@@ -1020,7 +1020,7 @@
   padding: 0 5px;
   border-radius: 9999px;
   background: rgba(17, 18, 21, 0.56);
-  color: #ffffff;
+  color: var(--on-accent);
   font-size: 11px;
   font-weight: 600;
   line-height: 18px;
@@ -1031,7 +1031,7 @@
 
 .deck-workbench .deck-pages-strip .deck-filmstrip-slide[aria-current="true"] .deck-filmstrip-number {
   background: var(--velum-accent-brand);
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
 .deck-workbench .deck-pages-strip .deck-filmstrip-drop {
@@ -1054,7 +1054,7 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background-color 140ms cubic-bezier(0.23, 1, 0.32, 1), border-color 140ms ease-out, color 140ms ease-out;
+  transition: background-color var(--t-fast) var(--ease-out), border-color var(--t-fast) var(--ease-out), color var(--t-fast) var(--ease-out);
 }
 
 .deck-pages-add-btn:hover {
@@ -1178,11 +1178,11 @@ html:has([data-testid="deck-presenter-modal"]) [data-sonner-toaster] {
 
 /* Adaptive dark-slide chart typography & hairlines */
 .deck-chart-dark {
-  color: #e8ecf4;
+  color: var(--deck-chart-dark-ink, var(--text-1));
 }
 .deck-chart-dark text[fill="#5d6370"],
 .deck-chart-dark text[fill="#181a1f"] {
-  fill: #e2e8f0 !important;
+  fill: var(--deck-chart-dark-ink, var(--text-1)) !important;
 }
 .deck-chart-dark line[stroke="#e5e7eb"],
 .deck-chart-dark line[stroke="#f1f5f9"] {
@@ -1195,7 +1195,7 @@ html:has([data-testid="deck-presenter-modal"]) [data-sonner-toaster] {
 .deck-chart-dark [class*="text-[#5d6370]"],
 .deck-chart-dark [class*="text-[var(--velum-ink)]"],
 .deck-chart-dark [class*="text-[var(--velum-ink-muted)]"] {
-  color: #e2e8f0 !important;
+  color: var(--deck-chart-dark-ink, var(--text-1)) !important;
 }
 
 /* Isolate canvas stacking context so floating canvas bars (z-[996]) never bleed over drawers/sheets */
@@ -1232,11 +1232,11 @@ html:has([data-testid="deck-presenter-modal"]) [data-sonner-toaster] {
   transform: scale(0.88);
   cursor: pointer;
   transition:
-    opacity 120ms ease-out,
-    transform 120ms ease-out,
-    background-color 120ms ease-out,
-    color 120ms ease-out,
-    border-color 120ms ease-out;
+    opacity var(--t-fast) var(--ease-out),
+    transform var(--t-fast) var(--ease-out),
+    background-color var(--t-fast) var(--ease-out),
+    color var(--t-fast) var(--ease-out),
+    border-color var(--t-fast) var(--ease-out);
 }
 
 .deck-pages-gap:hover .deck-pages-gap-btn,
@@ -1250,7 +1250,7 @@ html:has([data-testid="deck-presenter-modal"]) [data-sonner-toaster] {
 .deck-pages-gap-btn:hover,
 .deck-pages-gap-btn[data-active='true'] {
   background: var(--velum-accent-brand);
-  color: var(--velum-on-accent-brand, #ffffff);
+  color: var(--on-accent);
   border-color: var(--velum-accent-brand);
 }
 
@@ -1268,23 +1268,24 @@ html:has([data-testid="deck-presenter-modal"]) [data-sonner-toaster] {
 
 /* ---- Wave C1: Figma x Canva Precision Craft Tokens ---- */
 :root {
-  --deck-handle-fill: #ffffff;
-  --deck-handle-stroke: var(--velum-accent-brand, #3b4be0);
+  --deck-handle-fill: var(--on-accent);
+  --deck-handle-stroke: var(--velum-accent-brand);
   --deck-handle-shadow: 0 1px 3px rgba(15, 23, 42, 0.24), 0 0 0 1px rgba(15, 23, 42, 0.08);
-  --deck-guide-snap: #e11d48;
-  --deck-distance-chip-bg: #e11d48;
-  --deck-distance-chip-fg: #ffffff;
+  --deck-guide-snap: var(--danger);
+  --deck-distance-chip-bg: var(--danger);
+  --deck-distance-chip-fg: var(--on-accent);
   --deck-crop-mask: rgba(11, 13, 18, 0.52);
   --deck-surface-glass: color-mix(in srgb, var(--velum-surface) 92%, transparent);
   --deck-checker-a: rgba(15, 23, 42, 0.09);
   --deck-checker-b: rgba(255, 255, 255, 0.9);
-  --deck-ease-ui: cubic-bezier(0.23, 1, 0.32, 1);
+  --deck-ease-ui: var(--ease-out);
+  --deck-chart-dark-ink: var(--text-1);
 }
 
 .dark,
 [data-theme='dark'] {
-  --deck-handle-fill: #ffffff;
-  --deck-handle-stroke: #8090ff;
+  --deck-handle-fill: var(--on-accent);
+  --deck-handle-stroke: var(--accent-text);
   --deck-handle-shadow: 0 1px 4px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(0, 0, 0, 0.35);
   --deck-checker-a: rgba(255, 255, 255, 0.14);
   --deck-checker-b: rgba(17, 19, 24, 0.85);
@@ -1306,7 +1307,7 @@ html:has([data-testid="deck-presenter-modal"]) [data-sonner-toaster] {
   background: var(--deck-handle-fill);
   border: 1.75px solid var(--deck-handle-stroke);
   box-shadow: var(--deck-handle-shadow);
-  transition: transform 110ms var(--deck-ease-ui), border-color 110ms ease-out;
+  transition: transform var(--t-fast) var(--deck-ease-ui), border-color var(--t-fast) var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1318,10 +1319,10 @@ html:has([data-testid="deck-presenter-modal"]) [data-sonner-toaster] {
 
 .deck-tactile-btn {
   transition:
-    background-color 110ms var(--deck-ease-ui),
-    color 110ms var(--deck-ease-ui),
-    border-color 110ms var(--deck-ease-ui),
-    transform 100ms var(--deck-ease-ui);
+    background-color var(--t-fast) var(--deck-ease-ui),
+    color var(--t-fast) var(--deck-ease-ui),
+    border-color var(--t-fast) var(--deck-ease-ui),
+    transform var(--t-fast) var(--deck-ease-ui);
 }
 
 .deck-tactile-btn:active:not(:disabled) {
@@ -1441,9 +1442,9 @@ html:has([data-testid="deck-presenter-modal"]) [data-sonner-toaster] {
 .deck-workbench [data-testid='deck-canva-context-bar'] button {
   border-radius: 6px;
   transition:
-    background-color 110ms var(--deck-ease-ui),
-    color 110ms var(--deck-ease-ui),
-    transform 100ms var(--deck-ease-ui);
+    background-color var(--t-fast) var(--deck-ease-ui),
+    color var(--t-fast) var(--deck-ease-ui),
+    transform var(--t-fast) var(--deck-ease-ui);
 }
 
 .deck-workbench [data-testid='deck-canva-context-bar'] button:active:not(:disabled) {
@@ -1455,9 +1456,9 @@ html:has([data-testid="deck-presenter-modal"]) [data-sonner-toaster] {
   position: relative;
   border-radius: 6px;
   transition:
-    background-color 110ms var(--deck-ease-ui),
-    color 110ms var(--deck-ease-ui),
-    transform 100ms var(--deck-ease-ui);
+    background-color var(--t-fast) var(--deck-ease-ui),
+    color var(--t-fast) var(--deck-ease-ui),
+    transform var(--t-fast) var(--deck-ease-ui);
 }
 
 .deck-workbench [data-testid='deck-left-rail'] button[aria-pressed='true'] {
@@ -1517,6 +1518,48 @@ html:has([data-testid="deck-presenter-modal"]) [data-sonner-toaster] {
 .deck-workbench :is(button, input, select, textarea, [role='tab']):focus-visible {
   outline: 1.5px solid var(--velum-accent-brand);
   outline-offset: 1px;
+}
+
+/* Clean unified spec base rules (Phase 2: swatch ring, coarse pointer 44px touch targets) */
+.deck-workbench .swatch {
+  box-shadow: inset 0 0 0 1px var(--swatch-ring);
+}
+.deck-workbench .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  height: var(--control-md);
+  padding: 0 var(--s-3);
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--text-2);
+  font: 500 var(--text-md)/1 var(--font-ui);
+  transition: background-color var(--t-fast) var(--ease-out);
+}
+.deck-workbench .btn:hover { background: var(--bg-subtle); color: var(--text-1); }
+.deck-workbench .btn:active { background: var(--bg-field); }
+.deck-workbench .btn[aria-pressed='true'] { background: var(--accent-soft); color: var(--accent-text); }
+.deck-workbench .btn:disabled { opacity: 0.4; pointer-events: none; }
+.deck-workbench .btn--primary { background: var(--accent); color: var(--on-accent); }
+.deck-workbench .btn--primary:hover { filter: brightness(0.92); }
+.deck-workbench .btn--icon { width: var(--control-md); padding: 0; }
+.deck-workbench .field {
+  height: var(--control-sm);
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: var(--bg-field);
+  color: var(--text-1);
+  font: 400 var(--text-md)/1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+.deck-workbench .field:hover { border-color: var(--line-control); }
+.deck-workbench .field:focus-within { border-color: var(--accent-text); }
+@media (pointer: coarse) {
+  .deck-workbench .btn,
+  .deck-workbench .field { min-height: var(--control-touch); }
+  .deck-workbench .btn--icon { min-width: var(--control-touch); }
 }
 
 @media (prefers-reduced-motion: reduce) {

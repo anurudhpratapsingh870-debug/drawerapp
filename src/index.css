@@ -197,7 +197,51 @@
 
     /* Unified Calque Light Tokens — Crisp Linear / Figma Surfaces */
     color-scheme: light;
+    --bg-panel: #ffffff;
+    --bg-subtle: #f4f6f8;
+    --bg-field: #ebeef2;
+    --bg-stage: #ebedf2;
+    --bg-raised: #ffffff;
+    --text-1: #111827;
+    --text-2: #4b5565;
+    --text-3: #596376;
+    --line: #e5e7eb;
+    --line-control: #868e9c;
+    --accent: #3957a6;
+    --accent-soft: #edf0f7;
+    --accent-text: #3957a6;
+    --on-accent: #ffffff;
+    --danger: #b42318;
+    --warning: #b45309;
     --swatch-ring: rgb(0 0 0 / 0.14);
+    --font-ui: "DM Sans", system-ui, sans-serif;
+    --text-xs: 0.6875rem;
+    --text-sm: 0.75rem;
+    --text-md: 0.8125rem;
+    --text-lg: 0.875rem;
+    --s-1: 4px;
+    --s-2: 8px;
+    --s-3: 12px;
+    --s-4: 16px;
+    --s-6: 24px;
+    --s-8: 32px;
+    --r-sm: 6px;
+    --r-md: 8px;
+    --r-lg: 12px;
+    --r-full: 999px;
+    --control-sm: 28px;
+    --control-md: 32px;
+    --control-touch: 44px;
+    --shadow-pop: 0 1px 2px rgb(16 24 40 / 0.08), 0 8px 24px rgb(16 24 40 / 0.12);
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --t-fast: 120ms;
+    --t-med: 180ms;
+    --t-slow: 240ms;
+    --z-canvas-ui: 10;
+    --z-panel: 20;
+    --z-popover: 40;
+    --z-modal: 50;
+    --z-toast: 60;
     --velum-bg: #f6f7f9;
     --velum-canvas-bg: #f2f4f7;
     --velum-canvas: #f2f4f7;
@@ -213,7 +257,7 @@
     --velum-ink-frame: #344054;
     --velum-ink: #111827;
     --velum-ink-secondary: #475467;
-    --velum-ink-muted: #667085;
+    --velum-ink-muted: #596376;
 
     /* Refined Linear Indigo Accent */
     --velum-accent-brand: #4f46e5;
@@ -298,8 +342,24 @@
 
   .dark,
   :root[data-theme="dark"] {
-    /* Calm Velvet Slate Dark Mode Tokens (low glare, soft separation) */
+    /* Calm Velvet Slate Dark Mode Tokens (low glare, distinct stage vs panel) */
     color-scheme: dark;
+    --bg-panel: #161920;
+    --bg-subtle: #1a1e27;
+    --bg-field: #252b37;
+    --bg-stage: #0e1116;
+    --bg-raised: #1e232d;
+    --text-1: #f3f4f6;
+    --text-2: #b6becd;
+    --text-3: #949eb3;
+    --line: #2a303c;
+    --line-control: #6b7589;
+    --accent: #4565c4;
+    --accent-soft: #232b44;
+    --accent-text: #9db2f0;
+    --on-accent: #ffffff;
+    --danger: #f97066;
+    --warning: #f79009;
     --swatch-ring: rgb(255 255 255 / 0.28);
     --primary: #eceef2;
     --on-primary: #111215;
@@ -312,23 +372,23 @@
     --inverse-ink: #111215;
     --on-inverse-soft: rgba(255, 255, 255, 0.14);
 
-    /* Ultra-Crisp HD Dark Mode Surfaces (solid borders, zero haze) */
-    --velum-bg: #0f1115;
-    --velum-canvas-bg: #14171c;
-    --velum-canvas: #14171c;
+    /* Ultra-Crisp HD Dark Mode Surfaces (distinct darker stage #0e1116 vs #161920 panel) */
+    --velum-bg: #0e1116;
+    --velum-canvas-bg: #0e1116;
+    --velum-canvas: #0e1116;
     --velum-surface: #161920;
-    --velum-surface-subtle: #1c2029;
-    --velum-surface-muted: #222732;
+    --velum-surface-subtle: #1a1e27;
+    --velum-surface-muted: #252b37;
     --velum-surface-hover: #2b313f;
-    --velum-surface-elevated: #161920;
+    --velum-surface-elevated: #1e232d;
     --velum-surface-rail: #161920;
     --velum-surface-glass: #161920;
-    --velum-border: #2a2f3a;
-    --velum-border-strong: #3b4252;
+    --velum-border: #2a303c;
+    --velum-border-strong: #6b7589;
     --velum-ink-frame: #cbd5e1;
-    --velum-ink: #f8fafc;
-    --velum-ink-secondary: #cbd5e1;
-    --velum-ink-muted: #94a3b8;
+    --velum-ink: #f3f4f6;
+    --velum-ink-secondary: #b6becd;
+    --velum-ink-muted: #949eb3;
 
     --velum-accent-brand: #8090ff;
     --velum-accent-brand-hover: #99a6ff;
