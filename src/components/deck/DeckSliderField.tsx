@@ -66,7 +66,7 @@ export function DeckSliderField({
             />
           )}
         </button>
-        <div className="w-[58px] shrink-0">
+        <div className="w-[70px] shrink-0">
           <ScrubbableNumberField
             label=""
             value={clamped}
@@ -77,7 +77,7 @@ export function DeckSliderField({
             ariaLabel={ariaLabel || label}
             onCommitStart={onCommitStart}
             onChange={onChange}
-            className="!h-[22px] !px-1 !rounded-[5px] !bg-transparent hover:!bg-[var(--velum-surface-muted)]/75 focus-within:!bg-[var(--velum-surface)] [&_span:first-child]:hidden [&_input]:text-right [&_input]:text-[11px]"
+            className="!h-[22px] !px-1 !gap-0.5 !rounded-[5px] !bg-transparent hover:!bg-[var(--velum-surface-muted)]/75 focus-within:!bg-[var(--velum-surface)] [&_span:first-child]:hidden [&_input]:text-right [&_input]:text-[11px]"
           />
         </div>
       </div>
