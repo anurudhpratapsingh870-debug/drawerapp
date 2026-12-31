@@ -46,6 +46,7 @@ import {
 } from '../../utils/deckDiagrams';
 import { DeckDiagramThumbSvg } from './DeckDiagramThumbSvgs';
 import { PillScrollStrip } from './controls/PillScrollStrip';
+import { SectionHeader } from './controls/SectionHeader';
 import {
   BUILT_IN_DECK_COMPONENTS,
   type ReusableDeckComponent,
@@ -1534,10 +1535,10 @@ export function DeckAssetsDrawer({
                                 : undefined
                         }
                         onClick={() => setElemSub(s.id as typeof elemSub)}
-                        className={`h-7 px-2.5 rounded-full text-[11.5px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                        className={`snap-start h-7 px-2.5 rounded-full text-[11.5px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
                           elemSub === s.id
-                            ? 'bg-[var(--velum-ink)] text-[var(--velum-surface)]'
-                            : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-hover)]'
+                            ? 'bg-[var(--accent-soft,var(--velum-accent-brand-soft))] text-[var(--accent-text,var(--velum-accent-brand))] font-semibold'
+                            : 'bg-[var(--bg-subtle,var(--velum-surface-muted))] text-[var(--text-2,var(--velum-ink-secondary))] hover:bg-[var(--bg-field,var(--velum-surface-hover))]'
                         }`}
                       >
                         {s.label}
@@ -1548,7 +1549,7 @@ export function DeckAssetsDrawer({
 
                   {(elemSub === 'all' || elemSub === 'shapes') && (
                     <div className="space-y-2">
-                      <span className="text-[12px] font-semibold text-[var(--velum-ink)]">Shapes &amp; lines</span>
+                      <SectionHeader icon={<Shapes className="w-3.5 h-3.5" />} title="Shapes & lines" />
                       <div className="grid grid-cols-4 gap-1.5">
                         {SHAPE_TILES.filter((s) => !q || s.label.toLowerCase().includes(q)).map((s) => (
                           <button
@@ -1649,7 +1650,7 @@ export function DeckAssetsDrawer({
 
                   {(elemSub === 'all' || elemSub === 'diagrams') && (
                     <div className="space-y-2">
-                      <span className="text-[12px] font-semibold text-[var(--velum-ink)]">Smart diagrams</span>
+                      <SectionHeader icon={<ListTree className="w-3.5 h-3.5" />} title="Smart diagrams" count={filteredDiagrams.length} />
                       <div className="grid grid-cols-2 gap-2">
                         {filteredDiagrams.map((d) => (
                           <button
@@ -1679,7 +1680,7 @@ export function DeckAssetsDrawer({
                                 `Inserted ${d.label}`
                               )
                             }
-                            className="deck-tactile-btn p-1.5 rounded-[7px] bg-transparent hover:bg-[var(--velum-surface-muted)]/75 text-left cursor-pointer space-y-1.5 border border-transparent hover:border-[var(--velum-border)]"
+                            className="deck-tactile-btn p-2 rounded-[8px] bg-[var(--bg-subtle,var(--velum-surface-muted))]/65 hover:bg-[var(--bg-field,var(--velum-surface-hover))] text-left cursor-pointer space-y-1.5 border border-[var(--line,var(--velum-border))] hover:border-[var(--line-control,var(--velum-border-strong))]"
                           >
                             <div className="rounded-[6px] overflow-hidden">
                               <DeckDiagramThumbSvg id={d.id as DeckDiagramId} />
@@ -1735,7 +1736,7 @@ export function DeckAssetsDrawer({
 
                   {(elemSub === 'all' || elemSub === 'blocks') && (
                     <div className="space-y-2">
-                      <span className="text-[12px] font-semibold text-[var(--velum-ink)]">Reusable blocks</span>
+                      <SectionHeader icon={<Layers className="w-3.5 h-3.5" />} title="Reusable blocks" count={allBlocks.length} />
                       {elemSub === 'blocks' && (
                         <div className="flex items-center gap-1.5">
                           <Input
@@ -1799,7 +1800,7 @@ export function DeckAssetsDrawer({
 
                   {(elemSub === 'all' || elemSub === 'icons') && (
                     <div className="space-y-2">
-                      <span className="text-[12px] font-semibold text-[var(--velum-ink)]">Vector icons</span>
+                      <SectionHeader icon={<Sparkles className="w-3.5 h-3.5" />} title="Vector icons" count={filteredIcons.length} />
                       <div className="grid grid-cols-6 gap-1">
                         {filteredIcons.slice(0, elemSub === 'icons' ? 999 : 24).map((def) => {
                           const IconComp = def.Component;

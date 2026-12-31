@@ -1489,6 +1489,7 @@ export function DeckStudioApp({
         const next = !v;
         if (next && typeof window !== 'undefined' && window.innerWidth < 1680) {
           setInspectorOpen(false);
+          setToolRailTab(null);
         }
         return next;
       }),
@@ -1858,6 +1859,7 @@ export function DeckStudioApp({
     <StudioSyncIndicator
               localSaveStatus={localSaveStatus}
               cloudSyncStatus={cloudSyncStatus}
+              showLabel={!compactHeader}
             />
   );
 

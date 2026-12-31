@@ -91,6 +91,24 @@
   height: 2px;
   background: var(--velum-ink);
 }
+/* Deck uses a single raised neutral pill on mode tabs (no redundant bottom underline) */
+.deck-studio-precision .suite-modes .oc-sliding-tabs {
+  background: var(--bg-subtle, var(--velum-segment-track));
+  border: 1px solid var(--line, var(--velum-border));
+  border-radius: var(--r-full, 999px);
+  height: 32px;
+  padding: 2px;
+}
+.deck-studio-precision .suite-modes .oc-sliding-tabs [data-slot="tabs-indicator"] {
+  background: var(--bg-raised, var(--velum-surface));
+  border-radius: var(--r-full, 999px) !important;
+  box-shadow: 0 1px 2px rgb(16 24 40 / 0.08);
+  height: 26px;
+}
+.deck-studio-precision .suite-modes [data-slot="tabs-indicator"]::after {
+  content: none;
+  display: none;
+}
 :is(.atlas-studio-precision,.flow-studio-precision,.deck-studio-precision,.frame-studio-precision,.plan-studio-precision) { height: 100dvh; }
 :is(.atlas-studio-precision,.flow-studio-precision) .studio-topbar { display: flex; flex-wrap: wrap; gap: 0 8px; padding: 0 16px; }
 :is(.atlas-studio-precision,.flow-studio-precision) .suite-file { flex: 1; height: var(--suite-toolbar); }

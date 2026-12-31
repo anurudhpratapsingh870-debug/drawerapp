@@ -991,19 +991,18 @@
 }
 
 .deck-workbench .deck-pages-strip .deck-filmstrip-slide[aria-current="true"] > div:first-child {
-  border-color: var(--velum-accent-brand);
-  box-shadow: 0 0 0 1.5px var(--velum-accent-brand);
+  border-color: var(--accent, var(--velum-accent-brand));
+  box-shadow: 0 0 0 2px var(--accent, var(--velum-accent-brand));
 }
 
 .deck-workbench .deck-pages-strip .deck-filmstrip-slide:hover {
   transform: translateY(-1px);
-  border-color: var(--velum-accent-brand);
 }
 
 .deck-workbench .deck-pages-strip .deck-filmstrip-slide[aria-current="true"] {
-  border-color: var(--velum-accent-brand);
-  box-shadow: 0 0 0 2px var(--velum-accent-brand);
-  background: var(--velum-surface);
+  border-color: transparent;
+  box-shadow: none;
+  background: transparent;
 }
 
 .deck-workbench .deck-pages-strip .deck-filmstrip-slide[aria-current="true"] > div {
@@ -1518,6 +1517,21 @@ html:has([data-testid="deck-presenter-modal"]) [data-sonner-toaster] {
 .deck-workbench :is(button, input, select, textarea, [role='tab']):focus-visible {
   outline: 1.5px solid var(--velum-accent-brand);
   outline-offset: 1px;
+}
+
+/* Phase 4: Unified boxed Select style across Font, Size, Blend, and Weight in inspector */
+.deck-workbench #deck-slide-inspector :is(button[aria-haspopup="listbox"], [role="combobox"]) {
+  padding-inline: 8px;
+  border-radius: var(--r-sm, 6px);
+  border: 1px solid transparent;
+  background: color-mix(in srgb, var(--bg-field, var(--velum-surface-muted)) 72%, transparent);
+}
+.deck-workbench #deck-slide-inspector :is(button[aria-haspopup="listbox"], [role="combobox"]):hover {
+  border-color: var(--line-control, var(--velum-border-strong));
+  background: var(--bg-field, var(--velum-surface-hover));
+}
+.deck-workbench #deck-slide-inspector :is(button[aria-haspopup="listbox"], [role="combobox"]):not(:hover, :focus-visible, [aria-expanded="true"]) {
+  background: color-mix(in srgb, var(--bg-field, var(--velum-surface-muted)) 72%, transparent);
 }
 
 /* Clean unified spec base rules (Phase 2: swatch ring, coarse pointer 44px touch targets) */

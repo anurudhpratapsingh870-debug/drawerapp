@@ -59,23 +59,23 @@ export function PillScrollStrip({ children, ariaLabel, className = '' }: PillScr
             el.scrollLeft += e.deltaY;
           }
         }}
-        className="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5 min-w-0 flex-1"
+        className={`flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5 min-w-0 flex-1 snap-x snap-proximity ${canRight ? 'pr-2' : ''} ${canLeft ? 'pl-2' : ''}`}
         style={{
           maskImage:
             canLeft && canRight
-              ? 'linear-gradient(to right, transparent, black 16px, black calc(100% - 16px), transparent)'
+              ? 'linear-gradient(to right, transparent, black 10px, black calc(100% - 10px), transparent)'
               : canRight
-                ? 'linear-gradient(to right, black calc(100% - 18px), transparent)'
+                ? 'linear-gradient(to right, black calc(100% - 12px), transparent)'
                 : canLeft
-                  ? 'linear-gradient(to right, transparent, black 18px)'
+                  ? 'linear-gradient(to right, transparent, black 12px)'
                   : undefined,
           WebkitMaskImage:
             canLeft && canRight
-              ? 'linear-gradient(to right, transparent, black 16px, black calc(100% - 16px), transparent)'
+              ? 'linear-gradient(to right, transparent, black 10px, black calc(100% - 10px), transparent)'
               : canRight
-                ? 'linear-gradient(to right, black calc(100% - 18px), transparent)'
+                ? 'linear-gradient(to right, black calc(100% - 12px), transparent)'
                 : canLeft
-                  ? 'linear-gradient(to right, transparent, black 18px)'
+                  ? 'linear-gradient(to right, transparent, black 12px)'
                   : undefined,
         }}
       >

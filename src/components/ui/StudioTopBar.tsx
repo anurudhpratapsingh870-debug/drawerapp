@@ -20,7 +20,7 @@ export function StudioTopBar({
     <header
       data-testid={testId}
       onPointerDown={(e) => e.stopPropagation()}
-      className={`studio-topbar min-h-[48px] sm:h-[48px] shrink-0 px-2.5 sm:px-4 bg-[var(--velum-surface)] border-b border-[var(--velum-border)] flex xl:grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center justify-between gap-2 xl:gap-3 relative z-40 select-none overflow-x-auto xl:overflow-visible no-scrollbar ${className}`}
+      className={`studio-topbar min-h-[48px] sm:h-[48px] shrink-0 px-2.5 sm:px-4 bg-[var(--velum-surface)] border-b border-[var(--velum-border)] flex lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center justify-between gap-2 lg:gap-3 relative z-40 select-none overflow-x-auto lg:overflow-visible no-scrollbar ${className}`}
     >
       <div className="suite-file flex items-center gap-1.5 min-w-0 shrink overflow-hidden">
         {left}
