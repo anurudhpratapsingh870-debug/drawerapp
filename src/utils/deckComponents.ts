@@ -3,7 +3,7 @@ import { createDeckCanvasElement, nextDeckElId, type DeckCanvasElement } from '.
 export interface ReusableDeckComponent {
   id: string;
   name: string;
-  category: 'KPI' | 'Callout' | 'Quote' | 'Team' | 'Mockup' | 'Custom';
+  category: 'KPI' | 'Callout' | 'Quote' | 'Team' | 'Mockup' | 'Collage' | 'Custom';
   elements: DeckCanvasElement[];
   builtIn?: boolean;
 }
@@ -100,7 +100,7 @@ export const BUILT_IN_DECK_COMPONENTS: ReusableDeckComponent[] = [
   {
     id: 'cmp_photo_collage',
     name: 'Photo Collage 2×2 Grid',
-    category: 'Mockup',
+    category: 'Collage',
     builtIn: true,
     elements: [
       createDeckCanvasElement('shape', { x: 0, y: 0, width: 256, height: 172, shapeType: 'rounded', fill: '#e2e8f0', borderRadius: 12, label: 'Photo 1', color: '#475569', name: 'Collage Slot 1' }),
@@ -156,6 +156,35 @@ export function saveSelectionAsComponent(
 
 export function deleteCustomDeckComponent(id: string): ReusableDeckComponent[] {
   const next = loadCustomDeckComponents().filter((c) => c.id !== id);
+  try {
+    window.localStorage.setItem(COMPONENTS_KEY, JSON.stringify(next));
+  } catch {
+    // ignore
+  }
+  return next;
+}
+
+export function renameCustomDeckComponent(id: string, name: string): ReusableDeckComponent[] {
+  const clean = name.trim();
+  if (!clean) return loadCustomDeckComponents();
+  const next = loadCustomDeckComponents().map((c) => (c.id === id ? { ...c, name: clean } : c));
+  try {
+    window.localStorage.setItem(COMPONENTS_KEY, JSON.stringify(next));
+  } catch {
+    // ignore
+  }
+  return next;
+}
+
+export function duplicateCustomDeckComponent(component: ReusableDeckComponent): ReusableDeckComponent[] {
+  const copy: ReusableDeckComponent = {
+    ...JSON.parse(JSON.stringify(component)),
+    id: `cmp_${Date.now().toString(36)}`,
+    name: `${component.name} (copy)`,
+    builtIn: false,
+    category: component.builtIn ? 'Custom' : component.category,
+  };
+  const next = [copy, ...loadCustomDeckComponents()].slice(0, 24);
   try {
     window.localStorage.setItem(COMPONENTS_KEY, JSON.stringify(next));
   } catch {

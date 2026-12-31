@@ -199,6 +199,7 @@ import { DeckSharePermissionsModal } from './DeckSharePermissionsModal';
 import { DeckCommentsDrawer } from './DeckCommentsDrawer';
 import { DeckAiDirectorDrawer } from './DeckAiDirectorDrawer';
 import { DeckPrimitivesGallery } from './DeckPrimitivesGallery';
+import { shortcutLabel } from '../../utils/deckFormat';
 import { DeckMagicDesignModal, type DeckMagicTab } from './DeckMagicDesignModal';
 import { DeckQuickActionsPopover, type DeckQuickActionId } from './DeckQuickActionsPopover';
 import { DeckChartDataModal } from './DeckChartDataModal';
@@ -2148,7 +2149,7 @@ export function DeckStudioApp({
                 data-testid="deck-undo-btn"
                 onClick={handleUndo}
                 disabled={undoStack.length === 0}
-                title="Undo (⌘Z)"
+                title={`Undo (${shortcutLabel({ mod: true, key: 'z' })})`}
                 aria-label="Undo"
                 className="calque-icon-btn !w-7 !h-7 sm:!w-8 sm:!h-8 disabled:opacity-35"
               >
@@ -2159,7 +2160,7 @@ export function DeckStudioApp({
                 data-testid="deck-redo-btn"
                 onClick={handleRedo}
                 disabled={redoStack.length === 0}
-                title="Redo (⌘⇧Z)"
+                title={`Redo (${shortcutLabel({ mod: true, shift: true, key: 'z' })})`}
                 aria-label="Redo"
                 className="calque-icon-btn !w-7 !h-7 sm:!w-8 sm:!h-8 disabled:opacity-35"
               >
