@@ -50,6 +50,7 @@ import {
   Plus,
   QrCode,
   RotateCcw,
+  RotateCw,
   Search,
   Sparkles,
   Square,
@@ -1943,7 +1944,7 @@ export function DeckObjectInspector({
                 </div>
                 <div className="grid grid-cols-2 gap-1.5 items-start">
                   <ScrubbableNumberField
-                    label="°"
+                    label={<RotateCw className="w-3 h-3" strokeWidth={1.5} aria-hidden="true" />}
                     value={Math.round(selectedElement.rotation || 0)}
                     min={-360}
                     max={360}
