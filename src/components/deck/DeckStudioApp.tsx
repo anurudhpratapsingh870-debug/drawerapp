@@ -574,8 +574,8 @@ export function DeckStudioApp({
   }, [exportModalOpen, scene.id]);
 
   // Multi-step Undo/Redo + Inline AI Copilot Bar
-  const [undoStack, setUndoStack] = useState<Array<{ state: DeckState; title: string }>>([]);
-  const [redoStack, setRedoStack] = useState<Array<{ state: DeckState; title: string }>>([]);
+  const [undoStack, setUndoStack] = useState<Array<{ state: DeckState; title: string; label?: string }>>([]);
+  const [redoStack, setRedoStack] = useState<Array<{ state: DeckState; title: string; label?: string }>>([]);
   const [copilotLoading, setCopilotLoading] = useState(false);
   const [copilotError, setCopilotError] = useState<string | null>(null);
   const [pendingAiPatch, setPendingAiPatch] = useState<DeckAiPatchResult | null>(null);
@@ -700,14 +700,18 @@ export function DeckStudioApp({
 
   const lastUndoTsRef = useRef<number>(0);
   const commitDeckState = useCallback(
-    (nextState: DeckState, overrideTitle?: string, options?: { skipHistory?: boolean; fromRemote?: boolean; coalesce?: boolean }) => {
+    (nextState: DeckState, overrideTitle?: string, options?: { skipHistory?: boolean; fromRemote?: boolean; coalesce?: boolean; actionLabel?: string }) => {
       const latestScene = sceneRef.current;
       const nextTitle = overrideTitle !== undefined ? overrideTitle : latestScene.title;
       if (!options?.skipHistory) {
         const now = Date.now();
         const shouldCoalesce = options?.coalesce !== false && now - lastUndoTsRef.current < 450;
         if (!shouldCoalesce) {
-          const checkpoint = { state: deckStateRef.current, title: latestScene.title };
+          const checkpoint = {
+            state: deckStateRef.current,
+            title: latestScene.title,
+            label: options?.actionLabel || (nextState.slides.length !== deckStateRef.current.slides.length ? 'page change' : 'edit'),
+          };
           setUndoStack((prev) => [...prev.slice(-39), checkpoint]);
         }
         lastUndoTsRef.current = now;
@@ -752,8 +756,8 @@ export function DeckStudioApp({
   });
   pushCollabStateRef.current = pushLocalState;
 
-  const rememberCanvasEdit = useCallback(() => {
-    const checkpoint = { state: deckStateRef.current, title: sceneRef.current.title };
+  const rememberCanvasEdit = useCallback((label = 'canvas change') => {
+    const checkpoint = { state: deckStateRef.current, title: sceneRef.current.title, label };
     setUndoStack(prev => [...prev.slice(-39), checkpoint]);
     setRedoStack([]);
   }, []);
@@ -762,28 +766,28 @@ export function DeckStudioApp({
     if (undoStack.length === 0) return;
     const prev = undoStack[undoStack.length - 1];
     setUndoStack((s) => s.slice(0, -1));
-    const current = { state: deckStateRef.current, title: sceneRef.current.title };
+    const current = { state: deckStateRef.current, title: sceneRef.current.title, label: prev.label };
     setRedoStack(r => [...r.slice(-39), current]);
     commitDeckState(prev.state, prev.title, { skipHistory: true });
     setTitleDraft(prev.title);
     if (!prev.state.slides.some((sl) => sl.id === activeSlideId)) {
       setActiveSlideId(prev.state.slides[0]?.id || '');
     }
-    showToast('Undid last change');
+    showToast(prev.label ? `Undid ${prev.label}` : 'Undid last change');
   }, [activeSlideId, commitDeckState, showToast, undoStack]);
 
   const handleRedo = useCallback(() => {
     if (redoStack.length === 0) return;
     const next = redoStack[redoStack.length - 1];
     setRedoStack((r) => r.slice(0, -1));
-    const current = { state: deckStateRef.current, title: sceneRef.current.title };
+    const current = { state: deckStateRef.current, title: sceneRef.current.title, label: next.label };
     setUndoStack(s => [...s.slice(-39), current]);
     commitDeckState(next.state, next.title, { skipHistory: true });
     setTitleDraft(next.title);
     if (!next.state.slides.some((sl) => sl.id === activeSlideId)) {
       setActiveSlideId(next.state.slides[0]?.id || '');
     }
-    showToast('Redid change');
+    showToast(next.label ? `Redid ${next.label}` : 'Redid change');
   }, [activeSlideId, commitDeckState, redoStack, showToast]);
 
   const deckBoards = useMemo(
@@ -2149,7 +2153,7 @@ export function DeckStudioApp({
                 data-testid="deck-undo-btn"
                 onClick={handleUndo}
                 disabled={undoStack.length === 0}
-                title={`Undo (${shortcutLabel({ mod: true, key: 'z' })})`}
+                title={`Undo${undoStack.length ? ` ${undoStack[undoStack.length - 1]?.label || 'last change'}` : ''} (${shortcutLabel({ mod: true, key: 'z' })})`}
                 aria-label="Undo"
                 className="calque-icon-btn !w-7 !h-7 sm:!w-8 sm:!h-8 disabled:opacity-35"
               >
@@ -2160,7 +2164,7 @@ export function DeckStudioApp({
                 data-testid="deck-redo-btn"
                 onClick={handleRedo}
                 disabled={redoStack.length === 0}
-                title={`Redo (${shortcutLabel({ mod: true, shift: true, key: 'z' })})`}
+                title={`Redo${redoStack.length ? ` ${redoStack[redoStack.length - 1]?.label || 'change'}` : ''} (${shortcutLabel({ mod: true, shift: true, key: 'z' })})`}
                 aria-label="Redo"
                 className="calque-icon-btn !w-7 !h-7 sm:!w-8 sm:!h-8 disabled:opacity-35"
               >
@@ -4070,8 +4074,8 @@ export function DeckStudioApp({
               activeSlideId={activeSlide?.id || ''}
               canvasWidth={canvasW}
               canvasHeight={canvasH}
-              onApplyState={(next) => {
-                commitDeckState(next);
+              onApplyState={(next, label) => {
+                commitDeckState(next, undefined, { actionLabel: label });
               }}
               onSelectElementIds={(ids) => {
                 setSelectedElIds(ids);

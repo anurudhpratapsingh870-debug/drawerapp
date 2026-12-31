@@ -38,18 +38,17 @@ export function EmptyState({
         className
       )}
     >
-      {icon && (
-        <div
-          aria-hidden="true"
-          className="inline-flex h-11 w-11 items-center justify-center rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface-subtle)] text-[var(--velum-ink-secondary)]"
-        >
-          {icon}
-        </div>
-      )}
       <div className="max-w-md space-y-1.5 min-w-0">
-        <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--velum-ink)]">
-          {title}
-        </h3>
+        <div className="inline-flex items-center justify-center gap-2">
+          {icon && (
+            <span aria-hidden="true" className="text-[var(--text-3,var(--velum-ink-muted))] shrink-0 inline-flex items-center">
+              {icon}
+            </span>
+          )}
+          <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--velum-ink)]">
+            {title}
+          </h3>
+        </div>
         <p className="text-[13px] leading-5 text-[var(--velum-ink-secondary)]">
           {description}
         </p>

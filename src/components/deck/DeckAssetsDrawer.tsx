@@ -2400,11 +2400,15 @@ export function DeckAssetsDrawer({
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex items-center gap-2.5 min-w-0">
                               {kit.logoDataUrl ? (
-                                <img src={kit.logoDataUrl} alt="" className="w-9 h-9 rounded-[8px] object-contain bg-[var(--velum-surface)] shrink-0" />
+                                <img src={kit.logoDataUrl} alt="" className="w-9 h-9 rounded-[8px] object-contain bg-white p-0.5 shrink-0" style={{ boxShadow: 'inset 0 0 0 1px var(--swatch-ring, rgb(0 0 0 / 0.14))' }} />
                               ) : (
                                 <div
-                                  className="w-9 h-9 rounded-[8px] bg-[var(--velum-surface)] flex items-center justify-center shrink-0 text-[16px] leading-none font-medium"
-                                  style={{ color: kit.accentColor, fontFamily: headCss }}
+                                  className="w-9 h-9 rounded-[8px] bg-white flex items-center justify-center shrink-0 text-[16px] leading-none font-medium"
+                                  style={{
+                                    color: kit.accentColor,
+                                    fontFamily: headCss,
+                                    boxShadow: 'inset 0 0 0 1px var(--swatch-ring, rgb(0 0 0 / 0.14))',
+                                  }}
                                   aria-hidden="true"
                                 >
                                   Aa

@@ -47,3 +47,24 @@ test('Phase 6: Reusable blocks render in 2-col AssetCard grid with options menu'
   assert.ok(src.includes('duplicateCustomDeckComponent'));
   assert.ok(src.includes('renameCustomDeckComponent'));
 });
+
+test('Honesty audit: Visual Critic auto-fix never lowers slide critic score', async () => {
+  const { createEditorialShowcaseDeckState } = await import('./deckCanvas');
+  const { planAiDirectorTurn } = await import('./deckAiDirector');
+  const state = createEditorialShowcaseDeckState();
+  const plan = planAiDirectorTurn(state, state.slides[0].id, 'tidy and fix contrast');
+  assert.ok(
+    plan.criticAfter.score >= plan.criticBefore.score,
+    `Expected score >= ${plan.criticBefore.score}, got ${plan.criticAfter.score}`
+  );
+});
+
+test('Honesty audit: context bar hides Position when empty, overflows cleanly, and deck-workbench uses timing tokens', () => {
+  const tb = read('src/components/deck/DeckCanvaToolbar.tsx');
+  assert.ok(tb.includes('const compactBar = barWidth < 820;'));
+  assert.ok(!/!selectedElement[\s\S]{0,1200}openPosition/.test(tb.slice(tb.indexOf('!selectedElement'), tb.indexOf('ELEMENT SELECTED'))));
+  const wb = read('src/components/deck/deck-workbench.css');
+  assert.equal(/1[245]0ms cubic-bezier/.test(wb), false, 'Expected zero legacy raw ms cubic-bezier rules');
+  const empty = read('src/components/ui/EmptyState.tsx');
+  assert.equal(empty.includes('h-11 w-11 items-center justify-center rounded-[12px]'), false);
+});

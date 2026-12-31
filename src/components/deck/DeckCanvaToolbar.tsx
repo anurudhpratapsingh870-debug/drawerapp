@@ -230,13 +230,27 @@ export function DeckCanvaToolbar({
   const [fontOpen, setFontOpen] = useState(false);
   const [linkDraft, setLinkDraft] = useState('');
   const [linkOpen, setLinkOpen] = useState(false);
+  const barRef = React.useRef<HTMLDivElement | null>(null);
+  const [barWidth, setBarWidth] = useState(1200);
+  React.useEffect(() => {
+    const el = barRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver((entries) => {
+      const w = entries[0]?.contentRect?.width;
+      if (typeof w === 'number' && w > 0) setBarWidth(w);
+    });
+    ro.observe(el);
+    setBarWidth(el.getBoundingClientRect().width || 1200);
+    return () => ro.disconnect();
+  }, []);
+  const compactBar = barWidth < 820;
 
   const btnCls =
-    'h-7 px-1.5 rounded-[6px] text-[12px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors shrink-0';
+    'min-h-[44px] sm:min-h-0 h-7 px-2 sm:px-1.5 rounded-[6px] text-[12px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors shrink-0';
   const activeBtnCls =
     'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] hover:bg-[var(--velum-accent-brand-soft)]';
   const iconBtnCls =
-    'h-7 w-[26px] rounded-[6px] flex items-center justify-center text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] cursor-pointer transition-colors shrink-0';
+    'min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 h-7 w-[26px] rounded-[6px] flex items-center justify-center text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] cursor-pointer transition-colors shrink-0';
   const sep = (
     <span
       className="w-px h-4 bg-[var(--velum-border)] mx-0.5 shrink-0"
@@ -334,6 +348,7 @@ export function DeckCanvaToolbar({
 
   return (
     <div
+      ref={barRef}
       data-testid="deck-canva-context-bar"
       role="toolbar"
       aria-label={
@@ -343,7 +358,7 @@ export function DeckCanvaToolbar({
             ? `${selectedElement.kind} quick formatting`
             : 'Page quick formatting'
       }
-      className="w-full min-h-[42px] px-3 py-1 border-b border-[var(--velum-border)] bg-[var(--velum-surface)] flex items-center overflow-x-auto no-scrollbar deck-scroll-fade-x shrink-0"
+      className="w-full min-h-[44px] sm:min-h-[42px] px-2.5 sm:px-3 py-1 border-b border-[var(--velum-border)] bg-[var(--velum-surface)] flex items-center overflow-x-auto no-scrollbar sm:overflow-hidden shrink-0"
     >
       <div className="mx-auto inline-flex items-center gap-0.5 flex-nowrap shrink-0 pr-3">
         {isMultiSelected ? (
@@ -494,9 +509,6 @@ export function DeckCanvaToolbar({
               </DropdownMenuContent>
             </DropdownMenu>
             {sep}
-            <button type="button" onClick={openPosition} className={btnCls}>
-              Position
-            </button>
             <button type="button" onClick={onMagicAnimate} className={btnCls}>
               <Sparkles className="w-3.5 h-3.5 text-[var(--velum-accent-brand)]" />
               <span>Animate</span>
@@ -1493,13 +1505,17 @@ export function DeckCanvaToolbar({
                 />
               </PopoverContent>
             </Popover>
-            <button type="button" onClick={openPosition} className={btnCls}>
-              Position
-            </button>
-            <button type="button" onClick={openAnimate} className={btnCls}>
-              <Sparkles className="w-3.5 h-3.5 text-[var(--velum-accent-brand)]" />
-              <span className="hidden sm:inline">Animate</span>
-            </button>
+            {!compactBar && (
+              <>
+                <button type="button" onClick={openPosition} className={btnCls}>
+                  Position
+                </button>
+                <button type="button" onClick={openAnimate} className={btnCls}>
+                  <Sparkles className="w-3.5 h-3.5 text-[var(--velum-accent-brand)]" />
+                  <span className="hidden sm:inline">Animate</span>
+                </button>
+              </>
+            )}
             {sep}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -1514,6 +1530,19 @@ export function DeckCanvaToolbar({
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
+                {compactBar && (
+                  <>
+                    <DropdownMenuItem onSelect={openPosition}>
+                      <SlidersHorizontal className="w-3.5 h-3.5" />
+                      <span>Position &amp; arrange</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={openAnimate}>
+                      <Sparkles className="w-3.5 h-3.5 text-[var(--velum-accent-brand)]" />
+                      <span>Animate</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                  </>
+                )}
                 <DropdownMenuItem onSelect={() => onCopyStyle(selectedElement)}>
                   <Paintbrush className="w-3.5 h-3.5" />
                   <span>Copy style</span>

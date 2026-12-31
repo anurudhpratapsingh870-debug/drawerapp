@@ -90,15 +90,34 @@ export function planAiDirectorTurn(
     summaryBullets.push(`Added editable ${cType} chart positioned in open right-side zone`);
   } else if (/\b(tidy|align|clean|spacing|fix|audit|contrast|polish|review)\b/.test(lower)) {
     label = 'Visual Critic auto-fix';
-    rationale = 'Resolve detected contrast, bounds, and alignment issues in one atomic turn.';
-    commands.push(...criticBefore.fixCommands);
-    commands.push({ type: 'contrast.fix_slide', slideId });
-    commands.push({ type: 'layout.tidy_up', slideId });
-    summaryBullets.push(
-      criticBefore.issues.length > 0
-        ? `Fixed ${criticBefore.issues.length} critic issue(s) and tidied spacing`
-        : 'Verified contrast and tidied slide spacing'
-    );
+    rationale = 'Resolve detected contrast and bounds issues without degrading slide layout.';
+    const safeCmds: DeckCommand[] = [...criticBefore.fixCommands, { type: 'contrast.fix_slide', slideId }];
+    const tryRun = (cmds: DeckCommand[]) => {
+      const dry = new DeckTransactionManager(state);
+      dry.beginTx(label);
+      for (const c of cmds) dry.execute(c);
+      const st = dry.getState();
+      const sl = st.slides.find((s) => s.id === slideId) || st.slides[0];
+      return { state: st, report: runDeterministicSlideCritic(sl, cw, ch) };
+    };
+    const safeRes = tryRun(safeCmds);
+    const tidyCmds: DeckCommand[] = [...safeCmds, { type: 'layout.tidy_up', slideId }];
+    const tidyRes = tryRun(tidyCmds);
+
+    // Only include tidy_up when it strictly preserves or improves the critic score
+    if (tidyRes.report.score > safeRes.report.score && tidyRes.report.score >= criticBefore.score) {
+      commands.push(...tidyCmds);
+      summaryBullets.push('Fixed critic issues and improved spacing');
+    } else if (safeRes.report.score >= criticBefore.score && safeCmds.length > 0) {
+      commands.push(...safeCmds);
+      summaryBullets.push(
+        safeRes.report.score > criticBefore.score
+          ? `Improved critic score from ${criticBefore.score} to ${safeRes.report.score}`
+          : 'Verified contrast and bounds safely without moving hero layers'
+      );
+    } else {
+      summaryBullets.push('No safe automated move raised the critic score — hero layout preserved.');
+    }
   } else if (/\b(new slide|add slide|blank slide|page)\b/.test(lower)) {
     label = 'Add clean slide';
     rationale = 'Insert a new blank slide inheriting the deck background and theme.';
