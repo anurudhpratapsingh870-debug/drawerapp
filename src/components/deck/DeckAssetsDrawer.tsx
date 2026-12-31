@@ -1882,7 +1882,7 @@ export function DeckAssetsDrawer({
                             width: 760,
                             height: 108,
                             fontSize: 64,
-                            fontWeight: 700,
+                            fontWeight: 400,
                             fontFamily: 'Instrument Serif',
                           }),
                         })
@@ -1893,7 +1893,7 @@ export function DeckAssetsDrawer({
                           width: 760,
                           height: 108,
                           fontSize: 64,
-                          fontWeight: 700,
+                          fontWeight: 400,
                           fontFamily: 'Instrument Serif',
                         })
                       }

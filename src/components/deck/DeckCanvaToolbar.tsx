@@ -54,6 +54,8 @@ import {
 import { localInlineRewrite } from '../../utils/deckAiDesign';
 import {
   DECK_CURATED_FONTS,
+  canFontBeBold,
+  clampFontWeight,
   ensureAllDeckFontsLoaded,
   ensureDeckFontLoaded,
   getDeckFontCss,
@@ -546,6 +548,7 @@ export function DeckCanvaToolbar({
                           ensureDeckFontLoaded(f.name);
                           onUpdateElement(selectedElement.id, {
                             fontFamily: f.name as DeckFontFamily,
+                            fontWeight: clampFontWeight(f.name, selectedElement.fontWeight),
                           });
                           setFontOpen(false);
                         }}
@@ -613,7 +616,10 @@ export function DeckCanvaToolbar({
                         <span>A</span>
                         <span
                           className="w-3.5 h-[2.5px] rounded-full mt-0.5"
-                          style={{ backgroundColor: selectedElement.color || '#181a1f' }}
+                          style={{
+                            backgroundColor: selectedElement.color || '#181a1f',
+                            boxShadow: 'inset 0 0 0 1px var(--swatch-ring, rgb(0 0 0 / 0.14))',
+                          }}
                         />
                       </span>
                     }
@@ -653,24 +659,41 @@ export function DeckCanvaToolbar({
                 </span>
 
                 {sep}
-                <button
-                  type="button"
-                  aria-label="Bold"
-                  onMouseDown={preserveSelectionMouseDown}
-                  onClick={() => {
-                    const nextBold = (selectedElement.fontWeight || 400) < 600;
-                    applyRichOrElement(
-                      selectedElement.id,
-                      { bold: nextBold },
-                      { fontWeight: nextBold ? 700 : 400 }
-                    );
-                  }}
-                  className={`${iconBtnCls} font-bold text-[12.5px] ${
-                    (selectedElement.fontWeight || 400) >= 600 ? activeBtnCls : ''
-                  }`}
-                >
-                  B
-                </button>
+                {(() => {
+                  const boldSupported = canFontBeBold(selectedElement.fontFamily);
+                  return (
+                    <span
+                      className="inline-flex"
+                      title={
+                        boldSupported
+                          ? 'Bold'
+                          : `${selectedElement.fontFamily || 'This font'} ships Regular weight only`
+                      }
+                    >
+                      <button
+                        type="button"
+                        aria-label="Bold"
+                        disabled={!boldSupported}
+                        aria-pressed={boldSupported && (selectedElement.fontWeight || 400) >= 600}
+                        onMouseDown={preserveSelectionMouseDown}
+                        onClick={() => {
+                          if (!boldSupported) return;
+                          const nextBold = (selectedElement.fontWeight || 400) < 600;
+                          applyRichOrElement(
+                            selectedElement.id,
+                            { bold: nextBold },
+                            { fontWeight: nextBold ? 700 : 400 }
+                          );
+                        }}
+                        className={`${iconBtnCls} font-bold text-[12.5px] disabled:opacity-40 disabled:pointer-events-none ${
+                          boldSupported && (selectedElement.fontWeight || 400) >= 600 ? activeBtnCls : ''
+                        }`}
+                      >
+                        B
+                      </button>
+                    </span>
+                  );
+                })()}
                 <button
                   type="button"
                   aria-label="Italic"

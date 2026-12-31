@@ -99,6 +99,7 @@ import { uploadBlobToServer } from '../../services/workspaceApi';
 import { putVaultBlob } from '../../utils/offlineVault';
 import {
   Button,
+  Checkbox,
   Input,
   Popover,
   PopoverContent,
@@ -111,9 +112,12 @@ import { DeckSliderField } from './DeckSliderField';
 import { DECK_VECTOR_ICONS } from './DeckVectorIcons';
 import {
   DECK_CURATED_FONTS,
+  canFontBeBold,
+  clampFontWeight,
   ensureAllDeckFontsLoaded,
   ensureDeckFontLoaded,
   getDeckFontCss,
+  getFontAvailableWeights,
 } from '../../utils/deckFonts';
 
 export interface DeckObjectInspectorProps {
@@ -1581,11 +1585,9 @@ export function DeckObjectInspector({
                       </div>
                       <label className="flex items-center justify-between text-[11.5px] cursor-pointer">
                         <span className="text-[var(--velum-ink-secondary)]">Orient to path</span>
-                        <input
-                          type="checkbox"
+                        <Checkbox
                           checked={Boolean(selectedElement.motionCurve.orientToPath)}
-                          onChange={(e) => patchMotionCurve({ orientToPath: e.target.checked })}
-                          className="accent-[var(--velum-accent-brand)]"
+                          onCheckedChange={(checked) => patchMotionCurve({ orientToPath: checked === true })}
                         />
                       </label>
                     </div>
@@ -1715,7 +1717,7 @@ export function DeckObjectInspector({
               <div className="flex items-center justify-between">
                 <span className={labelCls}>Theme</span>
                 <label className="inline-flex items-center gap-1.5 text-[11.5px] text-[var(--velum-ink-muted)] cursor-pointer">
-                  <input type="checkbox" checked={applyThemeAll} onChange={(e) => setApplyThemeAll(e.target.checked)} className="rounded accent-[var(--velum-accent-brand)]" />
+                  <Checkbox checked={applyThemeAll} onCheckedChange={(checked) => setApplyThemeAll(checked === true)} />
                   <span>All pages</span>
                 </label>
               </div>
@@ -1754,19 +1756,19 @@ export function DeckObjectInspector({
               {onTogglePageNumbers && (
                 <label className="flex items-center justify-between text-[12px] cursor-pointer">
                   <span className="text-[var(--velum-ink-secondary)]">Page numbers (01 / N)</span>
-                  <input type="checkbox" checked={showPageNumbers} onChange={(e) => onTogglePageNumbers(e.target.checked)} className="accent-[var(--velum-accent-brand)]" />
+                  <Checkbox checked={showPageNumbers} onCheckedChange={(checked) => onTogglePageNumbers(checked === true)} />
                 </label>
               )}
               {onToggleFooterBar && (
                 <label className="flex items-center justify-between text-[12px] cursor-pointer">
                   <span className="text-[var(--velum-ink-secondary)]">Deck footer text</span>
-                  <input type="checkbox" checked={showFooterBar} onChange={(e) => onToggleFooterBar(e.target.checked)} className="accent-[var(--velum-accent-brand)]" />
+                  <Checkbox checked={showFooterBar} onCheckedChange={(checked) => onToggleFooterBar(checked === true)} />
                 </label>
               )}
               {onToggleBleed && (
                 <label className="flex items-center justify-between text-[12px] cursor-pointer">
                   <span className="text-[var(--velum-ink-secondary)]">Print bleed &amp; crop marks</span>
-                  <input type="checkbox" checked={showBleed} onChange={(e) => onToggleBleed(e.target.checked)} className="accent-[var(--velum-accent-brand)]" />
+                  <Checkbox checked={showBleed} onCheckedChange={(checked) => onToggleBleed(checked === true)} />
                 </label>
               )}
             </div>
@@ -2014,7 +2016,12 @@ export function DeckObjectInspector({
                   testId="deck-el-font-select"
                   ariaLabel="Text font family"
                   value={selectedElement.fontFamily || 'DM Sans'}
-                  onChange={(f) => onUpdateElement(selectedElement.id, { fontFamily: f })}
+                  onChange={(f) =>
+                    onUpdateElement(selectedElement.id, {
+                      fontFamily: f,
+                      fontWeight: clampFontWeight(f, selectedElement.fontWeight),
+                    })
+                  }
                   onNotify={onNotify}
                 />
 
@@ -2047,27 +2054,60 @@ export function DeckObjectInspector({
                       <Plus className="w-3 h-3" />
                     </button>
                   </div>
-                  <VelumSelect
-                    ariaLabel="Font weight"
-                    value={String(selectedElement.fontWeight || 400)}
-                    options={WEIGHT_OPTIONS}
-                    onChange={(v) => onUpdateElement(selectedElement.id, { fontWeight: Number(v) as 400 | 500 | 600 | 700 })}
-                    compact
-                    align="right"
-                  />
+                  {(() => {
+                    const availableWeights = getFontAvailableWeights(selectedElement.fontFamily);
+                    const weightOpts = WEIGHT_OPTIONS.filter((opt) =>
+                      availableWeights.includes(Number(opt.value) as 400 | 500 | 600 | 700)
+                    );
+                    const safeWeight = clampFontWeight(selectedElement.fontFamily, selectedElement.fontWeight);
+                    return (
+                      <VelumSelect
+                        ariaLabel="Font weight"
+                        value={String(safeWeight)}
+                        options={weightOpts.length ? weightOpts : [WEIGHT_OPTIONS[0]]}
+                        onChange={(v) => onUpdateElement(selectedElement.id, { fontWeight: Number(v) as 400 | 500 | 600 | 700 })}
+                        compact
+                        align="right"
+                      />
+                    );
+                  })()}
                 </div>
 
                 {/* B / I / U / S / AA */}
                 <div className="grid grid-cols-5 rounded-[8px] bg-[var(--velum-surface-muted)]/75 p-0.5 gap-0.5">
-                  <button
-                    type="button"
-                    aria-label="Bold"
-                    aria-pressed={(selectedElement.fontWeight || 400) >= 600}
-                    onClick={() => onUpdateElement(selectedElement.id, { fontWeight: (selectedElement.fontWeight || 400) >= 600 ? 400 : 700 })}
-                    className={`h-7 rounded-[6px] font-bold text-[12px] cursor-pointer transition-colors ${(selectedElement.fontWeight || 400) >= 600 ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-xs' : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'}`}
-                  >
-                    B
-                  </button>
+                  {(() => {
+                    const boldSupported = canFontBeBold(selectedElement.fontFamily);
+                    return (
+                      <span
+                        className="flex"
+                        title={
+                          boldSupported
+                            ? 'Bold'
+                            : `${selectedElement.fontFamily || 'This font'} ships Regular weight only`
+                        }
+                      >
+                        <button
+                          type="button"
+                          aria-label="Bold"
+                          disabled={!boldSupported}
+                          aria-pressed={boldSupported && (selectedElement.fontWeight || 400) >= 600}
+                          onClick={() => {
+                            if (!boldSupported) return;
+                            onUpdateElement(selectedElement.id, {
+                              fontWeight: (selectedElement.fontWeight || 400) >= 600 ? 400 : 700,
+                            });
+                          }}
+                          className={`w-full h-7 rounded-[6px] font-bold text-[12px] transition-colors disabled:opacity-40 disabled:pointer-events-none cursor-pointer ${
+                            boldSupported && (selectedElement.fontWeight || 400) >= 600
+                              ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-xs'
+                              : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                          }`}
+                        >
+                          B
+                        </button>
+                      </span>
+                    );
+                  })()}
                   <button
                     type="button"
                     aria-label="Italic"
@@ -2156,11 +2196,10 @@ export function DeckObjectInspector({
                       ))}
                     </div>
                     <label className="inline-flex items-center gap-1.5 cursor-pointer text-[var(--velum-ink-secondary)]">
-                      <input
-                        type="checkbox"
+                      <Checkbox
+                        aria-label="Auto-fit"
                         checked={Boolean(selectedElement.autoFitText)}
-                        onChange={(e) => onUpdateElement(selectedElement.id, { autoFitText: e.target.checked })}
-                        className="accent-[var(--velum-accent-brand)]"
+                        onCheckedChange={(checked) => onUpdateElement(selectedElement.id, { autoFitText: checked === true })}
                       />
                       <span>Auto-fit</span>
                     </label>
@@ -2324,7 +2363,15 @@ export function DeckObjectInspector({
                         onClick={() => patchTextEffects({ hollow: !selectedElement.textEffects?.hollow })}
                         className={`rounded-[8px] py-2 flex flex-col items-center gap-1 cursor-pointer transition-colors ${selectedElement.textEffects?.hollow ? 'bg-[var(--velum-accent-brand-soft)] ring-1 ring-[var(--velum-accent-brand)]' : 'bg-[var(--velum-surface-muted)]/70 hover:bg-[var(--velum-surface-hover)]'}`}
                       >
-                        <span className="text-[18px] font-bold leading-none text-transparent" style={{ WebkitTextStroke: '1.2px currentColor' }}>Ag</span>
+                        <span
+                          className="text-[18px] font-bold leading-none text-[var(--velum-ink)]"
+                          style={{
+                            WebkitTextFillColor: 'transparent',
+                            WebkitTextStroke: '1.25px var(--velum-ink)',
+                          }}
+                        >
+                          Ag
+                        </span>
                         <span className="text-[11px] text-[var(--velum-ink-secondary)]">Hollow</span>
                       </button>
                       <button
@@ -2361,11 +2408,9 @@ export function DeckObjectInspector({
                     />
                     <label className="flex items-center justify-between text-[11.5px] cursor-pointer">
                       <span className="text-[var(--velum-ink-secondary)]">Pill line highlight</span>
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={Boolean(selectedElement.pillHighlight)}
-                        onChange={(e) => onUpdateElement(selectedElement.id, { pillHighlight: e.target.checked })}
-                        className="accent-[var(--velum-accent-brand)]"
+                        onCheckedChange={(checked) => onUpdateElement(selectedElement.id, { pillHighlight: checked === true })}
                       />
                     </label>
                     <div className="space-y-1 pt-1 border-t border-[var(--velum-border)]">
@@ -2455,7 +2500,7 @@ export function DeckObjectInspector({
                   </div>
                 )}
                 <label className="inline-flex items-center gap-2 text-[12px] cursor-pointer">
-                  <input type="checkbox" checked={Boolean(selectedElement.shadow)} onChange={(e) => onUpdateElement(selectedElement.id, { shadow: e.target.checked })} className="accent-[var(--velum-accent-brand)]" />
+                  <Checkbox checked={Boolean(selectedElement.shadow)} onCheckedChange={(checked) => onUpdateElement(selectedElement.id, { shadow: checked === true })} />
                   <span>Drop shadow</span>
                 </label>
 
@@ -2642,7 +2687,7 @@ export function DeckObjectInspector({
                   />
                 </div>
                 <label className="inline-flex items-center gap-2 text-[12px] cursor-pointer">
-                  <input type="checkbox" checked={Boolean(selectedElement.shadow)} onChange={(e) => onUpdateElement(selectedElement.id, { shadow: e.target.checked })} className="accent-[var(--velum-accent-brand)]" />
+                  <Checkbox checked={Boolean(selectedElement.shadow)} onCheckedChange={(checked) => onUpdateElement(selectedElement.id, { shadow: checked === true })} />
                   <span>Drop shadow</span>
                 </label>
 
@@ -2955,15 +3000,15 @@ export function DeckObjectInspector({
 
                 <div className="flex flex-wrap items-center gap-3 pt-1 text-[12px]">
                   <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                    <input type="checkbox" checked={Boolean(selectedElement.videoAutoplay)} onChange={(e) => onUpdateElement(selectedElement.id, { videoAutoplay: e.target.checked })} className="accent-[var(--velum-accent-brand)]" />
+                    <Checkbox checked={Boolean(selectedElement.videoAutoplay)} onCheckedChange={(checked) => onUpdateElement(selectedElement.id, { videoAutoplay: checked === true })} />
                     <span>Autoplay</span>
                   </label>
                   <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                    <input type="checkbox" checked={selectedElement.videoLoop !== false} onChange={(e) => onUpdateElement(selectedElement.id, { videoLoop: e.target.checked })} className="accent-[var(--velum-accent-brand)]" />
+                    <Checkbox checked={selectedElement.videoLoop !== false} onCheckedChange={(checked) => onUpdateElement(selectedElement.id, { videoLoop: checked === true })} />
                     <span>Loop</span>
                   </label>
                   <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                    <input type="checkbox" checked={selectedElement.videoMuted !== false} onChange={(e) => onUpdateElement(selectedElement.id, { videoMuted: e.target.checked })} className="accent-[var(--velum-accent-brand)]" />
+                    <Checkbox checked={selectedElement.videoMuted !== false} onCheckedChange={(checked) => onUpdateElement(selectedElement.id, { videoMuted: checked === true })} />
                     <span>Mute</span>
                   </label>
                 </div>
@@ -3070,11 +3115,11 @@ export function DeckObjectInspector({
                   </div>
                   <div className="flex items-center gap-3 pt-1">
                     <label className="inline-flex items-center gap-1.5 text-[11.5px] cursor-pointer">
-                      <input type="checkbox" checked={selectedElement.chartData.showLegend !== false} onChange={(e) => onUpdateElement(selectedElement.id, { chartData: { ...selectedElement.chartData!, showLegend: e.target.checked } })} className="accent-[var(--velum-accent-brand)]" />
+                      <Checkbox checked={selectedElement.chartData.showLegend !== false} onCheckedChange={(checked) => onUpdateElement(selectedElement.id, { chartData: { ...selectedElement.chartData!, showLegend: checked === true } })} />
                       <span>Legend</span>
                     </label>
                     <label className="inline-flex items-center gap-1.5 text-[11.5px] cursor-pointer">
-                      <input type="checkbox" checked={selectedElement.chartData.showLabels !== false} onChange={(e) => onUpdateElement(selectedElement.id, { chartData: { ...selectedElement.chartData!, showLabels: e.target.checked } })} className="accent-[var(--velum-accent-brand)]" />
+                      <Checkbox checked={selectedElement.chartData.showLabels !== false} onCheckedChange={(checked) => onUpdateElement(selectedElement.id, { chartData: { ...selectedElement.chartData!, showLabels: checked === true } })} />
                       <span>Data labels</span>
                     </label>
                   </div>
@@ -3139,11 +3184,11 @@ export function DeckObjectInspector({
                 <div className="space-y-2 pt-1">
                   <label className="flex items-center justify-between text-[12px] cursor-pointer">
                     <span className="text-[var(--velum-ink-secondary)]">Alternating row stripes</span>
-                    <input type="checkbox" checked={Boolean(selectedElement.tableStriped)} onChange={(e) => onUpdateElement(selectedElement.id, { tableStriped: e.target.checked })} className="w-4 h-4 rounded accent-[var(--velum-accent-brand)] cursor-pointer" />
+                    <Checkbox checked={Boolean(selectedElement.tableStriped)} onCheckedChange={(checked) => onUpdateElement(selectedElement.id, { tableStriped: checked === true })} />
                   </label>
                   <label className="flex items-center justify-between text-[12px] cursor-pointer">
                     <span className="text-[var(--velum-ink-secondary)]">Merge header row</span>
-                    <input type="checkbox" data-testid="deck-table-merge-header" checked={Boolean(selectedElement.tableMergeHeader)} onChange={(e) => onUpdateElement(selectedElement.id, { tableMergeHeader: e.target.checked })} className="w-4 h-4 rounded accent-[var(--velum-accent-brand)] cursor-pointer" />
+                    <Checkbox data-testid="deck-table-merge-header" checked={Boolean(selectedElement.tableMergeHeader)} onCheckedChange={(checked) => onUpdateElement(selectedElement.id, { tableMergeHeader: checked === true })} />
                   </label>
                   {selectedTableCells.length > 0 && (
                     <div className="pt-2 border-t border-[var(--velum-border)] space-y-2" data-testid="deck-table-cell-controls">
