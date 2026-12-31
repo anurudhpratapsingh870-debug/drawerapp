@@ -196,6 +196,8 @@
     --text-inspector-title: 18px;
 
     /* Unified Calque Light Tokens — Crisp Linear / Figma Surfaces */
+    color-scheme: light;
+    --swatch-ring: rgb(0 0 0 / 0.14);
     --velum-bg: #f6f7f9;
     --velum-canvas-bg: #f2f4f7;
     --velum-canvas: #f2f4f7;
@@ -294,8 +296,11 @@
     --velum-ease: cubic-bezier(0.16, 1, 0.3, 1);
   }
 
-  .dark {
+  .dark,
+  :root[data-theme="dark"] {
     /* Calm Velvet Slate Dark Mode Tokens (low glare, soft separation) */
+    color-scheme: dark;
+    --swatch-ring: rgb(255 255 255 / 0.28);
     --primary: #eceef2;
     --on-primary: #111215;
     --canvas: #111215;

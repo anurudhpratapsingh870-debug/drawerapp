@@ -88,8 +88,9 @@ export function ColorSwatchPicker({
           >
             {swatchPreview || (
               <span
-                className="w-full h-full rounded-[4px] border border-black/10"
+                className="w-full h-full rounded-[4px]"
                 style={{
+                  boxShadow: 'inset 0 0 0 1px var(--swatch-ring, rgb(0 0 0 / 0.14))',
                   background:
                     value === 'transparent' || !value
                       ? 'linear-gradient(135deg, #fff 45%, #ef4444 45%, #ef4444 55%, #fff 55%)'
@@ -106,8 +107,9 @@ export function ColorSwatchPicker({
             className="h-8 w-full px-2 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-surface)] hover:border-[var(--velum-border-strong)] flex items-center gap-2 text-left cursor-pointer transition-colors"
           >
             <span
-              className="w-4 h-4 rounded-[4px] border border-black/15 shrink-0"
+              className="w-4 h-4 rounded-[4px] shrink-0"
               style={{
+                boxShadow: 'inset 0 0 0 1px var(--swatch-ring, rgb(0 0 0 / 0.14))',
                 background:
                   value === 'transparent' || !value
                     ? 'linear-gradient(135deg, #fff 44%, #ef4444 44%, #ef4444 56%, #fff 56%)'

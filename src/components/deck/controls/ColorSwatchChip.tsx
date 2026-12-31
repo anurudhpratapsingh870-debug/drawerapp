@@ -89,7 +89,10 @@ export function ColorSwatchChip({
             aria-label={ariaLabel}
             className="deck-tactile-btn h-[28px] w-full flex items-center gap-2 px-1.5 rounded-[7px] bg-[var(--velum-surface-muted)]/85 hover:bg-[var(--velum-surface-muted)] border border-transparent hover:border-[var(--velum-border)] cursor-pointer min-w-0 focus-visible:outline-2 focus-visible:outline-[var(--velum-accent-brand)]"
           >
-            <span className="deck-checkerboard relative h-[18px] w-[18px] rounded-[4px] overflow-hidden shrink-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.16)]">
+            <span
+              className="deck-checkerboard relative h-[18px] w-[18px] rounded-[4px] overflow-hidden shrink-0"
+              style={{ boxShadow: 'inset 0 0 0 1px var(--swatch-ring, rgb(0 0 0 / 0.14))' }}
+            >
               <span
                 className="absolute inset-0"
                 style={{ backgroundColor: safeHex === 'transparent' ? 'transparent' : safeHex }}
