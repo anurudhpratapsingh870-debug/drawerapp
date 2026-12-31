@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { formatNumber } from '../../../utils/deckFormat';
 
 export interface ScrubbableNumberFieldProps {
   label: React.ReactNode;
@@ -38,7 +39,7 @@ export function ScrubbableNumberField({
   onCommitStart,
 }: ScrubbableNumberFieldProps) {
   const decimals = precision ?? (Number.isInteger(step) ? 0 : Math.min(2, String(step).split('.')[1]?.length || 1));
-  const formatVal = (v: number) => (decimals === 0 ? String(Math.round(v)) : v.toFixed(decimals));
+  const formatVal = (v: number) => formatNumber(v, decimals);
   const [draft, setDraft] = useState(() => formatVal(value));
   const [focused, setFocused] = useState(false);
   const startRef = useRef<{ x: number; v: number } | null>(null);
@@ -51,7 +52,8 @@ export function ScrubbableNumberField({
     let out = n;
     if (min !== undefined) out = Math.max(min, out);
     if (max !== undefined) out = Math.min(max, out);
-    return decimals === 0 ? Math.round(out) : Number(out.toFixed(decimals));
+    const rounded = decimals === 0 ? Math.round(out) : Number(out.toFixed(decimals));
+    return rounded === 0 ? 0 : rounded;
   };
 
   const commitText = (raw: string) => {
